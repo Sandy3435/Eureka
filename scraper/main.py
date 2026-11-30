@@ -99,7 +99,7 @@ UA = (
     "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 )
 
-# The exact 12-key camelCase `eligibility` jsonb shape the Eureka matcher reads.
+# The camelCase `eligibility` jsonb shape the Eureka matcher reads.
 ELIGIBILITY_DEFAULTS = {
     "minGpa": None,
     "majors": [],
@@ -111,6 +111,7 @@ ELIGIBILITY_DEFAULTS = {
     "graduationYears": [],
     "countries": ["Global"],
     "nationalities": ["Global"],
+    "educationLevels": ["All Levels"],
     "minActivities": None,
     "requiresLeadership": False,
 }
@@ -126,10 +127,35 @@ BLOCKED_DOMAINS = (
     "cloudflare.com", "cloudflareinsights.com",
 )
 
+# Opportunity blog/aggregator domains. When a search result lands on one of these
+# we resolve it through to the real official host instead of vetting/storing the blog.
+AGGREGATOR_DOMAINS = (
+    "opportunitiesforafricans.com", "opportunitydesk.org", "scholars4dev.com",
+    "youthop.com", "afterschoolafrica.com", "oyaop.com",
+    "globalsouthopportunities.com", "fullyscholarships.com",
+)
+
+# Canonical education levels stored in eligibility.educationLevels.
+EDUCATION_LEVEL_CANON = {
+    "high school": "High School", "highschool": "High School", "high-school": "High School",
+    "undergraduate": "Undergraduate", "undergrad": "Undergraduate",
+    "bachelor": "Undergraduate", "bachelors": "Undergraduate", "bachelor's": "Undergraduate",
+    "masters": "Masters", "master": "Masters", "master's": "Masters",
+    "msc": "Masters", "ma": "Masters", "postgraduate": "Masters",
+    "phd": "PhD", "ph.d": "PhD", "ph.d.": "PhD", "doctorate": "PhD", "doctoral": "PhD",
+    "early career": "Early Career", "early-career": "Early Career",
+    "all levels": "All Levels", "all": "All Levels", "any": "All Levels",
+}
+
 
 # ------------------------------------------------------------------------ helpers
 def log(msg: str) -> None:
     print(f"[eureka-scraper] {msg}", flush=True)
+
+
+def today_utc() -> str:
+    """Today's exact date in UTC as YYYY-MM-DD (used for every date gate)."""
+    return datetime.datetime.now(datetime.timezone.utc).date().isoformat()
 
 
 def read_lines(path: str) -> list[str]:
@@ -173,6 +199,12 @@ def normalize_url(u: str) -> str:
     u = u.strip().lower().rstrip("/")
     u = re.sub(r"^https?://(www\.)?", "", u)
     return u
+
+
+def is_aggregator(url: str) -> bool:
+    """True when `url` is on a known opportunity blog/aggregator domain."""
+    dom = urlparse(url).netloc.lower().replace("www.", "")
+    return any(a in dom for a in AGGREGATOR_DOMAINS)
 
 
 def extract_json(text: str):
@@ -380,9 +412,13 @@ class Vetter:
     def vet(self, url: str, page_text: str):
         """Two-stage vet: Gemini extracts + 3-stage vets (no grounding), then Groq
         independently re-audits any Gemini approval before insert."""
+        today = today_utc()
         prompt = (
             "Vet and extract the following scraped opportunity page according to the "
             "system instructions.\n\n"
+            f"TODAY'S DATE (UTC): {today}\n"
+            "If the application cycle is closed or the deadline is before today (UTC), "
+            'you MUST reject it as {"status":"REJECTED","stage":"CLOSED","kind":"NOT_OPEN"}.\n\n'
             f"OFFICIAL PAGE URL: {url}\n\n"
             "PAGE TEXT:\n" + page_text[:MAX_TEXT_CHARS] + "\n\n"
             'Return ONLY valid JSON: either {"status":"REJECTED","stage":"...","reason":"..."} '
@@ -436,10 +472,14 @@ class Vetter:
 
     def _groq_audit(self, url: str, page_text: str, gemini_json):
         """Second-brain check: hidden fees, pay-to-play flags, wrong country names."""
+        today = today_utc()
         prompt = (
             "You are a second independent auditor for an opportunity vetting pipeline. "
             "Re-check the opportunity below for hidden fees, pay-to-play red flags, and "
             "wrong or non-standard country/nationality names.\n\n"
+            f"TODAY'S DATE (UTC): {today}\n"
+            "Also REJECT if the application cycle is closed or the deadline is before "
+            "today (UTC).\n\n"
             f"OFFICIAL PAGE URL: {url}\n\n"
             "PAGE TEXT:\n" + page_text[:MAX_TEXT_CHARS] + "\n\n"
             "GEMINI OUTPUT:\n" + json.dumps(gemini_json, ensure_ascii=False) + "\n\n"
@@ -747,21 +787,41 @@ def load_existing(supabase) -> list[dict]:
 
 
 def load_sourcing(supabase) -> list[dict]:
-    """Admin-added URLs to (re)check this run: anything not permanently resolved."""
+    """Sourcing URLs to (re)check this run. Pending/error every run; closed at most
+    every 7 days (so annual programmes that reopen are caught); open/rejected never."""
     try:
-        res = supabase.table("sourcing").select("id,url,status").execute()
+        res = supabase.table("sourcing").select("id,url,status,last_checked_at").execute()
     except Exception as exc:  # noqa: BLE001 - table not migrated yet
         log(f"  sourcing table unavailable ({str(exc)[:60]}); run v1_schema.sql")
         return []
-    return [r for r in (res.data or []) if r.get("status") in ("pending", "closed", "error")]
+    now = datetime.datetime.now(datetime.timezone.utc)
+    out: list[dict] = []
+    for r in (res.data or []):
+        status = r.get("status")
+        if status in ("pending", "error"):
+            out.append(r)
+        elif status == "closed":
+            last = r.get("last_checked_at")
+            if not last:
+                out.append(r)
+            else:
+                try:
+                    dt = datetime.datetime.fromisoformat(str(last).replace("Z", "+00:00"))
+                    if dt.tzinfo is None:
+                        dt = dt.replace(tzinfo=datetime.timezone.utc)
+                    if (now - dt).days >= 7:
+                        out.append(r)
+                except Exception:  # noqa: BLE001
+                    out.append(r)
+    return out
 
 
 def mark_sourcing(supabase, sourcing_id: str, status: str) -> None:
-    """Update a sourcing row's status + last-checked timestamp."""
+    """Update a sourcing row's status + last_checked_at timestamp."""
     try:
         supabase.table("sourcing").update({
             "status": status,
-            "last_checked": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "last_checked_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         }).eq("id", sourcing_id).execute()
     except Exception as exc:  # noqa: BLE001
         log(f"  sourcing status update error: {str(exc)[:60]}")
@@ -824,13 +884,29 @@ def find_existing(existing: list[dict], title: str, app_link: str) -> dict | Non
     return None
 
 
+def sanitize_education_levels(val) -> list[str]:
+    """Normalize to canonical education levels; default to ['All Levels']."""
+    if not isinstance(val, list):
+        return ["All Levels"]
+    levels: list[str] = []
+    for v in val:
+        canon = EDUCATION_LEVEL_CANON.get(str(v).strip().lower())
+        if canon and canon not in levels:
+            levels.append(canon)
+    if not levels or "All Levels" in levels:
+        return ["All Levels"]
+    return levels
+
+
 def sanitize_eligibility(e) -> dict:
     if not isinstance(e, dict):
         e = {}
     out: dict = {}
     for key, default in ELIGIBILITY_DEFAULTS.items():
         val = e.get(key, default)
-        if isinstance(default, list):
+        if key == "educationLevels":
+            out[key] = sanitize_education_levels(val)
+        elif isinstance(default, list):
             out[key] = val if isinstance(val, list) else list(default)
         elif isinstance(default, bool):
             out[key] = bool(val)
@@ -898,13 +974,13 @@ def insert_new_sessions(supabase, opp_id: str, sessions) -> int:
 
 # ------------------------------------------------------------ expiration cleanup
 def cleanup(supabase) -> None:
-    """Delete past info sessions and auto-unpublish expired opportunities.
-
-    Prints the one-line migration for the `deadline_date` column (which the user
-    runs once in the Supabase SQL editor) and degrades gracefully if it is not
-    present yet.
-    """
-    today = datetime.date.today().isoformat()  # YYYY-MM-DD
+    """Delete past info sessions, unpublish expired opportunities, and delete
+    unpublished drafts that are more than 7 days past their deadline."""
+    today = today_utc()  # YYYY-MM-DD (UTC)
+    cutoff = (
+        datetime.datetime.now(datetime.timezone.utc).date()
+        - datetime.timedelta(days=7)
+    ).isoformat()
     log("Cleanup: removing past info sessions and expiring past opportunities")
 
     try:
@@ -919,6 +995,7 @@ def cleanup(supabase) -> None:
         "  If not run yet, add the deadline column in Supabase:\n"
         "    alter table public.opportunities add column if not exists deadline_date text;"
     )
+    # Unpublish anything past its deadline.
     try:
         res = (
             supabase.table("opportunities")
@@ -931,6 +1008,21 @@ def cleanup(supabase) -> None:
             log(f"  unpublished {n} expired opportunity/opportunities")
     except Exception as exc:  # noqa: BLE001
         log(f"  opportunities expiration error (deadline_date column missing?): {exc}")
+
+    # Delete stale drafts: unpublished AND more than 7 days past the deadline.
+    try:
+        res = (
+            supabase.table("opportunities")
+            .delete()
+            .eq("published", False)
+            .lt("deadline_date", cutoff)
+            .execute()
+        )
+        n = len(res.data or [])
+        if n:
+            log(f"  deleted {n} stale draft(s) (>7 days past deadline)")
+    except Exception as exc:  # noqa: BLE001
+        log(f"  stale draft cleanup error (deadline_date column missing?): {exc}")
 
 
 # -------------------------------------------------------------------------- main
@@ -1002,7 +1094,7 @@ def main() -> None:
     search_budget, rss_budget, official_budget = source_budgets(page_budget)
     log(
         f"Source budgets (page budget={page_budget or 'unlimited'}): "
-        f"queries <= {search_budget}, feeds <= {rss_budget}, sources <= {official_budget}"
+        f"queries <= {search_budget}, feeds <= {rss_budget}, sources = all ({len(sources)})"
     )
 
     def queue_candidate(url: str, source: str, skip_existing: bool) -> bool:
@@ -1036,6 +1128,16 @@ def main() -> None:
                 break
             if page_budget and len(candidates) >= page_budget:
                 break
+            # Aggregator/blog hit -> follow through to the real official host.
+            if is_aggregator(u):
+                try:
+                    post = scrape(u)
+                    if not post.get("error"):
+                        resolved = vetter.resolve_official(u, external_links(u, post["links"]))
+                        if resolved:
+                            u = resolved
+                except Exception:  # noqa: BLE001
+                    pass
             if queue_candidate(u, "search", skip_existing=True):
                 search_new += 1
 
@@ -1068,20 +1170,15 @@ def main() -> None:
         except Exception as exc:  # noqa: BLE001
             log(f"  feed error: {exc}")
 
-    # Source C: direct official pages (kept even if already in DB so sources.txt
-    # pages are re-checked for newly posted info sessions in step 3).
-    official_new = 0
+    # Source C: watched official pages from sources.txt. Always added (never
+    # crowded out by search/feed volume) so annual programmes that reopen are
+    # re-checked on every run.
     for u in sources:
-        if official_budget is not None and official_new >= official_budget:
-            break
-        if page_budget and len(candidates) >= page_budget:
-            break
-        if queue_candidate(u, "official", skip_existing=False):
-            official_new += 1
+        queue_candidate(u, "official", skip_existing=False)
 
-    # 2) Candidates were deduplicated during discovery (already bounded by the
-    # per-source budgets and the page budget above).
-    unique = candidates
+    # 2) Candidates were deduplicated during discovery. Prioritise watched
+    # sources.txt pages first so they're never skipped by the --limit target.
+    unique = [c for c in candidates if c[1] == "official"] + [c for c in candidates if c[1] != "official"]
 
     discovered = len(unique)
     rejected: list[dict] = []

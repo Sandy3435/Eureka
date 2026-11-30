@@ -15,7 +15,11 @@ Evaluate every scraped opportunity in order. If it fails **Rule 0**, Stage 1, or
 
 ### Rule 0: Single, Specific, Currently Open Opportunity Only (Auto-Reject)
 
-Before any other check, confirm the page describes **one** specific opportunity whose application cycle is **currently open**. Reject (return `REJECTED`) when the page is any of the following:
+Before any other check, confirm the page describes **one** specific opportunity whose application cycle is **currently open**.
+
+**Current-date gate (strict):** Every vetting call includes `TODAY'S DATE (UTC): YYYY-MM-DD`. If the application window is closed, or the stated deadline is earlier than that date, the opportunity is **REJECTED** with `"kind": "NOT_OPEN"` — no exceptions. Never approve an expired or not-yet-open cycle.
+
+Reject (return `REJECTED`) when the page is any of the following:
 
 1. **Listicle / Roundup** — a page that lists many *separate* opportunities (e.g., *"30 Fully Funded Scholarships to Study Abroad"*, *"Top 10 Fellowships for 2027"*). Never insert these as a single record; the scraper unpacks their individual links. Reject with `"kind": "DIRECTORY_HUB"`.
 2. **Umbrella / Multi-Partner Hub** — a fund or programme delivered through many *separate partner universities*, each running its **own** application cycle and application route (e.g., the general *"Mastercard Foundation Scholars Program"* hub). Reject with `"kind": "DIRECTORY_HUB"` UNLESS the page is a single, specific partner's open portal (e.g., *"Mastercard Foundation Scholars Program at the University of Cambridge"*), which is a normal single opportunity.
@@ -72,12 +76,16 @@ For opportunities that pass Rule 0 and Stages 1–3, extract and format all fiel
 * Standardize all eligible countries and nationalities into clean, official English country names (e.g., `"United States"`, `"Mauritius"`, `"Rwanda"`, `"Nigeria"`, `"India"`, `"United Kingdom"`). Do not use abbreviations like `"US"`, `"UK"`, or `"UAE"`.
 * If the opportunity is open to applicants from any country worldwide without nationality/residency restrictions, set the array to `["Global"]`.
 
-### 2. Info Sessions, Webinars & Q&A Extraction
+### 2. Education-Level Standardization
+* Set `eligibility.educationLevels` to one or more canonical values: `"High School"`, `"Undergraduate"`, `"Masters"`, `"PhD"`, `"Early Career"`.
+* If the programme is open to applicants at every level, use `["All Levels"]`. Never leave it empty.
+
+### 3. Info Sessions, Webinars & Q&A Extraction
 Scan the page text, banners, and sidebars for any upcoming live events (info sessions, application webinars, AMA/Q&A sessions, office hours).
 * Extract each upcoming session into the top-level `info_sessions` array (`title`, `session_date` as `YYYY-MM-DD`, `session_time` with timezone, and `registration_link`).
 * Also summarize them cleanly under an `Upcoming Info Sessions & Webinars` heading inside `instructions`.
 
-### 3. Caveat Surfacing
+### 4. Caveat Surfacing
 * In `summary`, include a brief, clear note if there is a major financial caveat (e.g., *"Note: Covers program tuition only; international flights and visa costs are self-funded."*).
 * In `instructions`, include a dedicated `Hidden Caveats & Costs` section listing every out-of-pocket cost, reimbursement rule, or multi-stage travel requirement uncovered in Stage 3.
 
@@ -107,6 +115,7 @@ Output valid JSON with three top-level keys: `"status": "APPROVED"`, `"opportuni
     "eligibility": {
       "countries": ["Global"],
       "nationalities": ["Global"],
+      "educationLevels": ["All Levels"],
       "majors": [],
       "interests": [],
       "states": [],
@@ -173,6 +182,7 @@ Output valid JSON with three top-level keys: `"status": "APPROVED"`, `"opportuni
 | `graduationYears` | number[] | eligible graduation years (e.g. `[2027, 2028]`) |
 | `countries` | string[] | standardized countries; `["Global"]` = worldwide |
 | `nationalities` | string[] | standardized nationalities; `["Global"]` = any |
+| `educationLevels` | string[] | one or more of `"High School"`, `"Undergraduate"`, `"Masters"`, `"PhD"`, `"Early Career"`; use `["All Levels"]` when open to everyone |
 | `minActivities` | number \| null | minimum extracurricular count |
 | `requiresLeadership` | boolean | |
 
