@@ -53,6 +53,7 @@ import time
 from urllib.parse import urlparse
 
 import feedparser
+import requests
 from dotenv import load_dotenv
 from groq import Groq
 from playwright.sync_api import sync_playwright
@@ -80,6 +81,7 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 GROQ_MODEL = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")
+TINYFISH_API_KEY = os.getenv("TINYFISH_API_KEY", "")
 
 MAX_TEXT_CHARS = 6000        # cap page text sent to the model (keeps Groq under its TPM limit)
 MAX_QUERY_URLS = 10          # DDG results fetched per discovery query
@@ -472,6 +474,63 @@ class Vetter:
         return [s for s in (parsed or []) if isinstance(s, dict)]
 
 
+# ------------------------------------------------------------------ TinyFish
+# TinySearch (free, 12k requests/day) replaces DuckDuckGo; TinyFetch (free, 1k
+# URLs/day) replaces local Playwright rendering. Both degrade gracefully to the
+# local path when no key is set or the API errors.
+def tinyfish_configured() -> bool:
+    return bool(TINYFISH_API_KEY)
+
+
+def tinyfish_search(query: str, max_results: int = MAX_QUERY_URLS) -> list[str]:
+    """TinySearch: structured, ranked web results. Returns URLs (empty on failure)."""
+    if not TINYFISH_API_KEY:
+        return []
+    try:
+        resp = requests.get(
+            "https://api.search.tinyfish.ai",
+            params={"query": query},
+            headers={"X-API-Key": TINYFISH_API_KEY},
+            timeout=20,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        urls = [r.get("url") for r in (data.get("results") or []) if r.get("url")]
+        return list(dict.fromkeys(urls))[:max_results]
+    except Exception as exc:  # noqa: BLE001
+        log(f"  tinyfish search error: {str(exc)[:80]}")
+        return []
+
+
+def tinyfish_fetch(url: str, fmt: str = "markdown") -> dict:
+    """TinyFetch: clean rendered content (JS + anti-bot handled). Returns a dict."""
+    if not TINYFISH_API_KEY:
+        return {"url": url, "title": "", "text": "", "error": "no key"}
+    try:
+        resp = requests.post(
+            "https://api.fetch.tinyfish.ai",
+            headers={"X-API-Key": TINYFISH_API_KEY, "Content-Type": "application/json"},
+            json={"urls": [url], "format": fmt, "ttl": 0},
+            timeout=45,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        results = data.get("results") or []
+        if results:
+            r = results[0]
+            return {
+                "url": r.get("final_url") or url,
+                "title": r.get("title") or "",
+                "text": r.get("text") or "",
+                "error": None,
+            }
+        errors = data.get("errors") or []
+        err = errors[0].get("error") if errors else "no result"
+        return {"url": url, "title": "", "text": "", "error": err}
+    except Exception as exc:  # noqa: BLE001
+        return {"url": url, "title": "", "text": "", "error": str(exc)[:80]}
+
+
 # ----------------------------------------------------------- DuckDuckGo (Source A)
 def ddg_search(query: str, max_results: int = MAX_QUERY_URLS) -> list[str]:
     """Search the web with DuckDuckGo (no Gemini grounding, no API quota).
@@ -530,8 +589,8 @@ def trim_page_text(text: str, max_chars: int = MAX_TEXT_CHARS) -> str:
     return "\n".join(kept)[:max_chars]
 
 
-def scrape(url: str) -> dict:
-    """Return {url,title,text,links,error} for a page rendered by Playwright."""
+def _playwright_scrape(url: str) -> dict:
+    """Render a page with a local headless browser (fallback path)."""
     out = {"url": url, "title": "", "text": "", "links": [], "error": None}
     try:
         with sync_playwright() as p:
@@ -551,6 +610,25 @@ def scrape(url: str) -> dict:
     except Exception as exc:  # noqa: BLE001 - report and continue
         out["error"] = str(exc)
     return out
+
+
+def scrape(url: str) -> dict:
+    """Return {url,title,text,links,error}. Uses TinyFetch (clean, anti-bot, JS)
+    when configured, then falls back to local Playwright rendering."""
+    if TINYFISH_API_KEY:
+        tf = tinyfish_fetch(url, "markdown")
+        if not tf.get("error"):
+            text = tf.get("text") or ""
+            # Markdown outbound links look like [label](https://...): pull the URLs.
+            links = re.findall(r"\]\((https?://[^)\s]+)\)", text)
+            return {
+                "url": url,
+                "title": tf.get("title") or "",
+                "text": trim_page_text(text),
+                "links": list(dict.fromkeys(links)),
+                "error": None,
+            }
+    return _playwright_scrape(url)
 
 
 def external_links(post_url: str, links: list[str]) -> list[str]:
@@ -679,6 +757,52 @@ def mark_sourcing(supabase, sourcing_id: str, status: str) -> None:
         }).eq("id", sourcing_id).execute()
     except Exception as exc:  # noqa: BLE001
         log(f"  sourcing status update error: {str(exc)[:60]}")
+
+
+def generate_profile_queries(supabase) -> list[str]:
+    """Derive search queries from real user profiles so discovery reflects actual
+    demand (majors, interests, countries), not just the hand-written queries.txt."""
+    try:
+        res = supabase.table("profiles").select(
+            "intended_major,interests,education_level,"
+            "country_of_origin,country_of_residence,nationality"
+        ).execute()
+    except Exception as exc:  # noqa: BLE001
+        log(f"  profile query generation skipped ({str(exc)[:50]})")
+        return []
+
+    from collections import Counter
+    majors: Counter = Counter()
+    interests: Counter = Counter()
+    countries: Counter = Counter()
+    for r in (res.data or []):
+        major = (r.get("intended_major") or "").strip().lower()
+        if major:
+            majors[major] += 1
+        for i in (r.get("interests") or []):
+            if i and str(i).strip():
+                interests[str(i).strip().lower()] += 1
+        for c in (r.get("country_of_origin"), r.get("country_of_residence"), r.get("nationality")):
+            c = (str(c).strip().lower() if c else "")
+            if c and c not in ("global",):
+                countries[c] += 1
+
+    queries: list[str] = []
+    for major, _ in majors.most_common(6):
+        queries.append(f"fully funded {major} scholarship international students 2027")
+        queries.append(f"fully funded {major} internship fellowship 2027")
+    for interest, _ in interests.most_common(5):
+        queries.append(f"fully funded {interest} fellowship summit 2027")
+    for country, _ in countries.most_common(3):
+        queries.append(f"fully funded scholarship students from {country} 2027")
+
+    seen: set[str] = set()
+    out: list[str] = []
+    for q in queries:
+        if q.lower() not in seen:
+            seen.add(q.lower())
+            out.append(q)
+    return out[:12]
 
 
 def find_existing(existing: list[dict], title: str, app_link: str) -> dict | None:
@@ -821,6 +945,11 @@ def main() -> None:
     safety_cap = limit * 3 if limit else None    # max total pages to vet
 
     log("Eureka 3-in-1 scraper starting")
+    log(
+        "Provider: "
+        + ("TinyFish Search + Fetch" if tinyfish_configured()
+           else "DuckDuckGo + Playwright (add TINYFISH_API_KEY for reliable scraping)")
+    )
     if limit:
         log(f"Running with --limit {limit} (target {limit} new opportunities)")
     if not GEMINI_API_KEY and not GROQ_API_KEY:
@@ -835,6 +964,10 @@ def main() -> None:
     cleanup(supabase)
 
     queries = read_lines(QUERIES_FILE)
+    profile_queries = generate_profile_queries(supabase)
+    if profile_queries:
+        log(f"Generated {len(profile_queries)} query(ies) from user profiles")
+        queries = profile_queries + queries
     feeds = read_lines(FEEDS_FILE)
     sources = read_lines(SOURCES_FILE)
 
@@ -885,11 +1018,11 @@ def main() -> None:
             break
         log(f"Source A (search): {q}")
         try:
-            urls = ddg_search(q)
+            urls = tinyfish_search(q) or ddg_search(q)
         except Exception as exc:  # noqa: BLE001
             log(f"  search error: {exc}")
             continue
-        log(f"  ddg returned {len(urls)} candidate URL(s)")
+        log(f"  search returned {len(urls)} candidate URL(s)")
         for u in urls:
             if search_budget is not None and search_new >= search_budget:
                 break
