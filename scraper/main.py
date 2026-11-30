@@ -495,8 +495,16 @@ def tinyfish_search(query: str, max_results: int = MAX_QUERY_URLS) -> list[str]:
         )
         resp.raise_for_status()
         data = resp.json()
-        urls = [r.get("url") for r in (data.get("results") or []) if r.get("url")]
-        return list(dict.fromkeys(urls))[:max_results]
+        out: list[str] = []
+        for r in (data.get("results") or []):
+            url = r.get("url")
+            if not url:
+                continue
+            dom = urlparse(url).netloc.lower().replace("www.", "")
+            if not dom or any(b in dom for b in BLOCKED_DOMAINS):
+                continue
+            out.append(url)
+        return list(dict.fromkeys(out))[:max_results]
     except Exception as exc:  # noqa: BLE001
         log(f"  tinyfish search error: {str(exc)[:80]}")
         return []
