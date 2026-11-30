@@ -222,6 +222,17 @@ def rotate_sources(items: list[str], n: int) -> list[str]:
     return [items[(start + i) % len(items)] for i in range(n)]
 
 
+def rotate_order(items: list[str], step: int) -> list[str]:
+    """Rotate a list's starting offset each 12-hour slot so that, when the budget
+    only reaches the first few entries, different ones lead across runs."""
+    if not items or step <= 0:
+        return list(items)
+    now = datetime.datetime.now(datetime.timezone.utc)
+    slot = now.timetuple().tm_yday * 2 + (1 if now.hour >= 12 else 0)
+    start = (slot * step) % len(items)
+    return items[start:] + items[:start]
+
+
 def extract_json(text: str):
     if not text:
         return None
@@ -1116,12 +1127,12 @@ def main() -> None:
     # 0) Expiration cleanup before discovering anything new.
     cleanup(supabase)
 
-    queries = read_lines(QUERIES_FILE)
+    queries = rotate_order(read_lines(QUERIES_FILE), 5)
     profile_queries = generate_profile_queries(supabase)
     if profile_queries:
         log(f"Generated {len(profile_queries)} query(ies) from user profiles")
         queries = profile_queries + queries
-    feeds = read_lines(FEEDS_FILE)
+    feeds = rotate_order(read_lines(FEEDS_FILE), 3)
     sources = read_lines(SOURCES_FILE)
 
     existing = load_existing(supabase)
