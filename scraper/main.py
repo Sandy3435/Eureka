@@ -796,6 +796,26 @@ def directory_official_links(page_url: str, links: list[str], max_links: int = 6
     return sorted(ext, key=rank, reverse=True)[:max_links]
 
 
+def aggregator_post_links(page_url: str, links: list[str], max_links: int = 12) -> list[str]:
+    """Same-domain article/post links from an aggregator category/listing page
+    (e.g. opportunitydesk.org/category/... → its individual post URLs)."""
+    dom = urlparse(page_url).netloc.lower().replace("www.", "")
+    out: list[str] = []
+    for lnk in links:
+        if not lnk or not lnk.startswith("http"):
+            continue
+        d = urlparse(lnk).netloc.lower().replace("www.", "")
+        if d != dom:
+            continue
+        if re.search(
+            r"/20\d\d/|/opportunit|/scholarship|/fellow|/internship|/job|/vacanc|"
+            r"/award|/grant|/conference|/contest|/competition",
+            lnk.lower(),
+        ):
+            out.append(lnk)
+    return list(dict.fromkeys(out))[:max_links]
+
+
 def fetch_feed_entries(feed_url: str) -> list:
     """Fetch an RSS feed's entries, first with feedparser + a realistic
     User-Agent, then with a Playwright-rendered fetch as a fallback."""
@@ -849,7 +869,7 @@ def load_sourcing(supabase) -> list[dict]:
     """Sourcing URLs to (re)check this run. Pending/error every run; closed at most
     every 7 days (so annual programmes that reopen are caught); open/rejected never."""
     try:
-        res = supabase.table("sourcing").select("id,url,status,last_checked_at").execute()
+        res = supabase.table("sourcing").select("id,url,status,last_checked").execute()
     except Exception as exc:  # noqa: BLE001 - table not migrated yet
         log(f"  sourcing table unavailable ({str(exc)[:60]}); run v1_schema.sql")
         return []
@@ -860,7 +880,7 @@ def load_sourcing(supabase) -> list[dict]:
         if status in ("pending", "error"):
             out.append(r)
         elif status == "closed":
-            last = r.get("last_checked_at")
+            last = r.get("last_checked")
             if not last:
                 out.append(r)
             else:
@@ -876,11 +896,11 @@ def load_sourcing(supabase) -> list[dict]:
 
 
 def mark_sourcing(supabase, sourcing_id: str, status: str) -> None:
-    """Update a sourcing row's status + last_checked_at timestamp."""
+    """Update a sourcing row's status + last_checked timestamp."""
     try:
         supabase.table("sourcing").update({
             "status": status,
-            "last_checked_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "last_checked": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         }).eq("id", sourcing_id).execute()
     except Exception as exc:  # noqa: BLE001
         log(f"  sourcing status update error: {str(exc)[:60]}")
@@ -974,6 +994,13 @@ def sanitize_eligibility(e) -> dict:
     return out
 
 
+OPP_COLUMNS = {
+    "title", "category", "match", "tags", "award", "award_icon", "summary",
+    "deadline", "deadline_date", "days_left", "full_ride", "fly_in", "no_essay",
+    "eligibility", "required_documents", "instructions", "application_link", "published",
+}
+
+
 def insert_opportunity(supabase, opp: dict) -> str:
     opp = dict(opp)
     opp["eligibility"] = sanitize_eligibility(opp.get("eligibility"))
@@ -983,7 +1010,10 @@ def insert_opportunity(supabase, opp: dict) -> str:
     if dd is not None and not re.match(r"^\d{4}-\d{2}-\d{2}$", str(dd).strip()):
         dd = None
     opp["deadline_date"] = str(dd).strip() if dd else None
-    res = supabase.table("opportunities").insert(opp).execute()
+    # Keep only real columns — models sometimes add stray top-level keys (e.g. a
+    # flattened eligibility field) that would otherwise break the insert.
+    row = {k: v for k, v in opp.items() if k in OPP_COLUMNS}
+    res = supabase.table("opportunities").insert(row).execute()
     if not res.data:
         raise RuntimeError(f"insert returned no rows: {res}")
     return res.data[0]["id"]
@@ -1173,6 +1203,34 @@ def main() -> None:
         candidates.append((url, source))
         return True
 
+    def unpack_hub(hub_url: str, page_links: list[str]) -> int:
+        """Unpack a directory/aggregator hub into individual opportunity URLs.
+        Aggregator category pages are followed through each same-domain post to
+        that post's official host."""
+        queued = 0
+
+        def add(u: str) -> None:
+            nonlocal queued
+            un = normalize_url(u)
+            if not un or un in scraped or un in seen:
+                return
+            seen.add(un)
+            queue.append((u, "hub"))
+            queued += 1
+
+        if is_aggregator(hub_url):
+            for post_url in aggregator_post_links(hub_url, page_links):
+                post = scrape(post_url)
+                if post.get("error"):
+                    continue
+                official = vetter.resolve_official(post_url, external_links(post_url, post["links"]))
+                if official:
+                    add(official)
+        else:
+            for u in directory_official_links(hub_url, page_links):
+                add(u)
+        return queued
+
     # Source A: DuckDuckGo search across every query in queries.txt (no Gemini quota).
     search_new = 0
     for q in queries:
@@ -1303,14 +1361,7 @@ def main() -> None:
         # Known umbrella hub: never insert it — always unpack its partner links.
         if is_known_hub(url):
             unpacked_dirs += 1
-            queued = 0
-            for u in directory_official_links(url, page["links"]):
-                un = normalize_url(u)
-                if not un or un in scraped or un in seen:
-                    continue
-                seen.add(un)
-                queue.append((u, "hub"))
-                queued += 1
+            queued = unpack_hub(url, page["links"])
             log(f"  -> KNOWN HUB: queued {queued} individual link(s) to vet")
             rejected.append({"url": url, "stage": "RULE_0", "reason": "known umbrella hub (never inserted)"})
             continue
@@ -1331,14 +1382,7 @@ def main() -> None:
             # individual scholarship/partner links and vet each one separately.
             if result.get("kind") == "DIRECTORY_HUB":
                 unpacked_dirs += 1
-                queued = 0
-                for u in directory_official_links(url, page["links"]):
-                    un = normalize_url(u)
-                    if not un or un in scraped or un in seen:
-                        continue
-                    seen.add(un)
-                    queue.append((u, "hub"))
-                    queued += 1
+                queued = unpack_hub(url, page["links"])
                 log(f"  -> DIRECTORY HUB: queued {queued} individual link(s) to vet")
                 rejected.append({
                     "url": url,
@@ -1368,14 +1412,7 @@ def main() -> None:
         # and resolved it to a known umbrella hub's application URL. Reject it.
         if is_known_hub(opp.get("application_link") or ""):
             unpacked_dirs += 1
-            queued = 0
-            for u in directory_official_links(url, page["links"]):
-                un = normalize_url(u)
-                if not un or un in scraped or un in seen:
-                    continue
-                seen.add(un)
-                queue.append((u, "hub"))
-                queued += 1
+            queued = unpack_hub(url, page["links"])
             log(f"  -> KNOWN HUB (post-vet): queued {queued} individual link(s) to vet")
             rejected.append({"url": url, "stage": "RULE_0", "reason": "vetted result resolves to a known umbrella hub"})
             continue

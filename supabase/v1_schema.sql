@@ -402,7 +402,7 @@ create table if not exists public.sourcing (
   status text default 'pending'
     check (status in ('pending', 'open', 'closed', 'rejected', 'error')),
   notes text default '',
-  last_checked_at timestamptz,
+  last_checked timestamptz,
   added_by uuid references auth.users(id) on delete set null,
   created_at timestamptz default now()
 );

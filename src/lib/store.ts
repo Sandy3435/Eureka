@@ -554,7 +554,7 @@ function mapSourcing(r: Row): SourcingItem {
     title: (r.title as string) ?? '',
     status: (r.status as SourcingStatus) ?? 'pending',
     notes: (r.notes as string) ?? '',
-    lastChecked: (r.last_checked_at as string) ?? undefined,
+    lastChecked: (r.last_checked as string) ?? undefined,
     createdAt: (r.created_at as string) ?? '',
   }
 }
