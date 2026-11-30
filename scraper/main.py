@@ -82,10 +82,12 @@ GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 GROQ_MODEL = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")
 TINYFISH_API_KEY = os.getenv("TINYFISH_API_KEY", "")
+CONTEXT_API_KEY = os.getenv("CONTEXT_API_KEY", "")
 
 MAX_TEXT_CHARS = 6000        # cap page text sent to the model (keeps Groq under its TPM limit)
 MAX_QUERY_URLS = 10          # DDG results fetched per discovery query
 MAX_FEED_ENTRIES = 25        # newest entries pulled per RSS feed (walk past top-of-feed dupes)
+MAX_SOURCES_PER_RUN = 15     # sources.txt URLs checked per run (rotated, covers all within days)
 
 # Per-source share of the --limit budget (queries : feeds : sources = 2 : 2 : 1) so
 # a large RSS backlog can't crowd out the custom queries.txt requests.
@@ -205,6 +207,19 @@ def is_aggregator(url: str) -> bool:
     """True when `url` is on a known opportunity blog/aggregator domain."""
     dom = urlparse(url).netloc.lower().replace("www.", "")
     return any(a in dom for a in AGGREGATOR_DOMAINS)
+
+
+def rotate_sources(items: list[str], n: int) -> list[str]:
+    """Return a deterministic n-item window of `items`, advancing every 12-hour
+    slot so the whole list is covered across consecutive runs."""
+    if not items or n <= 0:
+        return []
+    if len(items) <= n:
+        return list(items)
+    now = datetime.datetime.now(datetime.timezone.utc)
+    slot = now.timetuple().tm_yday * 2 + (1 if now.hour >= 12 else 0)
+    start = (slot * n) % len(items)
+    return [items[(start + i) % len(items)] for i in range(n)]
 
 
 def extract_json(text: str):
@@ -579,6 +594,35 @@ def tinyfish_fetch(url: str, fmt: str = "markdown") -> dict:
         return {"url": url, "title": "", "text": "", "error": str(exc)[:80]}
 
 
+def context_dev_fetch(url: str) -> dict:
+    """Context.dev scrape → clean Markdown. Second fetch provider (fallback)."""
+    if not CONTEXT_API_KEY:
+        return {"url": url, "title": "", "text": "", "error": "no key"}
+    try:
+        resp = requests.post(
+            "https://api.context.dev/v1/web/scrape",
+            headers={
+                "Authorization": f"Bearer {CONTEXT_API_KEY}",
+                "Content-Type": "application/json",
+            },
+            json={"url": url, "formats": {"markdown": True}},
+            timeout=60,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        md = data.get("markdown") or {}
+        if md.get("success"):
+            return {
+                "url": data.get("url") or url,
+                "title": (data.get("metadata") or {}).get("title") or "",
+                "text": md.get("data") or "",
+                "error": None,
+            }
+        return {"url": url, "title": "", "text": "", "error": md.get("message") or "context.dev scrape failed"}
+    except Exception as exc:  # noqa: BLE001
+        return {"url": url, "title": "", "text": "", "error": str(exc)[:80]}
+
+
 # ----------------------------------------------------------- DuckDuckGo (Source A)
 def ddg_search(query: str, max_results: int = MAX_QUERY_URLS) -> list[str]:
     """Search the web with DuckDuckGo (no Gemini grounding, no API quota).
@@ -661,17 +705,21 @@ def _playwright_scrape(url: str) -> dict:
 
 
 def scrape(url: str) -> dict:
-    """Return {url,title,text,links,error}. Uses TinyFetch (clean, anti-bot, JS)
-    when configured, then falls back to local Playwright rendering."""
-    if TINYFISH_API_KEY:
-        tf = tinyfish_fetch(url, "markdown")
-        if not tf.get("error"):
-            text = tf.get("text") or ""
+    """Return {url,title,text,links,error}. Tries TinyFetch, then Context.dev, then
+    falls back to local Playwright rendering."""
+    for provider in ("tinyfish", "context"):
+        fetched = (
+            tinyfish_fetch(url, "markdown")
+            if provider == "tinyfish"
+            else context_dev_fetch(url)
+        )
+        if not fetched.get("error"):
+            text = fetched.get("text") or ""
             # Markdown outbound links look like [label](https://...): pull the URLs.
             links = re.findall(r"\]\((https?://[^)\s]+)\)", text)
             return {
                 "url": url,
-                "title": tf.get("title") or "",
+                "title": fetched.get("title") or "",
                 "text": trim_page_text(text),
                 "links": list(dict.fromkeys(links)),
                 "error": None,
@@ -1045,9 +1093,14 @@ def main() -> None:
     safety_cap = limit * 3 if limit else None    # max total pages to vet
 
     log("Eureka 3-in-1 scraper starting")
+    providers = []
+    if TINYFISH_API_KEY:
+        providers.append("TinyFish Search+Fetch")
+    if CONTEXT_API_KEY:
+        providers.append("Context.dev Fetch")
     log(
-        "Provider: "
-        + ("TinyFish Search + Fetch" if tinyfish_configured()
+        "Providers: "
+        + (", ".join(providers) if providers
            else "DuckDuckGo + Playwright (add TINYFISH_API_KEY for reliable scraping)")
     )
     if limit:
@@ -1170,10 +1223,12 @@ def main() -> None:
         except Exception as exc:  # noqa: BLE001
             log(f"  feed error: {exc}")
 
-    # Source C: watched official pages from sources.txt. Always added (never
-    # crowded out by search/feed volume) so annual programmes that reopen are
-    # re-checked on every run.
-    for u in sources:
+    # Source C: watched official pages from sources.txt, rotated so every URL is
+    # re-checked within a few days without vetting all of them every run.
+    sources_this_run = rotate_sources(sources, MAX_SOURCES_PER_RUN)
+    if len(sources_this_run) < len(sources):
+        log(f"  sources.txt: checking {len(sources_this_run)} of {len(sources)} this run (rotated)")
+    for u in sources_this_run:
         queue_candidate(u, "official", skip_existing=False)
 
     # 2) Candidates were deduplicated during discovery. Prioritise watched
