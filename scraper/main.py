@@ -50,7 +50,7 @@ import os
 import re
 import sys
 import time
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import feedparser
 import requests
@@ -796,24 +796,63 @@ def directory_official_links(page_url: str, links: list[str], max_links: int = 6
     return sorted(ext, key=rank, reverse=True)[:max_links]
 
 
+_AGG_JUNK_RE = re.compile(
+    r"(?i)(\.css|\.js(\?|$)|\.woff2?|\.png|\.jpe?g|\.gif|\.svg|\.xml|\.ico|"
+    r"/feed/?|/page/\d|/category/|/tag/|/author/|/wp-content/|/wp-includes/|"
+    r"\?ver=|#|mailto:|/comment|/amp/?)"
+)
+
+
 def aggregator_post_links(page_url: str, links: list[str], max_links: int = 12) -> list[str]:
-    """Same-domain article/post links from an aggregator category/listing page
-    (e.g. opportunitydesk.org/category/... → its individual post URLs)."""
+    """Real article/post links from an aggregator category/listing page (e.g.
+    opportunitydesk.org/category/... → its `/2026/11/25/post/` URLs)."""
     dom = urlparse(page_url).netloc.lower().replace("www.", "")
     out: list[str] = []
     for lnk in links:
         if not lnk or not lnk.startswith("http"):
             continue
-        d = urlparse(lnk).netloc.lower().replace("www.", "")
-        if d != dom:
+        parsed = urlparse(lnk)
+        if parsed.netloc.lower().replace("www.", "") != dom:
             continue
+        if _AGG_JUNK_RE.search(lnk):
+            continue
+        # Match against the PATH only — otherwise the domain (e.g. "opportunity…")
+        # matches the keywords and every link slips through.
+        path = parsed.path.lower()
         if re.search(
-            r"/20\d\d/|/opportunit|/scholarship|/fellow|/internship|/job|/vacanc|"
-            r"/award|/grant|/conference|/contest|/competition",
-            lnk.lower(),
+            r"/20\d\d/\d|/opportunit|/scholarship|/fellow|/internship|/job|"
+            r"/vacanc|/award|/grant|/conference|/contest|/competition",
+            path,
         ):
             out.append(lnk)
     return list(dict.fromkeys(out))[:max_links]
+
+
+def fetch_html_links(url: str) -> list[str]:
+    """Absolute hrefs from a page's raw HTML (for listing pages whose Markdown drops
+    links). Tries TinyFetch HTML → Context.dev HTML → Playwright."""
+    if TINYFISH_API_KEY:
+        tf = tinyfish_fetch(url, "html")
+        if not tf.get("error"):
+            hrefs = re.findall(r"""href=["']([^"']+)["']""", tf.get("text") or "")
+            if hrefs:
+                return [urljoin(url, h) for h in hrefs if not h.startswith(("#", "mailto:", "javascript:"))]
+    if CONTEXT_API_KEY:
+        try:
+            resp = requests.post(
+                "https://api.context.dev/v1/web/scrape",
+                headers={"Authorization": f"Bearer {CONTEXT_API_KEY}", "Content-Type": "application/json"},
+                json={"url": url, "formats": {"html": True}},
+                timeout=60,
+            )
+            resp.raise_for_status()
+            html = ((resp.json().get("html") or {}).get("data") or "")
+            hrefs = re.findall(r"""href=["']([^"']+)["']""", html)
+            if hrefs:
+                return [urljoin(url, h) for h in hrefs if not h.startswith(("#", "mailto:", "javascript:"))]
+        except Exception:  # noqa: BLE001
+            pass
+    return _playwright_scrape(url).get("links") or []
 
 
 def fetch_feed_entries(feed_url: str) -> list:
@@ -1219,7 +1258,11 @@ def main() -> None:
             queued += 1
 
         if is_aggregator(hub_url):
-            for post_url in aggregator_post_links(hub_url, page_links):
+            posts = aggregator_post_links(hub_url, page_links)
+            if not posts:
+                # Markdown dropped the listing links — re-fetch the raw HTML.
+                posts = aggregator_post_links(hub_url, fetch_html_links(hub_url))
+            for post_url in posts:
                 post = scrape(post_url)
                 if post.get("error"):
                     continue
