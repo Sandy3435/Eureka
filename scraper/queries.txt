@@ -1,29 +1,223 @@
-# ---- Engineering, renewable energy & innovation ----
-fully funded scholarships electrical electronics engineering undergraduate 2027
-fully funded internships fellowships renewable energy 2027
-fully funded scholarships engineering innovation youth development 2027
+# ==========================================
+# 1. SCHOLARSHIPS AND ACADEMIC FUNDING
+# ==========================================
 
-# ---- Agriculture, food science & nutrition ----
-fully funded conferences internships agricultural science nutrition dietetics 2027
-fully funded scholarships fellowships food science technology 2027
-fully funded summits fellowships agricultural produce technology 2027
+fully funded undergraduate scholarships international students 2027
+fully funded masters scholarships international students 2027
+fully funded PhD scholarships international students 2027
+partially funded undergraduate scholarships international students 2027
+partially funded masters scholarships international students 2027
+scholarships for African students studying abroad 2027
+scholarships for international students application open 2027
+country specific scholarships international students 2027
+scholarships for students from developing countries 2027
+summer school scholarships international students 2027
+short course scholarships international students 2027
+research scholarships undergraduate students international 2027
+scholarships for high school students international 2027
+academic grants for university students international 2027
 
-# ---- Public administration & management ----
-fully funded bachelors masters scholarships public administration 2027
-fully funded scholarships management courses international students 2027
+# ==========================================
+# 2. INTERNSHIPS AND EARLY CAREER PROGRAMMES
+# ==========================================
 
-# ---- Human resource management (online PhD) ----
-fully funded online PhD human resource management 2027
-partially funded online PhD management programs 2027
+paid international internships undergraduate students 2027
+fully funded internships international students 2027
+remote internships international students paid 2027
+research internships undergraduate international students 2027
+summer research programmes international students 2027
+internships for African students abroad 2027
+internships at international organisations students 2027
+United Nations internships international students 2027
+World Bank internship programme 2027
+African Development Bank internship programme 2027
+technology internships international students 2027
+business internships international students 2027
+engineering internships international students 2027
+climate change internships international students 2027
+internships for recent graduates international 2027
 
-# ---- Volunteering & diplomacy ----
-international volunteering opportunities diplomacy summits 2027
-fully funded diplomacy summits youth 2027
+# ==========================================
+# 3. FELLOWSHIPS AND LEADERSHIP PROGRAMMES
+# ==========================================
 
-# ---- General high-yield ----
-fully funded masters scholarship 2027 application open international students
-undergraduate summer research program international students financial aid 2027
-fully funded leadership summit youth 2027 apply
-high school summer program full scholarship 2027
-fully funded youth conference 2027 deadline apply
-international student grant internship 2027
+fully funded international youth fellowships 2027
+leadership fellowships young African leaders 2027
+professional development fellowships international applicants 2027
+young professionals fellowship international 2027
+research fellowships early career researchers international 2027
+youth leadership programmes fully funded 2027
+international public policy fellowships young professionals 2027
+social impact fellowships young leaders 2027
+entrepreneurship fellowships young people 2027
+climate leadership fellowships youth 2027
+women in leadership fellowships international 2027
+digital innovation fellowships young professionals 2027
+African leadership development programmes applications 2027
+
+# ==========================================
+# 4. CONFERENCES, SUMMITS AND EXCHANGES
+# ==========================================
+
+fully funded international youth conferences 2027
+fully funded international youth summits 2027
+international conferences travel grants students 2027
+fully funded youth delegations international 2027
+international student exchange programmes fully funded 2027
+youth diplomacy programmes international applicants 2027
+international cultural exchange programmes students 2027
+fully funded academic conferences undergraduate students 2027
+international leadership conferences students 2027
+international entrepreneurship conferences young people 2027
+African youth conferences international 2027
+international policy forums youth delegates 2027
+youth participation programmes United Nations 2027
+fully funded summer schools international students 2027
+
+# ==========================================
+# 5. COMPETITIONS, CHALLENGES AND AWARDS
+# ==========================================
+
+international student business competitions 2027
+global entrepreneurship competitions young people 2027
+international innovation challenges students 2027
+fully funded youth competitions international 2027
+international essay competitions students cash prizes 2027
+global student awards applications 2027
+international hackathons students prizes 2027
+youth social impact competitions seed funding 2027
+international case study competitions university students 2027
+business plan competitions young entrepreneurs 2027
+international science competitions students 2027
+technology innovation challenges youth 2027
+global changemaker awards young people 2027
+international sustainability competitions students 2027
+African student competitions international 2027
+
+# ==========================================
+# 6. GRANTS, STARTUP FUNDING AND ENTREPRENEURSHIP
+# ==========================================
+
+grants for young African entrepreneurs 2027
+international youth innovation grants 2027
+seed funding competitions young entrepreneurs 2027
+grants for student led projects international 2027
+social entrepreneurship grants young people 2027
+startup accelerators accepting international founders 2027
+fully funded entrepreneurship programmes young entrepreneurs 2027
+innovation challenges grants Africa 2027
+small grants for youth led organisations Africa 2027
+funding for university student startups 2027
+grants for young changemakers international 2027
+business incubation programmes young entrepreneurs Africa 2027
+startup pitch competitions international students 2027
+climate innovation funding young entrepreneurs 2027
+social impact venture funding Africa 2027
+
+# ==========================================
+# 7. STUDENT AMBASSADORSHIPS AND YOUTH NETWORKS
+# ==========================================
+
+international student ambassador programmes 2027
+global youth ambassador programmes applications 2027
+university student ambassador programmes international 2027
+youth advisory board applications international 2027
+international youth networks accepting members 2027
+student leadership programmes international applicants 2027
+young changemaker programmes applications 2027
+campus ambassador programmes international students 2027
+technology student ambassador programmes 2027
+international youth representative programmes 2027
+youth council membership applications international 2027
+student innovation clubs ambassador programmes 2027
+
+# ==========================================
+# 8. RESEARCH, ACADEMIC AND PROFESSIONAL DEVELOPMENT
+# ==========================================
+
+undergraduate research opportunities international students 2027
+international research programmes undergraduate students 2027
+fully funded research placements international students 2027
+international academic mobility programmes students 2027
+research grants early career researchers Africa 2027
+international training programmes young professionals 2027
+free professional certification programmes international 2027
+fully funded online courses international students 2027
+international summer research opportunities 2027
+academic writing fellowships students international 2027
+calls for papers undergraduate students international 2027
+student research conferences travel funding 2027
+
+# ==========================================
+# 9. SUBJECT-SPECIFIC OPPORTUNITIES
+# ==========================================
+
+fully funded scholarships electrical electronics engineering 2027
+renewable energy internships fellowships international 2027
+engineering innovation youth development programmes 2027
+agriculture food science nutrition scholarships 2027
+agricultural technology innovation competitions 2027
+agricultural science nutrition internships conferences 2027
+public administration international scholarships 2027
+management scholarships international students 2027
+human resource management PhD scholarships 2027
+online PhD human resource management funding 2027
+diplomacy international relations youth fellowships 2027
+international relations youth summits diplomacy programmes 2027
+AI technology innovation competitions students 2027
+artificial intelligence research internships undergraduate 2027
+climate change youth fellowships grants 2027
+public health research internships international 2027
+data science scholarships internships international 2027
+computer science research programmes undergraduate 2027
+education innovation grants youth programmes 2027
+finance economics scholarships fellowships international 2027
+
+# ==========================================
+# 10. AFRICAN AND COUNTRY-SPECIFIC OPPORTUNITIES
+# ==========================================
+
+international scholarships open to Cameroonian students 2027
+international internships open to African nationals 2027
+fully funded opportunities for students from Cameroon 2027
+fellowships open to applicants from all African countries 2027
+international opportunities for undergraduate students from Africa 2027
+grants for young entrepreneurs in Cameroon 2027
+fully funded international programmes open to developing countries 2027
+African youth innovation grants applications 2027
+African student leadership programmes international 2027
+international competitions open to African university students 2027
+scholarships for students from Sub-Saharan Africa 2027
+international research opportunities for African students 2027
+youth fellowships open to African applicants 2027
+international exchange programmes for African students 2027
+
+# ==========================================
+# 11. HIGH-SCHOOL AND PRE-UNIVERSITY STUDENTS
+# ==========================================
+
+fully funded high school summer programmes international 2027
+international scholarships for high school students 2027
+fully funded youth leadership programmes high school students 2027
+international science competitions high school students 2027
+high school student research programmes international 2027
+international exchange programmes secondary school students 2027
+essay competitions high school students international 2027
+summer schools for high school students financial aid 2027
+youth entrepreneurship competitions high school students 2027
+fully funded programmes for teenagers international 2027
+
+# ==========================================
+# 12. GENERAL DISCOVERY SEARCHES
+# ==========================================
+
+international opportunities for students application open 2027
+fully funded international opportunities for young people 2027
+paid opportunities for university students worldwide 2027
+international opportunities for young professionals 2027
+new scholarships fellowships internships competitions 2027
+international programmes accepting applications 2027
+global opportunities for African youth 2027
+international opportunities with travel funding 2027
+free international programmes for university students 2027
+upcoming international opportunities application deadlines 2027
