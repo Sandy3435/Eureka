@@ -123,10 +123,14 @@ ELIGIBILITY_DEFAULTS = {
 BLOCKED_DOMAINS = (
     "facebook.com", "twitter.com", "x.com", "instagram.com", "linkedin.com",
     "youtube.com", "youtu.be", "t.me", "wa.me", "whatsapp.com", "google.com",
-    "drive.google.com", "docs.google.com",
+    "drive.google.com", "docs.google.com", "pinterest.com", "reddit.com",
     "wordpress.org", "wordpress.com", "medium.com", "blogger.com", "wix.com",
     "squarespace.com", "weebly.com", "tumblr.com", "gravatar.com",
     "cloudflare.com", "cloudflareinsights.com",
+    # CDN / analytics / font hosts that show up as junk outbound links.
+    "jquery.com", "googletagmanager.com", "google-analytics.com", "googleapis.com",
+    "fonts.googleapis.com", "fonts.gstatic.com", "gstatic.com", "doubleclick.net",
+    "gravatar.com", "wp.com", "jetpack", "addthis.com", "sharethis.com",
 )
 
 # Opportunity blog/aggregator domains. When a search result lands on one of these
@@ -717,7 +721,8 @@ def _playwright_scrape(url: str) -> dict:
 
 def scrape(url: str) -> dict:
     """Return {url,title,text,links,error}. Tries TinyFetch, then Context.dev, then
-    falls back to local Playwright rendering."""
+    falls back to local Playwright rendering. Markdown frequently drops outbound
+    links, so when that happens we re-fetch the raw HTML for the link list."""
     for provider in ("tinyfish", "context"):
         fetched = (
             tinyfish_fetch(url, "markdown")
@@ -728,6 +733,10 @@ def scrape(url: str) -> dict:
             text = fetched.get("text") or ""
             # Markdown outbound links look like [label](https://...): pull the URLs.
             links = re.findall(r"\]\((https?://[^)\s]+)\)", text)
+            if not links:
+                # No markdown links — get them from the HTML (needed for aggregator
+                # post resolution and directory-hub unpacking).
+                links = fetch_html_links(url)
             return {
                 "url": url,
                 "title": fetched.get("title") or "",
@@ -803,7 +812,7 @@ _AGG_JUNK_RE = re.compile(
 )
 
 
-def aggregator_post_links(page_url: str, links: list[str], max_links: int = 12) -> list[str]:
+def aggregator_post_links(page_url: str, links: list[str], max_links: int = 8) -> list[str]:
     """Real article/post links from an aggregator category/listing page (e.g.
     opportunitydesk.org/category/... → its `/2026/11/25/post/` URLs)."""
     dom = urlparse(page_url).netloc.lower().replace("www.", "")
