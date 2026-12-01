@@ -278,11 +278,11 @@ def extract_json_array(text: str):
 
 # ------------------------------------------------------------------- Gemini client
 RETRYABLE_CODES = (429, 503)
-BACKOFF_SECONDS = 5         # wait between retries on 429/503
+BACKOFF_SECONDS = 3         # wait between retries on 429/503
 THROTTLE_SECONDS = 6        # min gap between generate_content calls (free-tier RPM)
 GROQ_THROTTLE_SECONDS = 8   # min gap between Groq calls (free-tier tokens-per-minute)
 MAX_ATTEMPTS = 2            # attempts per model (1 retry) so a 503 outage fails over fast
-GEMINI_FAIL_LIMIT = 6       # consecutive 429/503s before disabling Gemini for the rest of the run
+GEMINI_FAIL_LIMIT = 4       # consecutive 429/503s before disabling Gemini for the rest of the run
 
 # Free-tier model fallback chain (tried in order after the configured model).
 # gemini-2.5-* are deprecated for new accounts; the 3.x "lite" models share the
@@ -871,27 +871,20 @@ def fetch_html_links(url: str) -> list[str]:
 
 
 def fetch_feed_entries(feed_url: str) -> list:
-    """Fetch an RSS feed's entries. feedparser first; on failure, one quick
-    requests fetch with a browser UA. (No slow Playwright fallback — broken feed
-    URLs are broken regardless and were costing ~60s each.)"""
+    """Fetch + parse an RSS feed under a hard 15s timeout. We do the HTTP fetch with
+    requests (bounded) rather than letting feedparser fetch the URL itself, which has
+    no timeout and can block for minutes on a stuck/hanging feed."""
     headers = {
         "User-Agent": UA,
         "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*;q=0.8",
     }
-    try:
-        parsed = feedparser.parse(feed_url, request_headers=headers)
-        if getattr(parsed, "entries", None):
-            return parsed.entries
-        log(f"  feedparser returned no entries (bozo={getattr(parsed, 'bozo', None)})")
-    except Exception as exc:  # noqa: BLE001
-        log(f"  feedparser error: {exc}")
-    # Fast requests fallback (browser UA) — handles UA blocks cheaply.
     try:
         r = requests.get(feed_url, headers=headers, timeout=15)
         if r.ok and r.content:
             parsed = feedparser.parse(r.content)
             if getattr(parsed, "entries", None):
                 return parsed.entries
+            log(f"  feedparser returned no entries (bozo={getattr(parsed, 'bozo', None)})")
     except Exception as exc:  # noqa: BLE001
         log(f"  feed fetch error: {str(exc)[:60]}")
     return []
