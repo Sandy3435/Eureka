@@ -1733,6 +1733,13 @@ def main() -> None:
             rejected.append({"url": url, "stage": "EXTRACT", "reason": "missing title"})
             continue
 
+        # Deterministic date gate: never insert something whose own deadline has
+        # already passed, even if the model approved it.
+        dd = str(opp.get("deadline_date") or "").strip()
+        if re.match(r"^\d{4}-\d{2}-\d{2}$", dd) and dd < today_utc():
+            rejected.append({"url": url, "stage": "CLOSED", "reason": f"deadline {dd} is before today ({today_utc()})"})
+            continue
+
         # Known-hub safety net: the LLM may have vetted an aggregator/listicle page
         # and resolved it to a known umbrella hub's application URL. Reject it.
         if is_known_hub(opp.get("application_link") or ""):
