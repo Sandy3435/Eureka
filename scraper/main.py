@@ -760,10 +760,24 @@ def tinyfish_search(query: str, max_results: int = MAX_QUERY_URLS) -> list[str]:
         return []
 
 
+# Within-run cache of fetched pages (same URL is often fetched during discovery and
+# then again while vetting). Successful fetches only.
+_FETCH_CACHE: dict[tuple[str, str, str], dict] = {}
+_FETCH_CACHE_MAX = 400
+
+
+def _cache_put(key: tuple[str, str, str], value: dict) -> None:
+    if len(_FETCH_CACHE) < _FETCH_CACHE_MAX:
+        _FETCH_CACHE[key] = value
+
+
 def tinyfish_fetch(url: str, fmt: str = "markdown") -> dict:
     """TinyFetch: clean rendered content (JS + anti-bot handled). Returns a dict."""
     if not TINYFISH_API_KEY:
         return {"url": url, "title": "", "text": "", "error": "no key"}
+    key = ("tinyfish", fmt, url)
+    if key in _FETCH_CACHE:
+        return _FETCH_CACHE[key]
 
     def _do() -> dict:
         resp = requests.post(
@@ -788,17 +802,23 @@ def tinyfish_fetch(url: str, fmt: str = "markdown") -> dict:
         return {"url": url, "title": "", "text": "", "error": err}
 
     try:
-        return call_with_deadline(
+        result = call_with_deadline(
             _do, 25, {"url": url, "title": "", "text": "", "error": "tinyfish timeout"}, "tinyfish_fetch"
         )
     except Exception as exc:  # noqa: BLE001
-        return {"url": url, "title": "", "text": "", "error": str(exc)[:80]}
+        result = {"url": url, "title": "", "text": "", "error": str(exc)[:80]}
+    if not result.get("error"):
+        _cache_put(key, result)
+    return result
 
 
 def context_dev_fetch(url: str) -> dict:
     """Context.dev scrape → clean Markdown. Second fetch provider (fallback)."""
     if not CONTEXT_API_KEY:
         return {"url": url, "title": "", "text": "", "error": "no key"}
+    key = ("context", "markdown", url)
+    if key in _FETCH_CACHE:
+        return _FETCH_CACHE[key]
 
     def _do() -> dict:
         resp = requests.post(
@@ -823,11 +843,14 @@ def context_dev_fetch(url: str) -> dict:
         return {"url": url, "title": "", "text": "", "error": md.get("message") or "context.dev scrape failed"}
 
     try:
-        return call_with_deadline(
+        result = call_with_deadline(
             _do, 30, {"url": url, "title": "", "text": "", "error": "context.dev timeout"}, "context_dev_fetch"
         )
     except Exception as exc:  # noqa: BLE001
-        return {"url": url, "title": "", "text": "", "error": str(exc)[:80]}
+        result = {"url": url, "title": "", "text": "", "error": str(exc)[:80]}
+    if not result.get("error"):
+        _cache_put(key, result)
+    return result
 
 
 # ----------------------------------------------------------- DuckDuckGo (Source A)
@@ -912,37 +935,54 @@ def _playwright_scrape(url: str) -> dict:
 
 
 def scrape(url: str) -> dict:
-    """Return {url,title,text,links,error}. Tries TinyFetch, then Context.dev, then
-    falls back to local Playwright rendering. Markdown frequently drops outbound
-    links, so when that happens we re-fetch the raw HTML for the link list."""
-    for provider in ("tinyfish", "context"):
-        fetched = (
-            tinyfish_fetch(url, "markdown")
-            if provider == "tinyfish"
-            else context_dev_fetch(url)
+    """Return {url,title,text,links,error}. Tries TinyFetch, then Context.dev, with
+    one retry on transient network/provider errors. Markdown frequently drops
+    outbound links, so when that happens we re-fetch the raw HTML for the link list."""
+    errors: list[str] = []
+    for attempt in range(2):
+        for provider in ("tinyfish", "context"):
+            fetched = (
+                tinyfish_fetch(url, "markdown")
+                if provider == "tinyfish"
+                else context_dev_fetch(url)
+            )
+            if not fetched.get("error"):
+                text = fetched.get("text") or ""
+                # Markdown outbound links look like [label](https://...): pull URLs.
+                links = re.findall(r"\]\((https?://[^)\s]+)\)", text)
+                if not links:
+                    # No markdown links — get them from the HTML (needed for
+                    # aggregator post resolution and directory-hub unpacking).
+                    links = fetch_html_links(url)
+                return {
+                    "url": url,
+                    "title": fetched.get("title") or "",
+                    "text": trim_page_text(text),
+                    "links": list(dict.fromkeys(links)),
+                    "error": None,
+                }
+            errors.append(f"{provider}={str(fetched.get('error'))[:60]}")
+        # Retry once, but only for errors that look transient (a network blip or a
+        # provider hiccup), not for a site that genuinely blocks us.
+        transient = any(
+            k in e.lower()
+            for e in errors
+            for k in ("timeout", "timed out", "connection", "reset", "resolution",
+                      "getaddrinfo", "temporar", "unavailable", "502", "503", "504")
         )
-        if not fetched.get("error"):
-            text = fetched.get("text") or ""
-            # Markdown outbound links look like [label](https://...): pull the URLs.
-            links = re.findall(r"\]\((https?://[^)\s]+)\)", text)
-            if not links:
-                # No markdown links — get them from the HTML (needed for aggregator
-                # post resolution and directory-hub unpacking).
-                links = fetch_html_links(url)
-            return {
-                "url": url,
-                "title": fetched.get("title") or "",
-                "text": trim_page_text(text),
-                "links": list(dict.fromkeys(links)),
-                "error": None,
-            }
+        if attempt == 0 and transient:
+            log("  fetch failed transiently; retrying once")
+            time.sleep(2)
+            continue
+        break
     # Playwright is only the fallback when no fetch API is configured. If both
     # managed fetchers failed, the site blocks headless browsers too — trying
     # Playwright just costs ~30s per page.
     if not TINYFISH_API_KEY and not CONTEXT_API_KEY:
         return _playwright_scrape(url)
+    log(f"  fetch failed ({'; '.join(errors)[:160]})")
     return {"url": url, "title": "", "text": "", "links": [],
-            "error": "all fetch providers failed"}
+            "error": f"all fetch providers failed ({'; '.join(errors)[:120]})"}
 
 
 def external_links(post_url: str, links: list[str]) -> list[str]:
