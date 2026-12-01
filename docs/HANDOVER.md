@@ -1,7 +1,7 @@
 # Eureka Scraper — Handover & Operations Guide
 
-**Last updated:** 2026-12-01 18:46 UTC
-**Repository:** `Sandy3435/GSP` · branch `main` · HEAD `bacf557`
+**Last updated:** 2026-12-01 18:50 UTC
+**Repository:** `Sandy3435/GSP` · branch `main` · snapshot commit `2f9dd92`
 **Supabase project:** `pvdinipmblqwlihnhlnz`
 **Owner:** GSP / Eureka team
 **Status:** production scraper, running twice daily; drafts reviewed manually
