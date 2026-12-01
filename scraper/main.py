@@ -204,7 +204,9 @@ def normalize_title(t: str) -> str:
 def normalize_url(u: str) -> str:
     if not u:
         return ""
-    u = u.strip().lower().rstrip("/")
+    # Drop fragment + query string (tracking params like ?utm_*/&trk= otherwise make
+    # the same page look like a different URL and defeat dedup).
+    u = u.strip().lower().split("#")[0].split("?")[0].rstrip("/")
     u = re.sub(r"^https?://(www\.)?", "", u)
     return u
 
@@ -1013,6 +1015,27 @@ def find_existing(existing: list[dict], title: str, app_link: str) -> dict | Non
     return None
 
 
+def db_has_duplicate(supabase, title: str, app_link: str) -> bool:
+    """Fresh DB check before insert so two overlapping runs can't insert the same
+    opportunity (each run's in-memory `existing` cache can miss the other's write)."""
+    try:
+        if app_link:
+            r = supabase.table("opportunities").select("id").eq(
+                "application_link", app_link
+            ).limit(1).execute()
+            if r.data:
+                return True
+        if title:
+            r = supabase.table("opportunities").select("id").ilike(
+                "title", title.strip()
+            ).limit(1).execute()
+            if r.data:
+                return True
+    except Exception:  # noqa: BLE001
+        return False
+    return False
+
+
 def sanitize_education_levels(val) -> list[str]:
     """Normalize to canonical education levels; default to ['All Levels']."""
     if not isinstance(val, list):
@@ -1471,6 +1494,9 @@ def main() -> None:
         if find_existing(existing, opp.get("title"), opp.get("application_link") or url):
             log("  -> duplicate detected after vetting; skipping")
             continue
+        if db_has_duplicate(supabase, opp.get("title"), opp.get("application_link") or url):
+            log("  -> duplicate already in DB (fresh check); skipping")
+            continue
 
         # Known-hub safety net: the LLM may have vetted an aggregator/listicle page
         # and resolved it to a known umbrella hub's application URL. Reject it.
@@ -1546,7 +1572,8 @@ def main() -> None:
             continue
 
         # Final dedup + known-hub safety net on the vetted result.
-        if find_existing(existing, opp.get("title"), opp.get("application_link") or url):
+        if find_existing(existing, opp.get("title"), opp.get("application_link") or url) \
+                or db_has_duplicate(supabase, opp.get("title"), opp.get("application_link") or url):
             mark_sourcing(supabase, s["id"], "open")
             log("  -> sourcing: duplicate after vetting; marked open")
             continue
