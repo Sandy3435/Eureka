@@ -87,8 +87,8 @@ CONTEXT_API_KEY = os.getenv("CONTEXT_API_KEY", "")
 MAX_TEXT_CHARS = 6000        # cap page text sent to the model (keeps Groq under its TPM limit)
 MAX_QUERY_URLS = 10          # DDG results fetched per discovery query
 MAX_FEED_ENTRIES = 25        # newest entries pulled per RSS feed (walk past top-of-feed dupes)
-MAX_SOURCES_PER_RUN = 15     # sources.txt URLs checked per run (rotated, covers all within days)
-MAX_RUN_SECONDS = 1200       # hard wall-clock cap (~20 min) so a run can never grind for hours
+MAX_SOURCES_PER_RUN = 8      # sources.txt URLs checked per run (rotated, covers all within days)
+MAX_RUN_SECONDS = 900        # hard wall-clock cap (~15 min) so a run can never grind for hours
 AI_FAIL_LIMIT = 6            # stop the run after N consecutive vet failures (AI rate-limited)
 
 # Per-source share of the --limit budget (queries : feeds : sources = 2 : 2 : 1) so
@@ -437,34 +437,13 @@ class Vetter:
         return score
 
     def resolve_official(self, post_url: str, candidates: list[str]) -> str | None:
-        """Pick the official URL from candidate links using a specificity score, so
-        we land on the scholarship/application page rather than a programme overview."""
+        """Pick the most specific official page by specificity score. No LLM call —
+        keeps hub unpacking fast and quota-free (Gemini is often rate-limited)."""
         if not candidates:
             return None
         if len(candidates) == 1:
             return candidates[0]
-
-        best = max(candidates, key=self._official_score)
-        best_score = self._official_score(best)
-        # Only ask Gemini when the heuristics are genuinely unsure.
-        if best_score < 2.5 and self.gemini and not self._gemini_down:
-            try:
-                prompt = (
-                    "The following are outbound links on an opportunity aggregator blog post. "
-                    "Identify the single official page for THIS specific scholarship/programme "
-                    "(its application or scholarship page, not a university homepage, MBA or "
-                    "programme overview).\n\n"
-                    f"Post URL: {post_url}\n"
-                    "Candidate links:\n" + "\n".join(candidates) + "\n\n"
-                    "Return ONLY the chosen URL, or the word NONE if none qualify."
-                )
-                resp = self.gemini_generate(prompt, system=None)
-                m = re.search(r"https?://[^\s\"'<>]+", resp.text or "")
-                if m:
-                    return m.group(0).rstrip(".,)]}")
-            except Exception:  # noqa: BLE001
-                pass
-        return best
+        return max(candidates, key=self._official_score)
 
     def vet(self, url: str, page_text: str):
         """Two-stage vet: Gemini extracts + 3-stage vets (no grounding), then Groq
@@ -1388,7 +1367,7 @@ def main() -> None:
             if not posts:
                 # Markdown dropped the listing links — re-fetch the raw HTML.
                 posts = aggregator_post_links(hub_url, fetch_html_links(hub_url))
-            for post_url in posts[:5]:  # cap posts per hub to bound run time
+            for post_url in posts[:4]:  # cap posts per hub to bound run time
                 if time.monotonic() - run_start > MAX_RUN_SECONDS:
                     log("  -> time limit hit while unpacking; stopping")
                     break
