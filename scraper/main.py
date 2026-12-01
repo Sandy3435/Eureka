@@ -88,7 +88,7 @@ MAX_TEXT_CHARS = 6000        # cap page text sent to the model (keeps Groq under
 MAX_QUERY_URLS = 10          # DDG results fetched per discovery query
 MAX_FEED_ENTRIES = 25        # newest entries pulled per RSS feed (walk past top-of-feed dupes)
 MAX_SOURCES_PER_RUN = 15     # sources.txt URLs checked per run (rotated, covers all within days)
-MAX_RUN_SECONDS = 1500       # hard wall-clock cap (~25 min) so a run can never grind for hours
+MAX_RUN_SECONDS = 1200       # hard wall-clock cap (~20 min) so a run can never grind for hours
 AI_FAIL_LIMIT = 6            # stop the run after N consecutive vet failures (AI rate-limited)
 
 # Per-source share of the --limit budget (queries : feeds : sources = 2 : 2 : 1) so
@@ -616,7 +616,7 @@ def tinyfish_fetch(url: str, fmt: str = "markdown") -> dict:
             "https://api.fetch.tinyfish.ai",
             headers={"X-API-Key": TINYFISH_API_KEY, "Content-Type": "application/json"},
             json={"urls": [url], "format": fmt, "ttl": 0},
-            timeout=45,
+            timeout=15,
         )
         resp.raise_for_status()
         data = resp.json()
@@ -648,7 +648,7 @@ def context_dev_fetch(url: str) -> dict:
                 "Content-Type": "application/json",
             },
             json={"url": url, "formats": {"markdown": True}},
-            timeout=60,
+            timeout=20,
         )
         resp.raise_for_status()
         data = resp.json()
@@ -732,7 +732,7 @@ def _playwright_scrape(url: str) -> dict:
             try:
                 ctx = browser.new_context(user_agent=UA)
                 page = ctx.new_page()
-                page.goto(url, timeout=60000, wait_until="domcontentloaded")
+                page.goto(url, timeout=25000, wait_until="domcontentloaded")
                 page.wait_for_timeout(1500)
                 out["title"] = page.title() or ""
                 out["text"] = trim_page_text(page.inner_text("body") or "")
@@ -879,7 +879,7 @@ def fetch_html_links(url: str) -> list[str]:
                 "https://api.context.dev/v1/web/scrape",
                 headers={"Authorization": f"Bearer {CONTEXT_API_KEY}", "Content-Type": "application/json"},
                 json={"url": url, "formats": {"html": True}},
-                timeout=60,
+                timeout=20,
             )
             resp.raise_for_status()
             html = ((resp.json().get("html") or {}).get("data") or "")
@@ -892,13 +892,13 @@ def fetch_html_links(url: str) -> list[str]:
 
 
 def fetch_feed_entries(feed_url: str) -> list:
-    """Fetch an RSS feed's entries, first with feedparser + a realistic
-    User-Agent, then with a Playwright-rendered fetch as a fallback."""
+    """Fetch an RSS feed's entries. feedparser first; on failure, one quick
+    requests fetch with a browser UA. (No slow Playwright fallback — broken feed
+    URLs are broken regardless and were costing ~60s each.)"""
     headers = {
         "User-Agent": UA,
         "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*;q=0.8",
     }
-    # 1) feedparser with a browser UA.
     try:
         parsed = feedparser.parse(feed_url, request_headers=headers)
         if getattr(parsed, "entries", None):
@@ -906,24 +906,15 @@ def fetch_feed_entries(feed_url: str) -> list:
         log(f"  feedparser returned no entries (bozo={getattr(parsed, 'bozo', None)})")
     except Exception as exc:  # noqa: BLE001
         log(f"  feedparser error: {exc}")
-
-    # 2) Playwright fallback: fetch the raw feed body and re-parse.
+    # Fast requests fallback (browser UA) — handles UA blocks cheaply.
     try:
-        with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True)
-            try:
-                ctx = browser.new_context(user_agent=UA)
-                page = ctx.new_page()
-                resp = page.goto(feed_url, timeout=60000, wait_until="domcontentloaded")
-                body = resp.text() if resp else ""
-                if body:
-                    parsed = feedparser.parse(body)
-                    if getattr(parsed, "entries", None):
-                        return parsed.entries
-            finally:
-                browser.close()
+        r = requests.get(feed_url, headers=headers, timeout=15)
+        if r.ok and r.content:
+            parsed = feedparser.parse(r.content)
+            if getattr(parsed, "entries", None):
+                return parsed.entries
     except Exception as exc:  # noqa: BLE001
-        log(f"  playwright feed fetch error: {exc}")
+        log(f"  feed fetch error: {str(exc)[:60]}")
     return []
 
 
@@ -1305,6 +1296,7 @@ def main() -> None:
     # cascade forever.
     page_budget = limit * 2 if limit else None   # candidate pages to discover
     safety_cap = limit * 3 if limit else None    # max total pages to vet
+    run_start = time.monotonic()                 # hard wall-clock budget covers the whole run
 
     log("Eureka 3-in-1 scraper starting")
     providers = []
@@ -1396,11 +1388,13 @@ def main() -> None:
             if not posts:
                 # Markdown dropped the listing links — re-fetch the raw HTML.
                 posts = aggregator_post_links(hub_url, fetch_html_links(hub_url))
-            for post_url in posts:
-                post = scrape(post_url)
-                if post.get("error"):
-                    continue
-                official = vetter.resolve_official(post_url, external_links(post_url, post["links"]))
+            for post_url in posts[:5]:  # cap posts per hub to bound run time
+                if time.monotonic() - run_start > MAX_RUN_SECONDS:
+                    log("  -> time limit hit while unpacking; stopping")
+                    break
+                # One HTML fetch per post (not a full 3-step scrape) → resolve host.
+                links = fetch_html_links(post_url)
+                official = vetter.resolve_official(post_url, external_links(post_url, links))
                 if official:
                     add(official)
         else:
@@ -1411,6 +1405,9 @@ def main() -> None:
     # Source A: DuckDuckGo search across every query in queries.txt (no Gemini quota).
     search_new = 0
     for q in queries:
+        if time.monotonic() - run_start > MAX_RUN_SECONDS:
+            log("  time limit reached during search; stopping discovery")
+            break
         if search_budget is not None and search_new >= search_budget:
             break
         if page_budget and len(candidates) >= page_budget:
@@ -1443,6 +1440,9 @@ def main() -> None:
     # Source B: RSS feeds.
     rss_new = 0
     for feed_url in feeds:
+        if time.monotonic() - run_start > MAX_RUN_SECONDS:
+            log("  time limit reached during feeds; stopping discovery")
+            break
         if rss_budget is not None and rss_new >= rss_budget:
             break
         if page_budget and len(candidates) >= page_budget:
@@ -1493,7 +1493,6 @@ def main() -> None:
     unpacked_dirs = 0
     processed = 0               # total pages scraped+vetted this run (incl. unpacked links)
 
-    run_start = time.monotonic()
     ai_fail_streak = 0
     idx = 0
     while idx < len(queue):
