@@ -141,6 +141,8 @@ BLOCKED_DOMAINS = (
     "tiktok.com", "threads.net", "discord.gg", "snapchat.com", "telegram.org",
     "googlesyndication.com", "pagead2.googlesyndication.com", "doubleclick.net",
     "emailoctopus.com", "mailchimp.com", "hubspot.com", "zoom.us", "eventbrite.com",
+    # Pages that are never a scholarship/application page.
+    "bbb.org", "moodle.", "studentaid.gov", "fastweb.com", "niche.com",
 )
 
 # Opportunity blog/aggregator domains. When a search result lands on one of these
@@ -157,6 +159,11 @@ AGGREGATOR_DOMAINS = (
     "scholarshipsads.com", "opportunitiescircle.com", "wemakescholars.com",
     "opplore.com", "scholarshipclaude.com", "scholaroutlook.com",
     "edukateafrica.com", "opportunitydesk.org",
+    # Directories/roundup sites surfaced by search (resolve through to the host).
+    "nexeaapp.com", "scholarships.com", "applykite.com", "mindshipglobal.com",
+    "kaistscholarship.com", "edu-live.com", "scholarsregion.com",
+    "scholarshipspace.org", "scholarshipca.com", "scholarshipowl.com",
+    "cappex.com", "fastweb.com", "niche.com", "bold.org",
 )
 
 # Canonical education levels stored in eligibility.educationLevels.
