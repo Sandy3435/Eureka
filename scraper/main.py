@@ -31,13 +31,13 @@ Required environment variables:
   GROQ_API_KEY               Groq key (free second-brain verifier + Gemini fallback)
 
 Optional:
-  GEMINI_MODEL               default: gemini-3.8-flash
+  GEMINI_MODEL               default: gemini-3.5-flash-lite
   GROQ_MODEL                 default: qwen/qwen3.8-27b (llama-3.3-70b-versatile is retired)
 
 Usage:
   pip install -r requirements.txt
   playwright install chromium
-  python main.py [--limit N]
+  python main.py [--limit N] [--max-seconds S]
 """
 
 from __future__ import annotations
@@ -79,12 +79,12 @@ SUPABASE_URL = os.getenv("SUPABASE_URL", "")
 SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 GROQ_MODEL = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")
 TINYFISH_API_KEY = os.getenv("TINYFISH_API_KEY", "")
 CONTEXT_API_KEY = os.getenv("CONTEXT_API_KEY", "")
 
-MAX_TEXT_CHARS = 6000        # cap page text sent to the model (keeps Groq under its TPM limit)
+MAX_TEXT_CHARS = 3000        # cap page text sent to the model (keeps Groq under its TPM limit)
 MAX_QUERY_URLS = 10          # DDG results fetched per discovery query
 MAX_FEED_ENTRIES = 25        # newest entries pulled per RSS feed (walk past top-of-feed dupes)
 MAX_SOURCES_PER_RUN = 8      # sources.txt URLs checked per run (rotated, covers all within days)
@@ -166,7 +166,8 @@ EDUCATION_LEVEL_CANON = {
 
 # ------------------------------------------------------------------------ helpers
 def log(msg: str) -> None:
-    print(f"[eureka-scraper] {msg}", flush=True)
+    ts = datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M:%S")
+    print(f"[eureka-scraper {ts}] {msg}", flush=True)
 
 
 def today_utc() -> str:
@@ -277,16 +278,39 @@ def extract_json_array(text: str):
 
 
 # ------------------------------------------------------------------- Gemini client
+# Compact system prompt for Groq. The full SKILL.md is ~4k tokens, which alone
+# nearly exhausts Groq's free 7k tokens/minute input limit; this keeps each call
+# ~1.5k tokens so Groq can actually vet/audit several pages per minute. Keep it in
+# sync with SKILL.md's reject rules and JSON schema.
+COMPACT_SKILL = """You are the vetting engine for Eureka, a scholarship platform for African students. Judge the page and reply with ONLY one JSON object.
+
+REJECT with {"status":"REJECTED","stage":"<STAGE>","reason":"<short reason>"} if ANY apply:
+- RULE_0: the page is not ONE specific open opportunity — a category page, directory hub, listicle/roundup ("Top 10 ..."), or multi-partner umbrella programme. Also add "kind":"DIRECTORY_HUB".
+- PAY_TO_PLAY: application/registration/processing fee, paid "guarantee", paid agent, or a programme you must buy into.
+- CLOSED: the application cycle is closed or the deadline is before TODAY (UTC). Also add "kind":"NOT_OPEN".
+- NOT_REAL: scam, unverifiable, a plain news article, a job advert with no funding, or no real funding and no application route.
+- WRONG_LEVEL: not open to students / recent graduates / early-career applicants.
+
+FUNDING: full_ride = true ONLY when tuition or programme fees AND international airfare AND accommodation AND meals/stipend are covered. Partial funding or self-funded travel => false. Never mark a region-restricted programme as Global.
+
+Otherwise reply with this exact shape:
+{"status":"APPROVED","opportunity":{"title":"...","category":"Scholarship|Fellowship|Internship|Competition|Conference|Grant","tags":["..."],"award":"...","award_icon":"workspace_premium","summary":"2-3 sentences incl. any funding caveat","deadline":"Jan 15, 2027 or Rolling","deadline_date":"YYYY-MM-DD or null","days_left":30,"full_ride":false,"fly_in":false,"no_essay":false,"eligibility":{"countries":["Global"],"nationalities":["Global"],"educationLevels":["High School|Undergraduate|Masters|PhD|Early Career|All Levels"],"majors":[],"interests":[],"states":[],"graduationYears":[],"minGpa":null,"minActivities":null,"firstGenOnly":false,"lowIncomeOnly":false,"urmOnly":false,"requiresLeadership":false},"required_documents":["..."],"instructions":"step-by-step + 'Hidden Caveats & Costs' section","application_link":"most specific official scholarship/application page (never an aggregator, homepage, MBA or programme overview)","published":false},"info_sessions":[{"title":"...","session_date":"YYYY-MM-DD","session_time":"14:00 UTC","registration_link":"https://..."}]}
+
+Rules: use the page URL as the source of truth; omit no keys; use [] / null / false for unknowns; never invent sessions or deadlines; the opportunity must be open to African or global applicants to be worth approving (US-only opportunities are allowed but note the restriction in eligibility)."""
+
 RETRYABLE_CODES = (429, 503)
 BACKOFF_SECONDS = 3         # wait between retries on 429/503
 THROTTLE_SECONDS = 6        # min gap between generate_content calls (free-tier RPM)
 GROQ_THROTTLE_SECONDS = 8   # min gap between Groq calls (free-tier tokens-per-minute)
 MAX_ATTEMPTS = 2            # attempts per model (1 retry) so a 503 outage fails over fast
 GEMINI_FAIL_LIMIT = 4       # consecutive 429/503s before disabling Gemini for the rest of the run
+GEMINI_TIMEOUT_MS = 20000   # hard per-request timeout for Gemini (no SDK default)
+GROQ_TIMEOUT_S = 25.0       # hard per-request timeout for Groq
 
 # Free-tier model fallback chain (tried in order after the configured model).
 # gemini-2.5-* are deprecated for new accounts; the 3.x "lite" models share the
-# free-tier quota pool and are the best fallbacks.
+# free-tier quota pool and are the best fallbacks. Individual models can 503
+# independently, so the startup probe picks the first reachable one.
 FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.8-flash"]
 
 
@@ -306,16 +330,67 @@ class Vetter:
     limits."""
 
     def __init__(self, gemini_key: str, groq_key: str, model: str, skill: str):
-        self.gemini = genai.Client(api_key=gemini_key) if gemini_key else None
-        self.groq = Groq(api_key=groq_key) if groq_key else None
+        # Explicit HTTP timeouts: without them a stalled/hung provider call can block
+        # the whole run for minutes (there is no default request timeout).
+        self.gemini = (
+            genai.Client(
+                api_key=gemini_key,
+                http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_MS),
+            )
+            if gemini_key else None
+        )
+        self.groq = (
+            Groq(api_key=groq_key, timeout=GROQ_TIMEOUT_S, max_retries=0)
+            if groq_key else None
+        )
         self.groq_model = GROQ_MODEL
         self.skill = skill
         self.model_chain = _build_model_chain(model)
         self._last_call_ts = 0.0
         self._gemini_down = False
         self._gemini_fail_streak = 0
+        self._groq_down = False
 
     # -- low-level helpers ------------------------------------------------------
+    def probe(self) -> None:
+        """One cheap call per provider at startup so a dead provider/model is
+        detected immediately instead of being re-tried for every page. Individual
+        Gemini models 503 independently, so walk the chain and promote the first
+        reachable one to primary."""
+        if self.gemini:
+            for model in list(self.model_chain):
+                t = time.monotonic()
+                try:
+                    self._gemini_call_once(model, "Reply with the single word OK.", None)
+                    self.model_chain = [model] + [m for m in self.model_chain if m != model]
+                    log(f"AI: Gemini reachable via {model} ({time.monotonic() - t:.1f}s)")
+                    break
+                except Exception as exc:  # noqa: BLE001
+                    code = self._error_code(exc)
+                    log(
+                        f"AI: gemini:{model} unavailable (code {code}, "
+                        f"{time.monotonic() - t:.1f}s)"
+                    )
+                    if model in self.model_chain:
+                        self.model_chain.remove(model)
+            if not self.model_chain:
+                self._gemini_down = True
+                log("AI: no Gemini model reachable -> Groq only this run")
+        if self.groq:
+            t = time.monotonic()
+            try:
+                self._groq_call_once("Reply with the single word OK.", None)
+                log(f"AI: Groq reachable ({time.monotonic() - t:.1f}s)")
+            except Exception as exc:  # noqa: BLE001
+                log(f"AI: Groq unavailable ({str(exc)[:80]}) -> Gemini only this run")
+                self._groq_down = True
+
+    def available(self) -> bool:
+        """True when at least one AI provider can still vet/extract."""
+        gemini_ok = self.gemini is not None and not self._gemini_down
+        groq_ok = self.groq is not None and not self._groq_down
+        return gemini_ok or groq_ok
+
     def _throttle(self, seconds: int = THROTTLE_SECONDS) -> None:
         elapsed = time.monotonic() - self._last_call_ts
         if elapsed < seconds:
@@ -401,7 +476,8 @@ class Vetter:
         raise (last_err if last_err else RuntimeError("all Gemini attempts failed"))
 
     def groq_generate(self, prompt: str, system: str | None) -> str:
-        """Groq chat completion with retry/backoff."""
+        """Groq chat completion with retry/backoff. On a 429 the API tells us how
+        long to wait ("try again in 15s"); honour that instead of a fixed backoff."""
         last_err: Exception | None = None
         for attempt in range(MAX_ATTEMPTS):
             self._throttle(GROQ_THROTTLE_SECONDS)
@@ -412,7 +488,15 @@ class Vetter:
                 last_err = exc
                 code = self._error_code(exc)
                 log(f"  [groq] error (code {code}) attempt {attempt + 1}/{MAX_ATTEMPTS}: {str(exc)[:80]}")
-                time.sleep(BACKOFF_SECONDS)
+                wait = BACKOFF_SECONDS
+                m = re.search(r"try again in ([\d.]+)\s*s", str(exc), re.I)
+                if m:
+                    wait = min(30.0, max(wait, float(m.group(1)) + 1.0))
+                if code == 429 and attempt + 1 >= MAX_ATTEMPTS:
+                    # Out of tokens for now; fail over to Gemini next time rather
+                    # than re-trying the same oversized call.
+                    self._groq_down = True
+                time.sleep(wait)
         raise (last_err if last_err else RuntimeError("Groq failed"))
 
     # -- higher-level calls -----------------------------------------------------
@@ -475,10 +559,10 @@ class Vetter:
                 result = None
 
         if result is None:
-            if not self.groq:
+            if not self.groq or self._groq_down:
                 return None
             try:
-                resp = self.groq_generate(prompt, system=self.skill)
+                resp = self.groq_generate(prompt, system=COMPACT_SKILL)
                 result = extract_json(resp)
                 primary = "groq"
             except Exception as exc:  # noqa: BLE001
@@ -489,7 +573,7 @@ class Vetter:
             return result
 
         # Stage 2: Groq second independent audit (only when Gemini was primary).
-        if primary == "gemini" and self.groq:
+        if primary == "gemini" and self.groq and not self._groq_down:
             try:
                 audit = self._groq_audit(url, page_text, result)
                 if audit:
@@ -522,7 +606,7 @@ class Vetter:
             'Return ONLY JSON: {"verdict":"APPROVED"} or {"verdict":"REJECTED","reason":"..."}. '
             'Optionally include "corrections" as a flat object of opportunity fields to patch.'
         )
-        resp = self.groq_generate(prompt, system=self.skill)
+        resp = self.groq_generate(prompt, system=COMPACT_SKILL)
         return extract_json(resp)
 
     def extract_sessions(self, url: str, page_text: str) -> list[dict]:
@@ -809,6 +893,37 @@ def directory_official_links(page_url: str, links: list[str], max_links: int = 6
         return score
 
     return sorted(ext, key=rank, reverse=True)[:max_links]
+
+
+def same_domain_program_links(page_url: str, links: list[str], max_links: int = 6) -> list[str]:
+    """Individual programme pages on the SAME site as a listing/overview page
+    (e.g. chevening.org/scholarships/ → chevening.org/scholarship/<name>/).
+
+    Used when an official listing page has no external links to follow, so the
+    listing can still be unpacked into the individual scholarships it links to."""
+    dom = urlparse(page_url).netloc.lower().replace("www.", "")
+    page_path = urlparse(page_url).path.rstrip("/")
+    out: list[str] = []
+    for lnk in links:
+        if not lnk or not lnk.startswith("http"):
+            continue
+        parsed = urlparse(lnk)
+        if parsed.netloc.lower().replace("www.", "") != dom:
+            continue
+        if _AGG_JUNK_RE.search(lnk):
+            continue
+        path = parsed.path.rstrip("/")
+        # Deeper than the listing page itself, and specifically a programme page.
+        if path.count("/") < 2 or path == page_path:
+            continue
+        if not re.search(
+            r"scholarship|fellow|studentship|bursar|grant|award|fund|program|"
+            r"apply|opportunit|application",
+            path.lower(),
+        ):
+            continue
+        out.append(lnk)
+    return list(dict.fromkeys(out))[:max_links]
 
 
 _AGG_JUNK_RE = re.compile(
@@ -1259,15 +1374,22 @@ def main() -> None:
         default=None,
         help="Target number of new opportunities to add this run (default: unlimited).",
     )
+    parser.add_argument(
+        "--max-seconds",
+        type=int,
+        default=MAX_RUN_SECONDS,
+        help=f"Hard wall-clock budget for the whole run (default: {MAX_RUN_SECONDS}s).",
+    )
     args = parser.parse_args()
     limit = args.limit
+    max_seconds = args.max_seconds
 
     # `--limit` is the target number of NEW opportunities to add. Discovery collects
     # ~2x that many candidate pages (directory hubs and duplicates consume roughly
-    # half), and a hard cap of ~3x pages bounds the run so directory unpacking can't
+    # half), and a hard cap of ~2x pages bounds the run so directory unpacking can't
     # cascade forever.
     page_budget = limit * 2 if limit else None   # candidate pages to discover
-    safety_cap = limit * 3 if limit else None    # max total pages to vet
+    safety_cap = limit * 2 if limit else None    # max total pages to vet
     run_start = time.monotonic()                 # hard wall-clock budget covers the whole run
 
     log("Eureka 3-in-1 scraper starting")
@@ -1289,6 +1411,10 @@ def main() -> None:
 
     skill = load_skill()
     vetter = Vetter(GEMINI_API_KEY, GROQ_API_KEY, GEMINI_MODEL, skill)
+    vetter.probe()   # fail fast if a provider is down instead of on every page
+    if not vetter.available():
+        log("ERROR: both Gemini and Groq are unavailable — cannot vet anything. Try again later.")
+        sys.exit(1)
     supabase = get_supabase()
 
     # 0) Expiration cleanup before discovering anything new.
@@ -1360,24 +1486,30 @@ def main() -> None:
             if not posts:
                 # Markdown dropped the listing links — re-fetch the raw HTML.
                 posts = aggregator_post_links(hub_url, fetch_html_links(hub_url))
-            for post_url in posts[:4]:  # cap posts per hub to bound run time
-                if time.monotonic() - run_start > MAX_RUN_SECONDS:
-                    log("  -> time limit hit while unpacking; stopping")
-                    break
-                # One HTML fetch per post (not a full 3-step scrape) → resolve host.
-                links = fetch_html_links(post_url)
-                official = vetter.resolve_official(post_url, external_links(post_url, links))
-                if official:
-                    add(official)
+            if posts:
+                for post_url in posts[:4]:  # cap posts per hub to bound run time
+                    if time.monotonic() - run_start > max_seconds:
+                        log("  -> time limit hit while unpacking; stopping")
+                        break
+                    # One HTML fetch per post (not a full 3-step scrape) → resolve host.
+                    links = fetch_html_links(post_url)
+                    official = vetter.resolve_official(post_url, external_links(post_url, links))
+                    if official:
+                        add(official)
+            else:
+                # A single listicle/roundup article (not a category page): its
+                # opportunities live on external official hosts, so take those.
+                for u in directory_official_links(hub_url, page_links) or same_domain_program_links(hub_url, page_links):
+                    add(u)
         else:
-            for u in directory_official_links(hub_url, page_links):
+            for u in directory_official_links(hub_url, page_links) or same_domain_program_links(hub_url, page_links):
                 add(u)
         return queued
 
     # Source A: DuckDuckGo search across every query in queries.txt (no Gemini quota).
     search_new = 0
     for q in queries:
-        if time.monotonic() - run_start > MAX_RUN_SECONDS:
+        if time.monotonic() - run_start > max_seconds:
             log("  time limit reached during search; stopping discovery")
             break
         if search_budget is not None and search_new >= search_budget:
@@ -1396,14 +1528,14 @@ def main() -> None:
                 break
             if page_budget and len(candidates) >= page_budget:
                 break
-            # Aggregator/blog hit -> follow through to the real official host.
+            # Aggregator/blog hit -> follow through to the real official host using
+            # a single HTML fetch (cheaper than a full scrape during discovery).
             if is_aggregator(u):
                 try:
-                    post = scrape(u)
-                    if not post.get("error"):
-                        resolved = vetter.resolve_official(u, external_links(u, post["links"]))
-                        if resolved:
-                            u = resolved
+                    links = fetch_html_links(u)
+                    resolved = vetter.resolve_official(u, external_links(u, links))
+                    if resolved:
+                        u = resolved
                 except Exception:  # noqa: BLE001
                     pass
             if queue_candidate(u, "search", skip_existing=True):
@@ -1412,7 +1544,7 @@ def main() -> None:
     # Source B: RSS feeds.
     rss_new = 0
     for feed_url in feeds:
-        if time.monotonic() - run_start > MAX_RUN_SECONDS:
+        if time.monotonic() - run_start > max_seconds:
             log("  time limit reached during feeds; stopping discovery")
             break
         if rss_budget is not None and rss_new >= rss_budget:
@@ -1449,11 +1581,15 @@ def main() -> None:
     for u in sources_this_run:
         queue_candidate(u, "official", skip_existing=False)
 
-    # 2) Candidates were deduplicated during discovery. Prioritise watched
-    # sources.txt pages first so they're never skipped by the --limit target.
-    unique = [c for c in candidates if c[1] == "official"] + [c for c in candidates if c[1] != "official"]
+    # 2) Candidates were deduplicated during discovery. Process search/feed results
+    # first (fast, high-yield); the slow aggregator category pages go last.
+    unique = [c for c in candidates if c[1] != "official"] + [c for c in candidates if c[1] == "official"]
 
     discovered = len(unique)
+    log(
+        f"Discovery finished in {time.monotonic() - run_start:.1f}s — "
+        f"{discovered} candidate(s); budget left {max_seconds - (time.monotonic() - run_start):.0f}s"
+    )
     rejected: list[dict] = []
     added_opps = 0
     added_sessions = 0
@@ -1472,11 +1608,14 @@ def main() -> None:
             break
         if safety_cap and processed >= safety_cap:
             break
-        if time.monotonic() - run_start > MAX_RUN_SECONDS:
-            log(f"  time limit ({MAX_RUN_SECONDS}s) reached; stopping run.")
+        if time.monotonic() - run_start > max_seconds:
+            log(f"  time limit ({max_seconds}s) reached; stopping run.")
             break
         if ai_fail_streak >= AI_FAIL_LIMIT:
             log(f"  {ai_fail_streak} consecutive vet failures (AI rate-limited); stopping run.")
+            break
+        if not vetter.available():
+            log("  all AI providers are out of quota; stopping run.")
             break
         url, source = queue[idx]
         idx += 1
@@ -1487,7 +1626,9 @@ def main() -> None:
         processed += 1
 
         log(f"Processing [{source}] {url}")
+        t0 = time.monotonic()
         page = scrape(url)
+        log(f"  scraped in {time.monotonic() - t0:.1f}s")
         if page.get("error"):
             rejected.append({"url": url, "stage": "SCRAPE", "reason": page["error"]})
             continue
@@ -1524,7 +1665,12 @@ def main() -> None:
 
         # Full vet.
         try:
+            t0 = time.monotonic()
             result = vetter.vet(url, page["text"])
+            log(
+                f"  vetted in {time.monotonic() - t0:.1f}s -> "
+                f"{(result or {}).get('status', 'NO_RESULT')}"
+            )
         except Exception as exc:  # noqa: BLE001
             rejected.append({"url": url, "stage": "VET", "reason": str(exc)})
             continue
@@ -1561,14 +1707,6 @@ def main() -> None:
             rejected.append({"url": url, "stage": "EXTRACT", "reason": "missing title"})
             continue
 
-        # Final dedup safety net on the vetted title/application_link.
-        if find_existing(existing, opp.get("title"), opp.get("application_link") or url):
-            log("  -> duplicate detected after vetting; skipping")
-            continue
-        if db_has_duplicate(supabase, opp.get("title"), opp.get("application_link") or url):
-            log("  -> duplicate already in DB (fresh check); skipping")
-            continue
-
         # Known-hub safety net: the LLM may have vetted an aggregator/listicle page
         # and resolved it to a known umbrella hub's application URL. Reject it.
         if is_known_hub(opp.get("application_link") or ""):
@@ -1576,6 +1714,30 @@ def main() -> None:
             queued = unpack_hub(url, page["links"])
             log(f"  -> KNOWN HUB (post-vet): queued {queued} individual link(s) to vet")
             rejected.append({"url": url, "stage": "RULE_0", "reason": "vetted result resolves to a known umbrella hub"})
+            continue
+
+        # application_link must be the official page, never a blog/aggregator post.
+        # Re-point it to the best official host on the page; if none exists, unpack
+        # the post instead of inserting it with a blog link.
+        app_link = opp.get("application_link") or url
+        if is_aggregator(app_link):
+            official = vetter.resolve_official(url, external_links(url, page["links"]))
+            if official and not is_aggregator(official) and not is_known_hub(official):
+                opp["application_link"] = official
+                log(f"  -> re-pointed application_link to {official[:80]}")
+            else:
+                unpacked_dirs += 1
+                queued = unpack_hub(url, page["links"])
+                log(f"  -> AGGREGATOR LINK (post-vet): queued {queued} link(s); not inserting")
+                rejected.append({"url": url, "stage": "AGGREGATOR", "reason": "application_link is an aggregator, not the official page"})
+                continue
+
+        # Final dedup safety net on the vetted title/application_link.
+        if find_existing(existing, opp.get("title"), opp.get("application_link") or url):
+            log("  -> duplicate detected after vetting; skipping")
+            continue
+        if db_has_duplicate(supabase, opp.get("title"), opp.get("application_link") or url):
+            log("  -> duplicate already in DB (fresh check); skipping")
             continue
 
         try:
@@ -1595,8 +1757,8 @@ def main() -> None:
     # 3b) Process the admin sourcing list: vet each URL, insert open ones, and mark
     # the rest for re-check so the admin can keep feeding URLs it finds online.
     for s in sourcing:
-        if time.monotonic() - run_start > MAX_RUN_SECONDS:
-            log(f"  time limit ({MAX_RUN_SECONDS}s) reached; stopping sourcing loop.")
+        if time.monotonic() - run_start > max_seconds:
+            log(f"  time limit ({max_seconds}s) reached; stopping sourcing loop.")
             break
         url = s["url"]
         log(f"Processing [sourcing] {url}")
