@@ -20,8 +20,12 @@ discovery ──► fetch ──► vet ──► validate ──► dedup ─�
    * `sitemaps.txt` — official sitemaps; only funding/application-looking slugs are queued, newest first
    * `sources.txt` — watched official/aggregator pages (rotated, 8 per run)
    * user profiles → generated queries
-2. **Fetch** — local `requests` + `lxml` first (free), then managed renderers,
-   then Playwright. PDFs are text-extracted with `pypdf`.
+2. **Fetch** — a free-first waterfall:
+   1. PDF → `pypdf` text extraction (blank/scanned PDFs are skipped)
+   2. local `requests` + `trafilatura`
+   3. `Jina Reader` after a 3s pause (free)
+   4. TinyFish / Context.dev (small daily quotas; saved for tough sites)
+   5. Playwright (local browser)
 3. **Vet** — Gemini extracts and applies the 3-stage funnel in
    `.opencode/skills/scholarship-vetter/SKILL.md`; Groq independently audits
    approvals and is the fallback vetter.
@@ -38,7 +42,8 @@ discovery ──► fetch ──► vet ──► validate ──► dedup ─�
 
 | Provider | Role | Free-tier limit | Failure behaviour |
 |---|---|---|---|
-| Local fetch (`requests` + `lxml`) | Primary page fetch | none | falls through to managed fetchers |
+| Local fetch (`requests` + `trafilatura`) | Primary page fetch | none | Jina Reader, then managed fetchers |
+| Jina Reader (`r.jina.ai`) | Free fallback renderer | fair-use | managed fetchers |
 | TinyFish Search | Query → URLs | generous / day | DuckDuckGo fallback |
 | TinyFish Fetch | Managed page render | ~150 fetches/day (`429`, resets 00:00 UTC) | marked exhausted → Context.dev → Playwright |
 | Context.dev | Second managed fetcher (markdown + links) | 2 concurrent, free credits (`402` when spent) | 429 retried; 402 disables → Playwright |

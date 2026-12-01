@@ -17,7 +17,7 @@ Evaluate every scraped opportunity in order. If it fails **Rule 0**, Stage 1, or
 
 Before any other check, confirm the page describes **one** specific opportunity whose application cycle is **currently open**.
 
-**Current-date gate (strict):** Every vetting call includes `TODAY'S DATE (UTC): YYYY-MM-DD`. If the application window is closed, or the stated deadline is earlier than that date, the opportunity is **REJECTED** with `"kind": "NOT_OPEN"` — no exceptions. Never approve an expired or not-yet-open cycle.
+**Current-date gate (strict, overrides everything else):** Every vetting call includes `TODAY'S DATE (UTC): YYYY-MM-DD`. If the application window is closed, OR the extracted `deadline_date` is earlier than that date, OR the page says applications have ended/are not yet open, the opportunity is **REJECTED** with `"kind": "NOT_OPEN"` — no exceptions. A rolling/undated deadline is allowed only when the page clearly states applications are currently open. Never approve an expired or not-yet-open cycle.
 
 Reject (return `REJECTED`) when the page is any of the following:
 
@@ -77,8 +77,8 @@ For opportunities that pass Rule 0 and Stages 1–3, extract and format all fiel
 * If the opportunity is open to applicants from any country worldwide without nationality/residency restrictions, set the array to `["Global"]`.
 
 ### 2. Education-Level Standardization
-* Set `eligibility.educationLevels` to one or more canonical values: `"High School"`, `"Undergraduate"`, `"Masters"`, `"PhD"`, `"Early Career"`.
-* If the programme is open to applicants at every level, use `["All Levels"]`. Never leave it empty.
+* **Every approved opportunity MUST include `eligibility.educationLevels`.** Set it to one or more canonical values: `"High School"`, `"Undergraduate"`, `"Masters"`, `"PhD"`, `"Early Career"`.
+* If the programme is open to applicants at every level, use `["All Levels"]`. Never leave it empty, never use free text, and never invent a level the page does not support.
 
 ### 3. Info Sessions, Webinars & Q&A Extraction
 Scan the page text, banners, and sidebars for any upcoming live events (info sessions, application webinars, AMA/Q&A sessions, office hours).

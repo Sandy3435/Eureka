@@ -144,7 +144,10 @@ def looks_blocked(text: str, status: int | None = None) -> bool:
 
 
 def extract_from_html(body: bytes, base_url: str) -> dict:
-    """Extract title, main text and absolute links from raw HTML bytes."""
+    """Extract title, main text and absolute links from raw HTML bytes.
+
+    Uses trafilatura for high-quality boilerplate removal when available, falling
+    back to a lxml readability-style extraction."""
     out = {"title": "", "text": "", "links": []}
     if lxml_html is None:
         return out
@@ -175,7 +178,25 @@ def extract_from_html(body: bytes, base_url: str) -> dict:
     except Exception:  # noqa: BLE001
         pass
 
-    # Drop non-content elements.
+    # Primary text extraction: trafilatura (best boilerplate removal).
+    try:
+        import trafilatura  # lazy import keeps startup fast and deps optional
+
+        text = trafilatura.extract(
+            body,
+            url=base_url,
+            include_comments=False,
+            include_tables=False,
+            favor_precision=True,
+            deduplicate=True,
+        ) or ""
+        if len(text.strip()) >= 200:
+            out["text"] = text.strip()
+            return out
+    except Exception:  # noqa: BLE001
+        pass
+
+    # Fallback: lxml readability-style extraction.
     for bad in tree.xpath(
         "//script | //style | //noscript | //svg | //iframe | //form | //nav | "
         "//footer | //header | //aside | //button | //input | //select"
@@ -184,8 +205,6 @@ def extract_from_html(body: bytes, base_url: str) -> dict:
             bad.drop_tree()
         except Exception:  # noqa: BLE001
             continue
-
-    # Prefer the semantic main content container, then a few common CMS wrappers.
     nodes = (
         tree.xpath("//main")
         or tree.xpath("//article")
@@ -199,6 +218,66 @@ def extract_from_html(body: bytes, base_url: str) -> dict:
     lines = [ln.strip() for ln in raw.splitlines()]
     out["text"] = "\n".join(ln for ln in lines if len(ln) > 2)
     return out
+
+
+JINA_READER = "https://r.jina.ai/"
+
+
+def jina_read(
+    url: str,
+    ua: str = DEFAULT_UA,
+    timeout: tuple[float, float] = (8, 30),
+    max_chars: int = 30_000,
+) -> dict:
+    """Free Jina Reader fallback. Returns {url,title,text,links,error}.
+
+    Jina returns a text/markdown rendering of the target. It is used only after the
+    local fetch fails or returns too little text, so it costs no TinyFish quota.
+    """
+    result = {"url": url, "title": "", "text": "", "links": [], "error": None}
+    target = JINA_READER + url
+    try:
+        polite_wait(target)
+        r, _ = _get(
+            target,
+            {"User-Agent": ua, "Accept": "text/plain,text/markdown,*/*;q=0.8"},
+            timeout,
+            3,
+        )
+    except Exception as exc:  # noqa: BLE001
+        result["error"] = str(exc)[:120]
+        return result
+    try:
+        if r.status_code >= 400:
+            result["error"] = f"HTTP {r.status_code}"
+            return result
+        raw = (r.text or "").strip()
+    finally:
+        r.close()
+
+    if not raw:
+        result["error"] = "empty"
+        return result
+
+    # Jina emits "Title: ... / URL Source: ... / Markdown Content:" header lines.
+    lines = raw.splitlines()
+    title = ""
+    body_start = 0
+    for i, ln in enumerate(lines[:25]):
+        low = ln.strip().lower()
+        if low.startswith("title:"):
+            title = ln.split(":", 1)[1].strip()
+        if low.startswith("markdown content:"):
+            body_start = i + 1
+            break
+    text = "\n".join(lines[body_start:]).strip() if body_start else raw
+    links = re.findall(r"\]\((https?://[^)\s]+)\)", text)
+    result["title"] = title
+    result["text"] = text[:max_chars]
+    result["links"] = list(dict.fromkeys(links))
+    if len(text.strip()) < 200:
+        result["error"] = "thin content"
+    return result
 
 
 def _extract_pdf(body: bytes, max_pages: int = 8) -> tuple[str, str]:
@@ -292,7 +371,8 @@ def local_fetch(
         result["title"] = title
         result["text"] = text
         if len(text.strip()) < 200:
-            result["error"] = "pdf without extractable text"
+            # Blank/scanned-image PDF: no text layer to vet. Skip cleanly.
+            result["error"] = "pdf_no_text"
         elif len(_page_cache) < PAGE_CACHE_MAX:
             _page_cache[url] = result
         return result

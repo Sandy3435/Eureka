@@ -10,3 +10,4 @@ python-dotenv>=1.0.1
 rapidfuzz>=3.6.0
 requests>=2.31.0
 supabase>=2.7.0
+trafilatura>=1.12.0

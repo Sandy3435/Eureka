@@ -829,6 +829,23 @@ def tinyfish_search(query: str, max_results: int = MAX_QUERY_URLS) -> list[str]:
 # then again while vetting). Successful fetches only.
 _FETCH_CACHE: dict[tuple[str, str, str], dict] = {}
 _FETCH_CACHE_MAX = 400
+_JINA_FAILED: set[str] = set()
+
+
+def _try_jina(url: str):
+    """Jina Reader fallback with a 3s politeness pause; failures cached per run."""
+    if url in _JINA_FAILED:
+        return None
+    time.sleep(3)
+    try:
+        jina = webfetch.jina_read(url, UA)
+    except Exception:  # noqa: BLE001
+        _JINA_FAILED.add(url)
+        return None
+    if jina.get("error") or len(jina.get("text") or "") < 200:
+        _JINA_FAILED.add(url)
+        return None
+    return jina
 
 # Managed fetchers have a small daily free allowance (TinyFish resets at 00:00 UTC).
 # Spend a bounded slice per run; when the quota is gone, fall back to local
@@ -1044,13 +1061,15 @@ def _playwright_scrape(url: str) -> dict:
 
 
 def scrape(url: str) -> dict:
-    """Return {url,title,text,links,error} for a page.
+    """Return {url,title,text,links,error} using a free-first fetch waterfall:
 
-    Order of preference:
-      1. direct local fetch (free, fast; most scholarship pages are static HTML)
-      2. TinyFish / Context.dev (managed renderers, small free quotas)
-      3. Playwright (local browser, used when the managed quota is spent)
-    robots.txt is honoured for the local path.
+      1. PDF -> pypdf text extraction (blank/scanned PDFs are skipped cleanly)
+      2. local requests + trafilatura (free, fast)
+      3. Jina Reader (free) after a 3s pause, when 1-2 fail or are blocked
+      4. TinyFish / Context.dev (small daily quotas)
+      5. Playwright (local browser)
+
+    robots.txt is honoured before any fetch.
     """
     errors: list[str] = []
 
@@ -1063,6 +1082,10 @@ def scrape(url: str) -> dict:
             log("  robots.txt disallows this page; skipping")
             return {"url": url, "title": "", "text": "", "links": [],
                     "error": "robots_disallowed"}
+        if local.get("error") == "pdf_no_text":
+            # A scanned/image-only PDF has no text layer: nothing to vet.
+            return {"url": url, "title": "", "text": "", "links": [],
+                    "error": "pdf_no_text"}
         text = local.get("text") or ""
         if not local.get("error") and len(text) >= 500:
             return {
@@ -1076,6 +1099,19 @@ def scrape(url: str) -> dict:
             errors.append(f"local={str(local.get('error'))[:60]}")
         else:
             errors.append(f"local=thin content ({len(text)} chars)")
+
+    # Free fallback: Jina Reader. Pause first to respect rate limits.
+    jina = _try_jina(url)
+    if jina and len(jina.get("text") or "") >= 400:
+        log("  fetched via Jina Reader")
+        return {
+            "url": url,
+            "title": jina.get("title") or "",
+            "text": trim_page_text(jina.get("text") or ""),
+            "links": jina.get("links") or [],
+            "error": None,
+        }
+    errors.append("jina=unavailable or thin content")
 
     providers = []
     if TINYFISH_API_KEY and _fetch_available("tinyfish"):
@@ -1299,6 +1335,9 @@ def fetch_html_links(url: str) -> list[str]:
                 return local["links"]
         except Exception:  # noqa: BLE001
             pass
+    jina = _try_jina(url)
+    if jina and jina.get("links"):
+        return jina["links"]
     if TINYFISH_API_KEY and _fetch_available("tinyfish"):
         tf = tinyfish_fetch(url, "html")
         if not tf.get("error"):
@@ -2296,6 +2335,14 @@ def main() -> None:
             add(u)
         return queued
 
+    # Source C: watched official pages from sources.txt, rotated so every URL is
+    # re-checked within a few days without vetting all of them every run.
+    sources_this_run = rotate_sources(sources, MAX_SOURCES_PER_RUN)
+    if len(sources_this_run) < len(sources):
+        log(f"  sources.txt: checking {len(sources_this_run)} of {len(sources)} this run (rotated)")
+    for u in sources_this_run:
+        queue_candidate(u, "official", skip_existing=False)
+
     # Source A: DuckDuckGo search across every query in queries.txt (no Gemini quota).
     search_new = 0
     for q in queries:
@@ -2324,7 +2371,7 @@ def main() -> None:
                 try:
                     links = fetch_html_links(u)
                     resolved = vetter.resolve_official(u, external_links(u, links))
-                    if resolved:
+                    if resolved and not is_aggregator(resolved):
                         u = resolved
                 except Exception:  # noqa: BLE001
                     pass
@@ -2397,17 +2444,11 @@ def main() -> None:
                 queued += 1
         log(f"  queued {queued} sitemap candidate(s)")
 
-    # Source C: watched official pages from sources.txt, rotated so every URL is
-    # re-checked within a few days without vetting all of them every run.
-    sources_this_run = rotate_sources(sources, MAX_SOURCES_PER_RUN)
-    if len(sources_this_run) < len(sources):
-        log(f"  sources.txt: checking {len(sources_this_run)} of {len(sources)} this run (rotated)")
-    for u in sources_this_run:
-        queue_candidate(u, "official", skip_existing=False)
 
-    # 2) Candidates were deduplicated during discovery. Process search/feed results
-    # first (fast, high-yield); the slow aggregator category pages go last.
-    unique = [c for c in candidates if c[1] != "official"] + [c for c in candidates if c[1] == "official"]
+    # 2) Candidates were deduplicated during discovery. Watched sources.txt pages
+    # and the admin radar run first, then the broader search/feed/sitemap candidates,
+    # so the curated sources are never starved by a slow discovery phase.
+    unique = [c for c in candidates if c[1] == "official"] + [c for c in candidates if c[1] != "official"]
 
     discovered = len(unique)
     log(
@@ -2417,6 +2458,106 @@ def main() -> None:
     rejected: list[dict] = []
     added_opps = 0
     added_sessions = 0
+    processed = 0               # total pages scraped+vetted this run
+
+    # 3b) Process the admin sourcing list: vet each URL, insert open ones, and mark
+    # the rest for re-check so the admin can keep feeding URLs it finds online.
+    for s in sourcing:
+        if time.monotonic() - run_start > max_seconds:
+            log(f"  time limit ({max_seconds}s) reached; stopping sourcing loop.")
+            break
+        if safety_cap and processed >= safety_cap:
+            log("  page cap reached during sourcing; stopping sourcing loop.")
+            break
+        url = s["url"]
+        processed += 1
+        log(f"Processing [sourcing] {url}")
+        try:
+            page = call_with_deadline(
+                lambda: scrape(url), 75,
+                {"url": url, "title": "", "text": "", "links": [], "error": "scrape deadline"},
+                f"scrape {url[:50]}",
+            )
+        except Exception as exc:  # noqa: BLE001
+            page = {"url": url, "title": "", "text": "", "links": [], "error": str(exc)}
+        if page.get("error"):
+            mark_sourcing(supabase, s["id"], "error")
+            log(f"  -> sourcing scrape error: {page['error'][:60]}")
+            continue
+
+        # Already tracked as an opportunity -> resolved open.
+        if find_existing(existing, page["title"], url):
+            mark_sourcing(supabase, s["id"], "open")
+            log("  -> sourcing: already exists; marked open")
+            continue
+
+        # Known umbrella hub -> reject (never insert).
+        if is_known_hub(url):
+            mark_sourcing(supabase, s["id"], "rejected")
+            log("  -> sourcing: known hub; rejected")
+            continue
+
+        try:
+            result = call_with_deadline(
+                lambda: vetter.vet(url, page["text"]), 120, None, f"vet {url[:50]}"
+            )
+        except Exception as exc:  # noqa: BLE001
+            mark_sourcing(supabase, s["id"], "error")
+            log(f"  -> sourcing vet error: {str(exc)[:60]}")
+            continue
+
+        if not result:
+            mark_sourcing(supabase, s["id"], "error")
+            log("  -> sourcing: no valid vet output")
+            continue
+
+        if result.get("status") != "APPROVED":
+            status = "closed" if result.get("kind") == "NOT_OPEN" else "rejected"
+            mark_sourcing(supabase, s["id"], status)
+            log(f"  -> sourcing: {status} ({str(result.get('reason'))[:60]})")
+            continue
+
+        opp, schema_err = validate_opportunity(result.get("opportunity") or {})
+        if schema_err or not opp:
+            mark_sourcing(supabase, s["id"], "error")
+            log(f"  -> sourcing: schema rejected ({schema_err})")
+            continue
+
+        # Final dedup + known-hub safety net on the vetted result.
+        if find_existing(existing, opp.get("title"), opp.get("application_link") or url) \
+                or db_has_duplicate(supabase, opp.get("title"), opp.get("application_link") or url):
+            mark_sourcing(supabase, s["id"], "open")
+            log("  -> sourcing: duplicate after vetting; marked open")
+            continue
+        if is_known_hub(opp.get("application_link") or ""):
+            mark_sourcing(supabase, s["id"], "rejected")
+            log("  -> sourcing: vetted result resolves to known hub; rejected")
+            continue
+
+        try:
+            opp_id = insert_opportunity(supabase, opp)
+        except DuplicateOpportunity:
+            mark_sourcing(supabase, s["id"], "open")
+            log("  -> sourcing: duplicate dedup_key; marked open")
+            continue
+        except Exception as exc:  # noqa: BLE001
+            mark_sourcing(supabase, s["id"], "error")
+            log(f"  -> sourcing insert error: {str(exc)[:60]}")
+            continue
+
+        try:
+            n = insert_info_sessions(supabase, opp_id, result.get("info_sessions"))
+        except Exception:  # noqa: BLE001
+            n = 0
+        added_opps += 1
+        added_sessions += n
+        existing.append({
+            "id": opp_id,
+            "title": opp.get("title"),
+            "application_link": opp.get("application_link") or url,
+        })
+        mark_sourcing(supabase, s["id"], "open")
+        log(f"  -> sourcing: ADDED opportunity {opp_id} (+{n} info session(s))")
 
     # 3) Vet + insert (queue-based so directory hubs can be unpacked into their
     # individual scholarships/partner portals and vetted in the same run).
@@ -2424,7 +2565,6 @@ def main() -> None:
     scraped: set[str] = set()   # normalized URLs already scraped this run
     hub_urls: set[str] = set()  # URLs queued by hub unpacking (no re-unpacking)
     unpacked_dirs = 0
-    processed = 0               # total pages scraped+vetted this run (incl. unpacked links)
 
     ai_fail_streak = 0
     idx = 0
@@ -2633,101 +2773,6 @@ def main() -> None:
             "application_link": opp.get("application_link") or url,
         })
         log(f"  -> ADDED opportunity {opp_id} (+{n} info session(s))")
-
-    # 3b) Process the admin sourcing list: vet each URL, insert open ones, and mark
-    # the rest for re-check so the admin can keep feeding URLs it finds online.
-    for s in sourcing:
-        if time.monotonic() - run_start > max_seconds:
-            log(f"  time limit ({max_seconds}s) reached; stopping sourcing loop.")
-            break
-        url = s["url"]
-        log(f"Processing [sourcing] {url}")
-        try:
-            page = call_with_deadline(
-                lambda: scrape(url), 75,
-                {"url": url, "title": "", "text": "", "links": [], "error": "scrape deadline"},
-                f"scrape {url[:50]}",
-            )
-        except Exception as exc:  # noqa: BLE001
-            page = {"url": url, "title": "", "text": "", "links": [], "error": str(exc)}
-        if page.get("error"):
-            mark_sourcing(supabase, s["id"], "error")
-            log(f"  -> sourcing scrape error: {page['error'][:60]}")
-            continue
-
-        # Already tracked as an opportunity -> resolved open.
-        if find_existing(existing, page["title"], url):
-            mark_sourcing(supabase, s["id"], "open")
-            log("  -> sourcing: already exists; marked open")
-            continue
-
-        # Known umbrella hub -> reject (never insert).
-        if is_known_hub(url):
-            mark_sourcing(supabase, s["id"], "rejected")
-            log("  -> sourcing: known hub; rejected")
-            continue
-
-        try:
-            result = call_with_deadline(
-                lambda: vetter.vet(url, page["text"]), 120, None, f"vet {url[:50]}"
-            )
-        except Exception as exc:  # noqa: BLE001
-            mark_sourcing(supabase, s["id"], "error")
-            log(f"  -> sourcing vet error: {str(exc)[:60]}")
-            continue
-
-        if not result:
-            mark_sourcing(supabase, s["id"], "error")
-            log("  -> sourcing: no valid vet output")
-            continue
-
-        if result.get("status") != "APPROVED":
-            status = "closed" if result.get("kind") == "NOT_OPEN" else "rejected"
-            mark_sourcing(supabase, s["id"], status)
-            log(f"  -> sourcing: {status} ({str(result.get('reason'))[:60]})")
-            continue
-
-        opp, schema_err = validate_opportunity(result.get("opportunity") or {})
-        if schema_err or not opp:
-            mark_sourcing(supabase, s["id"], "error")
-            log(f"  -> sourcing: schema rejected ({schema_err})")
-            continue
-
-        # Final dedup + known-hub safety net on the vetted result.
-        if find_existing(existing, opp.get("title"), opp.get("application_link") or url) \
-                or db_has_duplicate(supabase, opp.get("title"), opp.get("application_link") or url):
-            mark_sourcing(supabase, s["id"], "open")
-            log("  -> sourcing: duplicate after vetting; marked open")
-            continue
-        if is_known_hub(opp.get("application_link") or ""):
-            mark_sourcing(supabase, s["id"], "rejected")
-            log("  -> sourcing: vetted result resolves to known hub; rejected")
-            continue
-
-        try:
-            opp_id = insert_opportunity(supabase, opp)
-        except DuplicateOpportunity:
-            mark_sourcing(supabase, s["id"], "open")
-            log("  -> sourcing: duplicate dedup_key; marked open")
-            continue
-        except Exception as exc:  # noqa: BLE001
-            mark_sourcing(supabase, s["id"], "error")
-            log(f"  -> sourcing insert error: {str(exc)[:60]}")
-            continue
-
-        try:
-            n = insert_info_sessions(supabase, opp_id, result.get("info_sessions"))
-        except Exception:  # noqa: BLE001
-            n = 0
-        added_opps += 1
-        added_sessions += n
-        existing.append({
-            "id": opp_id,
-            "title": opp.get("title"),
-            "application_link": opp.get("application_link") or url,
-        })
-        mark_sourcing(supabase, s["id"], "open")
-        log(f"  -> sourcing: ADDED opportunity {opp_id} (+{n} info session(s))")
 
     # 4) Summary + run record + alert.
     log("=" * 64)
