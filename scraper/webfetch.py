@@ -236,6 +236,7 @@ def local_fetch(
     HTTP 4xx/5xx so callers can fall through to managed fetchers.
     """
     result = {"url": url, "status": None, "title": "", "text": "", "links": [], "error": None}
+    is_pdf = False
     cached = _page_cache.get(url)
     if cached is not None:
         return cached

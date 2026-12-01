@@ -105,8 +105,8 @@ LOCAL_FETCH_ENABLED = os.getenv("LOCAL_FETCH", "1") != "0"  # free direct fetch 
 MAX_QUERY_URLS = 10          # DDG results fetched per discovery query
 MAX_FEED_ENTRIES = 25        # newest entries pulled per RSS feed (walk past top-of-feed dupes)
 MAX_SOURCES_PER_RUN = 8      # sources.txt URLs checked per run (rotated, covers all within days)
-MAX_SITEMAPS_PER_RUN = 3     # sitemaps.txt sitemaps parsed per run (rotated)
-MAX_SITEMAP_URLS = 8         # candidate URLs queued per sitemap
+MAX_SITEMAPS_PER_RUN = 2     # sitemaps.txt sitemaps parsed per run (rotated)
+MAX_SITEMAP_URLS = 6         # candidate URLs queued per sitemap
 MAX_RUN_SECONDS = 900        # hard wall-clock cap (~15 min) so a run can never grind for hours
 AI_FAIL_LIMIT = 6            # stop the run after N consecutive vet failures (AI rate-limited)
 
@@ -1378,20 +1378,28 @@ def sitemap_candidates(sitemap_url: str, max_urls: int = MAX_SITEMAP_URLS) -> li
     strong = re.compile(r"scholarship|fellowship|studentship|bursar|grant|award|apply|application", re.I)
     funding = re.compile(r"scholarship|fellowship|studentship|bursar|grant", re.I)
     dated = re.compile(r"20(2[6-9])")
+    old_year = re.compile(r"20(1\d|2[0-5])")
     noise = re.compile(
         r"/(news|blog|magazine|winners?|recipients?|meet-the|celebrat|profiles?|class-of|"
         r"scholar-network|guide|fair|stories|article|press|events?|podcast|alumni|donors?|"
-        r"about|contact)/", re.I
+        r"about|contact|faq|frequently-asked)/", re.I
     )
+    cutoff = (
+        datetime.date.fromisoformat(today_utc()) - datetime.timedelta(days=200)
+    ).isoformat()
 
     ranked: list[tuple[int, str, str]] = []
     seen: set[str] = set()
     for u, lm in entries:
         if not u.startswith("http") or u in seen:
             continue
-        if noise.search(u) or not strong.search(u):
+        if old_year.search(u) or noise.search(u) or not strong.search(u):
             continue
         if is_aggregator(u) or is_known_hub(u) or not is_program_url(u):
+            continue
+        # Prefer pages updated recently; drop clearly stale ones when lastmod exists.
+        lm_date = (lm or "")[:10]
+        if re.match(r"^\d{4}-\d{2}-\d{2}$", lm_date) and lm_date < cutoff:
             continue
         seen.add(u)
         score = 0
@@ -2144,7 +2152,7 @@ def main() -> None:
     # half), and a hard cap of ~2x pages bounds the run so directory unpacking can't
     # cascade forever.
     page_budget = limit * 3 if limit else None   # candidate pages to discover
-    safety_cap = limit * 6 if limit else None    # max total pages to vet
+    safety_cap = max(limit * 6, 40) if limit else None    # max total pages to vet
     run_start = time.monotonic()                 # hard wall-clock budget covers the whole run
     run_started_at = datetime.datetime.now(datetime.timezone.utc)
 
