@@ -1,0 +1,300 @@
+"""Local, quota-free web fetching for the Eureka scraper.
+
+Most scholarship/opportunity pages are static HTML, so fetching them directly with
+`requests` and extracting the main text with `lxml` is free, fast (~0.5-2s) and
+avoids burning the paid/managed fetch allowances. Managed fetchers (TinyFish /
+Context.dev) and Playwright remain as fallbacks for JS-heavy or bot-protected pages.
+
+This module also implements basic crawling etiquette:
+  * robots.txt is honoured (per-origin cache, fail-open on network errors)
+  * a minimum delay per host
+  * 429/503 Retry-After is respected via a per-host cooldown
+"""
+
+from __future__ import annotations
+
+import re
+import time
+import urllib.robotparser
+from urllib.parse import urljoin, urlparse
+
+import requests
+
+try:  # lxml is a hard requirement, but keep the import error readable
+    import lxml.html as lxml_html
+except Exception:  # pragma: no cover - exercised only when lxml is missing
+    lxml_html = None
+
+DEFAULT_UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+)
+
+POLITE_DELAY = 0.8          # seconds between requests to the same host
+ROBOTS_TIMEOUT = 5.0
+MAX_BYTES = 2_000_000       # 2 MB is plenty for a scholarship page
+
+# Text of a challenge/consent wall rather than the real page.
+BLOCKED_MARKERS = (
+    "just a moment",
+    "enable javascript",
+    "performing security verification",
+    "attention required",
+    "checking your browser",
+    "cf-browser-verification",
+    "access denied",
+    "captcha",
+    "verify you are human",
+)
+
+_last_hit: dict[str, float] = {}
+_cooldown: dict[str, float] = {}
+_robots: dict[str, urllib.robotparser.RobotFileParser] = {}
+_page_cache: dict[str, dict] = {}
+PAGE_CACHE_MAX = 200
+
+
+def origin_of(url: str) -> str:
+    p = urlparse(url)
+    return f"{p.scheme.lower()}://{p.netloc.lower()}"
+
+
+def _get(
+    url: str,
+    headers: dict,
+    timeout: tuple[float, float],
+    max_redirects: int = 5,
+):
+    """GET with a small redirect cap and manual redirect following.
+
+    `requests` defaults to 30 redirects, so a redirect loop can burn 60+ seconds
+    before failing. Five hops is enough for real pages.
+    """
+    current = url
+    for _ in range(max_redirects + 1):
+        r = requests.get(
+            current,
+            headers=headers,
+            timeout=timeout,
+            allow_redirects=False,
+            stream=True,
+        )
+        if r.is_redirect and r.headers.get("location"):
+            nxt = urljoin(current, r.headers["location"])
+            r.close()
+            if nxt == current:
+                break
+            current = nxt
+            continue
+        return r, current
+    raise requests.TooManyRedirects(f"exceeded {max_redirects} redirects")
+
+
+def robots_allowed(url: str, ua: str = DEFAULT_UA, timeout: float = ROBOTS_TIMEOUT) -> bool:
+    """True when robots.txt permits fetching `url`. Fails open on network errors."""
+    p = urlparse(url)
+    if p.scheme not in ("http", "https"):
+        return False
+    origin = origin_of(url)
+    rp = _robots.get(origin)
+    if rp is None:
+        rp = urllib.robotparser.RobotFileParser()
+        try:
+            r, _ = _get(origin + "/robots.txt", {"User-Agent": ua}, (timeout, timeout), 3)
+            try:
+                if r.status_code == 200:
+                    rp.parse(r.text.splitlines())
+                elif r.status_code in (401, 403):
+                    rp.disallow_all = True
+                else:
+                    rp.allow_all = True
+            finally:
+                r.close()
+        except Exception:  # noqa: BLE001
+            rp.allow_all = True
+        _robots[origin] = rp
+    try:
+        return rp.can_fetch(ua, url)
+    except Exception:  # noqa: BLE001
+        return True
+
+
+def polite_wait(url: str) -> None:
+    """Sleep so requests to the same host are at least POLITE_DELAY apart."""
+    host = urlparse(url).netloc.lower()
+    now = time.monotonic()
+    wait = max(_last_hit.get(host, 0.0) + POLITE_DELAY - now, _cooldown.get(host, 0.0) - now)
+    if wait > 0:
+        time.sleep(min(wait, 15.0))
+    _last_hit[host] = time.monotonic()
+
+
+def set_cooldown(url: str, seconds: float) -> None:
+    host = urlparse(url).netloc.lower()
+    _cooldown[host] = time.monotonic() + max(0.0, seconds)
+
+
+def looks_blocked(text: str, status: int | None = None) -> bool:
+    """Heuristic: did we get a challenge/consent wall instead of the page?"""
+    if status in (401, 403, 429):
+        return True
+    low = (text or "")[:4000].lower()
+    if not low:
+        return True
+    return any(marker in low for marker in BLOCKED_MARKERS) and len(low) < 3000
+
+
+def extract_from_html(body: bytes, base_url: str) -> dict:
+    """Extract title, main text and absolute links from raw HTML bytes."""
+    out = {"title": "", "text": "", "links": []}
+    if lxml_html is None:
+        return out
+    try:
+        tree = lxml_html.fromstring(body)
+    except Exception:  # noqa: BLE001
+        return out
+
+    # Title: <title>, then og:title.
+    try:
+        titles = tree.xpath("//title/text()")
+        out["title"] = (titles[0].strip() if titles else "")
+        if not out["title"]:
+            og = tree.xpath("//meta[@property='og:title']/@content")
+            out["title"] = og[0].strip() if og else ""
+    except Exception:  # noqa: BLE001
+        pass
+
+    # Links before we strip nav/header (some programme links live in menus).
+    try:
+        hrefs = tree.xpath("//a/@href")
+        out["links"] = [
+            urljoin(base_url, h.strip())
+            for h in hrefs
+            if h and h.strip() and not h.strip().lower().startswith(("#", "mailto:", "javascript:", "tel:"))
+        ]
+        out["links"] = list(dict.fromkeys(out["links"]))
+    except Exception:  # noqa: BLE001
+        pass
+
+    # Drop non-content elements.
+    for bad in tree.xpath(
+        "//script | //style | //noscript | //svg | //iframe | //form | //nav | "
+        "//footer | //header | //aside | //button | //input | //select"
+    ):
+        try:
+            bad.drop_tree()
+        except Exception:  # noqa: BLE001
+            continue
+
+    # Prefer the semantic main content container, then a few common CMS wrappers.
+    nodes = (
+        tree.xpath("//main")
+        or tree.xpath("//article")
+        or tree.xpath("//*[@id='content' or @id='main' or @id='main-content']")
+        or tree.xpath("//body")
+    )
+    try:
+        raw = "\n".join(n.text_content() for n in nodes)
+    except Exception:  # noqa: BLE001
+        raw = ""
+    lines = [ln.strip() for ln in raw.splitlines()]
+    out["text"] = "\n".join(ln for ln in lines if len(ln) > 2)
+    return out
+
+
+def local_fetch(
+    url: str,
+    ua: str = DEFAULT_UA,
+    timeout: tuple[float, float] = (6, 10),
+    max_bytes: int = MAX_BYTES,
+) -> dict:
+    """Fetch a page directly. Returns {url,status,title,text,links,error}.
+
+    `error` is set for robots disallow, non-HTML content, network failures and
+    HTTP 4xx/5xx so callers can fall through to managed fetchers.
+    """
+    result = {"url": url, "status": None, "title": "", "text": "", "links": [], "error": None}
+    cached = _page_cache.get(url)
+    if cached is not None:
+        return cached
+    if not robots_allowed(url, ua):
+        result["error"] = "robots_disallowed"
+        return result
+
+    polite_wait(url)
+    try:
+        r, final_url = _get(
+            url,
+            {
+                "User-Agent": ua,
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                "Accept-Language": "en-US,en;q=0.9",
+            },
+            timeout,
+        )
+    except Exception as exc:  # noqa: BLE001
+        result["error"] = str(exc)[:120]
+        return result
+
+    try:
+        result["status"] = r.status_code
+        if r.status_code in (429, 503):
+            retry_after = r.headers.get("Retry-After")
+            try:
+                set_cooldown(url, float(retry_after) if retry_after else 5.0)
+            except (TypeError, ValueError):
+                set_cooldown(url, 5.0)
+        if r.status_code >= 400:
+            result["error"] = f"HTTP {r.status_code}"
+            return result
+
+        ctype = (r.headers.get("content-type") or "").lower()
+        if "pdf" in ctype or "application/octet-stream" in ctype:
+            result["error"] = "non-html content"
+            return result
+
+        chunks: list[bytes] = []
+        size = 0
+        for chunk in r.iter_content(65536):
+            chunks.append(chunk)
+            size += len(chunk)
+            if size >= max_bytes:
+                break
+        body = b"".join(chunks)
+        result["url"] = final_url or url
+    finally:
+        r.close()
+
+    if not body:
+        result["error"] = "empty body"
+        return result
+
+    extracted = extract_from_html(body, result["url"])
+    result["title"] = extracted["title"]
+    result["text"] = extracted["text"]
+    result["links"] = extracted["links"]
+    if looks_blocked(result["text"], result["status"]):
+        result["error"] = "blocked or empty content"
+    if len(_page_cache) < PAGE_CACHE_MAX:
+        _page_cache[url] = result
+    return result
+
+
+def check_url(url: str, ua: str = DEFAULT_UA, timeout: tuple[float, float] = (8, 12)) -> bool:
+    """Cheap liveness check for an application link.
+
+    Returns False only for clear 'gone' responses (404/410) so slightly protected
+    pages (401/403/429) are still treated as valid.
+    """
+    if not robots_allowed(url, ua):
+        return True  # do not judge a link by robots rules
+    polite_wait(url)
+    try:
+        r, _ = _get(url, {"User-Agent": ua, "Accept": "text/html,*/*;q=0.8"}, timeout, 5)
+        status = r.status_code
+        r.close()
+        if status in (404, 410):
+            return False
+        return True
+    except Exception:  # noqa: BLE001
+        return True  # transient; don't reject the opportunity

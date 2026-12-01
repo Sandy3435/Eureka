@@ -1,0 +1,92 @@
+# Eureka scraper
+
+Discovers, vets and inserts scholarship/fellowship/internship opportunities into
+Supabase as **drafts** for admin review.
+
+```bash
+python scraper/main.py --limit 25          # target 25 new opportunities
+python scraper/main.py --limit 5 --max-seconds 420
+```
+
+## Pipeline
+
+```
+discovery ──► fetch ──► vet ──► validate ──► dedup ──► insert (published=false)
+```
+
+1. **Discovery**
+   * `queries.txt` — search queries (TinyFish Search, DuckDuckGo fallback)
+   * `feeds.txt` — RSS feeds
+   * `sources.txt` — watched official/aggregator pages (rotated, 8 per run)
+   * user profiles → generated queries
+2. **Fetch** — local `requests` + `lxml` first (free), then managed renderers,
+   then Playwright.
+3. **Vet** — Gemini extracts and applies the 3-stage funnel in
+   `.opencode/skills/scholarship-vetter/SKILL.md`; Groq independently audits
+   approvals and is the fallback vetter.
+4. **Validate** — Pydantic schema, deadline normalisation, application-link
+   liveness check, country/education normalisation.
+5. **Dedup** — canonical URL key (`dedup_key`) + fuzzy title matching, checked in
+   memory and against the database.
+6. **Insert** — always `published = false`; `match` stores the priority score
+   (fully-funded + Global/African highest).
+
+## Providers and limits
+
+| Provider | Role | Free-tier limit | Failure behaviour |
+|---|---|---|---|
+| Local fetch (`requests` + `lxml`) | Primary page fetch | none | falls through to managed fetchers |
+| TinyFish Search | Query → URLs | generous / day | DuckDuckGo fallback |
+| TinyFish Fetch | Managed page render | ~150 fetches/day (`429`, resets 00:00 UTC) | marked exhausted → Context.dev → Playwright |
+| Context.dev | Second managed fetcher (markdown + links) | 2 concurrent, free credits (`402` when spent) | 429 retried; 402 disables → Playwright |
+| Gemini (`gemini-3.5-flash-lite`) | Primary vetter/extractor | free tier, intermittent 503 | probe picks a live model; Groq fallback |
+| Groq (`qwen/qwen3.8-27b`) | Second-opinion auditor + fallback | 7k tokens/min | honours `Retry-After` |
+| Playwright (local Chromium) | Last-resort rendering | none (CPU) | page rejected if it fails |
+| Supabase | Storage (`opportunities`, `info_sessions`, `sourcing`) | project limits | insert failure rejects the row |
+
+`FETCH_BUDGET_PER_RUN` (default 60) caps managed fetches per run so the daily
+allowance is spread across scheduled runs.
+
+## Environment
+
+```
+SUPABASE_URL=
+SUPABASE_SERVICE_ROLE_KEY=
+GEMINI_API_KEY=
+GROQ_API_KEY=
+TINYFISH_API_KEY=
+CONTEXT_API_KEY=
+# optional
+GEMINI_MODEL=gemini-3.5-flash-lite
+GROQ_MODEL=qwen/qwen3.8-27b
+FETCH_BUDGET_PER_RUN=60
+LOCAL_FETCH=1          # set 0 to disable direct fetching
+```
+
+## Database setup (dedup)
+
+Apply `supabase/migrations/20261201000000_opportunity_dedup_key.sql` in the
+Supabase SQL editor, then backfill existing rows:
+
+```bash
+python scraper/backfill_dedup.py
+```
+
+Without the migration the scraper still runs; it falls back to in-memory and
+query-based dedup.
+
+## Tests
+
+```bash
+pip install -r scraper/requirements-dev.txt
+python -m pytest -q
+```
+
+Pure functions (URL canonicalisation, title similarity, schema validation, HTML
+extraction, robots/block heuristics) are covered offline. CI runs them on every
+push (`.github/workflows/tests.yml`).
+
+## Scheduling
+
+`.github/workflows/scrape.yml` runs twice daily (06:00 and 14:00 UTC) with
+`--limit 25` and a 15-minute wall-clock cap.

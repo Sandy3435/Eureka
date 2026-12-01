@@ -51,7 +51,7 @@ import re
 import sys
 import threading
 import time
-from urllib.parse import urljoin, urlparse
+from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlsplit, urlunsplit
 
 import feedparser
 import requests
@@ -62,6 +62,18 @@ from supabase import create_client
 
 from google import genai
 from google.genai import types
+
+import webfetch
+
+try:  # rapidfuzz gives much better title-duplicate detection when available
+    from rapidfuzz import fuzz as _rf_fuzz
+except Exception:  # noqa: BLE001
+    _rf_fuzz = None
+
+try:
+    from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+except Exception:  # noqa: BLE001 - pydantic is a requirement, but keep import error clear
+    BaseModel = None  # type: ignore
 
 # ------------------------------------------------------------------- paths/config
 SCRAPER_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -87,6 +99,7 @@ CONTEXT_API_KEY = os.getenv("CONTEXT_API_KEY", "")
 
 MAX_TEXT_CHARS = 3000        # cap page text for Groq (keeps it under its TPM limit)
 MAX_TEXT_CHARS_GEMINI = 9000 # Gemini has a large token budget; send more context
+LOCAL_FETCH_ENABLED = os.getenv("LOCAL_FETCH", "1") != "0"  # free direct fetch first
 MAX_QUERY_URLS = 10          # DDG results fetched per discovery query
 MAX_FEED_ENTRIES = 25        # newest entries pulled per RSS feed (walk past top-of-feed dupes)
 MAX_SOURCES_PER_RUN = 8      # sources.txt URLs checked per run (rotated, covers all within days)
@@ -251,14 +264,56 @@ def normalize_title(t: str) -> str:
     return re.sub(r"\s+", " ", t).strip()
 
 
-def normalize_url(u: str) -> str:
+# Query parameters that only track the visit, never identify the page.
+_TRACKING_PARAMS = {
+    "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id",
+    "utm_name", "utm_cid", "utm_reader", "utm_referrer", "utm_social", "utm_brand",
+    "fbclid", "gclid", "dclid", "msclkid", "yclid", "mc_cid", "mc_eid", "igshid",
+    "ref", "referrer", "referer", "source", "src", "trk", "trkCampaign", "sc_cid",
+    "_ga", "_gl", "gbraid", "wbraid", "spm", "share",
+}
+
+
+def canonicalize_url(u: str) -> str:
+    """Stable canonical form used for duplicate detection.
+
+    Normalises the scheme/host, drops fragments and tracking parameters, sorts the
+    remaining query parameters, and removes trailing slashes and index files so
+    `http://www.x.org/a/?utm_source=y` and `https://x.org/a` compare equal.
+    """
     if not u:
         return ""
-    # Drop fragment + query string (tracking params like ?utm_*/&trk= otherwise make
-    # the same page look like a different URL and defeat dedup).
-    u = u.strip().lower().split("#")[0].split("?")[0].rstrip("/")
-    u = re.sub(r"^https?://(www\.)?", "", u)
-    return u
+    u = str(u).strip()
+    if not re.match(r"^[a-z][a-z0-9+.-]*://", u, re.I):
+        u = "https://" + u.lstrip("/")
+    parts = urlsplit(u)
+    host = parts.netloc.lower()
+    if host.startswith("www."):
+        host = host[4:]
+    if host.endswith(":80"):
+        host = host[:-3]
+    if host.endswith(":443"):
+        host = host[:-4]
+    path = re.sub(r"/{2,}", "/", parts.path or "/")
+    low = path.lower()
+    for suffix in ("/index.html", "/index.php", "/index.htm", "/default.aspx"):
+        if low.endswith(suffix):
+            path = path[: -len(suffix)] + "/"
+            break
+    if path != "/":
+        path = path.rstrip("/")
+    query = [
+        (k, v)
+        for k, v in parse_qsl(parts.query, keep_blank_values=False)
+        if k.lower() not in _TRACKING_PARAMS and not k.lower().startswith("utm_")
+    ]
+    query.sort()
+    return urlunsplit(("https", host, path, urlencode(query), ""))
+
+
+def normalize_url(u: str) -> str:
+    """Scheme-less canonical key for in-memory dedup sets."""
+    return re.sub(r"^https?://", "", canonicalize_url(u))
 
 
 def is_aggregator(url: str) -> bool:
@@ -985,19 +1040,45 @@ def _playwright_scrape(url: str) -> dict:
 
 
 def scrape(url: str) -> dict:
-    """Return {url,title,text,links,error}. Tries TinyFetch, then Context.dev, with
-    one retry on transient network/provider errors. Falls back to local headless
-    rendering when the managed fetch quota is exhausted. Markdown frequently drops
-    outbound links, so when that happens we re-fetch the raw HTML for the link list."""
+    """Return {url,title,text,links,error} for a page.
+
+    Order of preference:
+      1. direct local fetch (free, fast; most scholarship pages are static HTML)
+      2. TinyFish / Context.dev (managed renderers, small free quotas)
+      3. Playwright (local browser, used when the managed quota is spent)
+    robots.txt is honoured for the local path.
+    """
+    errors: list[str] = []
+
+    if LOCAL_FETCH_ENABLED:
+        try:
+            local = webfetch.local_fetch(url, UA)
+        except Exception as exc:  # noqa: BLE001
+            local = {"error": str(exc)[:100]}
+        if local.get("error") == "robots_disallowed":
+            log("  robots.txt disallows this page; skipping")
+            return {"url": url, "title": "", "text": "", "links": [],
+                    "error": "robots_disallowed"}
+        text = local.get("text") or ""
+        if not local.get("error") and len(text) >= 500:
+            return {
+                "url": local.get("url") or url,
+                "title": local.get("title") or "",
+                "text": trim_page_text(text),
+                "links": local.get("links") or [],
+                "error": None,
+            }
+        if local.get("error"):
+            errors.append(f"local={str(local.get('error'))[:60]}")
+        else:
+            errors.append(f"local=thin content ({len(text)} chars)")
+
     providers = []
     if TINYFISH_API_KEY and _fetch_available("tinyfish"):
         providers.append("tinyfish")
     if CONTEXT_API_KEY and _fetch_available("context"):
         providers.append("context")
-    if not providers:
-        return _playwright_scrape(url)
 
-    errors: list[str] = []
     for attempt in range(2):
         for provider in providers:
             fetched = (
@@ -1035,6 +1116,11 @@ def scrape(url: str) -> dict:
         break
 
     reasons = " ".join(errors).lower()
+    if "redirect" in reasons:
+        # A redirect loop is a broken page; a browser won't do better.
+        log(f"  fetch failed (redirect loop) {errors[:2]}")
+        return {"url": url, "title": "", "text": "", "links": [],
+                "error": "redirect loop"}
     provider_failed = not any(_fetch_available(p) for p in providers)
     quotaish = any(
         k in reasons
@@ -1198,9 +1284,17 @@ def _context_html_links(url: str) -> list[str]:
 
 
 def fetch_html_links(url: str) -> list[str]:
-    """Absolute hrefs from a page's raw HTML (for listing pages whose Markdown drops
-    links). Tries TinyFetch HTML → Context.dev HTML → local rendering when the
-    managed quota is spent."""
+    """Absolute hrefs from a page. Local HTML first (free), then TinyFetch HTML,
+    then Context.dev HTML, then local rendering when the managed quota is spent."""
+    if LOCAL_FETCH_ENABLED:
+        try:
+            local = webfetch.local_fetch(url, UA)
+            if local.get("error") == "robots_disallowed":
+                return []
+            if not local.get("error") and local.get("links"):
+                return local["links"]
+        except Exception:  # noqa: BLE001
+            pass
     if TINYFISH_API_KEY and _fetch_available("tinyfish"):
         tf = tinyfish_fetch(url, "html")
         if not tf.get("error"):
@@ -1263,6 +1357,10 @@ def fetch_feed_entries(feed_url: str) -> list:
 
 
 # ----------------------------------------------------------------------- supabase
+class DuplicateOpportunity(RuntimeError):
+    """Raised when the unique dedup index rejects an insert (race with another run)."""
+
+
 def get_supabase():
     if not SUPABASE_URL or not SUPABASE_SERVICE_ROLE_KEY:
         log("ERROR: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set.")
@@ -1380,11 +1478,24 @@ def _title_tokens(title: str) -> set[str]:
 
 
 def _similar_title(a: str, b: str, threshold: float = 0.6) -> bool:
+    """Near-duplicate title check.
+
+    Token containment (the original rule) catches reordered/extended titles; when
+    rapidfuzz is available an edit-distance score is also used, which catches typos
+    and punctuation differences without merging genuinely different programmes.
+    """
     ta, tb = _title_tokens(a), _title_tokens(b)
     if not ta or not tb:
         return False
     inter = len(ta & tb)
-    return bool(inter) and inter / min(len(ta), len(tb)) >= threshold
+    if inter / min(len(ta), len(tb)) >= threshold:
+        return True
+    if _rf_fuzz is not None:
+        na, nb = normalize_title(a), normalize_title(b)
+        if len(na) >= 12 and len(nb) >= 12:
+            if _rf_fuzz.token_sort_ratio(na, nb) >= 92:
+                return True
+    return False
 
 
 def _domain(url: str) -> str:
@@ -1416,11 +1527,48 @@ def find_existing(existing: list[dict], title: str, app_link: str) -> dict | Non
     return None
 
 
+_DEDUP_COLUMN_OK: bool | None = None
+
+
+def _has_dedup_column(supabase) -> bool:
+    """Whether the optional `dedup_key` column exists (migration may not be run)."""
+    global _DEDUP_COLUMN_OK
+    if _DEDUP_COLUMN_OK is not None:
+        return _DEDUP_COLUMN_OK
+    try:
+        supabase.table("opportunities").select("dedup_key").limit(1).execute()
+        _DEDUP_COLUMN_OK = True
+    except Exception:  # noqa: BLE001
+        _DEDUP_COLUMN_OK = False
+    return _DEDUP_COLUMN_OK
+
+
 def db_has_duplicate(supabase, title: str, app_link: str) -> bool:
     """Fresh DB check before insert so overlapping runs can't insert the same
-    opportunity, using the same fuzzy/domain-aware duplicate rules."""
+    opportunity. Exact URL duplicates are a single indexed lookup on `dedup_key`;
+    title near-duplicates are checked against a bounded recent window."""
+    key = canonicalize_url(app_link)
+    if key and _has_dedup_column(supabase):
+        try:
+            r = (
+                supabase.table("opportunities")
+                .select("id")
+                .eq("dedup_key", key)
+                .limit(1)
+                .execute()
+            )
+            if r.data:
+                return True
+        except Exception:  # noqa: BLE001
+            pass
     try:
-        r = supabase.table("opportunities").select("title,application_link").execute()
+        r = (
+            supabase.table("opportunities")
+            .select("title,application_link")
+            .order("created_at", desc=True)
+            .limit(500)
+            .execute()
+        )
         for row in (r.data or []):
             if _is_duplicate(row, title, app_link):
                 return True
@@ -1443,6 +1591,45 @@ def sanitize_education_levels(val) -> list[str]:
     return levels
 
 
+# Common variants the model produces for the same country.
+_COUNTRY_ALIASES = {
+    "usa": "United States", "u.s.": "United States", "u.s.a.": "United States",
+    "us": "United States", "united states of america": "United States",
+    "america": "United States", "united states": "United States",
+    "uk": "United Kingdom", "u.k.": "United Kingdom", "great britain": "United Kingdom",
+    "britain": "United Kingdom", "england": "United Kingdom",
+    "united kingdom": "United Kingdom",
+    "uae": "United Arab Emirates", "u.a.e.": "United Arab Emirates",
+    "south korea": "South Korea", "korea, south": "South Korea",
+    "republic of korea": "South Korea", "north korea": "North Korea",
+    "ivory coast": "Côte d'Ivoire", "cote d'ivoire": "Côte d'Ivoire",
+    "côte d'ivoire": "Côte d'Ivoire",
+    "drc": "Democratic Republic of the Congo", "dr congo": "Democratic Republic of the Congo",
+    "democratic republic of congo": "Democratic Republic of the Congo",
+    "republic of the congo": "Republic of the Congo",
+    "türkiye": "Türkiye", "turkey": "Türkiye",
+    "czech republic": "Czechia", "czechia": "Czechia",
+    "russia": "Russia", "russian federation": "Russia",
+    "viet nam": "Vietnam", "vietnam": "Vietnam",
+    "global": "Global", "worldwide": "Global", "any": "Global", "all countries": "Global",
+}
+
+
+def sanitize_countries(val) -> list[str]:
+    """Normalize country/nationality lists to consistent names."""
+    if not isinstance(val, list):
+        return ["Global"]
+    out: list[str] = []
+    for v in val:
+        s = re.sub(r"\s+", " ", str(v or "").strip())
+        if not s:
+            continue
+        s = _COUNTRY_ALIASES.get(s.lower(), s)
+        if s not in out:
+            out.append(s)
+    return out or ["Global"]
+
+
 def sanitize_eligibility(e) -> dict:
     if not isinstance(e, dict):
         e = {}
@@ -1451,6 +1638,8 @@ def sanitize_eligibility(e) -> dict:
         val = e.get(key, default)
         if key == "educationLevels":
             out[key] = sanitize_education_levels(val)
+        elif key in ("countries", "nationalities"):
+            out[key] = sanitize_countries(val)
         elif isinstance(default, list):
             out[key] = val if isinstance(val, list) else list(default)
         elif isinstance(default, bool):
@@ -1463,8 +1652,207 @@ def sanitize_eligibility(e) -> dict:
 OPP_COLUMNS = {
     "title", "category", "match", "tags", "award", "award_icon", "summary",
     "deadline", "deadline_date", "days_left", "full_ride", "fly_in", "no_essay",
-    "eligibility", "required_documents", "instructions", "application_link", "published",
+    "eligibility", "required_documents", "instructions", "application_link",
+    "published", "dedup_key",
 }
+
+
+# ---------------------------------------------------------------- schema validation
+def _coerce_list(v) -> list:
+    if v is None:
+        return []
+    if isinstance(v, str):
+        return [p.strip() for p in re.split(r"[,;]", v) if p.strip()]
+    if isinstance(v, (list, tuple, set)):
+        return [str(x).strip() for x in v if str(x).strip()]
+    return []
+
+
+def _coerce_bool(v) -> bool:
+    if isinstance(v, bool):
+        return v
+    if v is None:
+        return False
+    return str(v).strip().lower() in ("1", "true", "yes", "y", "on")
+
+
+def _parse_deadline(value) -> str | None:
+    """Return an ISO YYYY-MM-DD deadline, or None for rolling/unknown."""
+    if value is None:
+        return None
+    s = str(value).strip()
+    if not s or re.search(r"rolling|ongoing|varies|not specified|n/?a", s, re.I):
+        return None
+    m = re.search(r"(20\d{2})-(\d{2})-(\d{2})", s)
+    if m:
+        try:
+            datetime.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+            return m.group(0)
+        except ValueError:
+            return None
+    for fmt in ("%d %B %Y", "%d %b %Y", "%B %d, %Y", "%b %d, %Y", "%d %B, %Y",
+                "%d %b, %Y", "%B %d %Y", "%b %d %Y", "%d/%m/%Y", "%m/%d/%Y"):
+        try:
+            return datetime.datetime.strptime(s, fmt).date().isoformat()
+        except ValueError:
+            continue
+    return None
+
+
+if BaseModel is not None:
+
+    class EligibilityIn(BaseModel):
+        model_config = ConfigDict(extra="ignore")
+
+        minGpa: float | None = None
+        majors: list[str] = Field(default_factory=list)
+        firstGenOnly: bool = False
+        lowIncomeOnly: bool = False
+        urmOnly: bool = False
+        interests: list[str] = Field(default_factory=list)
+        states: list[str] = Field(default_factory=list)
+        graduationYears: list[int] = Field(default_factory=list)
+        countries: list[str] = Field(default_factory=lambda: ["Global"])
+        nationalities: list[str] = Field(default_factory=lambda: ["Global"])
+        educationLevels: list[str] = Field(default_factory=lambda: ["All Levels"])
+        minActivities: int | None = None
+        requiresLeadership: bool = False
+
+        @field_validator("majors", "interests", "states", "countries", "nationalities",
+                         "educationLevels", mode="before")
+        @classmethod
+        def _lists(cls, v):
+            return _coerce_list(v)
+
+        @field_validator("graduationYears", mode="before")
+        @classmethod
+        def _years(cls, v):
+            out = []
+            for item in _coerce_list(v):
+                m = re.search(r"20\d\d", str(item))
+                if m:
+                    out.append(int(m.group(0)))
+            return out
+
+        @field_validator("firstGenOnly", "lowIncomeOnly", "urmOnly", "requiresLeadership",
+                         mode="before")
+        @classmethod
+        def _bools(cls, v):
+            return _coerce_bool(v)
+
+        @field_validator("minGpa", mode="before")
+        @classmethod
+        def _gpa(cls, v):
+            if v is None or str(v).strip().lower() in ("", "none", "n/a", "null"):
+                return None
+            try:
+                return float(str(v).replace(",", "."))
+            except (TypeError, ValueError):
+                return None
+
+        @field_validator("minActivities", mode="before")
+        @classmethod
+        def _activities(cls, v):
+            if v is None or str(v).strip().lower() in ("", "none", "n/a", "null"):
+                return None
+            try:
+                return int(float(v))
+            except (TypeError, ValueError):
+                return None
+
+    class OpportunityIn(BaseModel):
+        model_config = ConfigDict(extra="ignore")
+
+        title: str
+        category: str = "Scholarship"
+        tags: list[str] = Field(default_factory=list)
+        award: str = ""
+        award_icon: str = "workspace_premium"
+        summary: str = ""
+        deadline: str = "Rolling"
+        deadline_date: str | None = None
+        days_left: int | None = None
+        full_ride: bool = False
+        fly_in: bool = False
+        no_essay: bool = False
+        eligibility: EligibilityIn = Field(default_factory=EligibilityIn)
+        required_documents: list[str] = Field(default_factory=list)
+        instructions: str = ""
+        application_link: str = ""
+
+        @field_validator("title")
+        @classmethod
+        def _title(cls, v):
+            v = re.sub(r"\s+", " ", str(v or "")).strip()
+            if not v:
+                raise ValueError("title is required")
+            return v[:300]
+
+        @field_validator("category")
+        @classmethod
+        def _category(cls, v):
+            v = re.sub(r"\s+", " ", str(v or "")).strip()
+            return v[:60] or "Scholarship"
+
+        @field_validator("tags", "required_documents", mode="before")
+        @classmethod
+        def _lists(cls, v):
+            return _coerce_list(v)
+
+        @field_validator("full_ride", "fly_in", "no_essay", mode="before")
+        @classmethod
+        def _bools(cls, v):
+            return _coerce_bool(v)
+
+        @field_validator("deadline_date", mode="before")
+        @classmethod
+        def _deadline(cls, v):
+            return _parse_deadline(v)
+
+        @field_validator("award", "summary", "instructions", "deadline", "award_icon",
+                         mode="before")
+        @classmethod
+        def _text(cls, v):
+            return str(v or "").strip()
+
+        @field_validator("application_link", mode="before")
+        @classmethod
+        def _link(cls, v):
+            return str(v or "").strip()
+
+        @field_validator("eligibility", mode="before")
+        @classmethod
+        def _elig(cls, v):
+            return v if isinstance(v, dict) else {}
+
+
+def validate_opportunity(raw: dict) -> tuple[dict | None, str | None]:
+    """Validate/coerce the model's extracted opportunity before it touches the DB."""
+    if not isinstance(raw, dict):
+        return None, "opportunity is not an object"
+    if BaseModel is None:  # pragma: no cover - pydantic is a requirement
+        return dict(raw), None
+    try:
+        model = OpportunityIn(**raw)
+    except ValidationError as exc:
+        err = exc.errors()[0] if exc.errors() else {}
+        loc = ".".join(str(p) for p in err.get("loc", []))
+        return None, f"schema {loc}: {err.get('msg', 'invalid')}"[:200]
+
+    opp = model.model_dump()
+    opp["eligibility"] = sanitize_eligibility(opp.get("eligibility"))
+    opp["summary"] = opp["summary"][:1200]
+    opp["instructions"] = opp["instructions"][:12000]
+    opp["published"] = False
+
+    # Keep days_left consistent with the machine-readable deadline.
+    if opp.get("deadline_date"):
+        try:
+            due = datetime.date.fromisoformat(opp["deadline_date"])
+            opp["days_left"] = max((due - datetime.date.fromisoformat(today_utc())).days, 0)
+        except ValueError:
+            opp["deadline_date"] = None
+    return opp, None
 
 
 def compute_priority(opp: dict) -> int:
@@ -1513,6 +1901,7 @@ def insert_opportunity(supabase, opp: dict) -> str:
     opp["eligibility"] = sanitize_eligibility(opp.get("eligibility"))
     opp["match"] = compute_priority(opp)  # priority: fully-funded + African/global first
     opp["published"] = False  # always insert as draft for admin review
+    opp["dedup_key"] = canonicalize_url(opp.get("application_link") or "")
     # Normalize deadline_date to YYYY-MM-DD or None (rolling = None).
     dd = opp.get("deadline_date")
     if dd is not None and not re.match(r"^\d{4}-\d{2}-\d{2}$", str(dd).strip()):
@@ -1521,7 +1910,20 @@ def insert_opportunity(supabase, opp: dict) -> str:
     # Keep only real columns — models sometimes add stray top-level keys (e.g. a
     # flattened eligibility field) that would otherwise break the insert.
     row = {k: v for k, v in opp.items() if k in OPP_COLUMNS}
-    res = supabase.table("opportunities").insert(row).execute()
+    try:
+        res = supabase.table("opportunities").insert(row).execute()
+    except Exception as exc:  # noqa: BLE001
+        msg = str(exc).lower()
+        # Migration not applied yet -> insert without the dedup key.
+        if "dedup_key" in msg:
+            global _DEDUP_COLUMN_OK
+            _DEDUP_COLUMN_OK = False
+            row.pop("dedup_key", None)
+            res = supabase.table("opportunities").insert(row).execute()
+        elif "duplicate key" in msg or "23505" in msg:
+            raise DuplicateOpportunity("duplicate dedup_key") from exc
+        else:
+            raise
     if not res.data:
         raise RuntimeError(f"insert returned no rows: {res}")
     return res.data[0]["id"]
@@ -2007,9 +2409,11 @@ def main() -> None:
             })
             continue
 
-        opp = result.get("opportunity") or {}
-        if not opp.get("title"):
-            rejected.append({"url": url, "stage": "EXTRACT", "reason": "missing title"})
+        # Validate/coerce the extracted JSON before it can reach the database.
+        opp, schema_err = validate_opportunity(result.get("opportunity") or {})
+        if schema_err or not opp:
+            log(f"  -> schema rejected: {schema_err}")
+            rejected.append({"url": url, "stage": "SCHEMA", "reason": schema_err or "invalid opportunity"})
             continue
 
         # Deterministic date gate: never insert something whose own deadline has
@@ -2032,7 +2436,7 @@ def main() -> None:
         # Re-point it to the best official host on the page; if none exists, unpack
         # the post instead of inserting it with a blog link.
         app_link = opp.get("application_link") or url
-        if is_aggregator(app_link):
+        if is_aggregator(app_link) or not app_link.startswith("http"):
             official = vetter.resolve_official(url, external_links(url, page["links"]))
             if official and not is_aggregator(official) and not is_known_hub(official):
                 opp["application_link"] = official
@@ -2042,6 +2446,23 @@ def main() -> None:
                 queued = unpack_hub(url, page["links"])
                 log(f"  -> AGGREGATOR LINK (post-vet): queued {queued} link(s); not inserting")
                 rejected.append({"url": url, "stage": "AGGREGATOR", "reason": "application_link is an aggregator, not the official page"})
+                continue
+
+        # Link health: reject 404/410 application pages; try one other official link
+        # from the page before giving up.
+        app_link = opp.get("application_link") or url
+        if not webfetch.check_url(app_link, UA):
+            official = vetter.resolve_official(url, external_links(url, page["links"]))
+            if (
+                official
+                and not is_aggregator(official)
+                and not is_known_hub(official)
+                and webfetch.check_url(official, UA)
+            ):
+                opp["application_link"] = official
+                log(f"  -> dead application link replaced with {official[:80]}")
+            else:
+                rejected.append({"url": url, "stage": "BAD_LINK", "reason": f"application_link is dead: {app_link[:100]}"})
                 continue
 
         # Final dedup safety net on the vetted title/application_link.
@@ -2054,17 +2475,26 @@ def main() -> None:
 
         try:
             opp_id = insert_opportunity(supabase, opp)
-            n = insert_info_sessions(supabase, opp_id, result.get("info_sessions"))
-            added_opps += 1
-            added_sessions += n
-            existing.append({
-                "id": opp_id,
-                "title": opp.get("title"),
-                "application_link": opp.get("application_link") or url,
-            })
-            log(f"  -> ADDED opportunity {opp_id} (+{n} info session(s))")
+        except DuplicateOpportunity:
+            log("  -> duplicate dedup_key (concurrent run); skipping")
+            continue
         except Exception as exc:  # noqa: BLE001
             rejected.append({"url": url, "stage": "INSERT", "reason": str(exc)})
+            continue
+
+        try:
+            n = insert_info_sessions(supabase, opp_id, result.get("info_sessions"))
+        except Exception as exc:  # noqa: BLE001
+            log(f"  -> info sessions insert failed: {str(exc)[:80]}")
+            n = 0
+        added_opps += 1
+        added_sessions += n
+        existing.append({
+            "id": opp_id,
+            "title": opp.get("title"),
+            "application_link": opp.get("application_link") or url,
+        })
+        log(f"  -> ADDED opportunity {opp_id} (+{n} info session(s))")
 
     # 3b) Process the admin sourcing list: vet each URL, insert open ones, and mark
     # the rest for re-check so the admin can keep feeding URLs it finds online.
@@ -2119,10 +2549,10 @@ def main() -> None:
             log(f"  -> sourcing: {status} ({str(result.get('reason'))[:60]})")
             continue
 
-        opp = result.get("opportunity") or {}
-        if not opp.get("title"):
+        opp, schema_err = validate_opportunity(result.get("opportunity") or {})
+        if schema_err or not opp:
             mark_sourcing(supabase, s["id"], "error")
-            log("  -> sourcing: missing title")
+            log(f"  -> sourcing: schema rejected ({schema_err})")
             continue
 
         # Final dedup + known-hub safety net on the vetted result.
@@ -2138,19 +2568,28 @@ def main() -> None:
 
         try:
             opp_id = insert_opportunity(supabase, opp)
-            n = insert_info_sessions(supabase, opp_id, result.get("info_sessions"))
-            added_opps += 1
-            added_sessions += n
-            existing.append({
-                "id": opp_id,
-                "title": opp.get("title"),
-                "application_link": opp.get("application_link") or url,
-            })
+        except DuplicateOpportunity:
             mark_sourcing(supabase, s["id"], "open")
-            log(f"  -> sourcing: ADDED opportunity {opp_id} (+{n} info session(s))")
+            log("  -> sourcing: duplicate dedup_key; marked open")
+            continue
         except Exception as exc:  # noqa: BLE001
             mark_sourcing(supabase, s["id"], "error")
             log(f"  -> sourcing insert error: {str(exc)[:60]}")
+            continue
+
+        try:
+            n = insert_info_sessions(supabase, opp_id, result.get("info_sessions"))
+        except Exception:  # noqa: BLE001
+            n = 0
+        added_opps += 1
+        added_sessions += n
+        existing.append({
+            "id": opp_id,
+            "title": opp.get("title"),
+            "application_link": opp.get("application_link") or url,
+        })
+        mark_sourcing(supabase, s["id"], "open")
+        log(f"  -> sourcing: ADDED opportunity {opp_id} (+{n} info session(s))")
 
     # 4) Summary.
     log("=" * 64)

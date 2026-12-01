@@ -1,0 +1,136 @@
+"""Offline tests for the pure/likely-to-regress parts of the scraper.
+
+These do not touch the network or the database. Run with:
+
+    pip install -r scraper/requirements-dev.txt
+    python -m pytest -q
+"""
+
+import main
+import webfetch
+
+
+# ------------------------------------------------------------------ URL canonicalisation
+def test_canonicalize_drops_tracking_and_sorts_query():
+    a = main.canonicalize_url("http://www.Example.org/Path/?utm_source=x&b=2&a=1#frag")
+    b = main.canonicalize_url("https://example.org/Path?a=1&b=2")
+    assert a == b
+
+
+def test_canonicalize_index_and_trailing_slash():
+    assert main.canonicalize_url("https://x.org/s/index.html") == main.canonicalize_url("https://x.org/s/")
+
+
+def test_canonicalize_keeps_meaningful_query():
+    assert main.canonicalize_url("https://x.org/a?id=7") != main.canonicalize_url("https://x.org/a?id=8")
+
+
+def test_normalize_url_is_scheme_less():
+    assert not main.normalize_url("https://www.x.org/a/").startswith("http")
+    assert main.normalize_url("https://www.x.org/a/") == main.normalize_url("http://x.org/a")
+
+
+# ------------------------------------------------------------------ title duplicates
+def test_similar_title_catches_extended_title():
+    assert main._similar_title(
+        "ETH Zurich Summer Research Fellowship 2027",
+        "ETH Zurich Student Summer Research Fellowship 2027",
+    )
+
+
+def test_similar_title_keeps_different_programmes_apart():
+    assert not main._similar_title(
+        "Chevening Scholarships 2027",
+        "Commonwealth Scholarships 2027",
+    )
+    assert not main._similar_title(
+        "DAAD EPOS Masters Scholarships",
+        "DAAD Development-Related Postgraduate Courses",
+    )
+
+
+# ------------------------------------------------------------------ schema validation
+def test_validate_opportunity_coerces_defaults():
+    opp, err = main.validate_opportunity(
+        {
+            "title": "  Test   Scholarship ",
+            "deadline_date": "15 January 2027",
+            "eligibility": {
+                "countries": "USA, Kenya",
+                "educationLevels": ["Masters", "msc"],
+                "full_ride": "true",
+            },
+            "full_ride": "yes",
+        }
+    )
+    assert err is None
+    assert opp["title"] == "Test Scholarship"
+    assert opp["deadline_date"] == "2027-01-15"
+    assert opp["full_ride"] is True
+    assert opp["eligibility"]["countries"] == ["United States", "Kenya"]
+    assert opp["eligibility"]["educationLevels"] == ["Masters"]
+    assert opp["published"] is False
+
+
+def test_validate_opportunity_rejects_missing_title():
+    opp, err = main.validate_opportunity({"title": "   "})
+    assert opp is None and err
+
+
+def test_parse_deadline_variants():
+    assert main._parse_deadline("2027-02-28") == "2027-02-28"
+    assert main._parse_deadline("28 February 2027") == "2027-02-28"
+    assert main._parse_deadline("Feb 28, 2027") == "2027-02-28"
+    assert main._parse_deadline("Rolling") is None
+    assert main._parse_deadline("N/A") is None
+
+
+def test_country_aliases():
+    assert main.sanitize_countries(["USA", "uk", "Türkiye"]) == [
+        "United States",
+        "United Kingdom",
+        "Türkiye",
+    ]
+    assert main.sanitize_countries(None) == ["Global"]
+
+
+# ------------------------------------------------------------------ local extraction
+HTML = b"""
+<html><head><title>Example Scholarship</title></head>
+<body>
+  <nav>Menu Home About</nav>
+  <main>
+    <h1>Example Scholarship</h1>
+    <p>The scholarship covers tuition and airfare for international students.</p>
+    <a href="/apply">Apply here</a>
+  </main>
+  <footer>Copyright 2026</footer>
+  <script>var x = 1;</script>
+</body></html>
+"""
+
+
+def test_extract_from_html_strips_nav_and_script():
+    out = webfetch.extract_from_html(HTML, "https://example.org/scholarship")
+    assert out["title"] == "Example Scholarship"
+    assert "covers tuition" in out["text"]
+    assert "Menu Home" not in out["text"]
+    assert "Copyright" not in out["text"]
+    assert "var x" not in out["text"]
+    assert "https://example.org/apply" in out["links"]
+
+
+def test_looks_blocked():
+    assert webfetch.looks_blocked("Just a moment... enable JavaScript", 200)
+    assert webfetch.looks_blocked("", 200)
+    assert webfetch.looks_blocked("anything", 403)
+    long_article = "This is a real scholarship page. " * 200
+    assert not webfetch.looks_blocked(long_article, 200)
+
+
+# ------------------------------------------------------------------ program URL filter
+def test_is_program_url_blocks_assets_and_nav():
+    assert not main.is_program_url("https://x.org/assets/main.css")
+    assert not main.is_program_url("https://x.org/")
+    assert not main.is_program_url("https://x.org/calendar")
+    assert main.is_program_url("https://x.org/scholarships/example-scholarship")
