@@ -51,6 +51,7 @@ import re
 import sys
 import threading
 import time
+from collections import Counter
 from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlsplit, urlunsplit
 
 import feedparser
@@ -81,6 +82,7 @@ SKILL_PATH = os.path.join(SCRAPER_DIR, "..", ".opencode", "skills", "scholarship
 QUERIES_FILE = os.path.join(SCRAPER_DIR, "queries.txt")
 FEEDS_FILE = os.path.join(SCRAPER_DIR, "feeds.txt")
 SOURCES_FILE = os.path.join(SCRAPER_DIR, "sources.txt")
+SITEMAPS_FILE = os.path.join(SCRAPER_DIR, "sitemaps.txt")
 
 # Load env vars from the project root .env (SUPABASE_* / GEMINI_*), then allow a
 # scraper-local .env to override. Also fall back to a .env in the current dir.
@@ -103,6 +105,8 @@ LOCAL_FETCH_ENABLED = os.getenv("LOCAL_FETCH", "1") != "0"  # free direct fetch 
 MAX_QUERY_URLS = 10          # DDG results fetched per discovery query
 MAX_FEED_ENTRIES = 25        # newest entries pulled per RSS feed (walk past top-of-feed dupes)
 MAX_SOURCES_PER_RUN = 8      # sources.txt URLs checked per run (rotated, covers all within days)
+MAX_SITEMAPS_PER_RUN = 3     # sitemaps.txt sitemaps parsed per run (rotated)
+MAX_SITEMAP_URLS = 8         # candidate URLs queued per sitemap
 MAX_RUN_SECONDS = 900        # hard wall-clock cap (~15 min) so a run can never grind for hours
 AI_FAIL_LIMIT = 6            # stop the run after N consecutive vet failures (AI rate-limited)
 
@@ -330,7 +334,7 @@ _NAV_PATH_RE = re.compile(
     r"/signup|/register|/privacy|/terms|/cookies|/search|/sitemap|/careers?|"
     r"/staff|/alumni|/giving|/press|/media|/podcast|/video|/gallery|/directory)"
 )
-_ASSET_EXT_RE = re.compile(r"(?i)\.(css|js|mjs|ico|png|jpe?g|gif|svg|webp|woff2?|ttf|zip|exe|docx?|xlsx?|pptx?|pdf)$")
+_ASSET_EXT_RE = re.compile(r"(?i)\.(css|js|mjs|ico|png|jpe?g|gif|svg|webp|woff2?|ttf|zip|exe|docx?|xlsx?|pptx?)$")
 # A programme/application page almost always says what it is in the path.
 _PROGRAM_HINT_RE = re.compile(
     r"(?i)(scholarship|scholar|fellow|stipend|studentship|bursar|grant|award|"
@@ -1329,6 +1333,79 @@ def fetch_html_links(url: str) -> list[str]:
     return []
 
 
+def _parse_sitemap(data: bytes) -> tuple[list[tuple[str, str]], list[str]]:
+    """Return ([(url, lastmod)], [child sitemap urls]) from sitemap XML bytes."""
+    try:
+        from lxml import etree
+    except Exception:  # noqa: BLE001
+        return [], []
+    try:
+        root = etree.fromstring(data)
+    except Exception:  # noqa: BLE001
+        return [], []
+    entries: list[tuple[str, str]] = []
+    children: list[str] = []
+    for node in root.xpath('//*[local-name()="url"]'):
+        locs = node.xpath('./*[local-name()="loc"]/text()')
+        if not locs:
+            continue
+        lms = node.xpath('./*[local-name()="lastmod"]/text()')
+        entries.append((locs[0].strip(), (lms[0].strip() if lms else "")))
+    for loc in root.xpath('//*[local-name()="sitemap"]/*[local-name()="loc"]/text()'):
+        if loc.strip():
+            children.append(loc.strip())
+    return entries, children
+
+
+def sitemap_candidates(sitemap_url: str, max_urls: int = MAX_SITEMAP_URLS) -> list[str]:
+    """Recent, programme-looking URLs from a sitemap (or sitemap index)."""
+    data, status, err = webfetch.fetch_raw(sitemap_url, UA)
+    if err or not data:
+        log(f"  sitemap error: {err or 'empty'}")
+        return []
+    entries, children = _parse_sitemap(data)
+    if not entries and children:
+        for child in children[:3]:
+            more_data, _, more_err = webfetch.fetch_raw(child, UA)
+            if more_err or not more_data:
+                continue
+            more, _ = _parse_sitemap(more_data)
+            entries.extend(more)
+            if len(entries) > 2000:
+                break
+
+    # Sitemaps list every page on a site, so score for opportunity-like slugs.
+    strong = re.compile(r"scholarship|fellowship|studentship|bursar|grant|award|apply|application", re.I)
+    funding = re.compile(r"scholarship|fellowship|studentship|bursar|grant", re.I)
+    dated = re.compile(r"20(2[6-9])")
+    noise = re.compile(
+        r"/(news|blog|magazine|winners?|recipients?|meet-the|celebrat|profiles?|class-of|"
+        r"scholar-network|guide|fair|stories|article|press|events?|podcast|alumni|donors?|"
+        r"about|contact)/", re.I
+    )
+
+    ranked: list[tuple[int, str, str]] = []
+    seen: set[str] = set()
+    for u, lm in entries:
+        if not u.startswith("http") or u in seen:
+            continue
+        if noise.search(u) or not strong.search(u):
+            continue
+        if is_aggregator(u) or is_known_hub(u) or not is_program_url(u):
+            continue
+        seen.add(u)
+        score = 0
+        if dated.search(u):
+            score += 3
+        if funding.search(u):
+            score += 2
+        if re.search(r"apply|application", u, re.I):
+            score += 2
+        ranked.append((score, lm, u))
+    ranked.sort(key=lambda x: (x[0], x[1]), reverse=True)
+    return [u for _, _, u in ranked][:max_urls]
+
+
 def fetch_feed_entries(feed_url: str) -> list:
     """Fetch + parse an RSS feed under a hard wall-clock deadline. We do the HTTP
     fetch with requests rather than letting feedparser fetch the URL itself, which
@@ -1371,6 +1448,25 @@ def get_supabase():
 def load_existing(supabase) -> list[dict]:
     res = supabase.table("opportunities").select("id,title,application_link").execute()
     return res.data or []
+
+
+def record_run(supabase, stats: dict) -> None:
+    """Persist one row per run so yield/regressions are visible over time."""
+    try:
+        supabase.table("scrape_runs").insert(stats).execute()
+    except Exception as exc:  # noqa: BLE001 - table may not be migrated yet
+        log(f"  scrape_runs insert skipped ({str(exc)[:80]})")
+
+
+def send_alert(text: str) -> None:
+    """Post a Slack/Discord-compatible message when ALERT_WEBHOOK_URL is set."""
+    webhook = os.getenv("ALERT_WEBHOOK_URL", "").strip()
+    if not webhook:
+        return
+    try:
+        requests.post(webhook, json={"text": text, "content": text}, timeout=10)
+    except Exception as exc:  # noqa: BLE001
+        log(f"  alert webhook failed ({str(exc)[:60]})")
 
 
 def load_sourcing(supabase) -> list[dict]:
@@ -2050,6 +2146,7 @@ def main() -> None:
     page_budget = limit * 3 if limit else None   # candidate pages to discover
     safety_cap = limit * 6 if limit else None    # max total pages to vet
     run_start = time.monotonic()                 # hard wall-clock budget covers the whole run
+    run_started_at = datetime.datetime.now(datetime.timezone.utc)
 
     log("Eureka 3-in-1 scraper starting")
     providers = []
@@ -2265,6 +2362,33 @@ def main() -> None:
         except Exception as exc:  # noqa: BLE001
             log(f"  feed error: {exc}")
 
+    # Source D: sitemaps from official sites. Cheap (local HTTP), high precision:
+    # we only queue URL slugs that look like funding pages, newest first.
+    sitemap_new = 0
+    sitemap_cap = MAX_SITEMAP_URLS * MAX_SITEMAPS_PER_RUN
+    for sm in rotate_sources(read_lines(SITEMAPS_FILE), MAX_SITEMAPS_PER_RUN):
+        if time.monotonic() - run_start > max_seconds:
+            log("  time limit reached during sitemaps; stopping discovery")
+            break
+        if page_budget and len(candidates) >= page_budget:
+            break
+        if sitemap_new >= sitemap_cap:
+            break
+        log(f"Source D (sitemap): {sm}")
+        try:
+            urls = call_with_deadline(
+                lambda: sitemap_candidates(sm, MAX_SITEMAP_URLS), 45, [], f"sitemap {sm[:40]}"
+            ) or []
+        except Exception as exc:  # noqa: BLE001
+            log(f"  sitemap error: {str(exc)[:60]}")
+            continue
+        queued = 0
+        for u in urls:
+            if queue_candidate(u, "sitemap", skip_existing=True):
+                sitemap_new += 1
+                queued += 1
+        log(f"  queued {queued} sitemap candidate(s)")
+
     # Source C: watched official pages from sources.txt, rotated so every URL is
     # re-checked within a few days without vetting all of them every run.
     sources_this_run = rotate_sources(sources, MAX_SOURCES_PER_RUN)
@@ -2296,19 +2420,25 @@ def main() -> None:
 
     ai_fail_streak = 0
     idx = 0
+    stop_reason = "queue_exhausted"
     while idx < len(queue):
         if limit and added_opps >= limit:
+            stop_reason = "target_reached"
             break
         if safety_cap and processed >= safety_cap:
+            stop_reason = "safety_cap"
             break
         if time.monotonic() - run_start > max_seconds - 45:
             log(f"  time limit ({max_seconds}s) reached; stopping run.")
+            stop_reason = "time_limit"
             break
         if ai_fail_streak >= AI_FAIL_LIMIT:
             log(f"  {ai_fail_streak} consecutive vet failures (AI rate-limited); stopping run.")
+            stop_reason = "ai_failures"
             break
         if not vetter.available():
             log("  all AI providers are out of quota; stopping run.")
+            stop_reason = "ai_unavailable"
             break
         url, source = queue[idx]
         idx += 1
@@ -2591,7 +2721,7 @@ def main() -> None:
         mark_sourcing(supabase, s["id"], "open")
         log(f"  -> sourcing: ADDED opportunity {opp_id} (+{n} info session(s))")
 
-    # 4) Summary.
+    # 4) Summary + run record + alert.
     log("=" * 64)
     log("RUN SUMMARY")
     log(f"  Target:                  {limit or 'unlimited'}")
@@ -2603,7 +2733,50 @@ def main() -> None:
         log(f"    - [{r['stage']}] {str(r.get('reason',''))[:90]} :: {str(r.get('url',''))[:70]}")
     log(f"  New opportunities added: {added_opps}")
     log(f"  New info sessions added: {added_sessions}")
+    log(f"  Stop reason:             {stop_reason}")
     log("Done.")
+
+    stages = Counter(str(r.get("stage") or "UNKNOWN") for r in rejected)
+    duration = int(time.monotonic() - run_start)
+    status = "ok"
+    if added_opps == 0:
+        status = "empty"
+    if stop_reason == "time_limit":
+        status = "timeout"
+    if not vetter.available():
+        status = "error"
+
+    record_run(
+        supabase,
+        {
+            "started_at": run_started_at.isoformat(),
+            "finished_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "duration_seconds": duration,
+            "target": limit,
+            "discovered": discovered,
+            "vetted": processed,
+            "added": added_opps,
+            "sessions_added": added_sessions,
+            "rejected": len(rejected),
+            "rejected_by_stage": dict(stages),
+            "gemini_model": (vetter.model_chain[0] if vetter.model_chain else ""),
+            "fetch_mode": (
+                "local" if LOCAL_FETCH_ENABLED and _fetch_state["used"] == 0
+                else f"managed({_fetch_state['used']})"
+            ),
+            "stop_reason": stop_reason,
+            "status": status,
+            "notes": f"tier={FETCH_BUDGET_PER_RUN}",
+        },
+    )
+
+    # Alert on silent failure: nothing added, timeout, or the AI is down.
+    if status in ("empty", "timeout", "error"):
+        send_alert(
+            f"Eureka scraper: {status.upper()} — added {added_opps}/{limit or '∞'} "
+            f"(discovered {discovered}, vetted {processed}, rejected {len(rejected)}, "
+            f"stopped: {stop_reason}, {duration}s)."
+        )
 
 
 if __name__ == "__main__":

@@ -17,10 +17,11 @@ discovery ──► fetch ──► vet ──► validate ──► dedup ─�
 1. **Discovery**
    * `queries.txt` — search queries (TinyFish Search, DuckDuckGo fallback)
    * `feeds.txt` — RSS feeds
+   * `sitemaps.txt` — official sitemaps; only funding/application-looking slugs are queued, newest first
    * `sources.txt` — watched official/aggregator pages (rotated, 8 per run)
    * user profiles → generated queries
 2. **Fetch** — local `requests` + `lxml` first (free), then managed renderers,
-   then Playwright.
+   then Playwright. PDFs are text-extracted with `pypdf`.
 3. **Vet** — Gemini extracts and applies the 3-stage funnel in
    `.opencode/skills/scholarship-vetter/SKILL.md`; Groq independently audits
    approvals and is the fallback vetter.
@@ -30,6 +31,8 @@ discovery ──► fetch ──► vet ──► validate ──► dedup ─�
    memory and against the database.
 6. **Insert** — always `published = false`; `match` stores the priority score
    (fully-funded + Global/African highest).
+7. **Report** — one `scrape_runs` row per run; optional webhook alert when a run
+   adds nothing, times out, or the AI is unavailable.
 
 ## Providers and limits
 
@@ -61,19 +64,23 @@ GEMINI_MODEL=gemini-3.5-flash-lite
 GROQ_MODEL=qwen/qwen3.8-27b
 FETCH_BUDGET_PER_RUN=60
 LOCAL_FETCH=1          # set 0 to disable direct fetching
+ALERT_WEBHOOK_URL=     # optional Slack/Discord webhook for empty/timeout runs
 ```
 
-## Database setup (dedup)
+## Database setup
 
-Apply `supabase/migrations/20261201000000_opportunity_dedup_key.sql` in the
-Supabase SQL editor, then backfill existing rows:
+Apply both migrations in the Supabase SQL editor, then backfill existing rows:
 
 ```bash
+# in Supabase SQL editor
+#   supabase/migrations/20261201000000_opportunity_dedup_key.sql
+#   supabase/migrations/20261201010000_scrape_runs.sql
+
 python scraper/backfill_dedup.py
 ```
 
-Without the migration the scraper still runs; it falls back to in-memory and
-query-based dedup.
+Without the migrations the scraper still runs; it falls back to in-memory dedup
+and skips the run-history insert.
 
 ## Tests
 

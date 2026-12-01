@@ -134,3 +134,34 @@ def test_is_program_url_blocks_assets_and_nav():
     assert not main.is_program_url("https://x.org/")
     assert not main.is_program_url("https://x.org/calendar")
     assert main.is_program_url("https://x.org/scholarships/example-scholarship")
+
+
+def test_pdf_program_urls_are_allowed():
+    assert main.is_program_url("https://x.org/scholarships/2027/call-for-applications.pdf")
+
+
+# ------------------------------------------------------------------ sitemaps
+SITEMAP = b"""<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://x.org/scholarships/2027/foo</loc><lastmod>2026-11-01</lastmod></url>
+  <url><loc>https://x.org/news/bar</loc><lastmod>2026-11-02</lastmod></url>
+</urlset>
+"""
+
+SITEMAP_INDEX = b"""<?xml version="1.0" encoding="UTF-8"?>
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <sitemap><loc>https://x.org/sitemap-1.xml</loc></sitemap>
+</sitemapindex>
+"""
+
+
+def test_parse_sitemap_urlset():
+    entries, children = main._parse_sitemap(SITEMAP)
+    assert children == []
+    assert ("https://x.org/scholarships/2027/foo", "2026-11-01") in entries
+
+
+def test_parse_sitemap_index():
+    entries, children = main._parse_sitemap(SITEMAP_INDEX)
+    assert entries == []
+    assert children == ["https://x.org/sitemap-1.xml"]

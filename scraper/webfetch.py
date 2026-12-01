@@ -104,9 +104,8 @@ def robots_allowed(url: str, ua: str = DEFAULT_UA, timeout: float = ROBOTS_TIMEO
             try:
                 if r.status_code == 200:
                     rp.parse(r.text.splitlines())
-                elif r.status_code in (401, 403):
-                    rp.disallow_all = True
                 else:
+                    # RFC 9309: 4xx (other than 429) means "no robots rules" → allow.
                     rp.allow_all = True
             finally:
                 r.close()
@@ -202,6 +201,29 @@ def extract_from_html(body: bytes, base_url: str) -> dict:
     return out
 
 
+def _extract_pdf(body: bytes, max_pages: int = 8) -> tuple[str, str]:
+    """Extract text from the first pages of a PDF (best-effort)."""
+    try:
+        from io import BytesIO
+
+        from pypdf import PdfReader
+    except Exception:  # noqa: BLE001
+        return "", ""
+    try:
+        reader = PdfReader(BytesIO(body))
+        meta = reader.metadata or {}
+        title = str(meta.get("/Title") or "").strip()
+        chunks: list[str] = []
+        for i, page in enumerate(reader.pages):
+            if i >= max_pages:
+                break
+            chunks.append(page.extract_text() or "")
+        lines = [ln.strip() for ln in "\n".join(chunks).splitlines()]
+        return title, "\n".join(ln for ln in lines if len(ln) > 2)
+    except Exception:  # noqa: BLE001
+        return "", ""
+
+
 def local_fetch(
     url: str,
     ua: str = DEFAULT_UA,
@@ -249,21 +271,30 @@ def local_fetch(
             return result
 
         ctype = (r.headers.get("content-type") or "").lower()
-        if "pdf" in ctype or "application/octet-stream" in ctype:
-            result["error"] = "non-html content"
-            return result
+        is_pdf = "pdf" in ctype or urlparse(final_url or url).path.lower().endswith(".pdf")
+        limit = max(max_bytes, 6_000_000) if is_pdf else max_bytes
 
         chunks: list[bytes] = []
         size = 0
         for chunk in r.iter_content(65536):
             chunks.append(chunk)
             size += len(chunk)
-            if size >= max_bytes:
+            if size >= limit:
                 break
         body = b"".join(chunks)
         result["url"] = final_url or url
     finally:
         r.close()
+
+    if is_pdf:
+        title, text = _extract_pdf(body)
+        result["title"] = title
+        result["text"] = text
+        if len(text.strip()) < 200:
+            result["error"] = "pdf without extractable text"
+        elif len(_page_cache) < PAGE_CACHE_MAX:
+            _page_cache[url] = result
+        return result
 
     if not body:
         result["error"] = "empty body"
@@ -278,6 +309,33 @@ def local_fetch(
     if len(_page_cache) < PAGE_CACHE_MAX:
         _page_cache[url] = result
     return result
+
+
+def fetch_raw(
+    url: str,
+    ua: str = DEFAULT_UA,
+    timeout: tuple[float, float] = (6, 12),
+    max_bytes: int = 3_000_000,
+) -> tuple[bytes, int | None, str | None]:
+    """Fetch raw bytes (XML sitemaps etc.). Returns (data, status, error)."""
+    if not robots_allowed(url, ua):
+        return b"", None, "robots_disallowed"
+    polite_wait(url)
+    try:
+        r, _ = _get(url, {"User-Agent": ua, "Accept": "application/xml,text/xml,*/*"}, timeout, 5)
+    except Exception as exc:  # noqa: BLE001
+        return b"", None, str(exc)[:120]
+    try:
+        if r.status_code >= 400:
+            return b"", r.status_code, f"HTTP {r.status_code}"
+        buf = bytearray()
+        for chunk in r.iter_content(65536):
+            buf.extend(chunk)
+            if len(buf) >= max_bytes:
+                break
+        return bytes(buf), r.status_code, None
+    finally:
+        r.close()
 
 
 def check_url(url: str, ua: str = DEFAULT_UA, timeout: tuple[float, float] = (8, 12)) -> bool:

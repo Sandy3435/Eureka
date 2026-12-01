@@ -1,0 +1,8 @@
+# Official sitemaps — cheap, quota-free discovery of individual scholarship pages.
+# Only URLs whose slug looks like a funding/application page are queued, newest first.
+https://www.chevening.org/sitemap_index.xml
+https://www.gatescambridge.org/sitemap.xml
+https://www.rhodeshouse.ox.ac.uk/sitemap.xml
+https://www.mandelawashingtonfellowship.org/sitemap.xml
+https://www.oneyoungworld.com/sitemap.xml
+https://www.campusfrance.org/sitemap.xml

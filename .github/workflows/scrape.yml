@@ -32,4 +32,18 @@ jobs:
           CONTEXT_API_KEY: ${{ secrets.CONTEXT_API_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: python scraper/main.py --limit 25
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+        run: |
+          set -o pipefail
+          python scraper/main.py --limit 25 2>&1 | tee scraper_run.log
+
+      - name: Publish run summary
+        if: always()
+        run: |
+          {
+            echo "## Eureka scraper run"
+            echo ''
+            echo '```'
+            tail -n 80 scraper_run.log || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
