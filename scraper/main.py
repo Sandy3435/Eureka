@@ -141,6 +141,14 @@ AGGREGATOR_DOMAINS = (
     "opportunitiesforafricans.com", "opportunitydesk.org", "scholars4dev.com",
     "youthop.com", "afterschoolafrica.com", "oyaop.com",
     "globalsouthopportunities.com", "fullyscholarships.com",
+    "opportunitiescorners.com", "scholarshiproar.com", "greatyop.com",
+    "opportunitiesforyouth.org", "scholarshipregion.com", "studyinternational.com",
+    "profellow.com", "mladiinfo.eu", "oppvault.app", "scholarshiptab.com",
+    "scholarshipbob.com", "scholarshipair.com", "scholarshipset.com",
+    "scholarshipunion.com", "scholarship-positions.com", "scholarshipin.com",
+    "scholarshipsads.com", "opportunitiescircle.com", "wemakescholars.com",
+    "opplore.com", "scholarshipclaude.com", "scholaroutlook.com",
+    "edukateafrica.com", "opportunitydesk.org",
 )
 
 # Canonical education levels stored in eligibility.educationLevels.
@@ -1004,32 +1012,67 @@ def generate_profile_queries(supabase) -> list[str]:
     return out[:12]
 
 
+# Words too generic to distinguish two programmes by title alone.
+_TITLE_GENERIC = {
+    "2024", "2025", "2026", "2027", "2028", "2029", "the", "for", "and", "of", "in",
+    "at", "a", "an", "to", "on", "full", "fully", "funded", "funding", "scholarship",
+    "scholarships", "fellowship", "fellowships", "fellow", "program", "programme",
+    "programmes", "programs", "opportunity", "opportunities", "international", "student",
+    "students", "undergraduate", "graduate", "study", "award", "awards", "grant",
+    "grants", "call", "applications", "application", "open", "now", "global", "worldwide",
+    "master", "masters", "phd", "doctoral", "doctorate", "scholar", "scholars",
+}
+
+
+def _title_tokens(title: str) -> set[str]:
+    words = re.findall(r"[a-z0-9]+", (title or "").lower())
+    return {w for w in words if w not in _TITLE_GENERIC and len(w) > 2}
+
+
+def _similar_title(a: str, b: str, threshold: float = 0.6) -> bool:
+    ta, tb = _title_tokens(a), _title_tokens(b)
+    if not ta or not tb:
+        return False
+    inter = len(ta & tb)
+    return bool(inter) and inter / min(len(ta), len(tb)) >= threshold
+
+
+def _domain(url: str) -> str:
+    return normalize_url(url).split("/")[0]
+
+
+def _is_duplicate(row: dict, title: str, app_link: str) -> bool:
+    rl, rt = row.get("application_link") or "", row.get("title") or ""
+    nu, nu_row = normalize_url(app_link), normalize_url(rl)
+    if nu and nu_row and nu == nu_row:
+        return True
+    nt, nt_row = normalize_title(title), normalize_title(rt)
+    if nt and nt_row and nt == nt_row:
+        return True
+    # Same official host + near-identical title (catches "ETH Summer Fellowship" vs
+    # "ETH Student Summer Research Fellowship", which are the same programme).
+    if nu and nu_row and _domain(app_link) == _domain(rl) and _similar_title(title, rt):
+        return True
+    # Very-high title overlap even across domains (aggregator post vs official page).
+    if _similar_title(title, rt, threshold=0.8):
+        return True
+    return False
+
+
 def find_existing(existing: list[dict], title: str, app_link: str) -> dict | None:
-    nt = normalize_title(title)
-    nu = normalize_url(app_link)
     for row in existing:
-        if nu and row.get("application_link") and normalize_url(row["application_link"]) == nu:
-            return row
-        if nt and row.get("title") and normalize_title(row["title"]) == nt:
+        if _is_duplicate(row, title, app_link):
             return row
     return None
 
 
 def db_has_duplicate(supabase, title: str, app_link: str) -> bool:
-    """Fresh DB check before insert so two overlapping runs can't insert the same
-    opportunity (each run's in-memory `existing` cache can miss the other's write)."""
+    """Fresh DB check before insert so overlapping runs can't insert the same
+    opportunity, using the same fuzzy/domain-aware duplicate rules."""
     try:
-        if app_link:
-            r = supabase.table("opportunities").select("id").eq(
-                "application_link", app_link
-            ).limit(1).execute()
-            if r.data:
-                return True
-        if title:
-            r = supabase.table("opportunities").select("id").ilike(
-                "title", title.strip()
-            ).limit(1).execute()
-            if r.data:
+        r = supabase.table("opportunities").select("title,application_link").execute()
+        for row in (r.data or []):
+            if _is_duplicate(row, title, app_link):
                 return True
     except Exception:  # noqa: BLE001
         return False
@@ -1074,9 +1117,51 @@ OPP_COLUMNS = {
 }
 
 
+def compute_priority(opp: dict) -> int:
+    """Priority score stored in `match` (0-99). Fully-funded opportunities open to
+    Africans / globally rank highest; partially-funded next; fee-based, unfunded, or
+    US-only / Europe-only rank lowest."""
+    elig = opp.get("eligibility") or {}
+    scope = " ".join(
+        str(c).lower()
+        for c in (list(elig.get("countries") or []) + list(elig.get("nationalities") or []))
+    )
+    text = ((opp.get("award") or "") + " " + (opp.get("summary") or "")).lower()
+    full_ride = bool(opp.get("full_ride"))
+
+    score = 65
+    # Funding tier: fully funded > partially funded > other.
+    if full_ride:
+        score += 25
+    elif re.search(r"partial|stipend|tuition|portion|co-?fund|contribution|top-?up", text):
+        score += 8
+    else:
+        score -= 6
+
+    # Reach: Global / African-eligible ranks above US-only or Europe-only.
+    afr = r"africa|niger|kenya|ghana|cameroon|rwanda|uganda|tanzania|zambia|malawi|ethiopia|egypt|morocco|sub-?saharan|developing|low-income"
+    open_global = bool(re.search(r"global|worldwide|any country|all countries", scope))
+    african = bool(re.search(afr, scope))
+    us_only = bool(re.search(r"united states|u\.s\.|\busa\b|america", scope)) and not (open_global or african)
+    eu_only = bool(re.search(r"europe", scope)) and not (open_global or african)
+    if open_global or african:
+        score += 10
+    elif us_only:
+        score -= 20
+    elif eu_only:
+        score -= 12
+
+    # Application/registration fee or self-funded -> deprioritise.
+    if re.search(r"application fee|registration fee|self-?funded|ticket|purchase", text) and not full_ride:
+        score -= 8
+
+    return max(35, min(99, score))
+
+
 def insert_opportunity(supabase, opp: dict) -> str:
     opp = dict(opp)
     opp["eligibility"] = sanitize_eligibility(opp.get("eligibility"))
+    opp["match"] = compute_priority(opp)  # priority: fully-funded + African/global first
     opp["published"] = False  # always insert as draft for admin review
     # Normalize deadline_date to YYYY-MM-DD or None (rolling = None).
     dd = opp.get("deadline_date")

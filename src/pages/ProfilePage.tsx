@@ -277,7 +277,7 @@ export default function ProfilePage() {
 
   const matched = draftProfile
     ? opps
-        .map((opp) => ({ opp, score: matchScore(draftProfile, opp.eligibility) }))
+        .map((opp) => ({ opp, score: matchScore(draftProfile, opp.eligibility, opp.fullRide) }))
         .sort((a, b) => b.score - a.score)
         .slice(0, 4)
     : []

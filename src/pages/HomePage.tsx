@@ -86,7 +86,7 @@ export default function HomePage() {
     if (!profile || opps.length === 0) return []
     const saved = user ? getSavedOpportunityIds(user.id) : []
     return opps
-      .map((opp) => ({ opp, score: matchScore(profile, opp.eligibility) }))
+      .map((opp) => ({ opp, score: matchScore(profile, opp.eligibility, opp.fullRide) }))
       .filter(({ opp, score }) => score >= 80 && !saved.includes(opp.id))
       .sort((a, b) => b.score - a.score)
       .slice(0, 3)

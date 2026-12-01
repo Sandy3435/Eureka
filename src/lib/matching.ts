@@ -26,11 +26,13 @@ const LEADERSHIP_WORDS = ['lead', 'president', 'captain', 'founder', 'chair', 'd
 export function matchScore(
   profile: Profile | null,
   eligibility?: OpportunityEligibility,
+  fullRide = false,
 ): number {
   if (!profile) return 60
   if (!eligibility || Object.keys(eligibility).length === 0) return 78
 
   let score = 50
+  if (fullRide) score += 10 // fully funded opportunities rank higher
 
   // GPA
   if (eligibility.minGpa != null) {
@@ -114,22 +116,55 @@ export function matchScore(
     score += 3
   }
 
-  // Country of residence / nationality
+  // Country of residence / nationality — favour Global / African-eligible and
+  // deprioritise US-only or Europe-only opportunities.
+  const AFRICA = /africa|niger|kenya|ghana|cameroon|rwanda|uganda|tanzania|zambia|malawi|ethiopia|egypt|morocco|developing|low-income/i
+  const isGlobal = (arr?: string[]) =>
+    !!arr &&
+    arr.some((x) =>
+      ['global', 'worldwide', 'any country', 'all countries', 'any'].includes(x.toLowerCase()),
+    )
+  const onlyUsEu = (arr?: string[]) =>
+    !!arr &&
+    arr.length > 0 &&
+    !isGlobal(arr) &&
+    !arr.some((x) => AFRICA.test(x)) &&
+    arr.every((x) =>
+      /united states|u\.s\.|\busa\b|america|europe|canada|australia|united kingdom|\buk\b/i.test(x),
+    )
+
   if (eligibility.countries && eligibility.countries.length > 0) {
-    const country = `${profile.countryOfResidence} ${profile.countryOfOrigin} ${profile.location}`.toLowerCase()
-    if (eligibility.countries.some((c) => country.includes(c.toLowerCase()))) score += 6
-    else score -= 3
-  } else {
-    score += 2
-  }
-  if (eligibility.nationalities && eligibility.nationalities.length > 0) {
-    if (eligibility.nationalities.some((n) => profile.nationality.toLowerCase().includes(n.toLowerCase()))) {
+    if (isGlobal(eligibility.countries) || eligibility.countries.some((c) => AFRICA.test(c))) {
+      score += 9
+    } else if (onlyUsEu(eligibility.countries)) {
+      score -= 10
+    } else if (
+      profile.countryOfOrigin &&
+      eligibility.countries.some((c) => profile.countryOfOrigin.toLowerCase().includes(c.toLowerCase()))
+    ) {
       score += 6
     } else {
-      score -= 3
+      score -= 2
     }
   } else {
-    score += 2
+    score += 4
+  }
+  if (eligibility.nationalities && eligibility.nationalities.length > 0) {
+    if (isGlobal(eligibility.nationalities) || eligibility.nationalities.some((n) => AFRICA.test(n))) {
+      score += 6
+    } else if (onlyUsEu(eligibility.nationalities)) {
+      score -= 8
+    } else if (
+      eligibility.nationalities.some((n) =>
+        (profile.nationality || '').toLowerCase().includes(n.toLowerCase()),
+      )
+    ) {
+      score += 6
+    } else {
+      score -= 2
+    }
+  } else {
+    score += 3
   }
 
   // Leadership & extracurricular depth

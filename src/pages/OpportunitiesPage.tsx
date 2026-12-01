@@ -95,7 +95,7 @@ export default function OpportunitiesPage() {
         : countryFilter
 
   const scored = useMemo(
-    () => opps.map((opp) => ({ opp, score: matchScore(profile, opp.eligibility) })),
+    () => opps.map((opp) => ({ opp, score: matchScore(profile, opp.eligibility, opp.fullRide) })),
     [opps, profile],
   )
 

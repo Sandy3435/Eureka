@@ -36,7 +36,7 @@ export default function OpportunityDetailPage() {
   const opp = opps.find((o) => o.id === oppId)
 
   const score = useMemo(
-    () => (opp ? matchScore(profile, opp.eligibility) : 0),
+    () => (opp ? matchScore(profile, opp.eligibility, opp.fullRide) : 0),
     [opp, profile],
   )
 
