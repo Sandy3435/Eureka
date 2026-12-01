@@ -1210,7 +1210,7 @@ def fetch_html_links(url: str) -> list[str]:
     if CONTEXT_API_KEY and _fetch_available("context"):
         try:
             _fetch_state["used"] += 1
-            links = call_with_deadline(_context_html_links, 30, [], "context_dev_html") or []
+            links = call_with_deadline(lambda: _context_html_links(url), 30, [], "context_dev_html") or []
             if links:
                 return links
         except Exception as exc:  # noqa: BLE001
@@ -1220,7 +1220,7 @@ def fetch_html_links(url: str) -> list[str]:
                 time.sleep(2.5)
                 try:
                     _fetch_state["used"] += 1
-                    links = call_with_deadline(_context_html_links, 30, [], "context_dev_html") or []
+                    links = call_with_deadline(lambda: _context_html_links(url), 30, [], "context_dev_html") or []
                     if links:
                         return links
                 except Exception:  # noqa: BLE001
