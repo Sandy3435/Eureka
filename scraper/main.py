@@ -783,15 +783,20 @@ def _fetch_available(provider: str) -> bool:
 
 
 def _fetch_note(provider: str, result: dict) -> None:
-    """Account for one managed fetch. TinyFish's free fetch allowance is a daily
-    quota (a 429 means it is gone until 00:00 UTC). Context.dev's limit is only
-    concurrency, so its 429 is transient and handled with a retry."""
+    """Account for one managed fetch and detect quota exhaustion.
+    TinyFish's free fetch allowance is a daily quota (429 until 00:00 UTC);
+    Context.dev returns 402 when its credits are exhausted. Context's 429 is only a
+    concurrency limit, so it is retried rather than disabled."""
     _fetch_state["used"] += 1
     err = str(result.get("error") or "")
     if provider == "tinyfish" and "429" in err:
         if not _fetch_state["exhausted"]["tinyfish"]:
             log("  [tinyfish] daily fetch allowance exhausted; using Context.dev/local")
         _fetch_state["exhausted"]["tinyfish"] = True
+    if provider == "context" and ("402" in err or "payment required" in err.lower()):
+        if not _fetch_state["exhausted"]["context"]:
+            log("  [context] credits exhausted (402); using local rendering")
+        _fetch_state["exhausted"]["context"] = True
 
 
 def _cache_put(key: tuple[str, str, str], value: dict) -> None:
@@ -966,7 +971,7 @@ def _playwright_scrape(url: str) -> dict:
                 ctx = browser.new_context(user_agent=UA)
                 page = ctx.new_page()
                 page.goto(url, timeout=25000, wait_until="domcontentloaded")
-                page.wait_for_timeout(1500)
+                page.wait_for_timeout(800)
                 out["title"] = page.title() or ""
                 out["text"] = trim_page_text(page.inner_text("body") or "")
                 out["links"] = page.eval_on_selector_all(
@@ -1029,9 +1034,18 @@ def scrape(url: str) -> dict:
             continue
         break
 
-    if not any(_fetch_available(p) for p in providers):
-        log("  managed fetch quota exhausted; rendering locally")
-        return _playwright_scrape(url)
+    reasons = " ".join(errors).lower()
+    provider_failed = not any(_fetch_available(p) for p in providers)
+    quotaish = any(
+        k in reasons
+        for k in ("402", "429", "quota", "payment required", "allowance",
+                  "timeout", "timed out", "connection", "unavailable")
+    )
+    if provider_failed or quotaish:
+        log("  falling back to local rendering")
+        pw = _playwright_scrape(url)
+        if not pw.get("error"):
+            return pw
     log(f"  fetch failed ({'; '.join(errors)[:160]})")
     return {"url": url, "title": "", "text": "", "links": [],
             "error": f"all fetch providers failed ({'; '.join(errors)[:120]})"}
@@ -1200,11 +1214,22 @@ def fetch_html_links(url: str) -> list[str]:
             if links:
                 return links
         except Exception as exc:  # noqa: BLE001
-            if "429" in str(exc):
-                log("  [context] concurrency limit hit; will retry")
+            msg = str(exc)
+            if "429" in msg:
+                log("  [context] concurrency limit hit; retrying once")
                 time.sleep(2.5)
+                try:
+                    _fetch_state["used"] += 1
+                    links = call_with_deadline(_context_html_links, 30, [], "context_dev_html") or []
+                    if links:
+                        return links
+                except Exception:  # noqa: BLE001
+                    pass
+            elif "402" in msg or "payment required" in msg.lower():
+                _fetch_state["exhausted"]["context"] = True
+                log("  [context] credits exhausted (402); using local rendering")
             else:
-                raise
+                log(f"  [context html] error: {msg[:60]}")
     if not _fetch_available("tinyfish") and not _fetch_available("context"):
         return _playwright_scrape(url).get("links") or []
     return []
