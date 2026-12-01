@@ -771,6 +771,28 @@ def tinyfish_search(query: str, max_results: int = MAX_QUERY_URLS) -> list[str]:
 _FETCH_CACHE: dict[tuple[str, str, str], dict] = {}
 _FETCH_CACHE_MAX = 400
 
+# Managed fetchers have a small daily free allowance (TinyFish resets at 00:00 UTC).
+# Spend a bounded slice per run; when the quota is gone, fall back to local
+# headless rendering so a run still produces results.
+FETCH_BUDGET_PER_RUN = int(os.getenv("FETCH_BUDGET_PER_RUN", "60"))
+_fetch_state = {"used": 0, "exhausted": {"tinyfish": False, "context": False}}
+
+
+def _fetch_available(provider: str) -> bool:
+    return not _fetch_state["exhausted"][provider] and _fetch_state["used"] < FETCH_BUDGET_PER_RUN
+
+
+def _fetch_note(provider: str, result: dict) -> None:
+    """Account for one managed fetch. TinyFish's free fetch allowance is a daily
+    quota (a 429 means it is gone until 00:00 UTC). Context.dev's limit is only
+    concurrency, so its 429 is transient and handled with a retry."""
+    _fetch_state["used"] += 1
+    err = str(result.get("error") or "")
+    if provider == "tinyfish" and "429" in err:
+        if not _fetch_state["exhausted"]["tinyfish"]:
+            log("  [tinyfish] daily fetch allowance exhausted; using Context.dev/local")
+        _fetch_state["exhausted"]["tinyfish"] = True
+
 
 def _cache_put(key: tuple[str, str, str], value: dict) -> None:
     if len(_FETCH_CACHE) < _FETCH_CACHE_MAX:
@@ -784,6 +806,8 @@ def tinyfish_fetch(url: str, fmt: str = "markdown") -> dict:
     key = ("tinyfish", fmt, url)
     if key in _FETCH_CACHE:
         return _FETCH_CACHE[key]
+    if not _fetch_available("tinyfish"):
+        return {"url": url, "title": "", "text": "", "error": "quota"}
 
     def _do() -> dict:
         resp = requests.post(
@@ -813,18 +837,21 @@ def tinyfish_fetch(url: str, fmt: str = "markdown") -> dict:
         )
     except Exception as exc:  # noqa: BLE001
         result = {"url": url, "title": "", "text": "", "error": str(exc)[:80]}
+    _fetch_note("tinyfish", result)
     if not result.get("error"):
         _cache_put(key, result)
     return result
 
 
 def context_dev_fetch(url: str) -> dict:
-    """Context.dev scrape → clean Markdown. Second fetch provider (fallback)."""
+    """Context.dev scrape → clean Markdown + outbound links in one request."""
     if not CONTEXT_API_KEY:
-        return {"url": url, "title": "", "text": "", "error": "no key"}
+        return {"url": url, "title": "", "text": "", "links": [], "error": "no key"}
     key = ("context", "markdown", url)
     if key in _FETCH_CACHE:
         return _FETCH_CACHE[key]
+    if not _fetch_available("context"):
+        return {"url": url, "title": "", "text": "", "links": [], "error": "quota"}
 
     def _do() -> dict:
         resp = requests.post(
@@ -833,27 +860,39 @@ def context_dev_fetch(url: str) -> dict:
                 "Authorization": f"Bearer {CONTEXT_API_KEY}",
                 "Content-Type": "application/json",
             },
-            json={"url": url, "formats": {"markdown": True}},
-            timeout=(10, 25),
+            json={"url": url, "formats": {"markdown": True, "html": True}},
+            timeout=(10, 30),
         )
         resp.raise_for_status()
         data = resp.json()
         md = data.get("markdown") or {}
         if md.get("success"):
+            html = ((data.get("html") or {}).get("data") or "")
+            hrefs = re.findall(r"""href=["']([^"']+)["']""", html)
+            links = [urljoin(url, h) for h in hrefs if not h.startswith(("#", "mailto:", "javascript:"))]
             return {
                 "url": data.get("url") or url,
                 "title": (data.get("metadata") or {}).get("title") or "",
                 "text": md.get("data") or "",
+                "links": list(dict.fromkeys(links)),
                 "error": None,
             }
-        return {"url": url, "title": "", "text": "", "error": md.get("message") or "context.dev scrape failed"}
+        return {"url": url, "title": "", "text": "", "links": [], "error": md.get("message") or "context.dev scrape failed"}
 
-    try:
-        result = call_with_deadline(
-            _do, 30, {"url": url, "title": "", "text": "", "error": "context.dev timeout"}, "context_dev_fetch"
-        )
-    except Exception as exc:  # noqa: BLE001
-        result = {"url": url, "title": "", "text": "", "error": str(exc)[:80]}
+    result: dict = {"url": url, "title": "", "text": "", "error": "not attempted"}
+    for attempt in range(3):
+        try:
+            result = call_with_deadline(
+                _do, 40, {"url": url, "title": "", "text": "", "error": "context.dev timeout"}, "context_dev_fetch"
+            )
+        except Exception as exc:  # noqa: BLE001
+            result = {"url": url, "title": "", "text": "", "error": str(exc)[:80]}
+        _fetch_note("context", result)
+        # Context.dev limits concurrency (2), so a 429 usually clears in a moment.
+        if "429" not in str(result.get("error")) or attempt == 2:
+            break
+        log("  [context] concurrency limit hit; retrying shortly")
+        time.sleep(2.5)
     if not result.get("error"):
         _cache_put(key, result)
     return result
@@ -942,11 +981,20 @@ def _playwright_scrape(url: str) -> dict:
 
 def scrape(url: str) -> dict:
     """Return {url,title,text,links,error}. Tries TinyFetch, then Context.dev, with
-    one retry on transient network/provider errors. Markdown frequently drops
+    one retry on transient network/provider errors. Falls back to local headless
+    rendering when the managed fetch quota is exhausted. Markdown frequently drops
     outbound links, so when that happens we re-fetch the raw HTML for the link list."""
+    providers = []
+    if TINYFISH_API_KEY and _fetch_available("tinyfish"):
+        providers.append("tinyfish")
+    if CONTEXT_API_KEY and _fetch_available("context"):
+        providers.append("context")
+    if not providers:
+        return _playwright_scrape(url)
+
     errors: list[str] = []
     for attempt in range(2):
-        for provider in ("tinyfish", "context"):
+        for provider in providers:
             fetched = (
                 tinyfish_fetch(url, "markdown")
                 if provider == "tinyfish"
@@ -957,9 +1005,8 @@ def scrape(url: str) -> dict:
                 # Markdown outbound links look like [label](https://...): pull URLs.
                 links = re.findall(r"\]\((https?://[^)\s]+)\)", text)
                 if not links:
-                    # No markdown links — get them from the HTML (needed for
-                    # aggregator post resolution and directory-hub unpacking).
-                    links = fetch_html_links(url)
+                    # Context.dev returns links with the markdown; TinyFetch may not.
+                    links = fetched.get("links") or fetch_html_links(url)
                 return {
                     "url": url,
                     "title": fetched.get("title") or "",
@@ -976,15 +1023,14 @@ def scrape(url: str) -> dict:
             for k in ("timeout", "timed out", "connection", "reset", "resolution",
                       "getaddrinfo", "temporar", "unavailable", "502", "503", "504")
         )
-        if attempt == 0 and transient:
+        if attempt == 0 and transient and any(_fetch_available(p) for p in providers):
             log("  fetch failed transiently; retrying once")
             time.sleep(2)
             continue
         break
-    # Playwright is only the fallback when no fetch API is configured. If both
-    # managed fetchers failed, the site blocks headless browsers too — trying
-    # Playwright just costs ~30s per page.
-    if not TINYFISH_API_KEY and not CONTEXT_API_KEY:
+
+    if not any(_fetch_available(p) for p in providers):
+        log("  managed fetch quota exhausted; rendering locally")
         return _playwright_scrape(url)
     log(f"  fetch failed ({'; '.join(errors)[:160]})")
     return {"url": url, "title": "", "text": "", "links": [],
@@ -1139,21 +1185,27 @@ def _context_html_links(url: str) -> list[str]:
 
 def fetch_html_links(url: str) -> list[str]:
     """Absolute hrefs from a page's raw HTML (for listing pages whose Markdown drops
-    links). Tries TinyFetch HTML → Context.dev HTML."""
-    if TINYFISH_API_KEY:
+    links). Tries TinyFetch HTML → Context.dev HTML → local rendering when the
+    managed quota is spent."""
+    if TINYFISH_API_KEY and _fetch_available("tinyfish"):
         tf = tinyfish_fetch(url, "html")
         if not tf.get("error"):
             hrefs = re.findall(r"""href=["']([^"']+)["']""", tf.get("text") or "")
             if hrefs:
                 return [urljoin(url, h) for h in hrefs if not h.startswith(("#", "mailto:", "javascript:"))]
-    if CONTEXT_API_KEY:
+    if CONTEXT_API_KEY and _fetch_available("context"):
         try:
+            _fetch_state["used"] += 1
             links = call_with_deadline(_context_html_links, 30, [], "context_dev_html") or []
             if links:
                 return links
-        except Exception:  # noqa: BLE001
-            pass
-    if not TINYFISH_API_KEY and not CONTEXT_API_KEY:
+        except Exception as exc:  # noqa: BLE001
+            if "429" in str(exc):
+                log("  [context] concurrency limit hit; will retry")
+                time.sleep(2.5)
+            else:
+                raise
+    if not _fetch_available("tinyfish") and not _fetch_available("context"):
         return _playwright_scrape(url).get("links") or []
     return []
 
