@@ -49,6 +49,7 @@ import math
 import os
 import re
 import sys
+import threading
 import time
 from urllib.parse import urljoin, urlparse
 
@@ -183,6 +184,31 @@ EDUCATION_LEVEL_CANON = {
 def log(msg: str) -> None:
     ts = datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M:%S")
     print(f"[eureka-scraper {ts}] {msg}", flush=True)
+
+
+def call_with_deadline(fn, seconds: float, default, label: str = "call"):
+    """Run fn() with a hard wall-clock deadline.
+
+    `requests`/SDK timeouts do NOT cover DNS resolution or a server that trickles
+    bytes, either of which can block for many minutes and stall a whole run. This
+    runs the call in a daemon thread and abandons it once `seconds` elapse."""
+    box: dict = {}
+
+    def _run():
+        try:
+            box["value"] = fn()
+        except Exception as exc:  # noqa: BLE001
+            box["error"] = exc
+
+    t = threading.Thread(target=_run, daemon=True)
+    t.start()
+    t.join(seconds)
+    if t.is_alive():
+        log(f"  [timeout] {label} exceeded {seconds:.0f}s; abandoning it")
+        return default
+    if "error" in box:
+        raise box["error"]
+    return box.get("value")
 
 
 def today_utc() -> str:
@@ -706,12 +732,13 @@ def tinyfish_search(query: str, max_results: int = MAX_QUERY_URLS) -> list[str]:
     """TinySearch: structured, ranked web results. Returns URLs (empty on failure)."""
     if not TINYFISH_API_KEY:
         return []
-    try:
+
+    def _do() -> list[str]:
         resp = requests.get(
             "https://api.search.tinyfish.ai",
             params={"query": query},
             headers={"X-API-Key": TINYFISH_API_KEY},
-            timeout=20,
+            timeout=(8, 15),
         )
         resp.raise_for_status()
         data = resp.json()
@@ -725,6 +752,9 @@ def tinyfish_search(query: str, max_results: int = MAX_QUERY_URLS) -> list[str]:
                 continue
             out.append(url)
         return list(dict.fromkeys(out))[:max_results]
+
+    try:
+        return call_with_deadline(_do, 20, [], "tinyfish_search") or []
     except Exception as exc:  # noqa: BLE001
         log(f"  tinyfish search error: {str(exc)[:80]}")
         return []
@@ -734,12 +764,13 @@ def tinyfish_fetch(url: str, fmt: str = "markdown") -> dict:
     """TinyFetch: clean rendered content (JS + anti-bot handled). Returns a dict."""
     if not TINYFISH_API_KEY:
         return {"url": url, "title": "", "text": "", "error": "no key"}
-    try:
+
+    def _do() -> dict:
         resp = requests.post(
             "https://api.fetch.tinyfish.ai",
             headers={"X-API-Key": TINYFISH_API_KEY, "Content-Type": "application/json"},
             json={"urls": [url], "format": fmt, "ttl": 0},
-            timeout=15,
+            timeout=(10, 20),
         )
         resp.raise_for_status()
         data = resp.json()
@@ -755,6 +786,11 @@ def tinyfish_fetch(url: str, fmt: str = "markdown") -> dict:
         errors = data.get("errors") or []
         err = errors[0].get("error") if errors else "no result"
         return {"url": url, "title": "", "text": "", "error": err}
+
+    try:
+        return call_with_deadline(
+            _do, 25, {"url": url, "title": "", "text": "", "error": "tinyfish timeout"}, "tinyfish_fetch"
+        )
     except Exception as exc:  # noqa: BLE001
         return {"url": url, "title": "", "text": "", "error": str(exc)[:80]}
 
@@ -763,7 +799,8 @@ def context_dev_fetch(url: str) -> dict:
     """Context.dev scrape → clean Markdown. Second fetch provider (fallback)."""
     if not CONTEXT_API_KEY:
         return {"url": url, "title": "", "text": "", "error": "no key"}
-    try:
+
+    def _do() -> dict:
         resp = requests.post(
             "https://api.context.dev/v1/web/scrape",
             headers={
@@ -771,7 +808,7 @@ def context_dev_fetch(url: str) -> dict:
                 "Content-Type": "application/json",
             },
             json={"url": url, "formats": {"markdown": True}},
-            timeout=20,
+            timeout=(10, 25),
         )
         resp.raise_for_status()
         data = resp.json()
@@ -784,6 +821,11 @@ def context_dev_fetch(url: str) -> dict:
                 "error": None,
             }
         return {"url": url, "title": "", "text": "", "error": md.get("message") or "context.dev scrape failed"}
+
+    try:
+        return call_with_deadline(
+            _do, 30, {"url": url, "title": "", "text": "", "error": "context.dev timeout"}, "context_dev_fetch"
+        )
     except Exception as exc:  # noqa: BLE001
         return {"url": url, "title": "", "text": "", "error": str(exc)[:80]}
 
@@ -1024,9 +1066,22 @@ def aggregator_post_links(page_url: str, links: list[str], max_links: int = 8) -
     return list(dict.fromkeys(out))[:max_links]
 
 
+def _context_html_links(url: str) -> list[str]:
+    resp = requests.post(
+        "https://api.context.dev/v1/web/scrape",
+        headers={"Authorization": f"Bearer {CONTEXT_API_KEY}", "Content-Type": "application/json"},
+        json={"url": url, "formats": {"html": True}},
+        timeout=(10, 25),
+    )
+    resp.raise_for_status()
+    html = ((resp.json().get("html") or {}).get("data") or "")
+    hrefs = re.findall(r"""href=["']([^"']+)["']""", html)
+    return [urljoin(url, h) for h in hrefs if not h.startswith(("#", "mailto:", "javascript:"))]
+
+
 def fetch_html_links(url: str) -> list[str]:
     """Absolute hrefs from a page's raw HTML (for listing pages whose Markdown drops
-    links). Tries TinyFetch HTML → Context.dev HTML → Playwright."""
+    links). Tries TinyFetch HTML → Context.dev HTML."""
     if TINYFISH_API_KEY:
         tf = tinyfish_fetch(url, "html")
         if not tf.get("error"):
@@ -1035,17 +1090,9 @@ def fetch_html_links(url: str) -> list[str]:
                 return [urljoin(url, h) for h in hrefs if not h.startswith(("#", "mailto:", "javascript:"))]
     if CONTEXT_API_KEY:
         try:
-            resp = requests.post(
-                "https://api.context.dev/v1/web/scrape",
-                headers={"Authorization": f"Bearer {CONTEXT_API_KEY}", "Content-Type": "application/json"},
-                json={"url": url, "formats": {"html": True}},
-                timeout=20,
-            )
-            resp.raise_for_status()
-            html = ((resp.json().get("html") or {}).get("data") or "")
-            hrefs = re.findall(r"""href=["']([^"']+)["']""", html)
-            if hrefs:
-                return [urljoin(url, h) for h in hrefs if not h.startswith(("#", "mailto:", "javascript:"))]
+            links = call_with_deadline(_context_html_links, 30, [], "context_dev_html") or []
+            if links:
+                return links
         except Exception:  # noqa: BLE001
             pass
     if not TINYFISH_API_KEY and not CONTEXT_API_KEY:
@@ -1054,23 +1101,30 @@ def fetch_html_links(url: str) -> list[str]:
 
 
 def fetch_feed_entries(feed_url: str) -> list:
-    """Fetch + parse an RSS feed under a hard 15s timeout. We do the HTTP fetch with
-    requests (bounded) rather than letting feedparser fetch the URL itself, which has
-    no timeout and can block for minutes on a stuck/hanging feed."""
+    """Fetch + parse an RSS feed under a hard wall-clock deadline. We do the HTTP
+    fetch with requests rather than letting feedparser fetch the URL itself, which
+    has no timeout and can block for minutes on a stuck/hanging feed."""
     headers = {
         "User-Agent": UA,
         "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*;q=0.8",
     }
+
+    def _do() -> list:
+        r = requests.get(feed_url, headers=headers, timeout=(8, 12))
+        if not r.ok or not r.content:
+            return []
+        parsed = feedparser.parse(r.content)
+        entries = getattr(parsed, "entries", None)
+        if entries:
+            return entries
+        log(f"  feedparser returned no entries (bozo={getattr(parsed, 'bozo', None)})")
+        return []
+
     try:
-        r = requests.get(feed_url, headers=headers, timeout=15)
-        if r.ok and r.content:
-            parsed = feedparser.parse(r.content)
-            if getattr(parsed, "entries", None):
-                return parsed.entries
-            log(f"  feedparser returned no entries (bozo={getattr(parsed, 'bozo', None)})")
+        return call_with_deadline(_do, 20, [], f"feed {feed_url[:40]}") or []
     except Exception as exc:  # noqa: BLE001
         log(f"  feed fetch error: {str(exc)[:60]}")
-    return []
+        return []
 
 
 # ----------------------------------------------------------------------- supabase
@@ -1607,7 +1661,7 @@ def main() -> None:
             break
         log(f"Source A (search): {q}")
         try:
-            urls = tinyfish_search(q) or ddg_search(q)
+            urls = call_with_deadline(lambda: tinyfish_search(q) or ddg_search(q), 40, [], "search") or []
         except Exception as exc:  # noqa: BLE001
             log(f"  search error: {exc}")
             continue
@@ -1705,7 +1759,7 @@ def main() -> None:
             break
         if safety_cap and processed >= safety_cap:
             break
-        if time.monotonic() - run_start > max_seconds:
+        if time.monotonic() - run_start > max_seconds - 45:
             log(f"  time limit ({max_seconds}s) reached; stopping run.")
             break
         if ai_fail_streak >= AI_FAIL_LIMIT:
@@ -1724,7 +1778,13 @@ def main() -> None:
 
         log(f"Processing [{source}] {url}")
         t0 = time.monotonic()
-        page = scrape(url)
+        page = call_with_deadline(
+            lambda: scrape(url),
+            75,
+            {"url": url, "title": "", "text": "", "links": [],
+             "error": "scrape exceeded 75s deadline"},
+            f"scrape {url[:50]}",
+        )
         log(f"  scraped in {time.monotonic() - t0:.1f}s")
         if page.get("error"):
             rejected.append({"url": url, "stage": "SCRAPE", "reason": page["error"]})
@@ -1763,7 +1823,12 @@ def main() -> None:
         # Full vet.
         try:
             t0 = time.monotonic()
-            result = vetter.vet(url, page["text"])
+            result = call_with_deadline(
+                lambda: vetter.vet(url, page["text"]),
+                120,
+                None,
+                f"vet {url[:50]}",
+            )
             log(
                 f"  vetted in {time.monotonic() - t0:.1f}s -> "
                 f"{(result or {}).get('status', 'NO_RESULT')}"
@@ -1866,7 +1931,11 @@ def main() -> None:
             break
         url = s["url"]
         log(f"Processing [sourcing] {url}")
-        page = scrape(url)
+        page = call_with_deadline(
+            lambda: scrape(url), 75,
+            {"url": url, "title": "", "text": "", "links": [], "error": "scrape deadline"},
+            f"scrape {url[:50]}",
+        )
         if page.get("error"):
             mark_sourcing(supabase, s["id"], "error")
             log(f"  -> sourcing scrape error: {page['error'][:60]}")
@@ -1885,7 +1954,9 @@ def main() -> None:
             continue
 
         try:
-            result = vetter.vet(url, page["text"])
+            result = call_with_deadline(
+                lambda: vetter.vet(url, page["text"]), 120, None, f"vet {url[:50]}"
+            )
         except Exception as exc:  # noqa: BLE001
             mark_sourcing(supabase, s["id"], "error")
             log(f"  -> sourcing vet error: {str(exc)[:60]}")
