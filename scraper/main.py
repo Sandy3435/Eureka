@@ -278,9 +278,15 @@ _NAV_PATH_RE = re.compile(
 _ASSET_EXT_RE = re.compile(r"(?i)\.(css|js|mjs|ico|png|jpe?g|gif|svg|webp|woff2?|ttf|zip|exe|docx?|xlsx?|pptx?|pdf)$")
 # A programme/application page almost always says what it is in the path.
 _PROGRAM_HINT_RE = re.compile(
-    r"(?i)(scholarship|scholar|fellow|studentship|bursar|grant|award|internship|"
-    r"apply|application|opportunit|fund|programme|program|course|degree|study|"
-    r"admission|tuition|aid)"
+    r"(?i)(scholarship|scholar|fellow|stipend|studentship|bursar|grant|award|"
+    r"internship|apply|application|opportunit|fund|programme|program|course|"
+    r"degree|study|admission|tuition|aid)"
+)
+# Funding-specific hint: used to rank same-site links on an official hub page so we
+# pick scholarship pages over generic "degree programmes" navigation.
+_FUNDING_HINT_RE = re.compile(
+    r"(?i)(scholarship|scholar|fellow|stipend|studentship|bursar|grant|award|"
+    r"financial-?aid|fund|apply|application|opportunit)"
 )
 
 
@@ -1051,27 +1057,30 @@ def same_domain_program_links(page_url: str, links: list[str], max_links: int = 
     listing can still be unpacked into the individual scholarships it links to."""
     dom = urlparse(page_url).netloc.lower().replace("www.", "")
     page_path = urlparse(page_url).path.rstrip("/")
-    out: list[str] = []
+    scored: list[tuple[int, str]] = []
+    seen: set[str] = set()
     for lnk in links:
         if not lnk or not lnk.startswith("http"):
             continue
         parsed = urlparse(lnk)
         if parsed.netloc.lower().replace("www.", "") != dom:
             continue
-        if _AGG_JUNK_RE.search(lnk):
+        if _AGG_JUNK_RE.search(lnk) or lnk.rstrip("/") in seen:
             continue
         path = parsed.path.rstrip("/")
-        # Deeper than the listing page itself, and specifically a programme page.
+        # Deeper than the listing page itself, and specifically a funding page.
         if path.count("/") < 2 or path == page_path:
             continue
-        if not re.search(
-            r"scholarship|fellow|studentship|bursar|grant|award|fund|program|"
-            r"apply|opportunit|application",
-            path.lower(),
-        ):
+        low = path.lower()
+        if not _FUNDING_HINT_RE.search(low):
             continue
-        out.append(lnk)
-    return list(dict.fromkeys(out))[:max_links]
+        score = 3 if re.search(r"scholarship|scholar|fellow|stipend|studentship|bursar|grant|award|financial-?aid", low) else 1
+        if re.search(r"apply|application", low):
+            score += 1
+        scored.append((score, lnk))
+        seen.add(lnk.rstrip("/"))
+    scored.sort(key=lambda x: -x[0])
+    return [u for _, u in scored][:max_links]
 
 
 _AGG_JUNK_RE = re.compile(
@@ -1083,9 +1092,14 @@ _AGG_JUNK_RE = re.compile(
 
 def aggregator_post_links(page_url: str, links: list[str], max_links: int = 8) -> list[str]:
     """Real article/post links from an aggregator category/listing page (e.g.
-    opportunitydesk.org/category/... → its `/2026/11/25/post/` URLs)."""
+    opportunitydesk.org/category/... → its `/2026/11/25/post/` URLs).
+
+    Date-based post URLs (`/2026/11/25/slug/`) are strongly preferred; keyword-only
+    matches are a fallback because nav links like `/scholarship-recommendation-letter/`
+    also contain 'scholarship' and would otherwise be followed instead of posts."""
     dom = urlparse(page_url).netloc.lower().replace("www.", "")
-    out: list[str] = []
+    dated: list[str] = []
+    keyword: list[str] = []
     for lnk in links:
         if not lnk or not lnk.startswith("http"):
             continue
@@ -1097,13 +1111,17 @@ def aggregator_post_links(page_url: str, links: list[str], max_links: int = 8) -
         # Match against the PATH only — otherwise the domain (e.g. "opportunity…")
         # matches the keywords and every link slips through.
         path = parsed.path.lower()
-        if re.search(
-            r"/20\d\d/\d|/opportunit|/scholarship|/fellow|/internship|/job|"
-            r"/vacanc|/award|/grant|/conference|/contest|/competition",
+        if re.search(r"/20\d\d/\d{1,2}/", path):
+            dated.append(lnk)
+        elif re.search(
+            r"/opportunit|/scholarship|/fellow|/internship|/vacanc|/award|/grant|"
+            r"/conference|/contest|/competition",
             path,
-        ):
-            out.append(lnk)
-    return list(dict.fromkeys(out))[:max_links]
+        ) and path.count("/") >= 3:
+            keyword.append(lnk)
+    # Three or more dated posts means this really is a post listing.
+    ordered = dated if len(dated) >= 3 else dated + keyword
+    return list(dict.fromkeys(ordered))[:max_links]
 
 
 def _context_html_links(url: str) -> list[str]:
@@ -1664,29 +1682,34 @@ def main() -> None:
             log("  -> already hub-derived; not unpacking recursively")
             return 0
 
-        if is_aggregator(hub_url):
+        # Category/archive pages are followed through their individual posts; a
+        # single listicle or an official hub page is mined directly for the official
+        # programme/application links it points at.
+        path = urlparse(hub_url).path.lower()
+        is_listing = bool(re.search(r"/(category|tag|page)/|/category/?$|/feed/?$", path))
+
+        if is_aggregator(hub_url) and is_listing:
             posts = aggregator_post_links(hub_url, page_links)
             if not posts:
                 # Markdown dropped the listing links — re-fetch the raw HTML.
                 posts = aggregator_post_links(hub_url, fetch_html_links(hub_url))
-            if posts:
-                for post_url in posts[:4]:  # cap posts per hub to bound run time
-                    if time.monotonic() - run_start > max_seconds:
-                        log("  -> time limit hit while unpacking; stopping")
-                        break
-                    # One HTML fetch per post (not a full 3-step scrape) → resolve host.
-                    links = fetch_html_links(post_url)
-                    official = vetter.resolve_official(post_url, external_links(post_url, links))
-                    if official:
-                        add(official)
-            else:
-                # A single listicle/roundup article (not a category page): its
-                # opportunities live on external official hosts, so take those.
-                for u in directory_official_links(hub_url, page_links) or same_domain_program_links(hub_url, page_links):
-                    add(u)
+            for post_url in posts[:4]:  # cap posts per hub to bound run time
+                if time.monotonic() - run_start > max_seconds:
+                    log("  -> time limit hit while unpacking; stopping")
+                    break
+                # One HTML fetch per post (not a full 3-step scrape) → resolve host.
+                links = fetch_html_links(post_url)
+                official = vetter.resolve_official(post_url, external_links(post_url, links))
+                if official:
+                    add(official)
+            return queued
+
+        if is_aggregator(hub_url):
+            candidates = directory_official_links(hub_url, page_links) or same_domain_program_links(hub_url, page_links)
         else:
-            for u in directory_official_links(hub_url, page_links) or same_domain_program_links(hub_url, page_links):
-                add(u)
+            candidates = same_domain_program_links(hub_url, page_links) or directory_official_links(hub_url, page_links)
+        for u in candidates:
+            add(u)
         return queued
 
     # Source A: DuckDuckGo search across every query in queries.txt (no Gemini quota).
