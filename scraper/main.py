@@ -88,6 +88,8 @@ MAX_TEXT_CHARS = 6000        # cap page text sent to the model (keeps Groq under
 MAX_QUERY_URLS = 10          # DDG results fetched per discovery query
 MAX_FEED_ENTRIES = 25        # newest entries pulled per RSS feed (walk past top-of-feed dupes)
 MAX_SOURCES_PER_RUN = 15     # sources.txt URLs checked per run (rotated, covers all within days)
+MAX_RUN_SECONDS = 1500       # hard wall-clock cap (~25 min) so a run can never grind for hours
+AI_FAIL_LIMIT = 6            # stop the run after N consecutive vet failures (AI rate-limited)
 
 # Per-source share of the --limit budget (queries : feeds : sources = 2 : 2 : 1) so
 # a large RSS backlog can't crowd out the custom queries.txt requests.
@@ -1368,11 +1370,19 @@ def main() -> None:
     unpacked_dirs = 0
     processed = 0               # total pages scraped+vetted this run (incl. unpacked links)
 
+    run_start = time.monotonic()
+    ai_fail_streak = 0
     idx = 0
     while idx < len(queue):
         if limit and added_opps >= limit:
             break
         if safety_cap and processed >= safety_cap:
+            break
+        if time.monotonic() - run_start > MAX_RUN_SECONDS:
+            log(f"  time limit ({MAX_RUN_SECONDS}s) reached; stopping run.")
+            break
+        if ai_fail_streak >= AI_FAIL_LIMIT:
+            log(f"  {ai_fail_streak} consecutive vet failures (AI rate-limited); stopping run.")
             break
         url, source = queue[idx]
         idx += 1
@@ -1426,8 +1436,10 @@ def main() -> None:
             continue
 
         if not result:
+            ai_fail_streak += 1
             rejected.append({"url": url, "stage": "PARSE", "reason": "no valid JSON from vetter"})
             continue
+        ai_fail_streak = 0  # a valid vet output means the AI is working again
 
         if result.get("status") != "APPROVED":
             # Rule 0 directory/listicle/umbrella hub: do NOT insert it — unpack its
@@ -1486,6 +1498,9 @@ def main() -> None:
     # 3b) Process the admin sourcing list: vet each URL, insert open ones, and mark
     # the rest for re-check so the admin can keep feeding URLs it finds online.
     for s in sourcing:
+        if time.monotonic() - run_start > MAX_RUN_SECONDS:
+            log(f"  time limit ({MAX_RUN_SECONDS}s) reached; stopping sourcing loop.")
+            break
         url = s["url"]
         log(f"Processing [sourcing] {url}")
         page = scrape(url)
