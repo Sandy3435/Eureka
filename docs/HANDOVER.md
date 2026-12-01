@@ -1,0 +1,314 @@
+# Eureka Scraper — Handover & Operations Guide
+
+**Last updated:** 2026-12-01 18:46 UTC
+**Repository:** `Sandy3435/GSP` · branch `main` · HEAD `bacf557`
+**Supabase project:** `pvdinipmblqwlihnhlnz`
+**Owner:** GSP / Eureka team
+**Status:** production scraper, running twice daily; drafts reviewed manually
+
+> This is a living document. Update it in the same PR as any scraper change
+> (see “Keeping this document current” at the end).
+
+---
+
+## 1. What this system does
+
+Discovers scholarship / fellowship / internship / conference opportunities for
+African and international students, vets them with an LLM, validates the data,
+deduplicates, and inserts them into Supabase as **drafts** (`published = false`)
+for admin review. A priority score (`match`, 35–99) ranks fully-funded
+Global/African opportunities highest.
+
+---
+
+## 2. Current snapshot
+
+| Item | Value |
+|---|---|
+| Opportunities in DB | **31** (14 published, 17 drafts, 9 fully funded) |
+| Duplicate titles / links | **0 / 0** |
+| `dedup_key` backfill | **31 / 31** rows |
+| `scrape_runs` history | 1 row (`added=1`, `ok`, `safety_cap`) |
+| Admin sourcing radar | 0 rows (empty) |
+| Tests | **17 passing** (`python -m pytest -q`) |
+| Code size | `scraper/main.py` ~2,836 lines · `scraper/webfetch.py` ~491 lines |
+| Lists | 164 queries · 14 RSS feeds · 40 watched sources · 6 sitemaps |
+| Schedule | 06:00 and 14:00 UTC, `--limit 25`, 900 s wall-clock cap |
+| Quota state (2026-12-01) | TinyFish Fetch daily allowance spent (resets 00:00 UTC); Context.dev credits exhausted (402); Gemini/Groq available |
+
+---
+
+## 3. Architecture
+
+```
+                 ┌──────────────────────────────────────────────┐
+ discovery       │ sources.txt (first) → admin radar (first)     │
+                 │ → queries.txt (TinyFish Search/ddgs)          │
+                 │ → feeds.txt (RSS) → sitemaps.txt              │
+                 └───────────────────────┬──────────────────────┘
+                                         ▼
+ fetch waterfall  1 PDF → pypdf
+                  2 local requests → trafilatura → BeautifulSoup (<250 chars)
+                  3 Jina Reader (3 s pause)
+                  4 TinyFish Fetch → Context.dev
+                  5 Playwright
+                                         ▼
+ vet              Gemini (3-stage funnel + today's UTC date)
+                  → Groq independent audit (or fallback vetter)
+                                         ▼
+ validate         Pydantic schema · deadline normalisation · link
+                  liveness · country/education normalisation
+                                         ▼
+ dedup            canonical URL (`dedup_key`) + rapidfuzz title matching
+                  (in memory + fresh DB check)
+                                         ▼
+ insert           `published=false`, priority in `match`
+                                         ▼
+ report           `scrape_runs` row · optional webhook · GH step summary
+```
+
+### Processing order
+1. Start-of-run cleanup (expired sessions, expired opportunities, stale drafts).
+2. `sources.txt` URLs are queued **before** search/feeds.
+3. The **admin sourcing radar runs before any vetting**.
+4. Vet queue is ordered **official (sources.txt) first**.
+5. Discovery (queries → feeds → sitemaps) fills the rest of the queue.
+
+> Note: discovery still executes before the vet loop in wall-clock time (~30–60 s);
+> it only *feeds* the queue. Sources/radar have priority, never starvation.
+
+---
+
+## 4. Providers and limits
+
+| Provider | Role | Limit / failure | Behaviour |
+|---|---|---|---|
+| Local `requests` + `trafilatura` + BS4 | Primary fetch | none | fast (~0.5–2 s), quota-free |
+| `pypdf` | PDF text extraction | none | blank/scanned PDFs return `pdf_no_text` and are skipped |
+| Jina Reader (`r.jina.ai`) | Free fallback renderer | fair-use, no SLA | used after a 3 s pause when local fails/thin |
+| TinyFish Search | Query → URLs | generous free search quota | falls back to DuckDuckGo (`ddgs`) |
+| TinyFish Fetch | Managed renderer | **~150 fetches/day** (observed; 429 resets 00:00 UTC) | marked exhausted → Context.dev → Playwright |
+| Context.dev | Second managed renderer | 2 concurrent; free credits | 429 retried; **402 disables it for the run** |
+| Gemini `gemini-3.5-flash-lite` | Primary vetter/extractor | free tier; intermittent 503 | startup probe picks a live model; fallbacks `3.1-flash-lite`, `3.8-flash` |
+| Groq `qwen/qwen3.8-27b` | Independent audit + fallback vetter | **7k input tokens/min** | honours `Retry-After`; compact prompt keeps calls ~1.5k tokens |
+| Playwright (local Chromium) | Last-resort renderer | none (CPU) | used when managed quota is spent |
+| Supabase | Persistence | project limits | service-role key; RLS on tables |
+| GitHub Actions | Scheduling, secrets, logs | 2,000 min/month | 30-min job timeout |
+
+`FETCH_BUDGET_PER_RUN=60` caps managed fetches per run so the daily TinyFish
+allowance is spread across runs. `LOCAL_FETCH=0` disables direct fetching.
+
+---
+
+## 5. Key files
+
+| Path | Responsibility |
+|---|---|
+| `scraper/main.py` | Discovery, fetch waterfall, AI vetting, validation, dedup, insert, cleanup, run report |
+| `scraper/webfetch.py` | Local fetch, robots.txt, politeness, trafilatura/BS4 extraction, PDF, Jina Reader, link check |
+| `scraper/queries.txt` | Search queries (rotated) |
+| `scraper/feeds.txt` | Working RSS feeds (dead ones removed 2026-12-01) |
+| `scraper/sources.txt` | Watched official/aggregator pages (8 per run, rotated) |
+| `scraper/sitemaps.txt` | Official sitemaps for recent funding pages |
+| `scraper/backfill_dedup.py` | Fill `opportunities.dedup_key` + report duplicate URLs |
+| `scraper/requirements.txt` / `requirements-dev.txt` | Runtime / test dependencies |
+| `.opencode/skills/scholarship-vetter/SKILL.md` | Vetting rules, date gate, schema, education levels |
+| `.github/workflows/scrape.yml` | Twice-daily run, secrets, log summary |
+| `.github/workflows/tests.yml` | Pytest on push/PR |
+| `supabase/migrations/*` | `dedup_key` + `scrape_runs` migrations |
+| `tests/` | Offline unit tests (URLs, titles, schema, extraction, sitemaps) |
+
+---
+
+## 6. Configuration
+
+```
+SUPABASE_URL=
+SUPABASE_SERVICE_ROLE_KEY=
+GEMINI_API_KEY=
+GROQ_API_KEY=
+TINYFISH_API_KEY=
+CONTEXT_API_KEY=
+
+# optional
+GEMINI_MODEL=gemini-3.5-flash-lite
+GROQ_MODEL=qwen/qwen3.8-27b
+FETCH_BUDGET_PER_RUN=60
+LOCAL_FETCH=1
+ALERT_WEBHOOK_URL=            # Slack/Discord webhook for empty/timeout/error runs
+```
+
+Local commands:
+
+```bash
+python -m py_compile scraper/main.py            # syntax only
+python -m pytest -q                             # offline tests
+python scraper/main.py --limit 5 --max-seconds 420
+python scraper/backfill_dedup.py                # after the dedup migration
+```
+
+**Quota etiquette:** do not run `main.py` just to test changes — use
+`py_compile` + `pytest`. Do not run it while a GitHub workflow may be running.
+
+---
+
+## 7. Database
+
+Relevant tables:
+
+- `opportunities` — `published=false` drafts, `match` priority, `dedup_key`.
+- `info_sessions` — linked to an opportunity; expired rows deleted each run.
+- `sourcing` — admin-supplied URLs; `last_checked` timestamp.
+- `profiles` — used to generate search queries.
+- `scrape_runs` — one row per run: counts, rejections by stage, duration, status.
+
+Applied migrations:
+
+- `20261201000000_opportunity_dedup_key.sql` — `dedup_key` column, unique index,
+  `pg_trgm` title index, deadline index.
+- `20261201010000_scrape_runs.sql` — run history + admin-only RLS read policy.
+
+Backfill after the dedup migration: `python scraper/backfill_dedup.py`
+(done: 31/31 rows).
+
+---
+
+## 8. Strengths
+
+1. **Free-first fetching**: local + trafilatura + BeautifulSoup handles most pages
+   in 0.5–2 s with zero quota; Jina is the free second line; managed renderers are
+   reserved for hard sites.
+2. **Bounded runtime**: every network call has a hard deadline (scrape 75 s,
+   vet 120 s, fetch 20–40 s), plus a 900 s run cap — no more multi-hour hangs.
+3. **Quota-aware**: TinyFish daily vs Context concurrency/credits are handled
+   separately; the run degrades to Jina/Playwright instead of silently adding 0.
+4. **Two-model vetting**: Gemini extracts, Groq independently audits; both have
+   circuit breakers and cheap prompts (Groq stays inside its 7k TPM).
+5. **Strict freshness**: today's UTC date is injected into prompts, a deterministic
+   `deadline_date < today` gate backs it up, and cleanup removes expired sessions
+   and drafts.
+6. **DB-level dedup**: canonical URL key + unique index; fuzzy title matching
+   (`rapidfuzz`) catches reworded duplicates; concurrent runs can’t double-insert.
+7. **Data quality**: Pydantic schema validation, country/education normalisation,
+   application-link liveness check, aggregator-link guard, priority scoring.
+8. **Observability**: `scrape_runs` history, optional webhook alerting, GitHub step
+   summary, per-page timing and provider error logs.
+9. **Tested core**: 17 offline tests covering canonicalisation, fuzzy duplicates,
+   schema coercion, HTML/PDF helpers, sitemap parsing, robots/block heuristics.
+10. **Sitemap discovery**: recent, funding-looking official pages discovered
+    without any quota.
+
+---
+
+## 9. Known pitfalls and fixes
+
+| # | Pitfall | Symptom | Severity | Potential fix |
+|---|---|---|---|---|
+| 1 | Free-tier ceilings (TinyFish 150/day, Context 402, Gemini 503, Groq 7k TPM) | Runs add 0 when all providers are down | **P0** | Keep Jina/local first; add a paid or self-hosted fallback; reduce cadence to 1×/day if needed |
+| 2 | Discovery precision — listicles/directories dominate | 70–80% `RULE_0` rejects | **P0** | Prefer official bulk sources (grants.gov XML, Erasmus+, sitemaps); score results before fetching; add per-source adapters |
+| 3 | `application_link` can be a generic admission page or soft-404 | `BAD_LINK` misses; poor UX | **P1** | Reject `/apply`, `/admissions` when no funding slug; content-check title vs opportunity; prefer scholarship path |
+| 4 | Rolling/undated deadlines never expire | Stale rows stay published | **P1** | Periodic re-verification job for rows with `deadline_date IS NULL` |
+| 5 | `match` is computed only at insert | Existing rows keep stale priority | **P2** | Batch SQL/Python re-prioritisation after rule changes |
+| 6 | `main.py` is monolithic (~2.8k lines) | Regressions are easy; hard to test | **P1** | Split into `sources/` adapters + fixtures (Open RFPs pattern) |
+| 7 | DB dedup is URL-based only | Reworded duplicates across domains | **P1** | Add `title_key`/MinHash or embedding dedup; trigram query in DB |
+| 8 | Multilingual duplicates (FR/EN pages) | Same programme twice | **P2** | Normalise language suffixes in canonical URL |
+| 9 | `sources.txt` rotation is slow | 8/40 per run → ~5 runs per cycle | **P2** | Raise to 12–15 or split official vs aggregator rotation |
+| 10 | Admin radar has no UI and 0 rows | Feature unused | **P2** | Add admin “sourcing” page/table actions |
+| 11 | `scrape_runs` not surfaced in admin | Observability only in DB | **P2** | Add a run-history panel to the admin dashboard |
+| 12 | Info sessions rarely captured | Few `info_sessions` rows | **P2** | Dedicated extraction pass on known webinar pages |
+| 13 | robots.txt blocks some official pages | Those opportunities skipped | **P2** | Keep for compliance; optionally request permission or use official APIs |
+| 14 | Scanned/image PDFs have no text layer | Skipped by design | **P2** | Optional OCR (Tesseract) if a critical source is PDF-only |
+| 15 | Jina Reader is third-party/fair-use | Throttling or outages | **P1** | Treat as best-effort; fall back to managed; add retry/backoff |
+| 16 | Soft 404s pass the link check | Bad links inserted | **P1** | Compare page title/content; follow final URL; check for “not found” text |
+| 17 | No run lock | Manual + scheduled overlap | **P2** | GitHub concurrency group or a DB advisory lock |
+| 18 | API keys were printed in an earlier session | Key exposure risk | **P0** | **Rotate `GEMINI_API_KEY` and `GROQ_API_KEY`** |
+| 19 | Sitemap discovery can be noisy | Wasted vet calls | **P2** | Already filtered to recent/funding; tune per-site caps |
+| 20 | No `updated_at` / change detection | Can’t tell if an opportunity changed | **P2** | Add `last_seen_at`, update on re-vet |
+
+---
+
+## 10. Runbook
+
+**A run added 0.**
+1. Check the latest `scrape_runs` row: `status`, `stop_reason`, `rejected_by_stage`.
+2. `SCRAPE` dominates → network/quota. Look for `[tinyfish] 429`, `[context] 402`,
+   Jina errors. Wait for 00:00 UTC or rely on local/Jina.
+3. `RULE_0` dominates → discovery noise; tune queries/sitemaps/sources.
+4. `SCHEMA` dominates → model output changed; check `validate_opportunity` errors.
+5. `time_limit` → lower `--limit` or raise `--max-seconds`.
+
+**Gemini 503 / Groq 429.**
+The probe promotes a live Gemini model; Groq honours `Retry-After`. If both are
+down, the run stops early (`ai_unavailable`) and records `status=error`.
+
+**Duplicates.**
+`DuplicateOpportunity` means the unique `dedup_key` index rejected an insert
+(concurrent run). Check `backfill_dedup.py` output for existing duplicate URLs.
+
+**Bad/ dead application link.**
+Rejected as `BAD_LINK` or re-pointed automatically. Improve
+`resolve_official`/`_official_score` if it happens often.
+
+**Run appears stuck.**
+Hard deadlines cap scrape (75 s), vet (120 s) and the whole run (900 s). Inspect
+per-page `scraped in Xs` logs; a repeatedly slow domain can be added to
+`BLOCKED_DOMAINS`.
+
+**Rolling back.**
+Migrations are additive; `git revert <sha>` is safe. The scraper tolerates a
+missing `dedup_key`/`scrape_runs` table (it logs and continues).
+
+---
+
+## 11. Backlog (next)
+
+| Priority | Item | Effort |
+|---|---|---|
+| P0 | Rotate exposed Gemini/Groq keys | S |
+| P1 | Per-source adapters + saved HTML fixtures (regression safety) | L |
+| P1 | Official-source discovery (grants.gov XML, Erasmus+, more sitemaps) | M |
+| P1 | Link-quality heuristics + soft-404 detection | S |
+| P1 | Re-verify rolling/undated deadlines | S |
+| P2 | Admin run-history + sourcing UI | M |
+| P2 | Batch re-prioritise existing rows | S |
+| P2 | Multilingual duplicate normalisation | S |
+
+---
+
+## 12. Change log
+
+| Date | Change |
+|---|---|
+| 2026-12-01 | Free-first waterfall: PDF → local/trafilatura → BeautifulSoup (<250 chars) → Jina (3 s) → TinyFish/Context → Playwright |
+| 2026-12-01 | Strict date gate (prompt + deterministic), educationLevels standardisation, sources/radar first |
+| 2026-12-01 | Sitemap discovery (recent-only, old-year/noise filters) |
+| 2026-12-01 | `scrape_runs` history, optional webhook alerts, GitHub step summary |
+| 2026-12-01 | DB dedup: `dedup_key` unique index, pg_trgm, rapidfuzz; backfill done |
+| 2026-12-01 | Pydantic validation, link health check, country aliases |
+| 2026-12-01 | Hard wall-clock deadlines (fixed 825 s stall), fetch cache, quota-aware failover |
+| 2026-12-01 | Local-first fetching + robots.txt/politeness + dead feed cleanup |
+| 2026-12-01 | 17 offline tests + CI test workflow |
+
+---
+
+## 13. Keeping this document current
+
+Update this file in the **same commit/PR** as any scraper change:
+
+- [ ] Bump “Last updated” and HEAD sha.
+- [ ] Refresh “Current snapshot” numbers (DB counts, tests, quota state).
+- [ ] Add a row to the change log.
+- [ ] Move fixed pitfalls out of §9 (or mark them fixed).
+- [ ] Update the provider table if limits/fallbacks change.
+- [ ] Update the runbook if a new failure mode appears.
+
+Quick refresh commands:
+
+```bash
+git log -1 --format="HEAD %h %s (%ad)" --date=iso
+python -m pytest -q
+python -c "import os; from dotenv import load_dotenv; load_dotenv('.env'); \
+from supabase import create_client; c=create_client(os.getenv('SUPABASE_URL'), os.getenv('SUPABASE_SERVICE_ROLE_KEY')); \
+r=c.table('opportunities').select('published').execute().data; \
+print(len(r), sum(1 for x in r if x['published']), sum(1 for x in r if not x['published']))"
+```

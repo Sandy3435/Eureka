@@ -3,6 +3,9 @@
 Discovers, vets and inserts scholarship/fellowship/internship opportunities into
 Supabase as **drafts** for admin review.
 
+> Operations, architecture, pitfalls and the runbook live in
+> [`docs/HANDOVER.md`](../docs/HANDOVER.md). Update it with any scraper change.
+
 ```bash
 python scraper/main.py --limit 25          # target 25 new opportunities
 python scraper/main.py --limit 5 --max-seconds 420
