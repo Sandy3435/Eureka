@@ -834,7 +834,13 @@ def scrape(url: str) -> dict:
                 "links": list(dict.fromkeys(links)),
                 "error": None,
             }
-    return _playwright_scrape(url)
+    # Playwright is only the fallback when no fetch API is configured. If both
+    # managed fetchers failed, the site blocks headless browsers too — trying
+    # Playwright just costs ~30s per page.
+    if not TINYFISH_API_KEY and not CONTEXT_API_KEY:
+        return _playwright_scrape(url)
+    return {"url": url, "title": "", "text": "", "links": [],
+            "error": "all fetch providers failed"}
 
 
 def external_links(post_url: str, links: list[str]) -> list[str]:
@@ -982,7 +988,9 @@ def fetch_html_links(url: str) -> list[str]:
                 return [urljoin(url, h) for h in hrefs if not h.startswith(("#", "mailto:", "javascript:"))]
         except Exception:  # noqa: BLE001
             pass
-    return _playwright_scrape(url).get("links") or []
+    if not TINYFISH_API_KEY and not CONTEXT_API_KEY:
+        return _playwright_scrape(url).get("links") or []
+    return []
 
 
 def fetch_feed_entries(feed_url: str) -> list:
