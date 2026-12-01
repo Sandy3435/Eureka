@@ -1,11 +1,9 @@
+# RSS feeds checked 2026-12-01 — dead feeds removed (they only cost timeouts).
 https://www.opportunitiesforafricans.com/feed/
 https://opportunitydesk.org/feed/
 https://www.scholars4dev.com/feed/
-https://www.youthop.com/feed/
 https://www.afterschoolafrica.com/feed/
-https://globalsouthopportunities.com/feed/
 https://oyaop.com/feed/
-https://armacad.info/feed/
 https://mladiinfo.eu/feed/
 https://www.profellow.com/feed/
 https://www.studyinternational.com/feed/
@@ -14,14 +12,4 @@ https://opportunitiescorners.com/feed/
 https://greatyop.com/feed/
 https://opportunitiesforyouth.org/feed/
 https://www.opportunitiescircle.com/feed/
-https://scholarship-positions.com/feed/
-https://scholarshipsads.com/feed/
-https://www.scholarshipregion.com/feed/
 https://scholarshipunion.com/feed/
-https://www.scholarshiptab.com/feed/
-https://www.scholarshipbob.com/feed/
-https://www.scholarshipair.com/feed/
-https://www.scholarshipin.com/feed/
-https://www.scholarshipportal.com/rss
-https://www.eurodesk.eu/rss.xml
-https://euraxess.ec.europa.eu/rss.xml
