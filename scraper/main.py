@@ -91,11 +91,11 @@ MAX_SOURCES_PER_RUN = 8      # sources.txt URLs checked per run (rotated, covers
 MAX_RUN_SECONDS = 900        # hard wall-clock cap (~15 min) so a run can never grind for hours
 AI_FAIL_LIMIT = 6            # stop the run after N consecutive vet failures (AI rate-limited)
 
-# Per-source share of the --limit budget (queries : feeds : sources = 2 : 2 : 1) so
+# Per-source share of the page budget (queries : feeds : sources = 4 : 3 : 2) so
 # a large RSS backlog can't crowd out the custom queries.txt requests.
-SEARCH_WEIGHT = 2
-RSS_WEIGHT = 2
-OFFICIAL_WEIGHT = 1
+SEARCH_WEIGHT = 4
+RSS_WEIGHT = 3
+OFFICIAL_WEIGHT = 2
 _TOTAL_WEIGHT = SEARCH_WEIGHT + RSS_WEIGHT + OFFICIAL_WEIGHT
 
 UA = (
@@ -133,6 +133,9 @@ BLOCKED_DOMAINS = (
     "jquery.com", "googletagmanager.com", "google-analytics.com", "googleapis.com",
     "fonts.googleapis.com", "fonts.gstatic.com", "gstatic.com", "doubleclick.net",
     "gravatar.com", "wp.com", "jetpack", "addthis.com", "sharethis.com",
+    # Spec/metadata hosts that leak out of malformed RSS entries.
+    "gmpg.org", "w3.org", "w3c.org", "schema.org", "purl.org", "creativecommons.org",
+    "feedburner.com", "feedpress.me", "feedsportal.com", "rssboard.org",
 )
 
 # Opportunity blog/aggregator domains. When a search result lands on one of these
@@ -182,14 +185,14 @@ def read_lines(path: str) -> list[str]:
         return [ln.strip() for ln in f if ln.strip() and not ln.lstrip().startswith("#")]
 
 
-def source_budgets(limit: int | None) -> tuple[int | None, int | None, int | None]:
-    """Split --limit across the three sources (2:2:1) so no one source crowds out
-    the others. Returns (None, None, None) when there is no limit."""
-    if not limit:
+def source_budgets(page_budget: int | None) -> tuple[int | None, int | None, int | None]:
+    """Split the page budget across the three sources (4:3:2) so no one source
+    crowds out the others. Returns (None, None, None) when there is no limit."""
+    if not page_budget:
         return None, None, None
-    search = max(1, math.ceil(limit * SEARCH_WEIGHT / _TOTAL_WEIGHT))
-    rss = max(1, math.floor(limit * RSS_WEIGHT / _TOTAL_WEIGHT))
-    official = max(1, math.floor(limit * OFFICIAL_WEIGHT / _TOTAL_WEIGHT))
+    search = max(1, math.ceil(page_budget * SEARCH_WEIGHT / _TOTAL_WEIGHT))
+    rss = max(1, math.floor(page_budget * RSS_WEIGHT / _TOTAL_WEIGHT))
+    official = max(1, math.floor(page_budget * OFFICIAL_WEIGHT / _TOTAL_WEIGHT))
     return search, rss, official
 
 
@@ -1396,8 +1399,8 @@ def main() -> None:
     # ~2x that many candidate pages (directory hubs and duplicates consume roughly
     # half), and a hard cap of ~2x pages bounds the run so directory unpacking can't
     # cascade forever.
-    page_budget = limit * 2 if limit else None   # candidate pages to discover
-    safety_cap = limit * 2 if limit else None    # max total pages to vet
+    page_budget = limit * 3 if limit else None   # candidate pages to discover
+    safety_cap = limit * 6 if limit else None    # max total pages to vet
     run_start = time.monotonic()                 # hard wall-clock budget covers the whole run
 
     log("Eureka 3-in-1 scraper starting")
@@ -1463,8 +1466,16 @@ def main() -> None:
     )
 
     def queue_candidate(url: str, source: str, skip_existing: bool) -> bool:
-        """Queue a URL only if it is new. Returns True when it was added (and so
-        counts toward the source budget / --limit)."""
+        """Queue a URL only if it is new and looks like a real page (not a feed,
+        spec/metadata host, or tracking junk). Returns True when it was added (and
+        so counts toward the source budget / --limit)."""
+        if not url or not url.startswith("http"):
+            return False
+        dom = urlparse(url).netloc.lower().replace("www.", "")
+        if not dom or any(b in dom for b in BLOCKED_DOMAINS):
+            return False
+        if _AGG_JUNK_RE.search(url) or re.search(r"\.(xml|json|rss|txt)$", urlparse(url).path, re.I):
+            return False
         nu = normalize_url(url)
         if not nu or nu in seen:
             return False
@@ -1569,14 +1580,21 @@ def main() -> None:
                 if page_budget and len(candidates) >= page_budget:
                     break
                 link = entry.get("link")
-                if not link:
+                if not link or not link.startswith("http"):
                     continue
-                post = scrape(link)
-                if post.get("error"):
-                    log(f"  post scrape error: {post['error']}")
-                    continue
-                official = vetter.resolve_official(link, external_links(link, post["links"]))
-                if official and queue_candidate(official, "rss", skip_existing=True):
+                # Resolve an aggregator post to its official host with one cheap HTML
+                # fetch (no full scrape — that was ~10s per entry). Listicles with no
+                # single official link keep the post URL so the vet/unpack path can
+                # extract every opportunity it lists.
+                official = link
+                if is_aggregator(link):
+                    try:
+                        official = vetter.resolve_official(
+                            link, external_links(link, fetch_html_links(link))
+                        ) or link
+                    except Exception:  # noqa: BLE001
+                        official = link
+                if queue_candidate(official, "rss", skip_existing=True):
                     rss_new += 1
         except Exception as exc:  # noqa: BLE001
             log(f"  feed error: {exc}")
