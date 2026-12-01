@@ -136,6 +136,10 @@ BLOCKED_DOMAINS = (
     # Spec/metadata hosts that leak out of malformed RSS entries.
     "gmpg.org", "w3.org", "w3c.org", "schema.org", "purl.org", "creativecommons.org",
     "feedburner.com", "feedpress.me", "feedsportal.com", "rssboard.org",
+    # Social / commercial hosts that leak out of nav and footers.
+    "tiktok.com", "threads.net", "discord.gg", "snapchat.com", "telegram.org",
+    "googlesyndication.com", "pagead2.googlesyndication.com", "doubleclick.net",
+    "emailoctopus.com", "mailchimp.com", "hubspot.com", "zoom.us", "eventbrite.com",
 )
 
 # Opportunity blog/aggregator domains. When a search result lands on one of these
@@ -227,6 +231,44 @@ def is_aggregator(url: str) -> bool:
     """True when `url` is on a known opportunity blog/aggregator domain."""
     dom = urlparse(url).netloc.lower().replace("www.", "")
     return any(a in dom for a in AGGREGATOR_DOMAINS)
+
+
+# Path fragments that mark navigation, boilerplate, or asset pages — never an
+# individual scholarship/application page.
+_NAV_PATH_RE = re.compile(
+    r"(?i)(/calendar|/societies|/places|/support|/representation|/shop|/library|"
+    r"/wiki|/health|/news|/blog|/events?|/about|/contact|/faq|/login|/signin|"
+    r"/signup|/register|/privacy|/terms|/cookies|/search|/sitemap|/careers?|"
+    r"/staff|/alumni|/giving|/press|/media|/podcast|/video|/gallery|/directory)"
+)
+_ASSET_EXT_RE = re.compile(r"(?i)\.(css|js|mjs|ico|png|jpe?g|gif|svg|webp|woff2?|ttf|zip|exe|docx?|xlsx?|pptx?|pdf)$")
+# A programme/application page almost always says what it is in the path.
+_PROGRAM_HINT_RE = re.compile(
+    r"(?i)(scholarship|scholar|fellow|studentship|bursar|grant|award|internship|"
+    r"apply|application|opportunit|fund|programme|program|course|degree|study|"
+    r"admission|tuition|aid)"
+)
+
+
+def is_program_url(url: str) -> bool:
+    """True when a URL plausibly points at a single programme/application page
+    (not a homepage, asset, social profile, nav page, or feed)."""
+    if not url or not url.startswith("http"):
+        return False
+    parsed = urlparse(url)
+    dom = parsed.netloc.lower().replace("www.", "")
+    if not dom or any(b in dom for b in BLOCKED_DOMAINS):
+        return False
+    if dom.startswith(("wiki.", "docs.", "help.", "support.", "shop.", "store.", "library.", "static.")):
+        return False
+    path = parsed.path or "/"
+    if _ASSET_EXT_RE.search(path) or _AGG_JUNK_RE.search(url):
+        return False
+    if path.rstrip("/") in ("", "/", "/index.html", "/index.php", "/en", "/home"):
+        return False
+    if _NAV_PATH_RE.search(path):
+        return False
+    return bool(_PROGRAM_HINT_RE.search(path + " " + parsed.query))
 
 
 def rotate_sources(items: list[str], n: int) -> list[str]:
@@ -1481,6 +1523,10 @@ def main() -> None:
             return False
         if skip_existing and nu in existing_urls:
             return False
+        # Discovered (search/feed/hub) URLs must look like real programme pages;
+        # explicit sources.txt entries are trusted as-is.
+        if source != "official" and not is_program_url(url):
+            return False
         seen.add(nu)
         candidates.append((url, source))
         return True
@@ -1496,9 +1542,18 @@ def main() -> None:
             un = normalize_url(u)
             if not un or un in scraped or un in seen:
                 return
+            if not is_program_url(u):   # never queue nav/assets/social/homepages
+                return
             seen.add(un)
+            hub_urls.add(un)
             queue.append((u, "hub"))
             queued += 1
+
+        # One level of unpacking only: a page that was itself extracted from a hub
+        # must not be unpacked again (that cascaded into nav/footer pages).
+        if normalize_url(hub_url) in hub_urls:
+            log("  -> already hub-derived; not unpacking recursively")
+            return 0
 
         if is_aggregator(hub_url):
             posts = aggregator_post_links(hub_url, page_links)
@@ -1624,6 +1679,7 @@ def main() -> None:
     # individual scholarships/partner portals and vetted in the same run).
     queue: list[tuple[str, str]] = list(unique)
     scraped: set[str] = set()   # normalized URLs already scraped this run
+    hub_urls: set[str] = set()  # URLs queued by hub unpacking (no re-unpacking)
     unpacked_dirs = 0
     processed = 0               # total pages scraped+vetted this run (incl. unpacked links)
 
