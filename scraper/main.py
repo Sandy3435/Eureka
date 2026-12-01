@@ -84,7 +84,8 @@ GROQ_MODEL = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")
 TINYFISH_API_KEY = os.getenv("TINYFISH_API_KEY", "")
 CONTEXT_API_KEY = os.getenv("CONTEXT_API_KEY", "")
 
-MAX_TEXT_CHARS = 3000        # cap page text sent to the model (keeps Groq under its TPM limit)
+MAX_TEXT_CHARS = 3000        # cap page text for Groq (keeps it under its TPM limit)
+MAX_TEXT_CHARS_GEMINI = 9000 # Gemini has a large token budget; send more context
 MAX_QUERY_URLS = 10          # DDG results fetched per discovery query
 MAX_FEED_ENTRIES = 25        # newest entries pulled per RSS feed (walk past top-of-feed dupes)
 MAX_SOURCES_PER_RUN = 8      # sources.txt URLs checked per run (rotated, covers all within days)
@@ -574,21 +575,28 @@ class Vetter:
             return candidates[0]
         return max(candidates, key=self._official_score)
 
-    def vet(self, url: str, page_text: str):
-        """Two-stage vet: Gemini extracts + 3-stage vets (no grounding), then Groq
-        independently re-audits any Gemini approval before insert."""
+    def _vet_prompt(self, url: str, page_text: str, text_cap: int) -> str:
         today = today_utc()
-        prompt = (
+        return (
             "Vet and extract the following scraped opportunity page according to the "
             "system instructions.\n\n"
             f"TODAY'S DATE (UTC): {today}\n"
             "If the application cycle is closed or the deadline is before today (UTC), "
             'you MUST reject it as {"status":"REJECTED","stage":"CLOSED","kind":"NOT_OPEN"}.\n\n'
             f"OFFICIAL PAGE URL: {url}\n\n"
-            "PAGE TEXT:\n" + page_text[:MAX_TEXT_CHARS] + "\n\n"
+            "PAGE TEXT:\n" + page_text[:text_cap] + "\n\n"
             'Return ONLY valid JSON: either {"status":"REJECTED","stage":"...","reason":"..."} '
             'or the APPROVED object with "status", "opportunity", and "info_sessions" keys.'
         )
+
+    def vet(self, url: str, page_text: str):
+        """Two-stage vet: Gemini extracts + 3-stage vets (no grounding), then Groq
+        independently re-audits any Gemini approval before insert."""
+        # Gemini has a much larger free token budget, so give it more of the page
+        # (deadlines and funding details are often below the fold). Groq stays small
+        # to stay under its 7k tokens/minute free-tier limit.
+        prompt = self._vet_prompt(url, page_text, MAX_TEXT_CHARS_GEMINI)
+        groq_prompt = self._vet_prompt(url, page_text, MAX_TEXT_CHARS)
 
         # Stage 1: Gemini (fall back to Groq if Gemini is quota-limited).
         result = None
@@ -607,7 +615,7 @@ class Vetter:
             if not self.groq or self._groq_down:
                 return None
             try:
-                resp = self.groq_generate(prompt, system=COMPACT_SKILL)
+                resp = self.groq_generate(groq_prompt, system=COMPACT_SKILL)
                 result = extract_json(resp)
                 primary = "groq"
             except Exception as exc:  # noqa: BLE001
@@ -821,7 +829,7 @@ BOILERPLATE_RE = re.compile(
 )
 
 
-def trim_page_text(text: str, max_chars: int = MAX_TEXT_CHARS) -> str:
+def trim_page_text(text: str, max_chars: int = MAX_TEXT_CHARS_GEMINI) -> str:
     """Strip nav/footer boilerplate lines and cap the text to `max_chars` so the
     model (and Groq's free tokens-per-minute limit) only sees the relevant content."""
     if not text:
