@@ -89,6 +89,13 @@ Scan the page text, banners, and sidebars for any upcoming live events (info ses
 * In `summary`, include a brief, clear note if there is a major financial caveat (e.g., *"Note: Covers program tuition only; international flights and visa costs are self-funded."*).
 * In `instructions`, include a dedicated `Hidden Caveats & Costs` section listing every out-of-pocket cost, reimbursement rule, or multi-stage travel requirement uncovered in Stage 3.
 
+### 5. Funding & Reach Accuracy
+The platform ranks **fully-funded opportunities open to African / global applicants highest**, so accuracy here directly controls ordering:
+* Set `full_ride` to `true` only when tuition/programme fees, international round-trip airfare, visa, meals **and** accommodation are all covered (see Stage 3). Partial funding or self-funded travel → `false`.
+* Make `award` precise (e.g. *"Full tuition + monthly stipend + airfare"* vs *"Tuition only"*).
+* Populate `eligibility.countries` / `eligibility.nationalities` precisely. Use `["Global"]` only when genuinely open worldwide; do not list only the host country when others are eligible, and do not mark a region-restricted programme as Global.
+* Point `application_link` at the specific scholarship/application page, not a programme overview or homepage.
+
 ---
 
 ## Step 3: Exact Supabase Schema Mapping
@@ -129,7 +136,7 @@ Output valid JSON with three top-level keys: `"status": "APPROVED"`, `"opportuni
     },
     "required_documents": ["text[] - e.g., 'Transcript', '2 Recommendation Letters', 'Personal Statement'"],
     "instructions": "string - Step-by-step application guidance + 'Hidden Caveats & Costs' section + 'Upcoming Info Sessions & Webinars' section",
-    "application_link": "string - Direct official host application URL (never an aggregator link)",
+    "application_link": "string - The most specific official application/scholarship page URL (never an aggregator, a university homepage, or a generic programme/MBA overview page)",
     "published": false
   },
   "info_sessions": [

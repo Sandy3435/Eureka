@@ -416,28 +416,44 @@ class Vetter:
         raise (last_err if last_err else RuntimeError("Groq failed"))
 
     # -- higher-level calls -----------------------------------------------------
+    @staticmethod
+    def _official_score(url: str) -> float:
+        """Rank a candidate as the 'official' page. Prefers institutional hosts and
+        scholarship/application pages; penalises programme overviews, MBA pages and
+        about/news pages that merely sit on the university site."""
+        parsed = urlparse(url)
+        dom = parsed.netloc.lower()
+        path = parsed.path.lower()
+        score = 0.0
+        if dom.endswith((".edu", ".gov")):
+            score += 6
+        elif dom.endswith((".org", ".ac.uk", ".ac.nz", ".ac.za", ".edu.au", ".ac.ke", ".ac.ug")):
+            score += 3
+        if re.search(r"scholarship|fellow|funding|financial-?aid|bursar|studentship|award|grant|apply|opportunit", path):
+            score += 5
+        if re.search(r"programme|/program|admission|/mba|/msc|/phd|/undergrad|/graduate|/about|/contact|/news|/blog|/event|/podcast", path):
+            score -= 4
+        score += min(len([p for p in path.split("/") if p]), 4) * 0.5  # deeper = more specific
+        return score
+
     def resolve_official(self, post_url: str, candidates: list[str]) -> str | None:
-        """Source B: pick the official URL from candidate links. Works without
-        Gemini via heuristics (so RSS keeps yielding even when Gemini is down)."""
+        """Pick the official URL from candidate links using a specificity score, so
+        we land on the scholarship/application page rather than a programme overview."""
         if not candidates:
             return None
         if len(candidates) == 1:
             return candidates[0]
 
-        # Heuristic 1: institutional hosts (.edu/.gov) are almost always official.
-        for c in candidates:
-            if urlparse(c).netloc.lower().endswith((".edu", ".gov")):
-                return c
-        # Heuristic 2: URLs whose path/slug mentions applying or the program.
-        for c in candidates:
-            if re.search(r"apply|scholarship|fellowship|grant|programme|program|admission", c.lower()):
-                return c
-        # Heuristic 3: ask Gemini if it is available.
-        if self.gemini and not self._gemini_down:
+        best = max(candidates, key=self._official_score)
+        best_score = self._official_score(best)
+        # Only ask Gemini when the heuristics are genuinely unsure.
+        if best_score < 2.5 and self.gemini and not self._gemini_down:
             try:
                 prompt = (
                     "The following are outbound links on an opportunity aggregator blog post. "
-                    "Identify the single official application/host URL (the program's own website).\n\n"
+                    "Identify the single official page for THIS specific scholarship/programme "
+                    "(its application or scholarship page, not a university homepage, MBA or "
+                    "programme overview).\n\n"
                     f"Post URL: {post_url}\n"
                     "Candidate links:\n" + "\n".join(candidates) + "\n\n"
                     "Return ONLY the chosen URL, or the word NONE if none qualify."
@@ -448,8 +464,7 @@ class Vetter:
                     return m.group(0).rstrip(".,)]}")
             except Exception:  # noqa: BLE001
                 pass
-        # Fallback: first candidate.
-        return candidates[0]
+        return best
 
     def vet(self, url: str, page_text: str):
         """Two-stage vet: Gemini extracts + 3-stage vets (no grounding), then Groq
