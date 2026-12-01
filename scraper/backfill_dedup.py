@@ -30,6 +30,7 @@ def main_entry() -> int:
         ).data or []
     except Exception as exc:  # noqa: BLE001
         print(f"Could not read opportunities: {exc}")
+        print("Hint: run supabase/migrations/20261201000000_opportunity_dedup_key.sql first.")
         return 1
 
     seen: dict[str, str] = {}
