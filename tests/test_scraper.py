@@ -120,6 +120,17 @@ def test_extract_from_html_strips_nav_and_script():
     assert "https://example.org/apply" in out["links"]
 
 
+def test_short_page_bs4_fallback():
+    short = b"""<html><head><title>Webinar</title></head><body>
+    <nav>Home About Contact</nav>
+    <main><h1>Fellowship Q&amp;A Webinar</h1>
+    <p>Join our webinar on 12 March 2027 at 15:00 UTC. Register now.</p></main>
+    </body></html>"""
+    out = webfetch.extract_from_html(short, "https://example.org/webinar")
+    assert "webinar on 12 March 2027" in out["text"]
+    assert "Home About Contact" not in out["text"]
+
+
 def test_looks_blocked():
     assert webfetch.looks_blocked("Just a moment... enable JavaScript", 200)
     assert webfetch.looks_blocked("", 200)

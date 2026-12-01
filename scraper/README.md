@@ -22,7 +22,8 @@ discovery ──► fetch ──► vet ──► validate ──► dedup ─�
    * user profiles → generated queries
 2. **Fetch** — a free-first waterfall:
    1. PDF → `pypdf` text extraction (blank/scanned PDFs are skipped)
-   2. local `requests` + `trafilatura`
+   2. local `requests` + `trafilatura` (BeautifulSoup `<main>`/`<body>` fallback
+      when trafilatura returns under 250 chars, so short announcements survive)
    3. `Jina Reader` after a 3s pause (free)
    4. TinyFish / Context.dev (small daily quotas; saved for tough sites)
    5. Playwright (local browser)

@@ -1087,7 +1087,7 @@ def scrape(url: str) -> dict:
             return {"url": url, "title": "", "text": "", "links": [],
                     "error": "pdf_no_text"}
         text = local.get("text") or ""
-        if not local.get("error") and len(text) >= 500:
+        if not local.get("error") and len(text) >= 250:
             return {
                 "url": local.get("url") or url,
                 "title": local.get("title") or "",

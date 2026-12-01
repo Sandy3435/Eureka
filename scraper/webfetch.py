@@ -25,6 +25,11 @@ try:  # lxml is a hard requirement, but keep the import error readable
 except Exception:  # pragma: no cover - exercised only when lxml is missing
     lxml_html = None
 
+try:  # BeautifulSoup is a second-opinion extractor for very short pages
+    from bs4 import BeautifulSoup
+except Exception:  # pragma: no cover - declared in requirements.txt
+    BeautifulSoup = None
+
 DEFAULT_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
@@ -143,6 +148,41 @@ def looks_blocked(text: str, status: int | None = None) -> bool:
     return any(marker in low for marker in BLOCKED_MARKERS) and len(low) < 3000
 
 
+def _bs4_extract(body: bytes, base_url: str) -> str:
+    """Clean <main>/<body> text with BeautifulSoup (for very short pages)."""
+    if BeautifulSoup is None:
+        return ""
+    soup = None
+    for parser in ("lxml", "html.parser"):
+        try:
+            soup = BeautifulSoup(body, parser)
+            break
+        except Exception:  # noqa: BLE001
+            continue
+    if soup is None:
+        return ""
+    for tag in soup(
+        ["script", "style", "noscript", "svg", "iframe", "form", "nav", "footer",
+         "header", "aside", "button", "input", "select"]
+    ):
+        try:
+            tag.decompose()
+        except Exception:  # noqa: BLE001
+            continue
+    node = soup.find("main") or soup.find("article")
+    if node is None:
+        for selector in ("#content", "#main", "#main-content", ".entry-content",
+                         ".post-content", ".content"):
+            node = soup.select_one(selector)
+            if node is not None:
+                break
+    if node is None:
+        node = soup.body or soup
+    text = node.get_text("\n", strip=True)
+    lines = [ln.strip() for ln in text.splitlines()]
+    return "\n".join(ln for ln in lines if len(ln) > 2)
+
+
 def extract_from_html(body: bytes, base_url: str) -> dict:
     """Extract title, main text and absolute links from raw HTML bytes.
 
@@ -179,6 +219,7 @@ def extract_from_html(body: bytes, base_url: str) -> dict:
         pass
 
     # Primary text extraction: trafilatura (best boilerplate removal).
+    best = ""
     try:
         import trafilatura  # lazy import keeps startup fast and deps optional
 
@@ -190,13 +231,24 @@ def extract_from_html(body: bytes, base_url: str) -> dict:
             favor_precision=True,
             deduplicate=True,
         ) or ""
-        if len(text.strip()) >= 200:
-            out["text"] = text.strip()
+        best = text.strip()
+        if len(best) >= 250:
+            out["text"] = best
             return out
     except Exception:  # noqa: BLE001
         pass
 
-    # Fallback: lxml readability-style extraction.
+    # Short page (fellowship blurb, webinar announcement, ...): trafilatura can
+    # legally return very little. Try a direct <main>/<body> extraction with
+    # BeautifulSoup before we escalate to Jina/TinyFish.
+    bs_text = _bs4_extract(body, base_url)
+    if len(bs_text) > len(best):
+        best = bs_text
+    if len(best) >= 100:
+        out["text"] = best
+        return out
+
+    # Final fallback: lxml readability-style extraction.
     for bad in tree.xpath(
         "//script | //style | //noscript | //svg | //iframe | //form | //nav | "
         "//footer | //header | //aside | //button | //input | //select"
