@@ -1778,13 +1778,16 @@ def main() -> None:
 
         log(f"Processing [{source}] {url}")
         t0 = time.monotonic()
-        page = call_with_deadline(
-            lambda: scrape(url),
-            75,
-            {"url": url, "title": "", "text": "", "links": [],
-             "error": "scrape exceeded 75s deadline"},
-            f"scrape {url[:50]}",
-        )
+        try:
+            page = call_with_deadline(
+                lambda: scrape(url),
+                75,
+                {"url": url, "title": "", "text": "", "links": [],
+                 "error": "scrape exceeded 75s deadline"},
+                f"scrape {url[:50]}",
+            )
+        except Exception as exc:  # noqa: BLE001
+            page = {"url": url, "title": "", "text": "", "links": [], "error": str(exc)}
         log(f"  scraped in {time.monotonic() - t0:.1f}s")
         if page.get("error"):
             rejected.append({"url": url, "stage": "SCRAPE", "reason": page["error"]})
@@ -1931,11 +1934,14 @@ def main() -> None:
             break
         url = s["url"]
         log(f"Processing [sourcing] {url}")
-        page = call_with_deadline(
-            lambda: scrape(url), 75,
-            {"url": url, "title": "", "text": "", "links": [], "error": "scrape deadline"},
-            f"scrape {url[:50]}",
-        )
+        try:
+            page = call_with_deadline(
+                lambda: scrape(url), 75,
+                {"url": url, "title": "", "text": "", "links": [], "error": "scrape deadline"},
+                f"scrape {url[:50]}",
+            )
+        except Exception as exc:  # noqa: BLE001
+            page = {"url": url, "title": "", "text": "", "links": [], "error": str(exc)}
         if page.get("error"):
             mark_sourcing(supabase, s["id"], "error")
             log(f"  -> sourcing scrape error: {page['error'][:60]}")
