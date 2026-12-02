@@ -99,11 +99,7 @@ export default function ResourcePreview({
           </div>
 
           <aside className="flex h-max flex-col gap-3 border border-line bg-surface-container-low p-4">
-            <span
-              className={`w-max rounded-full px-2.5 py-1 text-[10px] font-bold ${
-                paid ? 'bg-primary-fixed text-primary-container' : 'bg-secondary-container text-on-secondary-container'
-              }`}
-            >
+            <span className="w-max rounded-full bg-secondary-container px-2.5 py-1 text-[10px] font-bold text-on-secondary-container">
               {paid ? 'Paid' : 'Free'}
             </span>
             <p className="text-[22px] font-bold leading-7 text-on-surface">

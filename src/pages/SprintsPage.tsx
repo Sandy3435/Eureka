@@ -191,7 +191,9 @@ function SprintDetail({
         : { dot: 'bg-primary-container', text: 'text-primary-container' }
 
   return (
-    <article className="flex flex-col border border-line bg-surface-container-lowest">
+    <article className={`flex flex-col border bg-surface-container-lowest ${
+      joined ? 'border-primary-container' : 'border-line'
+    }`}>
       <div className="flex flex-col gap-3 p-5">
         <div className="flex items-center justify-between gap-3">
           <span className={`flex items-center gap-1.5 text-[11px] font-semibold ${badgeTone.text}`}>

@@ -309,13 +309,7 @@ export default function CoursesPage() {
                       <p className="text-[11px] font-medium text-on-surface-variant">
                         {resource.category} · {resource.format}
                       </p>
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
-                          paid
-                            ? 'bg-primary-fixed text-primary-container'
-                            : 'bg-secondary-container text-on-secondary-container'
-                        }`}
-                      >
+                      <span className="rounded-full bg-secondary-container px-2.5 py-1 text-[10px] font-bold text-on-secondary-container">
                         {paid ? `$${resource.price}` : 'Free'}
                       </span>
                     </div>

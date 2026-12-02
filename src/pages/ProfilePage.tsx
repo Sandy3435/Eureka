@@ -271,7 +271,6 @@ export default function ProfilePage() {
               {[firstName, lastName].filter(Boolean).join(' ') || user.name}
             </h1>
             <p className="mt-0.5 truncate text-[12px] text-on-surface-variant">{user.email}</p>
-            <p className="mt-1 text-[11px] capitalize text-on-surface-variant">{user.role}</p>
           </div>
         </div>
         <button
