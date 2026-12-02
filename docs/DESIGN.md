@@ -97,8 +97,10 @@ Never use 700/800 for headings; 600 is the ceiling.
 
 - **Auth:** single 360–400px column, logo, 24px heading, one muted line, no card. Form
   fields stacked; one primary button; one text link; small note.
-- **Home:** date + greeting, one featured opportunity with a deadline block, two compact
-  rows, then a live-session ledger, then sprints. No equal-card grid.
+- **Home:** greeting, then a row of **five quick-destination tiles** (icon in a tinted
+  block, title, one-line description, blue dot for something new), then the active sprint
+  band, one featured opportunity + two smaller bordered tiles, then a two-column agenda:
+  live sessions as a timeline and upcoming sprints as cohort cards.
 - **Catalogue:** title, one-line intro, search, text filters, count toolbar, two-column
   cards at desktop. Card = match, status, title, level, award, deadline, text link.
 - **Detail:** back/save bar, 30px title, 14px summary, two-column body + deadline rail,

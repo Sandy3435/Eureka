@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { getPublishedOpportunities, getOpportunityInfoSessions } from '../lib/store'
 import type { OpportunityInfoSession } from '../lib/store'
@@ -21,6 +21,49 @@ function greeting(): string {
   if (hour < 18) return 'Good afternoon'
   return 'Good evening'
 }
+
+const QUICK_LINKS = [
+  {
+    href: '/opportunities',
+    title: 'Opportunities',
+    body: 'Scholarships, fellowships and programmes.',
+    icon: 'explore',
+    tone: 'bg-primary-fixed text-on-primary-fixed-variant',
+    dot: 'matches',
+  },
+  {
+    href: '/courses',
+    title: 'Courses',
+    body: 'Essays, tests and research, at your pace.',
+    icon: 'auto_stories',
+    tone: 'bg-secondary-container text-on-secondary-container',
+    dot: null,
+  },
+  {
+    href: '/sprints',
+    title: 'Sprints',
+    body: 'Short guided cohorts with real deadlines.',
+    icon: 'school',
+    tone: 'bg-tertiary-fixed text-on-tertiary-fixed',
+    dot: 'sprint',
+  },
+  {
+    href: '/services',
+    title: 'Mentor services',
+    body: 'Book help with one specific problem.',
+    icon: 'handshake',
+    tone: 'bg-surface-container text-on-surface',
+    dot: null,
+  },
+  {
+    href: '/profile',
+    title: 'Profile',
+    body: 'Keep your eligibility details current.',
+    icon: 'person',
+    tone: 'bg-surface-container text-on-surface',
+    dot: 'profile',
+  },
+] as const
 
 export default function HomePage() {
   const navigate = useNavigate()
@@ -91,6 +134,15 @@ export default function HomePage() {
   const featured = watchlist[0]
   const rest = watchlist.slice(1)
   const firstName = profile?.firstName || user?.name?.split(' ')[0] || 'there'
+  const needsProfile =
+    !profile || !profile.intendedMajor || (!profile.countryOfOrigin && !profile.nationality)
+
+  const showDot = (kind: 'matches' | 'sprint' | 'profile' | null) => {
+    if (kind === 'matches') return watchlist.length > 0
+    if (kind === 'sprint') return Boolean(activeSprint)
+    if (kind === 'profile') return needsProfile
+    return false
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-12 pb-10">
@@ -102,6 +154,32 @@ export default function HomePage() {
         <p className="mt-1 max-w-[52ch] text-[13px] leading-6 text-on-surface-variant">
           One opportunity, one deadline, one next step.
         </p>
+      </section>
+
+      {/* Quick destinations — the five paths through the product */}
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {QUICK_LINKS.map((item) => (
+          <Link
+            key={item.href}
+            to={item.href}
+            className="group relative flex min-h-[148px] flex-col border border-line bg-surface-container-lowest p-4 transition-colors hover:border-outline-variant last:col-span-2 last:min-h-[92px] last:flex-row last:items-center last:gap-3 sm:last:col-span-1 sm:last:min-h-[148px] sm:last:flex-col sm:last:items-start sm:last:gap-0"
+          >
+            {showDot(item.dot) && (
+              <span className="absolute right-4 top-4 h-1.5 w-1.5 rounded-full bg-primary-container">
+                <span className="sr-only">New</span>
+              </span>
+            )}
+            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md ${item.tone}`}>
+              <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
+                {item.icon}
+              </span>
+            </span>
+            <div className="flex flex-col sm:mt-3">
+              <span className="text-[14px] font-medium text-on-surface">{item.title}</span>
+              <span className="mt-1 text-[11px] leading-4 text-on-surface-variant">{item.body}</span>
+            </div>
+          </Link>
+        ))}
       </section>
 
       {/* Active sprint — the one strong band on the page */}
