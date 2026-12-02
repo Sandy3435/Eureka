@@ -3,6 +3,9 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import Logo from '../components/Logo'
 
+const fieldClass =
+  'h-10 w-full rounded-md border border-line bg-white px-3 text-[13px] text-on-surface transition-colors placeholder:text-on-surface-variant/50 focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-fixed'
+
 export default function SignupPage() {
   const { user, signup } = useAuth()
   const navigate = useNavigate()
@@ -31,132 +34,127 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-surface px-margin py-space-xl">
-      <div className="w-full max-w-sm space-y-space-lg">
-        <div className="flex flex-col items-center gap-space-sm text-center">
-          <Logo size="lg" withWordmark />
-          <h1 className="text-headline-lg-mobile font-bold tracking-tight text-primary">
-            Join the Commons
-          </h1>
-          <p className="font-body-sm text-body-sm text-on-surface-variant">
-            Create your free account to start matching opportunities.
-          </p>
+    <div className="mx-auto flex min-h-[calc(100dvh-5rem)] w-full max-w-[400px] flex-col justify-center pb-16">
+      <div className="mb-8">
+        <Logo size="md" withWordmark />
+        <h1 className="mt-7 text-[24px] font-semibold tracking-[-0.02em] text-on-surface">
+          Create your account
+        </h1>
+        <p className="mt-1 text-[13px] leading-6 text-on-surface-variant">
+          Start matching opportunities and tracking applications.
+        </p>
+      </div>
+
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="name" className="text-[12px] font-medium text-on-surface">
+            Full name
+          </label>
+          <input
+            id="name"
+            type="text"
+            required
+            autoComplete="name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Maya Chen"
+            className={fieldClass}
+          />
         </div>
 
-        <form
-          onSubmit={handleSubmit}
-          className="flex flex-col gap-space-md rounded-2xl bg-surface-container-lowest p-space-lg shadow-md"
-        >
-          <div className="flex flex-col gap-1">
-            <label className="font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
-              Full name
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="email" className="text-[12px] font-medium text-on-surface">
+            Email
+          </label>
+          <input
+            id="email"
+            type="email"
+            required
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@example.com"
+            className={fieldClass}
+          />
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="password" className="text-[12px] font-medium text-on-surface">
+              Password
             </label>
             <input
-              type="text"
+              id="password"
+              type="password"
               required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Maya Chen"
-              className="h-11 w-full rounded-xl bg-surface-container-low px-3.5 font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/40"
+              minLength={6}
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              className={fieldClass}
             />
           </div>
-
-          <div className="flex flex-col gap-1">
-            <label className="font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
-              Email
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="confirm" className="text-[12px] font-medium text-on-surface">
+              Confirm password
             </label>
             <input
-              type="email"
+              id="confirm"
+              type="password"
               required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              className="h-11 w-full rounded-xl bg-surface-container-low px-3.5 font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/40"
+              autoComplete="new-password"
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              placeholder="••••••••"
+              className={fieldClass}
             />
           </div>
+        </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <div className="flex flex-col gap-1">
-              <label className="font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
-                Password
-              </label>
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••"
-                className="h-11 w-full rounded-xl bg-surface-container-low px-3.5 font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/40"
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label className="font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
-                Confirm
-              </label>
-              <input
-                type="password"
-                required
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-                placeholder="••••••"
-                className="h-11 w-full rounded-xl bg-surface-container-low px-3.5 font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/40"
-              />
-            </div>
-          </div>
-
-          <details className="rounded-lg bg-surface-container-low p-2">
-            <summary className="cursor-pointer font-label-xs text-label-xs font-semibold text-on-surface-variant">
-              Access code (optional)
-            </summary>
+        <details className="group">
+          <summary className="cursor-pointer list-none text-[12px] font-medium text-primary-container hover:text-primary">
+            I have an access code
+          </summary>
+          <div className="mt-2 flex flex-col gap-1.5">
+            <label htmlFor="code" className="text-[12px] font-medium text-on-surface">
+              Access code
+            </label>
             <input
+              id="code"
               type="text"
               value={adminCode}
               onChange={(e) => setAdminCode(e.target.value)}
               placeholder="Admin or mentor code"
-              className="mt-2 h-10 w-full rounded-lg bg-surface-container-lowest px-3 font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/40"
+              className={fieldClass}
             />
-            <p className="mt-1.5 font-label-xs text-label-xs text-on-surface-variant">
-              Enter a code to create an admin or mentor account.
+            <p className="text-[11px] text-on-surface-variant">
+              Used to create an admin or mentor account.
             </p>
-          </details>
+          </div>
+        </details>
 
-          {error && (
-            <div className="rounded-lg bg-error-container px-3 py-2 font-label-sm text-label-sm text-on-error-container">
-              {error}
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary-container font-label-md text-label-md font-bold text-on-primary shadow-sm transition-all hover:opacity-95 active:scale-[0.98] disabled:opacity-60"
-          >
-            {submitting ? (
-              <>
-                <span className="material-symbols-outlined animate-spin text-[18px]">
-                  progress_activity
-                </span>
-                Creating account…
-              </>
-            ) : (
-              <>
-                <span>Create Account</span>
-                <span className="material-symbols-outlined text-[18px]">
-                  arrow_forward
-                </span>
-              </>
-            )}
-          </button>
-
-          <p className="text-center font-label-sm text-label-sm text-on-surface-variant">
-            Already have an account?{' '}
-            <Link to="/login" className="font-bold text-on-surface hover:text-primary">
-              Sign in
-            </Link>
+        {error && (
+          <p className="rounded-md border border-error/15 bg-error-container px-3 py-2 text-[12px] text-on-error-container">
+            {error}
           </p>
-        </form>
-      </div>
+        )}
+
+        <button
+          type="submit"
+          disabled={submitting}
+          className="mt-1 flex h-10 w-full items-center justify-center rounded-md bg-primary-container text-[13px] font-medium text-white transition-opacity hover:opacity-95 disabled:opacity-60"
+        >
+          {submitting ? 'Creating account…' : 'Create account'}
+        </button>
+      </form>
+
+      <p className="mt-5 text-[12px] text-on-surface-variant">
+        Already have an account?{' '}
+        <Link to="/login" className="font-medium text-primary-container hover:text-primary">
+          Sign in
+        </Link>
+      </p>
     </div>
   )
 }

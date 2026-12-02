@@ -4,10 +4,10 @@ import type { ReactNode } from 'react'
 /* ---------------------------------- Avatar --------------------------------- */
 
 const avatarTones: Record<string, string> = {
-  pine: 'bg-primary-container text-on-primary',
+  pine: 'bg-primary-fixed text-on-primary-fixed-variant',
   sage: 'bg-secondary-container text-on-secondary-container',
   amber: 'bg-tertiary-fixed text-on-tertiary-fixed',
-  slate: 'bg-surface-container-high text-primary',
+  slate: 'bg-surface-container text-on-surface-variant',
 }
 
 const avatarSizes: Record<string, string> = {
@@ -37,7 +37,7 @@ export function Avatar({
 
   return (
     <div
-      className={`flex shrink-0 items-center justify-center rounded-full font-bold ${avatarTones[tone]} ${avatarSizes[size]}`}
+      className={`flex shrink-0 items-center justify-center rounded-full font-medium ${avatarTones[tone]} ${avatarSizes[size]}`}
       aria-hidden="true"
     >
       {initials || name.slice(0, 1).toUpperCase()}
@@ -49,14 +49,15 @@ export function Avatar({
 
 export function MatchBadge({ score }: { score: number }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-primary-container px-2 py-0.5 font-label-xs text-label-xs font-bold text-on-primary">
+    <span className="inline-flex items-center gap-1 rounded-full bg-primary-fixed px-2 py-0.5 text-[11px] font-medium text-on-primary-fixed-variant">
       <span
-        className="material-symbols-outlined text-[13px]"
+        className="material-symbols-outlined text-[12px]"
+        aria-hidden="true"
         style={{ fontVariationSettings: "'FILL' 1" }}
       >
         auto_awesome
       </span>
-      {score}% Match
+      {score}% match
     </span>
   )
 }
@@ -73,17 +74,18 @@ export function SectionHeader({
   action?: ReactNode
 }) {
   return (
-    <div className="flex items-center justify-between">
-      <div className="flex items-center gap-1.5">
+    <div className="flex items-baseline justify-between gap-4">
+      <div className="flex items-center gap-2">
         {icon && (
           <span
-            className="material-symbols-outlined text-[22px] text-primary-container"
-            style={{ fontVariationSettings: "'FILL' 1" }}
+            className="material-symbols-outlined text-[18px] text-on-surface-variant/70"
+            aria-hidden="true"
+            style={{ fontVariationSettings: "'FILL' 0" }}
           >
             {icon}
           </span>
         )}
-        <h3 className="text-headline-sm font-semibold text-primary">{title}</h3>
+        <h3 className="text-[16px] font-semibold tracking-[-0.01em] text-on-surface">{title}</h3>
       </div>
       {action}
     </div>
@@ -95,10 +97,10 @@ export function SeeAllLink({ label, onClick }: { label: string; onClick?: () => 
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center gap-0.5 font-label-sm text-label-sm font-semibold text-on-surface hover:text-primary"
+      className="flex items-center gap-0.5 text-[12px] font-medium text-primary-container transition-colors hover:text-primary"
     >
       {label}
-      <span className="material-symbols-outlined text-[16px]">chevron_right</span>
+      <span className="material-symbols-outlined text-[15px]" aria-hidden="true">chevron_right</span>
     </button>
   )
 }
@@ -114,14 +116,14 @@ export function ProgressBar({
 }) {
   return (
     <div
-      className={`h-2.5 w-full overflow-hidden rounded-full bg-surface-container-highest p-0.5 ${className}`}
+      className={`h-1.5 w-full overflow-hidden rounded-full bg-surface-container ${className}`}
       role="progressbar"
       aria-valuenow={value}
       aria-valuemin={0}
       aria-valuemax={100}
     >
       <div
-        className="h-full rounded-full bg-gradient-to-r from-primary-container to-secondary transition-all duration-500 ease-out"
+        className="h-full rounded-full bg-primary-container transition-all duration-500 ease-out"
         style={{ width: `${value}%` }}
       />
     </div>

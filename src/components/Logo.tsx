@@ -25,7 +25,7 @@ export default function Logo({ size = 'md', withWordmark = false }: LogoProps) {
         draggable={false}
       />
       {withWordmark && (
-        <span className={`${s.text} font-bold tracking-tight text-primary`}>
+        <span className={`${s.text} font-semibold tracking-tight text-primary`}>
           Eureka
         </span>
       )}

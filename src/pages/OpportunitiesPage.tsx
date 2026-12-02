@@ -13,18 +13,18 @@ import type { Opportunity } from '../data/mockData'
 type FilterId = 'all' | 'high-match' | 'full-ride' | 'fly-in' | 'no-essay' | 'deadlines' | 'saved'
 type SortId = 'match' | 'deadline' | 'name'
 
-const filters: { id: FilterId; label: string; icon?: string }[] = [
+const filters: { id: FilterId; label: string }[] = [
   { id: 'all', label: 'All' },
-  { id: 'saved', label: 'Saved', icon: 'bookmark' },
-  { id: 'high-match', label: 'High Match (85%+)', icon: 'verified' },
-  { id: 'full-ride', label: 'Full-Ride' },
-  { id: 'fly-in', label: 'Fly-In Programs' },
-  { id: 'no-essay', label: 'No Essay Required' },
-  { id: 'deadlines', label: 'Deadlines Soon', icon: 'schedule' },
+  { id: 'saved', label: 'Saved' },
+  { id: 'high-match', label: 'High match' },
+  { id: 'full-ride', label: 'Fully funded' },
+  { id: 'fly-in', label: 'Fly-in' },
+  { id: 'no-essay', label: 'No essay' },
+  { id: 'deadlines', label: 'Closing soon' },
 ]
 
 const sorts: { id: SortId; label: string }[] = [
-  { id: 'match', label: 'Best Match' },
+  { id: 'match', label: 'Best match' },
   { id: 'deadline', label: 'Deadline' },
   { id: 'name', label: 'A–Z' },
 ]
@@ -69,7 +69,6 @@ export default function OpportunitiesPage() {
     if (user) setSavedIds(getSavedOpportunityIds(user.id))
   }, [user])
   useEffect(() => {
-    // Detect the visitor's country once per visit (cached in sessionStorage).
     const cached = sessionStorage.getItem('eureka_visitor_country')
     if (cached) {
       setDetectedCountry(cached)
@@ -128,7 +127,6 @@ export default function OpportunitiesPage() {
       default:
         sorted = [...list].sort((a, b) => a.opp.title.localeCompare(b.opp.title))
     }
-    // Prioritize (stable-sort) opportunities eligible for the active country.
     if (activeCountry) {
       sorted = sorted.sort(
         (a, b) =>
@@ -151,220 +149,212 @@ export default function OpportunitiesPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 pb-4">
-      <section className="flex flex-col gap-3">
-        <div className="relative w-full">
-          <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-on-surface-variant">
-            <span className="material-symbols-outlined text-[20px]">search</span>
-          </div>
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search scholarships, fly-ins, summer labs, awards..."
-            className="h-11 w-full rounded-xl bg-surface-container-lowest pl-10 pr-10 font-body-sm text-body-sm text-on-surface shadow-sm transition-all placeholder:text-on-surface-variant/70 focus:outline-none focus:ring-2 focus:ring-secondary"
-          />
-        </div>
+    <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-6 pb-10">
+      <header className="pt-2">
+        <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-on-surface">Opportunities</h1>
+        <p className="mt-1 max-w-[60ch] text-[13px] leading-6 text-on-surface-variant">
+          Scholarships, fellowships and programmes open to students like you.
+        </p>
+      </header>
 
-        <div className="no-scrollbar -mx-margin flex flex-wrap items-center gap-2 overflow-x-auto px-margin py-0.5 md:mx-0 md:px-0">
-          {filters.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setFilter(f.id)}
-              className={`flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 font-label-xs text-label-xs transition-all ${
-                filter === f.id
-                  ? 'bg-primary-container font-bold text-on-primary shadow-sm'
-                  : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
-              }`}
-            >
-              {f.icon && (
-                <span className="material-symbols-outlined text-[14px]">{f.icon}</span>
-              )}
-              {f.label}
-            </button>
-          ))}
-        </div>
-
-        <label className="flex items-center gap-2">
-          <span className="flex items-center gap-1 font-label-xs text-label-xs font-semibold text-on-surface-variant">
-            <span className="material-symbols-outlined text-[15px]">location_on</span>
-            Country
-          </span>
-          <select
-            value={countryFilter}
-            onChange={(e) => setCountryFilter(e.target.value)}
-            className="h-9 rounded-lg bg-surface-container-lowest px-2.5 font-label-xs text-label-xs text-on-surface shadow-sm focus:outline-none focus:ring-2 focus:ring-secondary/40"
-          >
-            <option value="auto">
-              {detectedCountry ? `Auto (${detectedCountry})` : 'Auto'}
-            </option>
-            <option value="all">All countries</option>
-            {COUNTRIES.map((c) => (
-              <option key={c} value={c}>{c}</option>
-            ))}
-          </select>
-        </label>
-      </section>
-
-      <div className="flex items-center justify-between px-0.5">
-        <span className="font-label-sm text-label-sm text-on-surface-variant">
-          {visible.length} matched opportunities
+      {/* Search */}
+      <div className="relative">
+        <span
+          className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-on-surface-variant/70"
+          aria-hidden="true"
+        >
+          <span className="material-symbols-outlined text-[19px]">search</span>
         </span>
-        <div className="relative">
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search by programme, country or subject"
+          className="h-10 w-full rounded-md border border-line bg-surface-container-lowest pl-10 pr-4 text-[13px] text-on-surface transition-colors placeholder:text-on-surface-variant/60 focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-fixed"
+        />
+      </div>
+
+      {/* Filters */}
+      <div className="no-scrollbar -mx-1 flex items-center gap-1 overflow-x-auto px-1">
+        {filters.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            onClick={() => setFilter(f.id)}
+            className={`shrink-0 rounded-md px-2.5 py-1.5 text-[12px] font-medium transition-colors ${
+              filter === f.id
+                ? 'bg-primary-fixed text-on-primary-fixed-variant'
+                : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
+            }`}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-y border-line py-2.5">
+        <p className="text-[12px] text-on-surface-variant">
+          <span className="font-medium text-on-surface tabular-nums">{visible.length}</span> opportunities
+          {activeCountry ? ` · eligible in ${activeCountry}` : ''}
+        </p>
+        <div className="flex items-center gap-2">
+          <label className="flex items-center gap-1.5">
+            <span className="sr-only">Country</span>
+            <span className="material-symbols-outlined text-[15px] text-on-surface-variant/70" aria-hidden="true">
+              location_on
+            </span>
+            <select
+              value={countryFilter}
+              onChange={(e) => setCountryFilter(e.target.value)}
+              className="h-8 rounded-md border border-line bg-surface-container-lowest px-2 text-[12px] text-on-surface focus:border-primary-container focus:outline-none"
+            >
+              <option value="auto">{detectedCountry ? `Auto (${detectedCountry})` : 'Auto'}</option>
+              <option value="all">All countries</option>
+              {COUNTRIES.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setSortOpen((v) => !v)}
+              className="flex h-8 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-on-surface"
+            >
+              {sorts.find((s) => s.id === sort)?.label}
+              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">expand_more</span>
+            </button>
+            {sortOpen && (
+              <div className="absolute right-0 top-9 z-20 flex w-36 flex-col rounded-md border border-line bg-surface-container-lowest p-1 shadow-md">
+                {sorts.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => { setSort(s.id); setSortOpen(false) }}
+                    className={`rounded px-2.5 py-1.5 text-left text-[12px] transition-colors ${
+                      sort === s.id
+                        ? 'bg-primary-fixed font-medium text-on-primary-fixed-variant'
+                        : 'text-on-surface-variant hover:bg-surface-container-low'
+                    }`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Results */}
+      {visible.length === 0 ? (
+        <div className="border border-line bg-surface-container-lowest px-5 py-10 text-center">
+          <p className="text-[14px] font-medium text-on-surface">No opportunities match these filters</p>
+          <p className="mx-auto mt-1 max-w-[46ch] text-[13px] leading-6 text-on-surface-variant">
+            Clear the search or choose a different filter. Your saved opportunities stay in your tracker.
+          </p>
           <button
             type="button"
-            onClick={() => setSortOpen((v) => !v)}
-            className="flex items-center gap-1 font-label-xs text-label-xs text-primary transition-opacity hover:opacity-80"
+            onClick={() => { setFilter('all'); setQuery('') }}
+            className="mt-3 text-[12px] font-medium text-primary-container hover:text-primary"
           >
-            <span>Sort by:</span>
-            <span className="font-bold underline decoration-secondary">
-              {sorts.find((s) => s.id === sort)?.label}
-            </span>
-            <span className="material-symbols-outlined text-[16px]">expand_more</span>
+            Reset filters
           </button>
-          {sortOpen && (
-            <div className="absolute right-0 top-6 z-20 flex w-36 flex-col gap-1 rounded-xl bg-surface-container-lowest p-1.5 shadow-xl">
-              {sorts.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => { setSort(s.id); setSortOpen(false) }}
-                  className={`rounded-lg px-3 py-2 text-left font-label-xs text-label-xs transition-colors ${
-                    sort === s.id
-                      ? 'bg-primary-container font-bold text-on-primary'
-                      : 'text-on-surface-variant hover:bg-surface-container'
-                  }`}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
-        {visible.length === 0 && (
-          <div className="rounded-xl bg-surface-container-low p-space-md text-center md:col-span-2 xl:col-span-3">
-            <p className="font-label-md text-label-md font-semibold text-on-surface">
-              No opportunities match your filters
-            </p>
-            <p className="mt-1 font-body-sm text-body-sm text-on-surface-variant">
-              Try clearing the search, adding profile details, or choosing another filter.
-            </p>
-          </div>
-        )}
-
-        {visible.map(({ opp, score }) => {
-          const saved = savedIds.includes(opp.id)
-          const eligibleHere = activeCountry ? matchesCountry(opp, activeCountry) : true
-          return (
-            <article
-              key={opp.id}
-              className="relative flex flex-col gap-3 overflow-hidden rounded-xl bg-surface-container-lowest p-4 shadow-sm transition-all active:scale-[0.995]"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-primary-container px-2 py-0.5 font-label-xs text-label-xs font-bold text-on-primary">
-                    <span
-                      className="material-symbols-outlined text-[13px]"
-                      style={{ fontVariationSettings: "'FILL' 1" }}
-                    >
-                      stars
-                    </span>
-                    {score}% Match
-                  </span>
-                  {activeCountry && eligibleHere && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-secondary-container px-2 py-0.5 font-label-xs text-label-xs font-bold text-on-secondary-container">
-                      <span className="material-symbols-outlined text-[13px]" style={{ fontVariationSettings: "'FILL' 1" }}>
-                        location_on
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {visible.map(({ opp, score }) => {
+            const saved = savedIds.includes(opp.id)
+            const eligibleHere = activeCountry ? matchesCountry(opp, activeCountry) : false
+            const meta = opp.eligibility?.educationLevels?.join(' / ') ?? ''
+            return (
+              <article
+                key={opp.id}
+                className="group flex flex-col border border-line bg-surface-container-lowest p-5 transition-colors hover:border-outline-variant"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+                    <span className="font-medium text-primary-container tabular-nums">{score}% match</span>
+                    {eligibleHere && (
+                      <span className="flex items-center gap-1 text-secondary">
+                        <span className="h-1.5 w-1.5 rounded-full bg-secondary" aria-hidden="true" />
+                        Eligible in {activeCountry}
                       </span>
-                      Eligible in {activeCountry}
-                    </span>
-                  )}
-                  {opp.tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className={`inline-flex items-center rounded-full px-2 py-0.5 font-label-xs text-label-xs ${
-                        tag.includes('Full') || tag.includes('Free') || tag.includes('Merit')
-                          ? 'bg-surface-container-high text-primary'
-                          : 'bg-surface-container-low text-on-surface-variant'
-                      }`}
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  aria-label={saved ? 'Remove bookmark' : 'Bookmark'}
-                  onClick={() => toggleBookmark(opp.id)}
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors ${
-                    saved
-                      ? 'bg-secondary-container text-on-secondary-container'
-                      : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container hover:text-primary'
-                  }`}
-                >
-                  <span
-                    className="material-symbols-outlined text-[18px]"
-                    style={{ fontVariationSettings: saved ? "'FILL' 1" : "'FILL' 0" }}
-                  >
-                    {saved ? 'bookmark' : 'bookmark_border'}
-                  </span>
-                </button>
-              </div>
-
-              <Link to={`/opportunities/${opp.id}`} className="flex flex-col gap-1.5">
-                <h2 className="text-headline-sm font-bold leading-snug text-primary">
-                  {opp.title}
-                </h2>
-                <div className="flex items-center gap-1.5 text-primary-container">
-                  <span className="material-symbols-outlined text-[16px]">{opp.awardIcon}</span>
-                  <span className="font-label-sm text-label-sm font-bold">{opp.award}</span>
-                </div>
-                <p className="line-clamp-2 font-body-sm text-body-sm text-on-surface-variant">
-                  {opp.summary}
-                </p>
-              </Link>
-
-              <div className="flex items-center justify-between gap-3 rounded-lg bg-surface-container-low p-2.5">
-                <div className="flex items-center gap-2">
-                  <div className="h-2 w-2 animate-pulse rounded-full bg-tertiary-fixed-dim" />
-                  <div className="flex flex-col">
-                    <span className="font-label-xs text-label-xs text-on-surface-variant">Deadline</span>
-                    <span className="font-label-sm text-label-sm font-bold text-tertiary">
-                      {opp.deadline} • {opp.daysLeft} days left
-                    </span>
+                    )}
+                    {opp.fullRide && (
+                      <span className="flex items-center gap-1 text-secondary">
+                        <span className="h-1.5 w-1.5 rounded-full bg-secondary" aria-hidden="true" />
+                        Fully funded
+                      </span>
+                    )}
                   </div>
+                  <button
+                    type="button"
+                    aria-label={saved ? 'Remove bookmark' : 'Bookmark'}
+                    onClick={() => toggleBookmark(opp.id)}
+                    className={`-mr-1 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors ${
+                      saved
+                        ? 'text-primary-container'
+                        : 'text-on-surface-variant/60 hover:bg-surface-container-low hover:text-on-surface'
+                    }`}
+                  >
+                    <span
+                      className="material-symbols-outlined text-[18px]"
+                      aria-hidden="true"
+                      style={{ fontVariationSettings: saved ? "'FILL' 1" : "'FILL' 0" }}
+                    >
+                      bookmark
+                    </span>
+                  </button>
                 </div>
-              </div>
 
-              <div className="flex items-center gap-2 pt-1">
-                <Link
-                  to={`/opportunities/${opp.id}`}
-                  className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary-container px-4 font-label-md text-label-md font-bold text-on-primary transition-all hover:opacity-95 active:scale-[0.98]"
-                >
-                  <span>Details &amp; eligibility</span>
-                  <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
+                <Link to={`/opportunities/${opp.id}`} className="mt-2 block">
+                  <h2 className="text-[17px] font-semibold leading-6 tracking-[-0.01em] text-on-surface text-balance">
+                    {opp.title}
+                  </h2>
                 </Link>
-              </div>
-            </article>
-          )
-        })}
-      </div>
+                {meta && <p className="mt-1 text-[11px] text-on-surface-variant">{meta}</p>}
 
-      <div className="mt-2 flex flex-col items-center justify-center rounded-xl bg-surface-container-low p-4 text-center">
-        <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-surface-container text-primary-container">
-          <span className="material-symbols-outlined text-[22px]">checklist</span>
+                <p className="mt-3 line-clamp-2 text-[12px] leading-5 text-on-surface">
+                  <span className="text-on-surface-variant">Award: </span>
+                  {opp.award}
+                </p>
+
+                <div className="mt-auto flex items-end justify-between gap-3 pt-4">
+                  <div>
+                    <p className="text-[11px] text-on-surface-variant">Deadline</p>
+                    <p className={`mt-0.5 text-[12px] font-medium ${opp.daysLeft <= 21 ? 'text-tertiary' : 'text-on-surface'}`}>
+                      {opp.deadline}
+                      {opp.daysLeft > 0 && (
+                        <span className="ml-1 font-normal text-on-surface-variant">· {opp.daysLeft} days left</span>
+                      )}
+                    </p>
+                  </div>
+                  <Link
+                    to={`/opportunities/${opp.id}`}
+                    className="flex items-center gap-1 text-[12px] font-medium text-primary-container transition-colors hover:text-primary"
+                  >
+                    View details
+                    <span className="material-symbols-outlined text-[15px] transition-transform group-hover:translate-x-0.5" aria-hidden="true">
+                      arrow_forward
+                    </span>
+                  </Link>
+                </div>
+              </article>
+            )
+          })}
         </div>
-        <span className="font-label-md text-label-md font-bold text-primary">
-          {visible.length === 0 ? 'Nothing matches your filters yet' : 'Want a better match?'}
-        </span>
-        <p className="mt-0.5 max-w-xs font-body-sm text-body-sm text-on-surface-variant">
-          Complete your profile to unlock more personalised opportunities.
-        </p>
-      </div>
+      )}
+
+      <p className="text-center text-[12px] text-on-surface-variant">
+        Want better matches?{' '}
+        <Link to="/profile" className="font-medium text-primary-container hover:text-primary">
+          Add your study level and countries
+        </Link>
+        .
+      </p>
     </div>
   )
 }

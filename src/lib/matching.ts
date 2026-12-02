@@ -17,6 +17,7 @@ export interface OpportunityEligibility {
   graduationYears?: number[]
   countries?: string[]
   nationalities?: string[]
+  educationLevels?: string[]
   minActivities?: number
   requiresLeadership?: boolean
 }

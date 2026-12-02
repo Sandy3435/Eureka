@@ -42,12 +42,12 @@ function AppShell() {
   const { user } = useAuth()
 
   return (
-    <div className={`min-h-dvh bg-surface text-on-surface ${user ? 'md:pl-[280px]' : ''}`}>
+    <div className={`min-h-dvh bg-surface text-on-surface ${user ? 'md:pl-[248px]' : ''}`}>
       {user && <Header onOpenSidebar={() => setSidebarOpen(true)} />}
       {user && <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />}
 
-      <main className={`px-margin pb-8 ${user ? 'pt-20 md:pt-24' : 'pt-8'}`}>
-        <div className="mx-auto w-full max-w-[430px] md:max-w-5xl lg:max-w-6xl xl:max-w-7xl">
+      <main className={`px-4 pb-12 md:px-8 ${user ? 'pt-[70px] md:pt-[76px]' : 'pt-8'}`}>
+        <div className="mx-auto w-full max-w-[430px] md:max-w-[1120px]">
           <Routes>
             {/* Public auth routes */}
             <Route

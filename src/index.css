@@ -12,9 +12,9 @@
     "Segoe UI", sans-serif;
 
   /* Primary — ink navy for text, Eureka blue for actions */
-  --color-primary: #17203a;
+  --color-primary: #1a1d26;
   --color-on-primary: #ffffff;
-  --color-primary-container: #5170ff;
+  --color-primary-container: #3b5af0;
   --color-on-primary-container: #ffffff;
   --color-inverse-primary: #b6c3ff;
 
@@ -35,10 +35,10 @@
   --color-error-container: #ffdad6;
   --color-on-error-container: #93000a;
 
-  --color-primary-fixed: #e6ebff;
-  --color-primary-fixed-dim: #b6c3ff;
-  --color-on-primary-fixed: #001257;
-  --color-on-primary-fixed-variant: #2b46c9;
+  --color-primary-fixed: #eef2ff;
+  --color-primary-fixed-dim: #c7d2fe;
+  --color-on-primary-fixed: #1e2a78;
+  --color-on-primary-fixed-variant: #3b5af0;
 
   --color-secondary-fixed: #d3f2df;
   --color-secondary-fixed-dim: #9adfaf;
@@ -52,23 +52,24 @@
 
   /* Neutral surfaces */
   --color-surface: #f7f8fa;
-  --color-surface-dim: #d9dde3;
+  --color-surface-dim: #e3e6eb;
   --color-surface-bright: #f7f8fa;
   --color-surface-container-lowest: #ffffff;
-  --color-surface-container-low: #f1f2f4;
-  --color-surface-container: #e9ebee;
-  --color-surface-container-high: #e0e3e8;
-  --color-surface-container-highest: #d6d9df;
-  --color-on-surface: #111827;
-  --color-on-surface-variant: #545c6a;
+  --color-surface-container-low: #f4f5f8;
+  --color-surface-container: #eef0f4;
+  --color-surface-container-high: #e6e9ee;
+  --color-surface-container-highest: #dfe3e9;
+  --color-on-surface: #1a1d26;
+  --color-on-surface-variant: #6b7280;
   --color-inverse-surface: #2b3038;
   --color-inverse-on-surface: #eef1f5;
-  --color-outline: #6b7280;
-  --color-outline-variant: #c6cbd2;
+  --color-outline: #9aa1ad;
+  --color-outline-variant: #e6e8ec;
+  --color-line: #e8eaee;
   --color-surface-tint: #5170ff;
-  --color-surface-variant: #e9ebee;
+  --color-surface-variant: #eef0f4;
   --color-background: #f7f8fa;
-  --color-on-background: #111827;
+  --color-on-background: #1a1d26;
 
   /* 8pt spacing cadence */
   --spacing-space-xs: 0.25rem;
@@ -84,62 +85,61 @@
 
   /* Shape */
   --radius-sm: 0.25rem;
-  --radius-md: 0.75rem;
-  --radius-lg: 1rem;
-  --radius-xl: 1.5rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
   --radius-full: 9999px;
 
   /* Typography scale */
-  --text-headline-xl: 44px;
-  --text-headline-xl--line-height: 52px;
+  --text-headline-xl: 40px;
+  --text-headline-xl--line-height: 48px;
   --text-headline-xl--letter-spacing: -0.02em;
-  --text-headline-xl--font-weight: 800;
-  --text-headline-xl-mobile: 32px;
-  --text-headline-xl-mobile--line-height: 40px;
+  --text-headline-xl--font-weight: 600;
+  --text-headline-xl-mobile: 30px;
+  --text-headline-xl-mobile--line-height: 38px;
   --text-headline-xl-mobile--letter-spacing: -0.02em;
-  --text-headline-xl-mobile--font-weight: 800;
-  --text-headline-lg: 32px;
-  --text-headline-lg--line-height: 40px;
+  --text-headline-xl-mobile--font-weight: 600;
+  --text-headline-lg: 30px;
+  --text-headline-lg--line-height: 38px;
   --text-headline-lg--letter-spacing: -0.015em;
-  --text-headline-lg--font-weight: 700;
-  --text-headline-lg-mobile: 26px;
-  --text-headline-lg-mobile--line-height: 34px;
+  --text-headline-lg--font-weight: 600;
+  --text-headline-lg-mobile: 24px;
+  --text-headline-lg-mobile--line-height: 32px;
   --text-headline-lg-mobile--letter-spacing: -0.015em;
-  --text-headline-lg-mobile--font-weight: 700;
-  --text-headline-md: 24px;
-  --text-headline-md--line-height: 32px;
+  --text-headline-lg-mobile--font-weight: 600;
+  --text-headline-md: 22px;
+  --text-headline-md--line-height: 30px;
   --text-headline-md--letter-spacing: -0.01em;
-  --text-headline-md--font-weight: 700;
-  --text-headline-sm: 20px;
-  --text-headline-sm--line-height: 28px;
+  --text-headline-md--font-weight: 600;
+  --text-headline-sm: 18px;
+  --text-headline-sm--line-height: 26px;
   --text-headline-sm--letter-spacing: -0.005em;
   --text-headline-sm--font-weight: 600;
-  --text-body-lg: 18px;
+  --text-body-lg: 17px;
   --text-body-lg--line-height: 28px;
-  --text-body-md: 16px;
+  --text-body-md: 15px;
   --text-body-md--line-height: 24px;
-  --text-body-sm: 14px;
+  --text-body-sm: 13px;
   --text-body-sm--line-height: 20px;
-  --text-label-md: 14px;
-  --text-label-md--line-height: 20px;
-  --text-label-md--letter-spacing: 0.01em;
-  --text-label-md--font-weight: 600;
+  --text-label-md: 13px;
+  --text-label-md--line-height: 18px;
+  --text-label-md--letter-spacing: 0.005em;
+  --text-label-md--font-weight: 500;
   --text-label-sm: 12px;
   --text-label-sm--line-height: 16px;
-  --text-label-sm--letter-spacing: 0.02em;
-  --text-label-sm--font-weight: 600;
+  --text-label-sm--letter-spacing: 0.01em;
+  --text-label-sm--font-weight: 500;
   --text-label-xs: 11px;
   --text-label-xs--line-height: 14px;
-  --text-label-xs--letter-spacing: 0.04em;
-  --text-label-xs--font-weight: 700;
+  --text-label-xs--letter-spacing: 0.02em;
+  --text-label-xs--font-weight: 500;
 
   /* Elevation — warm tonal layering */
-  --shadow-sm: 0 1px 3px 0 rgba(30, 41, 59, 0.04),
-    0 1px 2px -1px rgba(30, 41, 59, 0.02);
-  --shadow-md: 0 4px 6px -1px rgba(27, 67, 50, 0.05),
-    0 2px 4px -2px rgba(27, 67, 50, 0.04);
-  --shadow-xl: 0 12px 24px -4px rgba(27, 67, 50, 0.08),
-    0 6px 12px -6px rgba(27, 67, 50, 0.04);
+  --shadow-sm: 0 1px 2px 0 rgba(16, 24, 40, 0.03);
+  --shadow-md: 0 1px 3px 0 rgba(16, 24, 40, 0.05),
+    0 1px 2px -1px rgba(16, 24, 40, 0.03);
+  --shadow-xl: 0 12px 28px -12px rgba(16, 24, 40, 0.12),
+    0 4px 10px -6px rgba(16, 24, 40, 0.06);
 }
 
 @layer base {
@@ -150,7 +150,7 @@
   }
 
   body {
-    background-color: #eef0f3;
+    background-color: #f7f8fa;
     color: var(--color-on-surface);
     font-family: var(--font-sans);
     overscroll-behavior: none;

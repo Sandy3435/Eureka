@@ -53,7 +53,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
       >
         {/* Backdrop */}
         <div
-          className={`absolute inset-0 bg-primary/40 backdrop-blur-sm transition-opacity duration-300 ${
+          className={`absolute inset-0 bg-primary/30 backdrop-blur-sm transition-opacity duration-300 ${
             open ? 'opacity-100' : 'opacity-0'
           }`}
           onClick={onClose}
@@ -61,7 +61,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
 
         {/* Drawer panel */}
         <aside
-          className={`absolute inset-y-0 left-0 flex w-[280px] max-w-[85vw] flex-col justify-between border-r border-surface-container bg-surface-container-lowest shadow-xl transition-transform duration-300 ease-out ${
+          className={`absolute inset-y-0 left-0 flex w-[264px] max-w-[85vw] flex-col justify-between border-r border-line bg-surface-container-lowest transition-transform duration-300 ease-out ${
             open ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
@@ -70,7 +70,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
       </div>
 
       {/* Persistent desktop rail */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[280px] flex-col justify-between border-r border-surface-container bg-surface-container-lowest md:flex">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[248px] flex-col justify-between border-r border-line bg-surface-container-lowest md:flex">
         <SidebarContent navItems={navItems} />
       </aside>
     </>
@@ -96,41 +96,42 @@ function SidebarContent({
 
   return (
     <>
-      <div className="flex flex-col space-y-space-md overflow-y-auto p-space-md">
-        <div className="flex items-center justify-between border-b border-surface-container pb-space-sm">
-          <Logo withWordmark />
+      <div className="flex flex-col overflow-y-auto px-2.5 py-3">
+        <div className="flex items-center justify-between px-1.5 pb-3">
+          <Logo size="sm" withWordmark />
           {showClose && (
             <button
               type="button"
               onClick={onNavigate}
               aria-label="Close navigation menu"
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container"
+              className="flex h-7 w-7 items-center justify-center rounded-md text-on-surface-variant transition-colors hover:bg-surface-container-low"
             >
-              <span className="material-symbols-outlined text-[20px]">close</span>
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
             </button>
           )}
         </div>
 
-        <nav className="flex flex-col space-y-1">
+        <nav className="flex flex-col gap-0.5">
           {navItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               onClick={onNavigate}
               className={({ isActive }) =>
-                `flex items-center gap-space-sm rounded-lg px-3 py-2.5 font-label-md text-label-md transition-colors ${
+                `flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] font-medium transition-colors duration-150 ${
                   isActive
-                    ? 'bg-primary-container font-bold text-on-primary shadow-sm'
-                    : 'text-on-surface-variant hover:bg-surface-container hover:text-primary'
+                    ? 'bg-primary-fixed text-on-primary-fixed-variant'
+                    : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
                 }`
               }
             >
               <span
-                className="material-symbols-outlined text-[22px]"
+                className="material-symbols-outlined text-[19px]"
+                aria-hidden="true"
                 style={
                   item.to === '/sprints'
                     ? { fontVariationSettings: "'FILL' 1" }
-                    : undefined
+                    : { fontVariationSettings: "'FILL' 0" }
                 }
               >
                 {item.icon}
@@ -142,17 +143,17 @@ function SidebarContent({
       </div>
 
       {/* Footer */}
-      <div className="border-t border-surface-container bg-surface-container-lowest p-space-md">
-        <div className="flex items-center justify-between">
+      <div className="border-t border-line p-2.5">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-container font-label-sm text-label-sm font-bold text-on-primary">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-fixed text-[11px] font-medium text-on-primary-fixed-variant">
               {(user?.name ?? 'E').slice(0, 1).toUpperCase()}
             </div>
             <div className="min-w-0">
-              <p className="truncate font-label-sm text-label-sm font-bold text-on-surface">
+              <p className="truncate text-[12px] font-medium text-on-surface">
                 {user?.name ?? 'Guest'}
               </p>
-              <p className="truncate font-label-xs text-label-xs text-on-surface-variant">
+              <p className="truncate text-[11px] capitalize text-on-surface-variant">
                 {user?.role ?? 'visitor'}
               </p>
             </div>
@@ -164,9 +165,9 @@ function SidebarContent({
               onNavigate?.()
             }}
             aria-label="Sign out"
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container hover:text-error"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-on-surface"
           >
-            <span className="material-symbols-outlined text-[18px]">logout</span>
+            <span className="material-symbols-outlined text-[17px]" aria-hidden="true">logout</span>
           </button>
         </div>
       </div>

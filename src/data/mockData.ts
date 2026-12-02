@@ -520,6 +520,7 @@ export interface Opportunity {
     graduationYears?: number[]
     countries?: string[]
     nationalities?: string[]
+    educationLevels?: string[]
     minActivities?: number
     requiresLeadership?: boolean
   }
