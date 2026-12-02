@@ -37,7 +37,7 @@ export default function SignupPage() {
     <div className="mx-auto flex min-h-[calc(100dvh-5rem)] w-full max-w-[400px] flex-col justify-center pb-16">
       <div className="mb-8">
         <Logo size="md" withWordmark />
-        <h1 className="mt-7 text-[24px] font-semibold tracking-[-0.02em] text-on-surface">
+        <h1 className="mt-7 text-[28px] font-bold tracking-[-0.03em] text-on-surface">
           Create your account
         </h1>
         <p className="mt-1 text-[13px] leading-6 text-on-surface-variant">

@@ -103,24 +103,24 @@ export default function HomePage() {
     <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-12 pb-10">
       {/* Page intro — small, calm, one clear statement */}
       <section className="pt-2">
-        <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-on-surface">
+        <h1 className="text-[30px] font-bold leading-9 tracking-[-0.03em] text-on-surface sm:text-[32px]">
           {greeting()}, {firstName}
         </h1>
-        <p className="mt-1 max-w-[52ch] text-[13px] leading-6 text-on-surface-variant">
+        <p className="mt-1.5 max-w-[52ch] text-[13px] leading-6 text-on-surface-variant">
           Choose a sprint and begin applying.
         </p>
       </section>
 
       {/* Active sprint — the one strong band on the page */}
       {activeSprint && (
-        <section className="overflow-hidden rounded-lg bg-[#1b2a6b] text-white">
-          <div className="flex flex-col gap-6 p-7 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+        <section className="overflow-hidden rounded-3xl bg-midnight text-white">
+          <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
             <div className="min-w-0">
-              <p className="flex items-center gap-2 text-[12px] font-medium text-[#b9c6ff]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#8fa3ff]" aria-hidden="true" />
+              <p className="flex items-center gap-2 text-[12px] font-semibold text-midnight-muted">
+                <span className="h-1.5 w-1.5 rounded-full bg-midnight-muted" aria-hidden="true" />
                 Active sprint
               </p>
-              <h2 className="mt-2 text-[21px] font-semibold tracking-[-0.01em] text-white">
+              <h2 className="mt-2 text-[22px] font-bold tracking-[-0.02em] text-white">
                 {activeSprint.title}
               </h2>
               <p className="mt-1.5 max-w-[58ch] text-[13px] leading-6 text-white/70">
@@ -129,14 +129,14 @@ export default function HomePage() {
               </p>
             </div>
             <div className="flex items-center justify-between gap-4 sm:flex-col sm:items-end">
-              <p className="text-[12px] text-white/55">
+              <p className="text-[12px] text-white/60">
                 {activeSprint.enrolledUsers.length}{' '}
                 {activeSprint.enrolledUsers.length === 1 ? 'student' : 'students'}
               </p>
               <button
                 type="button"
                 onClick={() => navigate('/sprints')}
-                className="flex h-10 items-center gap-1 rounded-md bg-white px-4 text-[13px] font-medium text-[#1b2a6b] transition-colors hover:bg-[#eef2ff]"
+                className="flex h-10 items-center gap-1 rounded-xl bg-white px-4 text-[13px] font-semibold text-midnight transition-colors hover:bg-[#eef2ff]"
               >
                 Open workspace
                 <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
@@ -158,14 +158,16 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => navigate(`/opportunities/${featured.opp.id}`)}
-              className="group grid grid-cols-1 gap-5 border border-line bg-surface-container-lowest p-5 text-left transition-colors hover:border-outline-variant sm:grid-cols-[1fr_auto] sm:items-start sm:p-6"
+              className="group grid grid-cols-1 gap-5 rounded-3xl border border-line bg-surface-container-lowest p-5 text-left transition-colors hover:border-outline-variant sm:grid-cols-[1fr_auto] sm:items-start sm:p-6"
             >
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-medium text-primary-container">Recommended</span>
+                  <span className="rounded-full bg-midnight-soft px-2.5 py-1 text-[11px] font-semibold text-midnight">
+                    Recommended
+                  </span>
                   <MatchBadge score={featured.score} />
                 </div>
-                <h2 className="mt-3 max-w-[44ch] text-[21px] font-semibold leading-7 tracking-[-0.015em] text-on-surface text-balance">
+                <h2 className="mt-3 max-w-[44ch] text-[22px] font-bold leading-7 tracking-[-0.02em] text-on-surface text-balance">
                   {featured.opp.title}
                 </h2>
                 <p className="mt-2 text-[13px] leading-6 text-on-surface-variant">
@@ -199,15 +201,15 @@ export default function HomePage() {
                     key={opp.id}
                     type="button"
                     onClick={() => navigate(`/opportunities/${opp.id}`)}
-                    className="group flex flex-col border border-line bg-surface-container-lowest p-4 text-left transition-colors hover:border-outline-variant"
+                    className="group flex flex-col rounded-2xl border border-line bg-surface-container-lowest p-4 text-left transition-colors hover:border-outline-variant"
                   >
                     <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <span className="font-medium text-primary-container tabular-nums">{score}% match</span>
+                      <span className="font-semibold text-primary-container tabular-nums">{score}% match</span>
                       <span className={opp.daysLeft <= 21 ? 'text-tertiary' : 'text-on-surface-variant'}>
                         {opp.deadline}
                       </span>
                     </div>
-                    <p className="mt-2 text-[14px] font-medium leading-5 text-on-surface">{opp.title}</p>
+                    <p className="mt-2 text-[15px] font-semibold leading-5 text-on-surface">{opp.title}</p>
                     <p className="mt-1 line-clamp-1 text-[11px] text-on-surface-variant">{opp.award}</p>
                     <span className="mt-3 flex items-center gap-1 text-[11px] font-medium text-primary-container">
                       View
@@ -221,8 +223,8 @@ export default function HomePage() {
             )}
           </>
         ) : (
-          <div className="border border-line bg-surface-container-lowest p-5">
-            <p className="text-[14px] font-medium text-on-surface">
+          <div className="rounded-2xl border border-line bg-surface-container-lowest p-5">
+            <p className="text-[15px] font-semibold text-on-surface">
               {profile ? 'No strong matches yet' : 'Set up your profile to see matches'}
             </p>
             <p className="mt-1 max-w-[52ch] text-[13px] leading-6 text-on-surface-variant">
@@ -346,7 +348,7 @@ export default function HomePage() {
                   key={sprint.id}
                   type="button"
                   onClick={() => navigate('/sprints')}
-                  className="group flex items-stretch gap-3.5 border border-line bg-surface-container-lowest p-4 text-left transition-colors hover:border-outline-variant"
+                  className="group flex items-stretch gap-3.5 rounded-2xl border border-line bg-surface-container-lowest p-4 text-left transition-colors hover:border-outline-variant"
                 >
                   <div className="flex w-10 shrink-0 flex-col items-center justify-center border-r border-line pr-3.5 text-center">
                     {date ? (
@@ -366,7 +368,7 @@ export default function HomePage() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="text-[14px] font-medium leading-5 text-on-surface">{sprint.title}</p>
+                      <p className="text-[15px] font-semibold leading-5 text-on-surface">{sprint.title}</p>
                       <span className="material-symbols-outlined shrink-0 text-[15px] text-on-surface-variant/50 transition-colors group-hover:text-on-surface-variant" aria-hidden="true">
                         arrow_outward
                       </span>

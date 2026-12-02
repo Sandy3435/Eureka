@@ -309,11 +309,6 @@ export const courses: Course[] = [
     ctaIcon: 'arrow_forward',
     gradient: 'from-primary-container to-inverse-primary',
     icon: 'auto_stories',
-    resources: [
-      { label: 'Application timeline checklist', url: '#' },
-      { label: 'College list worksheet', url: '#' },
-      { label: 'Activities list template', url: '#' },
-    ],
   },
   {
     id: 'course-essay',
@@ -338,11 +333,6 @@ export const courses: Course[] = [
     ctaIcon: 'edit_note',
     gradient: 'from-inverse-primary to-primary-fixed',
     icon: 'edit_note',
-    resources: [
-      { label: 'Personal statement workbook', url: '#' },
-      { label: 'Supplemental essay planner', url: '#' },
-      { label: 'Essay feedback checklist', url: '#' },
-    ],
   },
   {
     id: 'course-research',
@@ -367,11 +357,6 @@ export const courses: Course[] = [
     ctaIcon: 'biotech',
     gradient: 'from-primary-fixed-dim to-primary-container',
     icon: 'biotech',
-    resources: [
-      { label: 'Cold email template', url: '#' },
-      { label: 'Research abstract outline', url: '#' },
-      { label: 'Portfolio checklist', url: '#' },
-    ],
   },
   {
     id: 'course-financial',
@@ -396,11 +381,6 @@ export const courses: Course[] = [
     ctaIcon: 'arrow_forward',
     gradient: 'from-primary-container to-primary-fixed',
     icon: 'account_balance',
-    resources: [
-      { label: 'FAFSA document checklist', url: '#' },
-      { label: 'Scholarship tracker', url: '#' },
-      { label: 'Financial aid appeal template', url: '#' },
-    ],
   },
 ]
 

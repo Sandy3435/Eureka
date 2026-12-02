@@ -66,8 +66,8 @@ export default function OpportunitiesPage() {
   return (
     <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-6 pb-10">
       <header className="pt-2">
-        <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-on-surface">Opportunities</h1>
-        <p className="mt-1 max-w-[60ch] text-[13px] leading-6 text-on-surface-variant">
+        <h1 className="text-[30px] font-bold leading-9 tracking-[-0.03em] text-on-surface">Opportunities</h1>
+        <p className="mt-1.5 max-w-[60ch] text-[13px] leading-6 text-on-surface-variant">
           Scholarships, fellowships and programmes open to students like you.
         </p>
       </header>
@@ -85,7 +85,7 @@ export default function OpportunitiesPage() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search by programme, country or subject"
-          className="h-10 w-full rounded-md border border-line bg-surface-container-lowest pl-10 pr-4 text-[13px] text-on-surface transition-colors placeholder:text-on-surface-variant/60 focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-fixed"
+          className="h-11 w-full rounded-xl border border-line bg-surface-container-lowest pl-10 pr-4 text-[13px] text-on-surface transition-colors placeholder:text-on-surface-variant/60 focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-fixed"
         />
       </div>
 
@@ -96,9 +96,9 @@ export default function OpportunitiesPage() {
             key={f.id}
             type="button"
             onClick={() => setFilter(f.id)}
-            className={`shrink-0 rounded-md px-2.5 py-1.5 text-[12px] font-medium transition-colors ${
+            className={`shrink-0 rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors ${
               filter === f.id
-                ? 'bg-primary-fixed text-on-primary-fixed-variant'
+                ? 'bg-midnight-soft text-midnight'
                 : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
             }`}
           >
@@ -118,8 +118,8 @@ export default function OpportunitiesPage() {
 
       {/* Results */}
       {visible.length === 0 ? (
-        <div className="border border-line bg-surface-container-lowest px-5 py-10 text-center">
-          <p className="text-[14px] font-medium text-on-surface">No opportunities match these filters</p>
+        <div className="rounded-2xl border border-line bg-surface-container-lowest px-5 py-10 text-center">
+          <p className="text-[15px] font-semibold text-on-surface">No opportunities match these filters</p>
           <p className="mx-auto mt-1 max-w-[46ch] text-[13px] leading-6 text-on-surface-variant">
             Clear the search or choose a different filter. Your saved opportunities stay in your tracker.
           </p>
@@ -139,11 +139,11 @@ export default function OpportunitiesPage() {
             return (
               <article
                 key={opp.id}
-                className="group flex flex-col border border-line bg-surface-container-lowest p-5 transition-colors hover:border-outline-variant"
+                className="group flex flex-col rounded-2xl border border-line bg-surface-container-lowest p-5 transition-colors hover:border-outline-variant"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
-                    <span className="font-medium text-primary-container tabular-nums">{score}% match</span>
+                    <span className="font-semibold text-primary-container tabular-nums">{score}% match</span>
                   </div>
                   <button
                     type="button"
@@ -166,7 +166,7 @@ export default function OpportunitiesPage() {
                 </div>
 
                 <Link to={`/opportunities/${opp.id}`} className="mt-2 block">
-                  <h2 className="text-[17px] font-semibold leading-6 tracking-[-0.01em] text-on-surface text-balance">
+                  <h2 className="text-[18px] font-bold leading-6 tracking-[-0.02em] text-on-surface text-balance">
                     {opp.title}
                   </h2>
                 </Link>
@@ -189,7 +189,7 @@ export default function OpportunitiesPage() {
                   </div>
                   <Link
                     to={`/opportunities/${opp.id}`}
-                    className="flex items-center gap-1 text-[12px] font-medium text-primary-container transition-colors hover:text-primary"
+                    className="flex items-center gap-1 text-[12px] font-semibold text-primary-container transition-colors hover:text-primary"
                   >
                     View details
                     <span className="material-symbols-outlined text-[15px] transition-transform group-hover:translate-x-0.5" aria-hidden="true">

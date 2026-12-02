@@ -40,6 +40,11 @@
   --color-on-primary-fixed: #1e2a78;
   --color-on-primary-fixed-variant: #3b5af0;
 
+  /* Deep navy — high-emphasis bands and key surfaces */
+  --color-midnight: #1b2a6b;
+  --color-midnight-soft: #e9edfb;
+  --color-midnight-muted: #b9c6ff;
+
   --color-secondary-fixed: #d3f2df;
   --color-secondary-fixed-dim: #9adfaf;
   --color-on-secondary-fixed: #00391f;
@@ -83,11 +88,13 @@
   --spacing-margin-tablet: 2rem;
   --spacing-margin-desktop: 3rem;
 
-  /* Shape */
-  --radius-sm: 0.25rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
+  /* Shape — soft, rounded tiles */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+  --radius-2xl: 1.5rem;
+  --radius-3xl: 2rem;
   --radius-full: 9999px;
 
   /* Typography scale */

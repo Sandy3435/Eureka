@@ -85,7 +85,7 @@ export function SectionHeader({
             {icon}
           </span>
         )}
-        <h3 className="text-[16px] font-semibold tracking-[-0.01em] text-on-surface">{title}</h3>
+        <h3 className="text-[20px] font-bold tracking-[-0.02em] text-on-surface">{title}</h3>
       </div>
       {action}
     </div>
@@ -97,7 +97,7 @@ export function SeeAllLink({ label, onClick }: { label: string; onClick?: () => 
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center gap-0.5 text-[12px] font-medium text-primary-container transition-colors hover:text-primary"
+      className="flex items-center gap-0.5 text-[12px] font-semibold text-primary-container transition-colors hover:text-primary"
     >
       {label}
       <span className="material-symbols-outlined text-[15px]" aria-hidden="true">chevron_right</span>

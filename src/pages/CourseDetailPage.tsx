@@ -7,7 +7,6 @@ import {
   toggleLessonComplete,
 } from '../lib/platformStore'
 import type { Course, CourseLesson } from '../data/mockData'
-import { ProgressBar } from '../components/ui'
 
 function lessonsFor(course: Course): CourseLesson[] {
   if (course.lessons && course.lessons.length > 0) return course.lessons
@@ -50,10 +49,10 @@ export default function CourseDetailPage() {
   if (!course) {
     return (
       <div className="mx-auto flex w-full max-w-[860px] flex-col items-start gap-3 py-10">
-        <p className="text-[20px] font-semibold text-on-surface">Course not found</p>
+        <p className="text-[20px] font-bold text-on-surface">Course not found</p>
         <Link
           to="/courses"
-          className="flex items-center gap-1 text-[12px] font-medium text-primary-container hover:text-primary"
+          className="flex items-center gap-1 text-[12px] font-semibold text-primary-container hover:text-primary"
         >
           <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_back</span>
           Back to Resource Hub
@@ -74,41 +73,56 @@ export default function CourseDetailPage() {
     <div className="mx-auto flex w-full max-w-[860px] flex-col gap-8 pb-10">
       <Link
         to="/courses"
-        className="flex w-max items-center gap-1 text-[12px] font-medium text-on-surface-variant transition-colors hover:text-on-surface"
+        className="flex w-max items-center gap-1 text-[12px] font-semibold text-on-surface-variant transition-colors hover:text-on-surface"
       >
         <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_back</span>
         Resource Hub
       </Link>
 
-      <header className="flex flex-col gap-5 border-b border-line pb-6">
-        <div>
-          <p className="text-[11px] font-medium text-primary-container">
+      <section className={`relative overflow-hidden rounded-3xl bg-gradient-to-br ${course.gradient} p-6 text-white sm:p-8`}>
+        <div className="absolute inset-0 bg-gradient-to-r from-[#101a45]/75 via-[#101a45]/45 to-transparent" aria-hidden="true" />
+        <span
+          className="material-symbols-outlined absolute -right-4 -top-5 text-[150px] text-white/15"
+          aria-hidden="true"
+          style={{ fontVariationSettings: "'FILL' 1" }}
+        >
+          {course.icon}
+        </span>
+        <div className="relative z-10 flex flex-col gap-4">
+          <p className="text-[11px] font-semibold text-white/75">
             {course.modules} modules · {course.free ? 'Free access' : course.price ?? 'Paid'}
           </p>
-          <h1 className="mt-2 max-w-[24ch] text-[26px] font-semibold leading-8 tracking-[-0.02em] text-on-surface text-balance">
+          <h1 className="max-w-[24ch] text-[30px] font-bold leading-9 tracking-[-0.03em] text-white text-balance">
             {course.title}
           </h1>
-          <p className="mt-2 max-w-[62ch] text-[13px] leading-6 text-on-surface-variant">
+          <p className="max-w-[62ch] text-[13px] leading-6 text-white/80">
             {course.description}
           </p>
-        </div>
-
-        <div className="flex max-w-sm flex-col gap-1.5">
-          <div className="flex items-center justify-between text-[11px]">
-            <span className="text-on-surface-variant">Your progress</span>
-            <span className="text-on-surface tabular-nums">{done} of {lessons.length} lessons</span>
+          <div className="mt-1 max-w-sm">
+            <div className="flex items-center justify-between text-[11px] text-white/75">
+              <span>{done} of {lessons.length} lessons complete</span>
+              <span className="font-bold text-white tabular-nums">{pct}%</span>
+            </div>
+            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/20">
+              <div
+                className="h-full rounded-full bg-white transition-all"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
           </div>
-          <ProgressBar value={pct} />
         </div>
-      </header>
+      </section>
 
-      <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-5">
         {groups.map(([moduleTitle, moduleLessons]) => {
           const moduleDone = moduleLessons.filter((lesson) => completed.includes(lesson.id)).length
           return (
-            <section key={moduleTitle} className="flex flex-col gap-3">
+            <section
+              key={moduleTitle}
+              className="flex flex-col gap-3 rounded-2xl border border-line bg-surface-container-lowest p-5"
+            >
               <div className="flex items-baseline justify-between gap-4">
-                <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-on-surface">
+                <h2 className="text-[18px] font-bold tracking-[-0.01em] text-on-surface">
                   {moduleTitle}
                 </h2>
                 <span className="text-[11px] text-on-surface-variant tabular-nums">
@@ -121,25 +135,25 @@ export default function CourseDetailPage() {
                   const isDone = completed.includes(lesson.id)
                   const isOpen = openLesson === lesson.id
                   return (
-                    <div key={lesson.id} className="border-b border-line">
+                    <div key={lesson.id} className="border-b border-line last:border-0">
                       <button
                         type="button"
                         onClick={() => setOpenLesson(isOpen ? null : lesson.id)}
                         className="flex w-full items-center gap-3 py-3 text-left"
                       >
                         <span
-                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border ${
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border ${
                             isDone
                               ? 'border-secondary/25 bg-secondary-container text-secondary'
                               : 'border-line text-on-surface-variant'
                           }`}
                         >
-                          <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                             {isDone ? 'check' : 'play_arrow'}
                           </span>
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[13px] font-medium text-on-surface">
+                          <span className="block truncate text-[13px] font-semibold text-on-surface">
                             {lesson.title}
                           </span>
                           <span className="block text-[11px] text-on-surface-variant">
@@ -152,7 +166,7 @@ export default function CourseDetailPage() {
                       </button>
 
                       {isOpen && (
-                        <div className="flex flex-col gap-3 pb-4 pl-10 pr-1">
+                        <div className="flex flex-col gap-3 pb-4 pl-11 pr-1">
                           <p className="max-w-[68ch] text-[12px] leading-6 text-on-surface-variant">
                             {lesson.content}
                           </p>
@@ -161,7 +175,7 @@ export default function CourseDetailPage() {
                               href={lesson.resourceUrl || '#'}
                               target={lesson.resourceUrl && lesson.resourceUrl !== '#' ? '_blank' : undefined}
                               rel="noreferrer"
-                              className="flex w-max items-center gap-1 text-[11px] font-medium text-primary-container hover:text-primary"
+                              className="flex w-max items-center gap-1 text-[11px] font-semibold text-primary-container hover:text-primary"
                             >
                               <span className="material-symbols-outlined text-[14px]" aria-hidden="true">download</span>
                               {lesson.resourceLabel}
@@ -170,7 +184,7 @@ export default function CourseDetailPage() {
                           <button
                             type="button"
                             onClick={() => toggle(lesson.id)}
-                            className={`flex h-8 w-max items-center gap-1.5 rounded-md px-3 text-[12px] font-medium transition-colors ${
+                            className={`flex h-9 w-max items-center gap-1.5 rounded-xl px-3 text-[12px] font-semibold transition-colors ${
                               isDone
                                 ? 'border border-secondary/25 text-secondary'
                                 : 'bg-primary-container text-white hover:opacity-95'
@@ -193,9 +207,9 @@ export default function CourseDetailPage() {
       </div>
 
       {(course.resources?.length ?? 0) > 0 && (
-        <section className="flex flex-col gap-3 border-t border-line pt-6">
-          <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-on-surface">
-            Downloadable resources
+        <section className="flex flex-col gap-3 rounded-2xl border border-line bg-surface-container-lowest p-5">
+          <h2 className="text-[18px] font-bold tracking-[-0.01em] text-on-surface">
+            Course downloads
           </h2>
           <div className="border-t border-line">
             {course.resources?.map((resource) => (
@@ -204,7 +218,7 @@ export default function CourseDetailPage() {
                 href={resource.url || '#'}
                 target={resource.url && resource.url !== '#' ? '_blank' : undefined}
                 rel="noreferrer"
-                className="group flex items-center gap-3 border-b border-line py-3"
+                className="group flex items-center gap-3 border-b border-line py-3 last:border-0"
               >
                 <span className="material-symbols-outlined text-[17px] text-on-surface-variant" aria-hidden="true">
                   description

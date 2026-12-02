@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { getUnreadCount } from '../lib/platformStore'
 import Logo from './Logo'
 
 interface SidebarProps {
@@ -14,11 +15,11 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
 
   const studentItems = [
     { to: '/', label: 'Home', icon: 'dashboard' },
-    { to: '/notifications', label: 'Notifications', icon: 'notifications' },
-    { to: '/courses', label: 'Resource Hub', icon: 'library_books' },
-    { to: '/opportunities', label: 'Opportunities', icon: 'explore' },
     { to: '/sprints', label: 'Sprints', icon: 'school' },
+    { to: '/opportunities', label: 'Opportunities', icon: 'explore' },
     { to: '/services', label: 'Services', icon: 'handshake' },
+    { to: '/courses', label: 'Resource Hub', icon: 'library_books' },
+    { to: '/notifications', label: 'Notifications', icon: 'notifications' },
   ]
   const mentorItems = [
     { to: '/mentor', label: 'Mentor Dashboard', icon: 'school' },
@@ -74,13 +75,14 @@ function DesktopRail({ navItems }: { navItems: NavItem[] }) {
   const { user } = useAuth()
   const [expanded, setExpanded] = useState(false)
   const initial = (user?.name ?? 'E').slice(0, 1).toUpperCase()
+  const unread = user ? getUnreadCount(user.id) : 0
 
   return (
     <aside
       onMouseEnter={() => setExpanded(true)}
       onMouseLeave={() => setExpanded(false)}
       onFocusCapture={() => setExpanded(true)}
-      className="fixed bottom-4 left-4 top-[72px] z-50 hidden w-[72px] flex-col md:flex"
+      className="fixed bottom-4 left-4 top-4 z-50 hidden w-[72px] flex-col md:flex"
     >
       {/* Logo sits on the page, above the rail — static, no wordmark */}
       <div className="mb-4 flex h-8 w-[72px] shrink-0 items-center justify-center">
@@ -90,7 +92,7 @@ function DesktopRail({ navItems }: { navItems: NavItem[] }) {
       {/* Main navigation rail */}
       <nav
         aria-label="Main"
-        className={`flex shrink-0 flex-col gap-1.5 overflow-hidden rounded-xl border border-line bg-surface-container-lowest p-2.5 shadow-sm transition-[width] duration-150 ease-out ${
+        className={`flex shrink-0 flex-col gap-1.5 overflow-hidden rounded-2xl border border-line bg-surface-container-lowest p-2.5 shadow-sm transition-[width] duration-150 ease-out ${
           expanded ? 'w-[240px]' : 'w-[72px]'
         }`}
       >
@@ -101,7 +103,7 @@ function DesktopRail({ navItems }: { navItems: NavItem[] }) {
             title={item.label}
             onClick={() => setExpanded(false)}
             className={({ isActive }) =>
-              `flex h-9 shrink-0 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors duration-150 ${
+              `relative flex h-9 shrink-0 items-center gap-2.5 rounded-xl px-2.5 text-[13px] font-medium transition-colors duration-150 ${
                 expanded ? 'justify-start' : 'justify-center'
               } ${
                 isActive
@@ -124,6 +126,14 @@ function DesktopRail({ navItems }: { navItems: NavItem[] }) {
             >
               {item.label}
             </span>
+            {item.to === '/notifications' && unread > 0 && (
+              <span
+                className={`h-1.5 w-1.5 shrink-0 rounded-full bg-primary-container ${
+                  expanded ? 'ml-auto' : 'absolute right-2 top-2'
+                }`}
+                aria-label={`${unread} unread notifications`}
+              />
+            )}
           </NavLink>
         ))}
       </nav>
@@ -134,7 +144,7 @@ function DesktopRail({ navItems }: { navItems: NavItem[] }) {
         onClick={() => setExpanded(false)}
         aria-label="Open profile"
         title="Profile"
-        className="mt-4 flex h-11 w-[72px] shrink-0 items-center justify-center rounded-xl border border-line bg-surface-container-lowest shadow-sm transition-colors hover:border-outline-variant hover:bg-surface-container-low"
+        className="mt-4 flex h-11 w-[72px] shrink-0 items-center justify-center rounded-2xl border border-line bg-surface-container-lowest shadow-sm transition-colors hover:border-outline-variant hover:bg-surface-container-low"
       >
         <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary-fixed text-[11px] font-medium text-on-primary-fixed-variant">
           {initial}
@@ -160,6 +170,7 @@ function SidebarContent({
   showClose?: boolean
 }) {
   const { user, logout } = useAuth()
+  const unread = user ? getUnreadCount(user.id) : 0
 
   return (
     <>
@@ -185,7 +196,7 @@ function SidebarContent({
               to={item.to}
               onClick={onNavigate}
               className={({ isActive }) =>
-                `flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] font-medium transition-colors duration-150 ${
+                `flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium transition-colors duration-150 ${
                   isActive
                     ? 'bg-primary-fixed text-on-primary-fixed-variant'
                     : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
@@ -204,6 +215,12 @@ function SidebarContent({
                 {item.icon}
               </span>
               <span>{item.label}</span>
+              {item.to === '/notifications' && unread > 0 && (
+                <span
+                  className="ml-auto h-1.5 w-1.5 rounded-full bg-primary-container"
+                  aria-label={`${unread} unread notifications`}
+                />
+              )}
             </NavLink>
           ))}
         </nav>

@@ -125,7 +125,7 @@ export default function OpportunityDetailPage() {
       {/* Title block */}
       <header className="mt-8 max-w-[68ch]">
         <p className="text-[12px] text-on-surface-variant">{meta}</p>
-        <h1 className="mt-2 text-[30px] font-semibold leading-9 tracking-[-0.02em] text-on-surface text-balance">
+        <h1 className="mt-2 text-[32px] font-bold leading-10 tracking-[-0.03em] text-on-surface text-balance">
           {opp.title}
         </h1>
         <p className="mt-4 text-[14px] leading-7 text-on-surface-variant text-pretty">
@@ -191,11 +191,11 @@ export default function OpportunityDetailPage() {
         </div>
 
         {/* Deadline rail */}
-        <aside className="h-max border-t border-line pt-5 lg:sticky lg:top-24">
+        <aside className="h-max rounded-2xl border border-line bg-surface-container-lowest p-5 lg:sticky lg:top-24">
           <div className="flex items-start justify-between gap-4">
             <div>
               <p className="text-[11px] text-on-surface-variant">Deadline</p>
-              <p className={`mt-1 text-[14px] font-medium ${opp.daysLeft <= 21 ? 'text-tertiary' : 'text-on-surface'}`}>
+              <p className={`mt-1 text-[14px] font-semibold ${opp.daysLeft <= 21 ? 'text-tertiary' : 'text-on-surface'}`}>
                 {opp.deadline}
               </p>
               <p className="mt-0.5 text-[12px] text-on-surface-variant">
@@ -204,7 +204,7 @@ export default function OpportunityDetailPage() {
             </div>
             <div className="text-right">
               <p className="text-[11px] text-on-surface-variant">Match</p>
-              <p className="mt-1 text-[22px] font-semibold leading-none tracking-[-0.02em] text-on-surface tabular-nums">
+              <p className="mt-1 text-[24px] font-bold leading-none tracking-[-0.03em] text-on-surface tabular-nums">
                 {score}%
               </p>
             </div>
@@ -232,7 +232,7 @@ export default function OpportunityDetailPage() {
               href={opp.applicationLink}
               target="_blank"
               rel="noreferrer"
-              className="mt-6 flex h-10 w-full items-center justify-center gap-1.5 rounded-md bg-primary-container text-[13px] font-medium text-white transition-opacity hover:opacity-95"
+              className="mt-6 flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-primary-container text-[13px] font-semibold text-white transition-opacity hover:opacity-95"
             >
               Open official application
               <span className="material-symbols-outlined text-[15px]" aria-hidden="true">open_in_new</span>
@@ -241,7 +241,7 @@ export default function OpportunityDetailPage() {
           <button
             type="button"
             onClick={toggleSave}
-            className={`mt-2 flex h-10 w-full items-center justify-center gap-1.5 rounded-md border text-[13px] font-medium transition-colors ${
+            className={`mt-2 flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border text-[13px] font-semibold transition-colors ${
               saved
                 ? 'border-primary-container/30 bg-primary-fixed text-on-primary-fixed-variant'
                 : 'border-line text-on-surface-variant hover:border-outline-variant hover:text-on-surface'
@@ -261,7 +261,7 @@ export default function OpportunityDetailPage() {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="border-t border-line pt-6">
-      <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-on-surface">{title}</h2>
+      <h2 className="text-[18px] font-bold tracking-[-0.02em] text-on-surface">{title}</h2>
       <div className="mt-3.5">{children}</div>
     </section>
   )

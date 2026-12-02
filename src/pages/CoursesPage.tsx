@@ -3,15 +3,17 @@ import { Link } from 'react-router-dom'
 import { getPublishedCourses } from '../lib/store'
 import { getCompletedLessons } from '../lib/platformStore'
 import { useAuth } from '../context/AuthContext'
-import type { Course, CourseResource } from '../data/mockData'
+import type { Course } from '../data/mockData'
+import {
+  libraryResources,
+  resourceCategories,
+  type LibraryResource,
+  type ResourceCategory,
+} from '../data/resources'
 import { ProgressBar } from '../components/ui'
+import ResourcePreview from '../components/ResourcePreview'
 
 type HubTab = 'courses' | 'resources'
-
-interface HubResource extends CourseResource {
-  id: string
-  course: Course
-}
 
 function progressFor(course: Course, completed: string[]) {
   const total = course.lessons?.length ?? course.modules
@@ -24,27 +26,14 @@ function progressFor(course: Course, completed: string[]) {
   }
 }
 
-function resourceMeta(label: string): { kind: string; icon: string } {
-  const value = label.toLowerCase()
-  if (value.includes('template')) return { kind: 'Template', icon: 'draft' }
-  if (value.includes('checklist')) return { kind: 'Checklist', icon: 'checklist' }
-  if (
-    value.includes('worksheet') ||
-    value.includes('workbook') ||
-    value.includes('planner') ||
-    value.includes('tracker')
-  ) {
-    return { kind: 'Worksheet', icon: 'table_chart' }
-  }
-  return { kind: 'Guide', icon: 'description' }
-}
-
 export default function CoursesPage() {
   const { user } = useAuth()
   const [tab, setTab] = useState<HubTab>('courses')
   const [query, setQuery] = useState('')
   const [courses, setCourses] = useState<Course[]>([])
   const [completed, setCompleted] = useState<string[]>([])
+  const [resourceCategory, setResourceCategory] = useState<ResourceCategory | 'all'>('all')
+  const [preview, setPreview] = useState<LibraryResource | null>(null)
 
   useEffect(() => {
     getPublishedCourses().then(setCourses)
@@ -52,25 +41,6 @@ export default function CoursesPage() {
   useEffect(() => {
     if (user) setCompleted(getCompletedLessons(user.id))
   }, [user])
-
-  const resources = useMemo(() => {
-    const rows: HubResource[] = []
-    for (const course of courses) {
-      for (const resource of course.resources ?? []) {
-        rows.push({ ...resource, id: `${course.id}:${resource.label}`, course })
-      }
-      for (const lesson of course.lessons ?? []) {
-        if (!lesson.resourceLabel) continue
-        rows.push({
-          id: `${course.id}:${lesson.id}`,
-          label: lesson.resourceLabel,
-          url: lesson.resourceUrl ?? '',
-          course,
-        })
-      }
-    }
-    return rows
-  }, [courses])
 
   const q = query.trim().toLowerCase()
 
@@ -88,13 +58,17 @@ export default function CoursesPage() {
 
   const visibleResources = useMemo(
     () =>
-      resources.filter(
-        (resource) =>
+      libraryResources.filter((resource) => {
+        const matchesCategory =
+          resourceCategory === 'all' || resource.category === resourceCategory
+        const matchesQuery =
           !q ||
-          resource.label.toLowerCase().includes(q) ||
-          resource.course.title.toLowerCase().includes(q),
-      ),
-    [resources, q],
+          resource.title.toLowerCase().includes(q) ||
+          resource.blurb.toLowerCase().includes(q) ||
+          resource.category.toLowerCase().includes(q)
+        return matchesCategory && matchesQuery
+      }),
+    [q, resourceCategory],
   )
 
   const inProgress = courses.find((course) => {
@@ -108,9 +82,10 @@ export default function CoursesPage() {
     <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-8 pb-10">
       <header className="flex flex-col gap-5 pt-2">
         <div>
-          <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-on-surface">Resource Hub</h1>
-          <p className="mt-1 max-w-[60ch] text-[13px] leading-6 text-on-surface-variant">
-            Courses to work through, and the checklists, templates and guides to use alongside them.
+          <h1 className="text-[30px] font-bold leading-9 tracking-[-0.03em] text-on-surface">Resource Hub</h1>
+          <p className="mt-1.5 max-w-[62ch] text-[13px] leading-6 text-on-surface-variant">
+            Courses to work through, and practical downloads — templates, examples and guides —
+            to use alongside them.
           </p>
         </div>
 
@@ -126,20 +101,20 @@ export default function CoursesPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search courses and resources"
-            className="h-10 w-full rounded-md border border-line bg-surface-container-lowest pl-10 pr-4 text-[13px] text-on-surface transition-colors placeholder:text-on-surface-variant/60 focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-fixed"
+            className="h-11 w-full rounded-xl border border-line bg-surface-container-lowest pl-10 pr-4 text-[13px] text-on-surface transition-colors placeholder:text-on-surface-variant/60 focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-fixed"
           />
         </div>
 
         <div className="flex items-center gap-6 border-b border-line">
           {([
             { id: 'courses' as const, label: 'Courses', count: courses.length },
-            { id: 'resources' as const, label: 'Resources', count: resources.length },
+            { id: 'resources' as const, label: 'Resources', count: libraryResources.length },
           ]).map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`-mb-px flex items-center gap-2 border-b-2 pb-2.5 text-[13px] font-medium transition-colors ${
+              className={`-mb-px flex items-center gap-2 border-b-2 pb-2.5 text-[13px] font-semibold transition-colors ${
                 tab === item.id
                   ? 'border-primary-container text-on-surface'
                   : 'border-transparent text-on-surface-variant hover:text-on-surface'
@@ -157,119 +132,150 @@ export default function CoursesPage() {
       {tab === 'courses' ? (
         <div className="flex flex-col gap-8">
           {inProgress && heroProgress && (
-            <section className="flex flex-col gap-4 border border-line bg-surface-container-lowest p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-              <div className="min-w-0">
-                <p className="flex items-center gap-2 text-[11px] font-medium text-primary-container">
-                  <span className="h-1.5 w-1.5 rounded-full bg-primary-container" aria-hidden="true" />
-                  Continue where you left off
-                </p>
-                <h2 className="mt-2 text-[18px] font-semibold leading-6 tracking-[-0.01em] text-on-surface">
-                  {inProgress.title}
-                </h2>
-                <p className="mt-1 text-[12px] leading-5 text-on-surface-variant">
-                  {heroProgress.done} of {heroProgress.total} lessons complete
-                  {nextLesson ? ` · Next: ${nextLesson.title}` : ''}
-                </p>
-                <div className="mt-3 max-w-sm">
-                  <ProgressBar value={heroProgress.pct} />
-                </div>
-              </div>
-              <Link
-                to={`/courses/${inProgress.id}`}
-                className="flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-md bg-primary-container px-4 text-[13px] font-medium text-white transition-opacity hover:opacity-95"
+            <section className="relative overflow-hidden rounded-3xl bg-midnight p-6 text-white sm:p-8">
+              <span
+                className="material-symbols-outlined absolute -right-4 -top-5 text-[130px] text-white/10"
+                aria-hidden="true"
+                style={{ fontVariationSettings: "'FILL' 1" }}
               >
-                Continue course
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
-              </Link>
+                {inProgress.icon}
+              </span>
+              <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+                <div className="min-w-0">
+                  <p className="flex items-center gap-2 text-[11px] font-semibold text-midnight-muted">
+                    <span className="h-1.5 w-1.5 rounded-full bg-midnight-muted" aria-hidden="true" />
+                    Continue where you left off
+                  </p>
+                  <h2 className="mt-2 max-w-[28ch] text-[22px] font-bold leading-7 tracking-[-0.02em] text-white">
+                    {inProgress.title}
+                  </h2>
+                  <p className="mt-1.5 text-[12px] leading-5 text-white/70">
+                    {heroProgress.done} of {heroProgress.total} lessons complete
+                    {nextLesson ? ` · Next: ${nextLesson.title}` : ''}
+                  </p>
+                  <div className="mt-3 max-w-sm">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/20">
+                      <div
+                        className="h-full rounded-full bg-white transition-all"
+                        style={{ width: `${heroProgress.pct}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+                <Link
+                  to={`/courses/${inProgress.id}`}
+                  className="flex h-10 w-max shrink-0 items-center justify-center gap-1.5 rounded-xl bg-white px-4 text-[13px] font-semibold text-midnight transition-colors hover:bg-[#eef2ff]"
+                >
+                  Continue course
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+                </Link>
+              </div>
             </section>
           )}
 
           <section className="flex flex-col gap-4">
             <div className="flex items-baseline justify-between gap-4">
-              <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-on-surface">Explore courses</h2>
+              <h2 className="text-[20px] font-bold tracking-[-0.02em] text-on-surface">Explore courses</h2>
               <span className="text-[11px] text-on-surface-variant tabular-nums">
                 {visibleCourses.length} {visibleCourses.length === 1 ? 'course' : 'courses'}
               </span>
             </div>
 
             {visibleCourses.length === 0 ? (
-              <div className="border border-line bg-surface-container-lowest px-5 py-10 text-center">
-                <p className="text-[14px] font-medium text-on-surface">No courses match “{query}”</p>
+              <div className="rounded-2xl border border-line bg-surface-container-lowest px-5 py-10 text-center">
+                <p className="text-[15px] font-semibold text-on-surface">No courses match “{query}”</p>
                 <p className="mt-1 text-[12px] text-on-surface-variant">
                   Try a different topic, or clear the search.
                 </p>
                 <button
                   type="button"
                   onClick={() => setQuery('')}
-                  className="mt-3 text-[12px] font-medium text-primary-container hover:text-primary"
+                  className="mt-3 text-[12px] font-semibold text-primary-container hover:text-primary"
                 >
                   Clear search
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 {visibleCourses.map((course) => {
                   const progress = progressFor(course, completed)
                   const finished = progress.started && progress.done >= progress.total
                   return (
                     <article
                       key={course.id}
-                      className="group flex flex-col border border-line bg-surface-container-lowest p-5 transition-colors hover:border-outline-variant"
+                      className="group flex flex-col overflow-hidden rounded-3xl border border-line bg-surface-container-lowest transition-shadow hover:shadow-sm"
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <span className="flex h-9 w-9 items-center justify-center rounded-md bg-primary-fixed text-on-primary-fixed-variant">
-                          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                      <div className={`relative h-36 overflow-hidden bg-gradient-to-br ${course.gradient}`}>
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <span
+                            className="material-symbols-outlined text-[68px] text-white/25"
+                            aria-hidden="true"
+                            style={{ fontVariationSettings: "'FILL' 1" }}
+                          >
                             {course.icon}
                           </span>
-                        </span>
-                        <span className="text-[11px] text-on-surface-variant">
-                          {course.modules} modules · {course.free ? 'Free' : course.price ?? 'Paid'}
-                        </span>
-                      </div>
-
-                      <h3 className="mt-3 text-[16px] font-semibold leading-6 tracking-[-0.01em] text-on-surface">
-                        {course.title}
-                      </h3>
-                      <p className="mt-1.5 line-clamp-2 text-[12px] leading-5 text-on-surface-variant">
-                        {course.description}
-                      </p>
-
-                      <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-on-surface-variant">
-                        {course.topics.slice(0, 3).map((topic, index) => (
-                          <span key={topic} className="flex items-center gap-2">
-                            {index > 0 && (
-                              <span className="h-0.5 w-0.5 rounded-full bg-outline" aria-hidden="true" />
-                            )}
-                            {topic}
-                          </span>
-                        ))}
-                      </div>
-
-                      {progress.started && (
-                        <div className="mt-4 flex flex-col gap-1.5">
-                          <div className="flex items-center justify-between text-[11px]">
-                            <span className="text-on-surface-variant">Progress</span>
-                            <span className="text-on-surface tabular-nums">
-                              {progress.done}/{progress.total}
-                            </span>
-                          </div>
-                          <ProgressBar value={progress.pct} />
                         </div>
-                      )}
-
-                      <div className="mt-auto flex items-center justify-between gap-3 pt-5">
-                        <span className="text-[11px] text-on-surface-variant">
-                          {course.stats[0]?.label ?? 'Self-paced'}
+                        <span className="absolute left-4 top-4 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-bold text-on-primary-fixed-variant">
+                          {course.modules} modules
                         </span>
-                        <Link
-                          to={`/courses/${course.id}`}
-                          className="flex items-center gap-0.5 text-[12px] font-medium text-primary-container transition-colors hover:text-primary"
-                        >
-                          {finished ? 'Review course' : progress.started ? 'Continue course' : 'Open course'}
-                          <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-                            arrow_forward
-                          </span>
-                        </Link>
+                        <span className="absolute right-4 top-4 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-bold text-on-primary-fixed-variant">
+                          {course.free ? '100% Free' : course.price ?? 'Paid'}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-1 flex-col p-5">
+                        <h3 className="text-[18px] font-bold leading-6 tracking-[-0.01em] text-on-surface">
+                          {course.title}
+                        </h3>
+                        <p className="mt-1.5 text-[12px] leading-5 text-on-surface-variant">
+                          {course.description}
+                        </p>
+
+                        <div className="mt-3 flex flex-wrap gap-1.5">
+                          {course.topics.map((topic) => (
+                            <span
+                              key={topic}
+                              className="rounded-full bg-surface-container-low px-2.5 py-1 text-[10px] font-medium text-on-surface"
+                            >
+                              {topic}
+                            </span>
+                          ))}
+                        </div>
+
+                        <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-on-surface-variant">
+                          {course.stats.map((stat) => (
+                            <span key={stat.label} className="flex items-center gap-1">
+                              <span className="material-symbols-outlined text-[15px] text-primary-container" aria-hidden="true">
+                                {stat.icon}
+                              </span>
+                              {stat.label}
+                            </span>
+                          ))}
+                        </div>
+
+                        {progress.started && (
+                          <div className="mt-4 flex flex-col gap-1.5">
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="text-on-surface-variant">Progress</span>
+                              <span className="font-semibold text-on-surface tabular-nums">
+                                {progress.done}/{progress.total}
+                              </span>
+                            </div>
+                            <ProgressBar value={progress.pct} />
+                          </div>
+                        )}
+
+                        <div className="mt-auto pt-5">
+                          <Link
+                            to={`/courses/${course.id}`}
+                            className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-surface-container text-[12px] font-semibold text-primary-container transition-colors hover:bg-surface-container-high"
+                          >
+                            {finished ? 'Review course' : progress.started ? 'Continue course' : 'Open course'}
+                            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                              arrow_forward
+                            </span>
+                          </Link>
+                        </div>
                       </div>
                     </article>
                   )
@@ -280,82 +286,110 @@ export default function CoursesPage() {
         </div>
       ) : (
         <section className="flex flex-col gap-4">
-          <div className="flex items-baseline justify-between gap-4">
-            <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-on-surface">Resource library</h2>
-            <span className="text-[11px] text-on-surface-variant tabular-nums">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="text-[20px] font-bold tracking-[-0.02em] text-on-surface">Resource library</h2>
+              <p className="mt-1 max-w-[62ch] text-[12px] leading-5 text-on-surface-variant">
+                Standalone downloads — resume templates, past essays and guides. Preview any
+                resource first; free files download immediately, paid files unlock after purchase.
+              </p>
+            </div>
+            <span className="shrink-0 text-[11px] text-on-surface-variant tabular-nums">
               {visibleResources.length} {visibleResources.length === 1 ? 'resource' : 'resources'}
             </span>
           </div>
-          <p className="max-w-[60ch] text-[12px] leading-5 text-on-surface-variant">
-            Downloadable worksheets, checklists and templates, organised by the course they belong to.
-          </p>
+
+          <div className="no-scrollbar -mx-1 flex items-center gap-1 overflow-x-auto px-1">
+            {(['all', ...resourceCategories] as const).map((category) => (
+              <button
+                key={category}
+                type="button"
+                onClick={() => setResourceCategory(category)}
+                className={`shrink-0 rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors ${
+                  resourceCategory === category
+                    ? 'bg-midnight-soft text-midnight'
+                    : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
+                }`}
+              >
+                {category === 'all' ? 'All resources' : category}
+              </button>
+            ))}
+          </div>
 
           {visibleResources.length === 0 ? (
-            <div className="border border-line bg-surface-container-lowest px-5 py-10 text-center">
-              <p className="text-[14px] font-medium text-on-surface">No resources match “{query}”</p>
+            <div className="rounded-2xl border border-line bg-surface-container-lowest px-5 py-10 text-center">
+              <p className="text-[15px] font-semibold text-on-surface">No resources match “{query}”</p>
               <p className="mt-1 text-[12px] text-on-surface-variant">
-                Try a different search term, or browse the courses for now.
+                Try a different search term or category.
               </p>
               <button
                 type="button"
-                onClick={() => setQuery('')}
-                className="mt-3 text-[12px] font-medium text-primary-container hover:text-primary"
+                onClick={() => { setQuery(''); setResourceCategory('all') }}
+                className="mt-3 text-[12px] font-semibold text-primary-container hover:text-primary"
               >
-                Clear search
+                Reset filters
               </button>
             </div>
           ) : (
-            <div className="border-t border-line">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {visibleResources.map((resource) => {
-                const meta = resourceMeta(resource.label)
-                const external = Boolean(resource.url && resource.url !== '#')
-                const content = (
-                  <>
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-surface-container text-on-surface-variant">
-                      <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                        {meta.icon}
+                const paid = typeof resource.price === 'number'
+                return (
+                  <button
+                    key={resource.id}
+                    type="button"
+                    onClick={() => setPreview(resource)}
+                    className="group flex flex-col rounded-2xl border border-line bg-surface-container-lowest p-5 text-left transition-colors hover:border-outline-variant"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <span
+                        className={`flex h-10 w-10 items-center justify-center rounded-xl ${
+                          paid ? 'bg-midnight text-white' : 'bg-midnight-soft text-midnight'
+                        }`}
+                      >
+                        <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
+                          {resource.icon}
+                        </span>
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
+                          paid
+                            ? 'bg-midnight text-white'
+                            : 'bg-secondary-container text-on-secondary-container'
+                        }`}
+                      >
+                        {paid ? `$${resource.price}` : 'Free'}
+                      </span>
+                    </div>
+
+                    <p className="mt-3 text-[11px] font-medium text-on-surface-variant">
+                      {resource.category} · {resource.format}
+                    </p>
+                    <h3 className="mt-1 text-[18px] font-bold leading-6 tracking-[-0.01em] text-on-surface">
+                      {resource.title}
+                    </h3>
+                    <p className="mt-1.5 line-clamp-2 text-[12px] leading-5 text-on-surface-variant">
+                      {resource.blurb}
+                    </p>
+
+                    <span className="mt-auto flex items-center justify-between gap-3 pt-4">
+                      <span className="text-[11px] text-on-surface-variant">{resource.pages}</span>
+                      <span className="flex items-center gap-0.5 text-[12px] font-semibold text-primary-container transition-colors group-hover:text-primary">
+                        Preview
+                        <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                          arrow_forward
+                        </span>
                       </span>
                     </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[14px] font-medium text-on-surface transition-colors group-hover:text-primary-container">
-                        {resource.label}
-                      </p>
-                      <p className="mt-0.5 truncate text-[11px] text-on-surface-variant">
-                        {meta.kind} · {resource.course.title}
-                      </p>
-                    </div>
-                    <span
-                      className="material-symbols-outlined text-[16px] text-on-surface-variant/60"
-                      aria-hidden="true"
-                    >
-                      {external ? 'arrow_outward' : 'arrow_forward'}
-                    </span>
-                  </>
-                )
-                return external ? (
-                  <a
-                    key={resource.id}
-                    href={resource.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="group flex items-center gap-4 border-b border-line py-4 transition-colors hover:bg-surface-container-low/60"
-                  >
-                    {content}
-                  </a>
-                ) : (
-                  <Link
-                    key={resource.id}
-                    to={`/courses/${resource.course.id}`}
-                    className="group flex items-center gap-4 border-b border-line py-4 transition-colors hover:bg-surface-container-low/60"
-                  >
-                    {content}
-                  </Link>
+                  </button>
                 )
               })}
             </div>
           )}
         </section>
       )}
+
+      {preview && <ResourcePreview resource={preview} onClose={() => setPreview(null)} />}
     </div>
   )
 }

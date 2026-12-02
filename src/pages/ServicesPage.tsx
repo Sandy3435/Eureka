@@ -48,11 +48,20 @@ export default function ServicesPage() {
     <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-8 pb-10">
       <header className="flex flex-col gap-5 pt-2">
         <div>
-          <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-on-surface">Services</h1>
-          <p className="mt-1 max-w-[60ch] text-[13px] leading-6 text-on-surface-variant">
-            Work directly with a mentor on one specific part of your application. Every service
-            is included in this version — no payment is collected.
+          <h1 className="text-[30px] font-bold leading-9 tracking-[-0.03em] text-on-surface">Services</h1>
+          <p className="mt-1.5 max-w-[62ch] text-[13px] leading-6 text-on-surface-variant">
+            Work directly with a mentor on one specific part of your application.
           </p>
+        </div>
+
+        <div className="flex flex-col gap-1 rounded-2xl bg-midnight px-4 py-3.5 text-white sm:flex-row sm:items-center sm:justify-between">
+          <p className="flex items-center gap-2 text-[12px] font-semibold">
+            <span className="material-symbols-outlined text-[16px] text-midnight-muted" aria-hidden="true">
+              verified
+            </span>
+            Every service is included in this version.
+          </p>
+          <p className="pl-6 text-[11px] text-white/65 sm:pl-0">No payment is collected.</p>
         </div>
 
         <div className="relative max-w-xl">
@@ -67,7 +76,7 @@ export default function ServicesPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search services and topics"
-            className="h-10 w-full rounded-md border border-line bg-surface-container-lowest pl-10 pr-4 text-[13px] text-on-surface transition-colors placeholder:text-on-surface-variant/60 focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-fixed"
+            className="h-11 w-full rounded-xl border border-line bg-surface-container-lowest pl-10 pr-4 text-[13px] text-on-surface transition-colors placeholder:text-on-surface-variant/60 focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-fixed"
           />
         </div>
 
@@ -77,9 +86,9 @@ export default function ServicesPage() {
               key={cat.id}
               type="button"
               onClick={() => setCategory(cat.id)}
-              className={`shrink-0 rounded-md px-2.5 py-1.5 text-[12px] font-medium transition-colors ${
+              className={`shrink-0 rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors ${
                 category === cat.id
-                  ? 'bg-primary-fixed text-on-primary-fixed-variant'
+                  ? 'bg-midnight-soft text-midnight'
                   : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
               }`}
             >
@@ -90,8 +99,8 @@ export default function ServicesPage() {
       </header>
 
       {bookings.length > 0 && (
-        <section className="border border-line bg-surface-container-lowest">
-          <p className="border-b border-line px-4 py-3 text-[12px] font-medium text-on-surface">
+        <section className="overflow-hidden rounded-2xl border border-line bg-surface-container-lowest">
+          <p className="bg-midnight px-4 py-3 text-[12px] font-semibold text-white">
             My requests
           </p>
           {bookings.map((booking) => (
@@ -134,7 +143,7 @@ export default function ServicesPage() {
 
       <section className="flex flex-col gap-4">
         <div className="flex items-baseline justify-between gap-4">
-          <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-on-surface">
+          <h2 className="text-[20px] font-bold tracking-[-0.02em] text-on-surface">
             Mentor services
           </h2>
           <span className="text-[11px] text-on-surface-variant tabular-nums">
@@ -143,8 +152,8 @@ export default function ServicesPage() {
         </div>
 
         {visible.length === 0 ? (
-          <div className="border border-line bg-surface-container-lowest px-5 py-10 text-center">
-            <p className="text-[14px] font-medium text-on-surface">No services match “{query}”</p>
+          <div className="rounded-2xl border border-line bg-surface-container-lowest px-5 py-10 text-center">
+            <p className="text-[15px] font-semibold text-on-surface">No services match “{query}”</p>
             <p className="mt-1 text-[12px] text-on-surface-variant">
               Try a different search term or category.
             </p>
@@ -161,13 +170,13 @@ export default function ServicesPage() {
             {visible.map((svc) => (
               <article
                 key={svc.id}
-                className="group flex flex-col border border-line bg-surface-container-lowest p-5 transition-colors hover:border-outline-variant"
+                className="group flex flex-col rounded-2xl border border-line bg-surface-container-lowest p-5 transition-colors hover:border-outline-variant"
               >
                 <div className="flex items-start justify-between gap-4">
-                  <p className="text-[11px] font-medium text-on-surface-variant">
+                  <p className="text-[11px] font-semibold text-on-surface-variant">
                     {categoryLabels[svc.category]}
                   </p>
-                  <p className="shrink-0 text-[14px] font-semibold text-on-surface tabular-nums">
+                  <p className="shrink-0 text-[15px] font-bold text-on-surface tabular-nums">
                     {svc.price}
                     <span className="ml-1 text-[11px] font-normal text-on-surface-variant">
                       {svc.priceUnit}
@@ -175,7 +184,7 @@ export default function ServicesPage() {
                   </p>
                 </div>
 
-                <h3 className="mt-2 text-[16px] font-semibold leading-6 tracking-[-0.01em] text-on-surface">
+                <h3 className="mt-2 text-[18px] font-bold leading-6 tracking-[-0.02em] text-on-surface">
                   {svc.title}
                 </h3>
                 <p className="mt-1.5 text-[12px] leading-5 text-on-surface-variant">
@@ -205,7 +214,7 @@ export default function ServicesPage() {
                   <button
                     type="button"
                     onClick={() => setSelected(svc)}
-                    className="flex shrink-0 items-center gap-0.5 text-[12px] font-medium text-primary-container transition-colors hover:text-primary"
+                    className="flex shrink-0 items-center gap-0.5 text-[12px] font-semibold text-primary-container transition-colors hover:text-primary"
                   >
                     Request
                     <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
@@ -280,10 +289,10 @@ function BookingModal({
         onClick={onClose}
         aria-label="Close dialog"
       />
-      <div className="relative flex max-h-[92dvh] w-full max-w-md flex-col gap-4 overflow-y-auto rounded-t-xl border border-line bg-surface-container-lowest p-5 shadow-xl md:rounded-xl md:p-6">
+      <div className="relative flex max-h-[92dvh] w-full max-w-md flex-col gap-4 overflow-y-auto rounded-t-3xl border border-line bg-surface-container-lowest p-5 shadow-xl md:rounded-3xl md:p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h3 className="text-[18px] font-semibold text-on-surface">Request a booking</h3>
+            <h3 className="text-[20px] font-bold text-on-surface">Request a booking</h3>
             <p className="mt-0.5 text-[12px] text-on-surface-variant">
               {service.title} · {service.price}
             </p>
@@ -335,7 +344,7 @@ function BookingModal({
         <button
           type="button"
           onClick={submit}
-          className="flex h-10 w-full items-center justify-center gap-1.5 rounded-md bg-primary-container text-[13px] font-medium text-white transition-opacity hover:opacity-95"
+          className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-primary-container text-[13px] font-semibold text-white transition-opacity hover:opacity-95"
         >
           Submit request
           <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>

@@ -44,7 +44,7 @@ function AppShell() {
       {user && <Header onOpenSidebar={() => setSidebarOpen(true)} />}
       {user && <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />}
 
-      <main className={`px-4 pb-12 md:px-8 ${user ? 'pt-[70px] md:pt-[76px]' : 'pt-8'}`}>
+      <main className={`px-4 pb-12 md:px-8 ${user ? 'pt-[70px] md:pt-10' : 'pt-8'}`}>
         <div className="mx-auto w-full max-w-[430px] md:max-w-[1120px]">
           <Routes>
             {/* Public auth routes */}

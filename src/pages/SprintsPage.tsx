@@ -52,8 +52,8 @@ export default function SprintsPage() {
   return (
     <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-8 pb-10">
       <header className="pt-2">
-        <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-on-surface">Sprints</h1>
-        <p className="mt-1 max-w-[60ch] text-[13px] leading-6 text-on-surface-variant">
+        <h1 className="text-[30px] font-bold leading-9 tracking-[-0.03em] text-on-surface">Sprints</h1>
+        <p className="mt-1.5 max-w-[60ch] text-[13px] leading-6 text-on-surface-variant">
           Short, guided cohorts that get one application task finished.
         </p>
       </header>
@@ -67,7 +67,7 @@ export default function SprintsPage() {
             key={item.id}
             type="button"
             onClick={() => setTab(item.id)}
-            className={`-mb-px flex items-center gap-2 border-b-2 pb-2.5 text-[13px] font-medium transition-colors ${
+            className={`-mb-px flex items-center gap-2 border-b-2 pb-2.5 text-[13px] font-semibold transition-colors ${
               tab === item.id
                 ? 'border-primary-container text-on-surface'
                 : 'border-transparent text-on-surface-variant hover:text-on-surface'
@@ -92,9 +92,9 @@ export default function SprintsPage() {
       {tab === 'active' && (
         <>
           {joined.length === 0 ? (
-            <div className="flex flex-col items-start gap-3 border border-line bg-surface-container-lowest p-6">
+            <div className="flex flex-col items-start gap-3 rounded-2xl border border-line bg-surface-container-lowest p-6">
               <div>
-                <p className="text-[15px] font-medium text-on-surface">No sprints joined yet</p>
+                <p className="text-[16px] font-bold text-on-surface">No sprints joined yet</p>
                 <p className="mt-1 max-w-[52ch] text-[13px] leading-6 text-on-surface-variant">
                   Join a short cohort and finish one part of your application with other students.
                 </p>
@@ -102,7 +102,7 @@ export default function SprintsPage() {
               <button
                 type="button"
                 onClick={() => setTab('browse')}
-                className="flex items-center gap-1 text-[12px] font-medium text-primary-container transition-colors hover:text-primary"
+                className="flex items-center gap-1 text-[12px] font-semibold text-primary-container transition-colors hover:text-primary"
               >
                 Browse sprints
                 <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
@@ -127,7 +127,7 @@ export default function SprintsPage() {
       {tab === 'browse' && (
         <>
           {sprints.length === 0 ? (
-            <div className="border border-line bg-surface-container-lowest p-6">
+            <div className="rounded-2xl border border-line bg-surface-container-lowest p-6">
               <p className="text-[13px] text-on-surface-variant">
                 No sprints are open right now. Check back soon.
               </p>
@@ -191,26 +191,48 @@ function SprintDetail({
         : { dot: 'bg-primary-container', text: 'text-primary-container' }
 
   return (
-    <article className="flex flex-col border border-line bg-surface-container-lowest">
+    <article className={`flex flex-col overflow-hidden rounded-2xl border bg-surface-container-lowest ${
+      joined ? 'border-midnight/20' : 'border-line'
+    }`}>
+      {joined && (
+        <div className="flex items-center justify-between gap-3 bg-midnight px-5 py-3">
+          <span className="flex items-center gap-1.5 text-[11px] font-semibold text-white/80">
+            <span className="h-1.5 w-1.5 rounded-full bg-midnight-muted" aria-hidden="true" />
+            Your sprint
+          </span>
+          <span className="text-[11px] text-white/60">{sprint.meta}</span>
+        </div>
+      )}
+
       <div className="flex flex-col gap-3 p-5">
         <div className="flex items-center justify-between gap-3">
-          <span className={`flex items-center gap-1.5 text-[11px] font-medium ${badgeTone.text}`}>
+          <span className={`flex items-center gap-1.5 text-[11px] font-semibold ${badgeTone.text}`}>
             <span className={`h-1.5 w-1.5 rounded-full ${badgeTone.dot}`} aria-hidden="true" />
             {sprint.badge}
           </span>
-          <span className="text-[11px] text-on-surface-variant">{sprint.meta}</span>
+          {!joined && (
+            <span className="text-[11px] text-on-surface-variant">{sprint.meta}</span>
+          )}
         </div>
 
-        <h2 className="text-[17px] font-semibold leading-6 tracking-[-0.01em] text-on-surface">
+        <h2 className="text-[18px] font-bold leading-6 tracking-[-0.02em] text-on-surface">
           {sprint.title}
         </h2>
         <p className="text-[13px] leading-6 text-on-surface-variant">{sprint.description}</p>
 
         {hasCapacity && (
           <div className="mt-1 flex flex-col gap-1.5">
-            <div className="flex items-center justify-between text-[11px] text-on-surface-variant">
+            <div className="flex items-center justify-between gap-3 text-[11px] text-on-surface-variant">
               <span>{sprint.enrolledUsers.length} enrolled</span>
-              <span className="tabular-nums">{remaining} of {sprint.capacity} spots left</span>
+              <span
+                className={`tabular-nums ${
+                  remaining !== null && remaining <= 5
+                    ? 'font-bold text-tertiary'
+                    : 'font-semibold text-on-surface'
+                }`}
+              >
+                {remaining} of {sprint.capacity} spots left
+              </span>
             </div>
             <ProgressBar value={pct} />
           </div>
@@ -317,7 +339,7 @@ function SprintDetail({
           <button
             type="button"
             onClick={onJoin}
-            className="flex h-9 items-center gap-1 rounded-md bg-primary-container px-3.5 text-[12px] font-medium text-white transition-opacity hover:opacity-95"
+            className="flex h-9 items-center gap-1 rounded-xl bg-primary-container px-3.5 text-[12px] font-semibold text-white transition-opacity hover:opacity-95"
           >
             Register for sprint
             <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
