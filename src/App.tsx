@@ -9,8 +9,6 @@ import ServicesPage from './pages/ServicesPage'
 import SprintsPage from './pages/SprintsPage'
 import CoursesPage from './pages/CoursesPage'
 import CourseDetailPage from './pages/CourseDetailPage'
-import CommunityPage from './pages/CommunityPage'
-import ThreadPage from './pages/ThreadPage'
 import OpportunitiesPage from './pages/OpportunitiesPage'
 import OpportunityDetailPage from './pages/OpportunityDetailPage'
 import LoginPage from './pages/LoginPage'
@@ -109,8 +107,6 @@ function AppShell() {
             <Route path="/sprints" element={<ProtectedRoute><SprintsPage /></ProtectedRoute>} />
             <Route path="/courses" element={<ProtectedRoute><CoursesPage /></ProtectedRoute>} />
             <Route path="/courses/:courseId" element={<ProtectedRoute><CourseDetailPage /></ProtectedRoute>} />
-            <Route path="/community" element={<ProtectedRoute><CommunityPage /></ProtectedRoute>} />
-            <Route path="/community/:postId" element={<ProtectedRoute><ThreadPage /></ProtectedRoute>} />
             <Route path="/opportunities" element={<ProtectedRoute><OpportunitiesPage /></ProtectedRoute>} />
             <Route path="/opportunities/:oppId" element={<ProtectedRoute><OpportunityDetailPage /></ProtectedRoute>} />
             <Route path="*" element={<Navigate to="/" replace />} />

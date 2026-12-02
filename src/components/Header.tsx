@@ -8,7 +8,6 @@ interface HeaderProps {
 
 export default function Header({ onOpenSidebar }: HeaderProps) {
   const { user } = useAuth()
-  const initial = (user?.name ?? 'E').slice(0, 1).toUpperCase()
   const unread = user ? getUnreadCount(user.id) : 0
 
   return (
@@ -39,13 +38,6 @@ export default function Header({ onOpenSidebar }: HeaderProps) {
                 {unread > 9 ? '9+' : unread}
               </span>
             )}
-          </Link>
-          <Link
-            to="/profile"
-            aria-label="Profile"
-            className="ml-1 flex h-7 w-7 items-center justify-center rounded-full bg-primary-fixed text-[11px] font-medium text-on-primary-fixed-variant transition-colors hover:bg-primary-fixed-dim"
-          >
-            {initial}
           </Link>
         </div>
       </div>

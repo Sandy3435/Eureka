@@ -1,17 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { getServices } from '../lib/store'
 import {
   getBookings,
   getMentorTracks,
-  getPosts,
   getSprints,
 } from '../lib/platformStore'
 import type { Booking } from '../lib/platformStore'
-import type { Post, Service, Sprint } from '../data/mockData'
+import type { Service, Sprint } from '../data/mockData'
 
-type Tab = 'overview' | 'sprints' | 'services' | 'community'
+type Tab = 'overview' | 'sprints' | 'services'
 
 export default function MentorPage() {
   const { user } = useAuth()
@@ -19,7 +17,6 @@ export default function MentorPage() {
   const [sprints, setSprints] = useState<(Sprint & { enrolledUsers: string[] })[]>([])
   const [services, setServices] = useState<Service[]>([])
   const [bookings, setBookings] = useState<Booking[]>([])
-  const [posts, setPosts] = useState<Post[]>([])
   const [tracks, setTracks] = useState<string[]>([])
 
   useEffect(() => {
@@ -27,18 +24,8 @@ export default function MentorPage() {
     setSprints(getSprints().filter((s) => (s.mentorIds ?? []).includes(user.id)))
     setBookings(getBookings().filter((b) => b.mentorId === user.id))
     setTracks(getMentorTracks(user.id))
-    setPosts(getPosts())
     getServices().then((all) => setServices(all.filter((s) => s.mentorId === user.id)))
   }, [user])
-
-  const relevantPosts = useMemo(() => {
-    if (tracks.length === 0) return posts.slice(0, 5)
-    return posts.filter((post) =>
-      (post.tags ?? [post.tag]).some((tag) =>
-        tracks.some((track) => tag.toLowerCase().includes(track.toLowerCase())),
-      ),
-    )
-  }, [posts, tracks])
 
   if (!user) return null
 
@@ -46,7 +33,6 @@ export default function MentorPage() {
     { id: 'overview', label: 'Overview', icon: 'dashboard' },
     { id: 'sprints', label: 'Sprints', icon: 'groups' },
     { id: 'services', label: 'Calendar', icon: 'calendar_month' },
-    { id: 'community', label: 'Questions', icon: 'forum' },
   ]
 
   return (
@@ -210,31 +196,6 @@ export default function MentorPage() {
                     <p className="font-body-sm text-body-sm text-on-surface-variant">“{b.notes}”</p>
                   )}
                 </div>
-              ))
-            )}
-          </Card>
-        </div>
-      )}
-
-      {tab === 'community' && (
-        <div className="grid grid-cols-1 gap-space-md md:grid-cols-2">
-          <Card title="Questions in your tracks" icon="forum">
-            {relevantPosts.length === 0 ? (
-              <p className="font-body-sm text-body-sm text-on-surface-variant">
-                No questions match your tracks yet. Browse the community to help.
-              </p>
-            ) : (
-              relevantPosts.map((post) => (
-                <Link
-                  key={post.id}
-                  to={`/community/${post.id}`}
-                  className="flex flex-col gap-1 rounded-xl bg-surface-container-low p-3 transition-colors hover:bg-surface-container"
-                >
-                  <span className="font-label-sm text-label-sm font-bold text-on-surface">{post.title}</span>
-                  <span className="font-label-xs text-label-xs text-on-surface-variant">
-                    {(post.tags ?? [post.tag]).join(' • ')} • {post.replies} responses
-                  </span>
-                </Link>
               ))
             )}
           </Card>

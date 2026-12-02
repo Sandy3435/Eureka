@@ -17,7 +17,6 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
     { to: '/notifications', label: 'Notifications', icon: 'notifications' },
     { to: '/courses', label: 'Courses', icon: 'auto_stories' },
     { to: '/opportunities', label: 'Opportunities', icon: 'explore' },
-    { to: '/community', label: 'Community', icon: 'forum' },
     { to: '/sprints', label: 'Sprints', icon: 'school' },
     { to: '/services', label: 'Services', icon: 'handshake' },
   ]
@@ -25,7 +24,6 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
     { to: '/mentor', label: 'Mentor Dashboard', icon: 'school' },
     { to: '/profile', label: 'Profile', icon: 'person' },
     { to: '/notifications', label: 'Notifications', icon: 'notifications' },
-    { to: '/community', label: 'Community', icon: 'forum' },
     { to: '/sprints', label: 'My Sprints', icon: 'groups' },
     { to: '/services', label: 'Bookings', icon: 'calendar_month' },
   ]
@@ -36,7 +34,6 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
     { to: '/courses', label: 'Courses', icon: 'auto_stories' },
     { to: '/sprints', label: 'Sprints', icon: 'school' },
     { to: '/services', label: 'Services', icon: 'handshake' },
-    { to: '/community', label: 'Community', icon: 'forum' },
     { to: '/profile', label: 'My Profile', icon: 'person' },
   ]
   const navItems =
@@ -79,22 +76,24 @@ function DesktopRail({ navItems }: { navItems: NavItem[] }) {
   const { user, logout } = useAuth()
 
   return (
-    <aside className="group/sidebar fixed bottom-4 left-4 top-4 z-50 hidden w-[72px] flex-col overflow-hidden rounded-xl border border-line bg-surface-container-lowest shadow-sm transition-[width] duration-150 ease-out hover:w-[240px] focus-within:w-[240px] md:flex">
-      <div className="flex h-14 shrink-0 items-center px-4">
+    <aside className="group/sidebar fixed bottom-4 left-4 top-[72px] z-50 hidden w-[72px] flex-col md:flex">
+      {/* Logo sits on the page, above the rail — static, no wordmark */}
+      <div className="mb-4 flex h-8 w-[72px] shrink-0 items-center justify-center">
         <Logo size="sm" />
-        <span className="ml-2.5 whitespace-nowrap text-[15px] font-semibold tracking-tight text-primary opacity-0 transition-opacity duration-100 group-hover/sidebar:opacity-100 group-focus-within/sidebar:opacity-100">
-          Eureka
-        </span>
       </div>
 
-      <nav aria-label="Main" className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 pt-1">
+      {/* Main navigation rail */}
+      <nav
+        aria-label="Main"
+        className="flex w-[72px] shrink-0 flex-col gap-1.5 overflow-hidden rounded-xl border border-line bg-surface-container-lowest p-2.5 shadow-sm transition-[width] duration-150 ease-out group-hover/sidebar:w-[240px] group-focus-within/sidebar:w-[240px]"
+      >
         {navItems.map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
             title={item.label}
             className={({ isActive }) =>
-              `flex h-9 items-center justify-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors duration-150 group-hover/sidebar:justify-start group-focus-within/sidebar:justify-start ${
+              `flex h-9 shrink-0 items-center justify-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors duration-150 group-hover/sidebar:justify-start group-focus-within/sidebar:justify-start ${
                 isActive
                   ? 'bg-primary-fixed text-on-primary-fixed-variant'
                   : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
@@ -108,31 +107,30 @@ function DesktopRail({ navItems }: { navItems: NavItem[] }) {
             >
               {item.icon}
             </span>
-            <span className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-[max-width,opacity] duration-150 group-hover/sidebar:max-w-[140px] group-hover/sidebar:opacity-100 group-focus-within/sidebar:max-w-[140px] group-focus-within/sidebar:opacity-100">
+            <span className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-[max-width,opacity] duration-150 group-hover/sidebar:max-w-[150px] group-hover/sidebar:opacity-100 group-focus-within/sidebar:max-w-[150px] group-focus-within/sidebar:opacity-100">
               {item.label}
             </span>
           </NavLink>
         ))}
       </nav>
 
-      <div className="shrink-0 border-t border-line p-3">
-        <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-fixed text-[11px] font-medium text-on-primary-fixed-variant">
-            {(user?.name ?? 'E').slice(0, 1).toUpperCase()}
-          </div>
-          <div className="min-w-0 max-w-0 overflow-hidden opacity-0 transition-[max-width,opacity] duration-150 group-hover/sidebar:max-w-[110px] group-hover/sidebar:opacity-100 group-focus-within/sidebar:max-w-[110px] group-focus-within/sidebar:opacity-100">
-            <p className="truncate text-[12px] font-medium text-on-surface">{user?.name ?? 'Guest'}</p>
-            <p className="truncate text-[11px] capitalize text-on-surface-variant">{user?.role ?? 'visitor'}</p>
-          </div>
-          <button
-            type="button"
-            onClick={logout}
-            aria-label="Sign out"
-            className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-on-surface-variant opacity-0 transition-opacity duration-150 hover:bg-surface-container-low hover:text-on-surface group-hover/sidebar:opacity-100 group-focus-within/sidebar:opacity-100"
-          >
-            <span className="material-symbols-outlined text-[17px]" aria-hidden="true">logout</span>
-          </button>
+      {/* Account bubble, deliberately separate from the navigation */}
+      <div className="mt-4 flex w-[72px] shrink-0 items-center justify-center rounded-xl border border-line bg-surface-container-lowest p-2.5 shadow-sm transition-[width] duration-150 ease-out group-hover/sidebar:w-[240px] group-hover/sidebar:justify-start group-focus-within/sidebar:w-[240px] group-focus-within/sidebar:justify-start">
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-fixed text-[11px] font-medium text-on-primary-fixed-variant">
+          {(user?.name ?? 'E').slice(0, 1).toUpperCase()}
         </div>
+        <div className="min-w-0 max-w-0 overflow-hidden opacity-0 transition-[max-width,opacity] duration-150 group-hover/sidebar:max-w-[110px] group-hover/sidebar:opacity-100 group-focus-within/sidebar:max-w-[110px] group-focus-within/sidebar:opacity-100">
+          <p className="truncate text-[12px] font-medium text-on-surface">{user?.name ?? 'Guest'}</p>
+          <p className="truncate text-[11px] capitalize text-on-surface-variant">{user?.role ?? 'visitor'}</p>
+        </div>
+        <button
+          type="button"
+          onClick={logout}
+          aria-label="Sign out"
+          className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-on-surface-variant opacity-0 transition-opacity duration-150 hover:bg-surface-container-low hover:text-on-surface group-hover/sidebar:opacity-100 group-focus-within/sidebar:opacity-100"
+        >
+          <span className="material-symbols-outlined text-[17px]" aria-hidden="true">logout</span>
+        </button>
       </div>
     </aside>
   )

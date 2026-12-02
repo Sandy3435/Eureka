@@ -16,7 +16,7 @@ function lessonsFor(course: Course): CourseLesson[] {
     id: `${course.id}-lesson-${index}`,
     moduleTitle: `Module ${index + 1}: ${topic}`,
     title: topic,
-    content: `This lesson introduces ${topic.toLowerCase()} with a short reading, a worked example, and a reflection prompt. Add your notes in the course workbook and bring questions to the community Q&A.`,
+    content: `This lesson introduces ${topic.toLowerCase()} with a short reading, a worked example, and a reflection prompt. Add your notes in the course workbook and bring questions to your mentor.`,
     duration: `${12 + index * 3} min`,
     resourceLabel: index === 0 ? 'Course workbook (PDF)' : undefined,
     resourceUrl: index === 0 ? '#' : undefined,

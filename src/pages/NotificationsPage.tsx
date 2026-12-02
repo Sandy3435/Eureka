@@ -30,11 +30,11 @@ export default function NotificationsPage() {
   const [notifs, setNotifs] = useState<AppNotification[]>([])
 
   useEffect(() => {
-    if (user) setNotifs(getNotifications(user.id))
+    if (user) setNotifs(getNotifications(user.id).filter((n) => n.type !== 'community'))
   }, [user])
 
   const reload = () => {
-    if (user) setNotifs(getNotifications(user.id))
+    if (user) setNotifs(getNotifications(user.id).filter((n) => n.type !== 'community'))
   }
 
   if (!user) return null
@@ -57,7 +57,7 @@ export default function NotificationsPage() {
             Notifications
           </h1>
           <p className="font-body-sm text-body-sm text-on-surface-variant">
-            Updates on opportunities, sprints, and community.
+            Updates on opportunities and sprints.
           </p>
         </div>
         {notifs.some((n) => !n.read) && (

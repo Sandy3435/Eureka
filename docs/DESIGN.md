@@ -69,8 +69,12 @@ Never use 700/800 for headings; 600 is the ceiling.
 
 ## Components
 
-- **Sidebar:** white, hairline right border, 13px/500 nav labels, 19px outline icons,
-  36px rows. Active = `#eef2ff` background + action-blue text. No filled blue pill.
+- **Sidebar (desktop):** three separate floating surfaces, left inset 16px.
+  1. **Logo** on the page above the rail, centred, static — no wordmark on hover.
+  2. **Navigation rail** (72px → 240px on hover/focus) with 19px outline icons and
+     13px/500 labels. Active = `#eef2ff` + action-blue text.
+  3. **Account bubble** 16px below the rail, containing avatar, name, role and sign-out.
+  The rail expands quickly (150ms) over content and collapses on leave. Mobile uses a drawer.
 - **Header:** 56px, hairline bottom border, right-aligned bell + 28px avatar. No duplicate logout.
 - **Page header:** 24px/600 title, one 13px muted line, then content. No hero card.
 - **Primary button:** 40px high, 6px radius, action blue, white 13px/500 text.
@@ -132,7 +136,11 @@ Never use 700/800 for headings; 600 is the ceiling.
 
 ## Status
 
-**Migrated:** tokens, shell (sidebar/header), login, signup, home, opportunities, opportunity detail.
+**Migrated:** tokens, shell (floating rail, static logo, account bubble), login, signup,
+home, opportunities, opportunity detail.
 
-**Next:** profile, courses + course detail, community, sprints, services, notifications, admin.
+**Removed:** the Community section (nav, routes, pages, mentor questions tab) and
+community notifications.
+
+**Next:** profile, courses + course detail, sprints, services, notifications, admin.
 Until then, those pages inherit the new tokens but keep older card patterns.
