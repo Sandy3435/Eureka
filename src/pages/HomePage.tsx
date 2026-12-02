@@ -417,6 +417,12 @@ export default function HomePage() {
                   : sprint.badgeTone === 'tertiary'
                     ? 'text-tertiary'
                     : 'text-primary-container'
+              const tone =
+                sprint.badgeTone === 'secondary'
+                  ? 'bg-secondary-container text-on-secondary-container'
+                  : sprint.badgeTone === 'tertiary'
+                    ? 'bg-tertiary-fixed text-on-tertiary-fixed'
+                    : 'bg-surface-container text-on-surface'
               return (
                 <button
                   key={sprint.id}
@@ -424,22 +430,21 @@ export default function HomePage() {
                   onClick={() => navigate('/sprints')}
                   className="group flex flex-col border border-line bg-surface-container-lowest p-4 text-left transition-colors hover:border-outline-variant"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className={`flex items-center gap-1.5 text-[11px] font-medium ${label}`}>
-                      <span className={`h-1.5 w-1.5 rounded-full ${dot}`} aria-hidden="true" />
-                      {sprint.badge}
+                  <div className="flex items-start justify-between gap-2">
+                    <span className={`flex h-9 w-9 items-center justify-center rounded-md ${tone}`}>
+                      <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
+                        {sprint.icon}
+                      </span>
                     </span>
                     <span className="material-symbols-outlined text-[15px] text-on-surface-variant/50" aria-hidden="true">
                       arrow_outward
                     </span>
                   </div>
-                  <p className="mt-2 text-[14px] font-medium leading-5 text-on-surface">{sprint.title}</p>
+                  <p className="mt-3 text-[14px] font-medium leading-5 text-on-surface">{sprint.title}</p>
                   <p className="mt-1 text-[11px] text-on-surface-variant">{sprint.meta}</p>
-                  <span className="mt-2.5 flex items-center gap-1 text-[11px] font-medium text-primary-container">
-                    View sprint
-                    <span className="material-symbols-outlined text-[14px] transition-transform group-hover:translate-x-0.5" aria-hidden="true">
-                      arrow_forward
-                    </span>
+                  <span className={`mt-2 flex items-center gap-1.5 text-[11px] font-medium ${label}`}>
+                    <span className={`h-1.5 w-1.5 rounded-full ${dot}`} aria-hidden="true" />
+                    {sprint.badge}
                   </span>
                 </button>
               )

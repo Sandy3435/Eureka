@@ -100,7 +100,7 @@ Never use 700/800 for headings; 600 is the ceiling.
 - **Home:** greeting, then a row of **five quick-destination tiles** (icon in a tinted
   block, title, one-line description, blue dot for something new), then the active sprint
   band, one featured opportunity + two smaller bordered tiles, then a two-column agenda:
-  live sessions as a timeline and upcoming sprints as cohort cards.
+  live sessions as a timeline and upcoming sprints as tiles matching the quick links.
 - **Catalogue:** title, one-line intro, search, text filters, count toolbar, two-column
   cards at desktop. Card = match, status, title, level, award, deadline, text link.
 - **Detail:** back/save bar, 30px title, 14px summary, two-column body + deadline rail,
