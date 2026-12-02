@@ -94,6 +94,27 @@ def test_country_aliases():
     assert main.sanitize_countries(None) == ["Global"]
 
 
+# ------------------------------------------------------------------ auto-publish policy
+def test_auto_publish_policy(monkeypatch):
+    monkeypatch.setenv("AUTO_PUBLISH", "1")
+    monkeypatch.setenv("AUTO_PUBLISH_MIN_MATCH", "85")
+    base = {
+        "match": 99,
+        "full_ride": True,
+        "deadline_date": "2099-01-01",
+        "application_link": "https://example.org/scholarships/example",
+    }
+    assert main.should_auto_publish(base)
+    assert not main.should_auto_publish({**base, "full_ride": False})
+    assert not main.should_auto_publish({**base, "match": 84})
+    assert not main.should_auto_publish({**base, "deadline_date": "2020-01-01"})
+    assert not main.should_auto_publish(
+        {**base, "application_link": "https://opportunitydesk.org/2026/11/27/foo/"}
+    )
+    monkeypatch.setenv("AUTO_PUBLISH", "0")
+    assert not main.should_auto_publish(base)
+
+
 # ------------------------------------------------------------------ local extraction
 HTML = b"""
 <html><head><title>Example Scholarship</title></head>

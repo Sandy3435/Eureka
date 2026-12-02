@@ -2,9 +2,17 @@ name: Scrape Opportunities
 
 on:
   schedule:
-    - cron: '0 6 * * *'    # 06:00 UTC
+    - cron: '0 6 * * *'    # 06:00 UTC (GitHub may delay scheduled runs)
     - cron: '0 14 * * *'   # 14:00 UTC
   workflow_dispatch: {}    # manual run
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: scrape-opportunities
+  cancel-in-progress: false
 
 jobs:
   scrape:
@@ -47,3 +55,54 @@ jobs:
             tail -n 80 scraper_run.log || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Alert on empty or failed run
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const path = 'scraper_run.log';
+            if (!fs.existsSync(path)) {
+              core.warning('No scraper log found; skipping alert.');
+              return;
+            }
+            const log = fs.readFileSync(path, 'utf8');
+            const match = log.match(/RUN_STATUS (\{.*\})/);
+            if (!match) {
+              core.warning('No RUN_STATUS line in the scraper log.');
+              return;
+            }
+            let s;
+            try { s = JSON.parse(match[1]); } catch (e) {
+              core.warning('Could not parse RUN_STATUS.');
+              return;
+            }
+            core.info(`status=${s.status} added=${s.added} vetted=${s.vetted} stop=${s.stop_reason}`);
+            // Only nag when nothing was added or the AI stack was unavailable.
+            if (!(s.status === 'error' || s.added === 0)) return;
+
+            const title = 'Scraper needs attention';
+            const body = [
+              `**Status:** ${s.status}`,
+              `**Added:** ${s.added}`,
+              `**Vetted:** ${s.vetted} of ${s.discovered} discovered`,
+              `**Stop reason:** ${s.stop_reason}`,
+              `**Rejected by stage:** ${JSON.stringify(s.rejected_by_stage || {})}`,
+              '',
+              'Check the run log in Actions. If this is a quota outage, TinyFish resets at 00:00 UTC;',
+              'Gemini 503s usually recover by themselves. Drafts still land in Admin → Opportunities.',
+            ].join('\n');
+
+            const { owner, repo } = context.repo;
+            const open = await github.rest.issues.listForRepo({
+              owner, repo, state: 'open', per_page: 50,
+            });
+            const existing = open.data.find((i) => i.title === title);
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner, repo, issue_number: existing.number, body,
+              });
+            } else {
+              await github.rest.issues.create({ owner, repo, title, body });
+            }

@@ -1,10 +1,10 @@
 # Eureka Scraper — Handover & Operations Guide
 
-**Last updated:** 2026-12-01 18:50 UTC
-**Repository:** `Sandy3435/GSP` · branch `main` · snapshot commit `2f9dd92`
+**Last updated:** 2026-12-02 11:35 UTC
+**Repository:** `Sandy3435/Eureka` · branch `main` · last code change 2026-12-02
 **Supabase project:** `pvdinipmblqwlihnhlnz`
 **Owner:** GSP / Eureka team
-**Status:** production scraper, running twice daily; drafts reviewed manually
+**Status:** production scraper, running twice daily; high-confidence opportunities auto-publish, the rest queue as drafts
 
 > This is a living document. Update it in the same PR as any scraper change
 > (see “Keeping this document current” at the end).
@@ -15,9 +15,20 @@
 
 Discovers scholarship / fellowship / internship / conference opportunities for
 African and international students, vets them with an LLM, validates the data,
-deduplicates, and inserts them into Supabase as **drafts** (`published = false`)
-for admin review. A priority score (`match`, 35–99) ranks fully-funded
-Global/African opportunities highest.
+deduplicates, and inserts them into Supabase. A priority score (`match`, 35–99)
+ranks fully-funded Global/African opportunities highest.
+
+**Publishing policy (since 2026-12-02):** rows are **auto-published** when they are
+fully funded (`full_ride = true`), high priority (`match >= 85`), still open
+(`deadline_date` null or in the future) and point at an official application link.
+Everything else is saved as a draft for admin review. Configure with
+`AUTO_PUBLISH=0` (disable) and `AUTO_PUBLISH_MIN_MATCH` (default `85`).
+
+**Why the public site can look empty even when the scraper ran:** public pages only
+read `published = true` rows (`getPublishedOpportunities`). Drafts are visible only
+in **Admin → Opportunities**, where they carry a “Draft” chip and a publish toggle.
+Before auto-publish, every scraped row was a draft, so a successful run could be
+invisible on the public site.
 
 ---
 
@@ -25,16 +36,17 @@ Global/African opportunities highest.
 
 | Item | Value |
 |---|---|
-| Opportunities in DB | **31** (14 published, 17 drafts, 9 fully funded) |
+| Opportunities in DB | **40** (27 published, 13 drafts, 15 fully funded) |
 | Duplicate titles / links | **0 / 0** |
-| `dedup_key` backfill | **31 / 31** rows |
-| `scrape_runs` history | 1 row (`added=1`, `ok`, `safety_cap`) |
+| `dedup_key` backfill | **40 / 40** rows |
+| `scrape_runs` history | Last: 2026-12-02 00:51 UTC · `timeout` (`time_limit`) · **added 9** · vetted 54 · 862 s |
 | Admin sourcing radar | 0 rows (empty) |
 | Tests | **17 passing** (`python -m pytest -q`) |
-| Code size | `scraper/main.py` ~2,836 lines · `scraper/webfetch.py` ~491 lines |
+| Code size | `scraper/main.py` ~2,900 lines · `scraper/webfetch.py` ~520 lines |
 | Lists | 164 queries · 14 RSS feeds · 40 watched sources · 6 sitemaps |
 | Schedule | 06:00 and 14:00 UTC, `--limit 25`, 900 s wall-clock cap |
-| Quota state (2026-12-01) | TinyFish Fetch daily allowance spent (resets 00:00 UTC); Context.dev credits exhausted (402); Gemini/Groq available |
+| Publishing | Auto-publish fully-funded, `match >= 85`, still-open rows; rest stay drafts |
+| Quota state | TinyFish resets 00:00 UTC; the 00:50 run consumed part of today's allowance |
 
 ---
 
@@ -62,9 +74,11 @@ Global/African opportunities highest.
  dedup            canonical URL (`dedup_key`) + rapidfuzz title matching
                   (in memory + fresh DB check)
                                          ▼
- insert           `published=false`, priority in `match`
+ insert           auto-publish when fully funded + match >= 85 + open;
+                  otherwise save as a draft
                                          ▼
- report           `scrape_runs` row · optional webhook · GH step summary
+ report           `scrape_runs` row · RUN_STATUS line · optional webhook ·
+                  GitHub issue if nothing was added or the AI is down
 ```
 
 ### Processing order
@@ -135,6 +149,8 @@ GEMINI_MODEL=gemini-3.5-flash-lite
 GROQ_MODEL=qwen/qwen3.8-27b
 FETCH_BUDGET_PER_RUN=60
 LOCAL_FETCH=1
+AUTO_PUBLISH=1                 # 0 = every scrape goes to the draft queue
+AUTO_PUBLISH_MIN_MATCH=85      # minimum priority for auto-publish (needs full_ride)
 ALERT_WEBHOOK_URL=            # Slack/Discord webhook for empty/timeout/error runs
 ```
 
@@ -156,7 +172,7 @@ python scraper/backfill_dedup.py                # after the dedup migration
 
 Relevant tables:
 
-- `opportunities` — `published=false` drafts, `match` priority, `dedup_key`.
+- `opportunities` — `published` (auto-publish policy above), `match` priority, `dedup_key`.
 - `info_sessions` — linked to an opportunity; expired rows deleted each run.
 - `sourcing` — admin-supplied URLs; `last_checked` timestamp.
 - `profiles` — used to generate search queries.
@@ -191,12 +207,15 @@ Backfill after the dedup migration: `python scraper/backfill_dedup.py`
    (`rapidfuzz`) catches reworded duplicates; concurrent runs can’t double-insert.
 7. **Data quality**: Pydantic schema validation, country/education normalisation,
    application-link liveness check, aggregator-link guard, priority scoring.
-8. **Observability**: `scrape_runs` history, optional webhook alerting, GitHub step
-   summary, per-page timing and provider error logs.
+8. **Observability**: `scrape_runs` history, a machine-readable `RUN_STATUS` line,
+   optional webhook alerting, GitHub step summary, and an automatic **GitHub issue**
+   when a run adds nothing or the AI stack is down.
 9. **Tested core**: 17 offline tests covering canonicalisation, fuzzy duplicates,
    schema coercion, HTML/PDF helpers, sitemap parsing, robots/block heuristics.
 10. **Sitemap discovery**: recent, funding-looking official pages discovered
     without any quota.
+11. **Self-publishing**: high-confidence, fully-funded, still-open opportunities go
+    live without daily admin action; weaker/partial ones stay in the draft queue.
 
 ---
 
@@ -205,29 +224,56 @@ Backfill after the dedup migration: `python scraper/backfill_dedup.py`
 | # | Pitfall | Symptom | Severity | Potential fix |
 |---|---|---|---|---|
 | 1 | Free-tier ceilings (TinyFish 150/day, Context 402, Gemini 503, Groq 7k TPM) | Runs add 0 when all providers are down | **P0** | Keep Jina/local first; add a paid or self-hosted fallback; reduce cadence to 1×/day if needed |
-| 2 | Discovery precision — listicles/directories dominate | 70–80% `RULE_0` rejects | **P0** | Prefer official bulk sources (grants.gov XML, Erasmus+, sitemaps); score results before fetching; add per-source adapters |
-| 3 | `application_link` can be a generic admission page or soft-404 | `BAD_LINK` misses; poor UX | **P1** | Reject `/apply`, `/admissions` when no funding slug; content-check title vs opportunity; prefer scholarship path |
-| 4 | Rolling/undated deadlines never expire | Stale rows stay published | **P1** | Periodic re-verification job for rows with `deadline_date IS NULL` |
-| 5 | `match` is computed only at insert | Existing rows keep stale priority | **P2** | Batch SQL/Python re-prioritisation after rule changes |
-| 6 | `main.py` is monolithic (~2.8k lines) | Regressions are easy; hard to test | **P1** | Split into `sources/` adapters + fixtures (Open RFPs pattern) |
-| 7 | DB dedup is URL-based only | Reworded duplicates across domains | **P1** | Add `title_key`/MinHash or embedding dedup; trigram query in DB |
-| 8 | Multilingual duplicates (FR/EN pages) | Same programme twice | **P2** | Normalise language suffixes in canonical URL |
-| 9 | `sources.txt` rotation is slow | 8/40 per run → ~5 runs per cycle | **P2** | Raise to 12–15 or split official vs aggregator rotation |
-| 10 | Admin radar has no UI and 0 rows | Feature unused | **P2** | Add admin “sourcing” page/table actions |
-| 11 | `scrape_runs` not surfaced in admin | Observability only in DB | **P2** | Add a run-history panel to the admin dashboard |
-| 12 | Info sessions rarely captured | Few `info_sessions` rows | **P2** | Dedicated extraction pass on known webinar pages |
-| 13 | robots.txt blocks some official pages | Those opportunities skipped | **P2** | Keep for compliance; optionally request permission or use official APIs |
-| 14 | Scanned/image PDFs have no text layer | Skipped by design | **P2** | Optional OCR (Tesseract) if a critical source is PDF-only |
-| 15 | Jina Reader is third-party/fair-use | Throttling or outages | **P1** | Treat as best-effort; fall back to managed; add retry/backoff |
-| 16 | Soft 404s pass the link check | Bad links inserted | **P1** | Compare page title/content; follow final URL; check for “not found” text |
-| 17 | No run lock | Manual + scheduled overlap | **P2** | GitHub concurrency group or a DB advisory lock |
-| 18 | API keys were printed in an earlier session | Key exposure risk | **P0** | **Rotate `GEMINI_API_KEY` and `GROQ_API_KEY`** |
-| 19 | Sitemap discovery can be noisy | Wasted vet calls | **P2** | Already filtered to recent/funding; tune per-site caps |
-| 20 | No `updated_at` / change detection | Can’t tell if an opportunity changed | **P2** | Add `last_seen_at`, update on re-vet |
+| 2 | **GitHub schedule delays** — `on: schedule` is not punctual | 06:00 UTC run may appear hours late or be skipped; gaps look like “scraper didn’t run” | **P0** | Trigger `workflow_dispatch` from an external cron (cron-job.org / Cloudflare Worker) with a GitHub token; or add a second schedule |
+| 3 | Discovery precision — listicles/directories dominate | 70–80% `RULE_0` rejects | **P0** | Prefer official bulk sources (grants.gov XML, Erasmus+, sitemaps); score results before fetching; add per-source adapters |
+| 4 | `application_link` can be a generic admission page or soft-404 | `BAD_LINK` misses; poor UX | **P1** | Reject `/apply`, `/admissions` when no funding slug; content-check title vs opportunity; prefer scholarship path |
+| 5 | Rolling/undated deadlines never expire | Stale rows stay published | **P1** | Periodic re-verification job for rows with `deadline_date IS NULL` |
+| 6 | `match` is computed only at insert | Existing rows keep stale priority | **P2** | Batch SQL/Python re-prioritisation after rule changes |
+| 7 | `main.py` is monolithic (~2.9k lines) | Regressions are easy; hard to test | **P1** | Split into `sources/` adapters + fixtures (Open RFPs pattern) |
+| 8 | DB dedup is URL-based only | Reworded duplicates across domains | **P1** | Add `title_key`/MinHash or embedding dedup; trigram query in DB |
+| 9 | Multilingual duplicates (FR/EN pages) | Same programme twice | **P2** | Normalise language suffixes in canonical URL |
+| 10 | `sources.txt` rotation is slow | 8/40 per run → ~5 runs per cycle | **P2** | Raise to 12–15 or split official vs aggregator rotation |
+| 11 | Admin radar has no UI and 0 rows | Feature unused | **P2** | Add admin “sourcing” page/table actions |
+| 12 | `scrape_runs` not surfaced in admin | Observability only in DB | **P2** | Add a run-history panel to the admin dashboard |
+| 13 | Info sessions rarely captured | Few `info_sessions` rows | **P2** | Dedicated extraction pass on known webinar pages |
+| 14 | robots.txt blocks some official pages | Those opportunities skipped | **P2** | Keep for compliance; optionally request permission or use official APIs |
+| 15 | Scanned/image PDFs have no text layer | Skipped by design | **P2** | Optional OCR (Tesseract) if a critical source is PDF-only |
+| 16 | Jina Reader is third-party/fair-use | Throttling or outages | **P1** | Treat as best-effort; fall back to managed; add retry/backoff |
+| 17 | Soft 404s pass the link check | Bad links inserted | **P1** | Compare page title/content; follow final URL; check for “not found” text |
+| 18 | No run lock | Manual + scheduled overlap | **P2** | GitHub concurrency group or a DB advisory lock |
+| 19 | API keys were printed in an earlier session | Key exposure risk | **P0** | **Rotate `GEMINI_API_KEY` and `GROQ_API_KEY`** |
+| 20 | Sitemap discovery can be noisy | Wasted vet calls | **P2** | Already filtered to recent/funding; tune per-site caps |
+| 21 | No `updated_at` / change detection | Can’t tell if an opportunity changed | **P2** | Add `last_seen_at`, update on re-vet |
 
 ---
 
 ## 10. Runbook
+
+**The public site shows nothing new, but the scraper ran.**
+1. Public pages only read `published = true`. Check **Admin → Opportunities** for
+   drafts; the tab is not the default (`overview` is).
+2. Rows below the auto-publish bar (`full_ride` false, `match < 85`) stay drafts.
+   Publish from the admin toggle, or lower `AUTO_PUBLISH_MIN_MATCH`.
+3. To publish today’s high-confidence drafts retroactively, run:
+
+```sql
+update public.opportunities
+set published = true
+where published = false
+  and full_ride = true
+  and match >= 85
+  and (deadline_date is null or deadline_date >= current_date);
+```
+
+**A scheduled run did not appear.**
+1. Check Actions → “Scrape Opportunities”. GitHub’s `on: schedule` is often delayed
+   (seen at 14:51, 16:08 and 17:57 instead of 14:00) and can occasionally skip a
+   slot. This is GitHub, not the scraper.
+2. Use **Run workflow** (`workflow_dispatch`) to trigger it manually.
+3. For punctuality, trigger `workflow_dispatch` from an external cron
+   (cron-job.org / Cloudflare Worker) with a fine-grained GitHub token that has
+   Actions: write on this repository.
+4. Confirm the run actually produced rows via `scrape_runs` or the issue alert.
 
 **A run added 0.**
 1. Check the latest `scrape_runs` row: `status`, `stop_reason`, `rejected_by_stage`.
@@ -279,6 +325,9 @@ missing `dedup_key`/`scrape_runs` table (it logs and continues).
 
 | Date | Change |
 |---|---|
+| 2026-12-02 | Auto-publish fully-funded, `match >= 85`, still-open opportunities; weaker rows stay drafts |
+| 2026-12-02 | `RUN_STATUS` line + GitHub issue alert when a run adds 0 or the AI is down |
+| 2026-12-02 | Published 12 high-confidence drafts that were queued but never reviewed |
 | 2026-12-01 | Free-first waterfall: PDF → local/trafilatura → BeautifulSoup (<250 chars) → Jina (3 s) → TinyFish/Context → Playwright |
 | 2026-12-01 | Strict date gate (prompt + deterministic), educationLevels standardisation, sources/radar first |
 | 2026-12-01 | Sitemap discovery (recent-only, old-year/noise filters) |

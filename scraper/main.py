@@ -2039,11 +2039,39 @@ def compute_priority(opp: dict) -> int:
     return max(35, min(99, score))
 
 
+def should_auto_publish(opp: dict) -> bool:
+    """Publish high-confidence opportunities without manual review.
+
+    Only fully-funded, high-priority, still-open opportunities with an official
+    application link are published automatically. Everything else stays a draft.
+    Disable with AUTO_PUBLISH=0; tune with AUTO_PUBLISH_MIN_MATCH (default 85).
+    """
+    if os.getenv("AUTO_PUBLISH", "1").strip() == "0":
+        return False
+    try:
+        threshold = int(os.getenv("AUTO_PUBLISH_MIN_MATCH", "85"))
+    except ValueError:
+        threshold = 85
+    if int(opp.get("match") or 0) < threshold:
+        return False
+    if not opp.get("full_ride"):
+        return False
+    deadline = str(opp.get("deadline_date") or "").strip()
+    if deadline and deadline < today_utc():
+        return False
+    link = opp.get("application_link") or ""
+    if not link or is_aggregator(link) or is_known_hub(link):
+        return False
+    return True
+
+
 def insert_opportunity(supabase, opp: dict) -> str:
     opp = dict(opp)
     opp["eligibility"] = sanitize_eligibility(opp.get("eligibility"))
     opp["match"] = compute_priority(opp)  # priority: fully-funded + African/global first
-    opp["published"] = False  # always insert as draft for admin review
+    # High-confidence, fully-funded, still-open opportunities go live immediately;
+    # everything else stays a draft for admin review.
+    opp["published"] = should_auto_publish(opp)
     opp["dedup_key"] = canonicalize_url(opp.get("application_link") or "")
     # Normalize deadline_date to YYYY-MM-DD or None (rolling = None).
     dd = opp.get("deadline_date")
@@ -2798,6 +2826,23 @@ def main() -> None:
         status = "timeout"
     if not vetter.available():
         status = "error"
+
+    # Machine-readable line consumed by the GitHub workflow (issue alerts/summary).
+    log(
+        "RUN_STATUS "
+        + json.dumps(
+            {
+                "status": status,
+                "added": added_opps,
+                "vetted": processed,
+                "discovered": discovered,
+                "rejected": len(rejected),
+                "stop_reason": stop_reason,
+                "duration_seconds": duration,
+                "rejected_by_stage": dict(stages),
+            }
+        )
+    )
 
     record_run(
         supabase,

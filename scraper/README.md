@@ -73,6 +73,8 @@ GEMINI_MODEL=gemini-3.5-flash-lite
 GROQ_MODEL=qwen/qwen3.8-27b
 FETCH_BUDGET_PER_RUN=60
 LOCAL_FETCH=1          # set 0 to disable direct fetching
+AUTO_PUBLISH=1         # 0 = keep every scrape as a draft
+AUTO_PUBLISH_MIN_MATCH=85
 ALERT_WEBHOOK_URL=     # optional Slack/Discord webhook for empty/timeout runs
 ```
 
