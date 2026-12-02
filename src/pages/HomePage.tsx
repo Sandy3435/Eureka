@@ -113,27 +113,38 @@ export default function HomePage() {
         </p>
       </section>
 
-      {/* Active sprint — a quiet strip, not a billboard */}
+      {/* Active sprint — the one strong band on the page */}
       {activeSprint && (
-        <section className="flex flex-col gap-2 border-l-2 border-primary-container bg-surface-container-lowest px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <p className="text-[11px] font-medium text-primary-container">Active sprint</p>
-            <p className="mt-0.5 truncate text-[14px] font-medium text-on-surface">
-              {activeSprint.title}
-            </p>
-            <p className="mt-0.5 text-[12px] text-on-surface-variant">
-              Next: {nextMilestone?.title ?? activeSprint.objectives?.[0] ?? 'Open your workspace'}
-              {nextMilestone?.date ? ` · ${nextMilestone.date}` : ''}
-            </p>
+        <section className="overflow-hidden rounded-lg bg-[#1b2a6b] text-white">
+          <div className="flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+            <div className="min-w-0">
+              <p className="flex items-center gap-2 text-[11px] font-medium text-[#b9c6ff]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#8fa3ff]" aria-hidden="true" />
+                Active sprint
+              </p>
+              <h2 className="mt-2 text-[19px] font-semibold tracking-[-0.01em] text-white">
+                {activeSprint.title}
+              </h2>
+              <p className="mt-1 max-w-[58ch] text-[12px] leading-5 text-white/70">
+                {activeSprint.meta}
+                {nextMilestone ? ` · Next: ${nextMilestone.title}` : ''}
+              </p>
+            </div>
+            <div className="flex items-center justify-between gap-4 sm:flex-col sm:items-end">
+              <p className="text-[11px] text-white/55">
+                {activeSprint.enrolledUsers.length}{' '}
+                {activeSprint.enrolledUsers.length === 1 ? 'student' : 'students'}
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate('/sprints')}
+                className="flex h-9 items-center gap-1 rounded-md bg-white px-3.5 text-[12px] font-medium text-[#1b2a6b] transition-colors hover:bg-[#eef2ff]"
+              >
+                Open workspace
+                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => navigate('/sprints')}
-            className="flex h-8 shrink-0 items-center gap-1 text-[12px] font-medium text-primary-container transition-colors hover:text-primary"
-          >
-            Open workspace
-            <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
-          </button>
         </section>
       )}
 

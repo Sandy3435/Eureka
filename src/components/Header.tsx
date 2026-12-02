@@ -12,7 +12,7 @@ export default function Header({ onOpenSidebar }: HeaderProps) {
   const unread = user ? getUnreadCount(user.id) : 0
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 border-b border-line bg-surface/90 pt-safe backdrop-blur-xl md:left-[248px]">
+    <header className="fixed inset-x-0 top-0 z-40 border-b border-line bg-surface/90 pt-safe backdrop-blur-xl md:left-[88px]">
       <div className="mx-auto flex h-14 max-w-[1120px] items-center justify-between px-4 md:px-8">
         <button
           type="button"

@@ -42,7 +42,7 @@ function AppShell() {
   const { user } = useAuth()
 
   return (
-    <div className={`min-h-dvh bg-surface text-on-surface ${user ? 'md:pl-[248px]' : ''}`}>
+    <div className={`min-h-dvh bg-surface text-on-surface ${user ? 'md:pl-[88px]' : ''}`}>
       {user && <Header onOpenSidebar={() => setSidebarOpen(true)} />}
       {user && <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />}
 

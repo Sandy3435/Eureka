@@ -21,7 +21,7 @@ export default function Logo({ size = 'md', withWordmark = false }: LogoProps) {
       <img
         src="/eureka-logo.png"
         alt="Eureka"
-        className={`${s.tile} object-contain`}
+        className={`${s.tile} shrink-0 object-contain`}
         draggable={false}
       />
       {withWordmark && (

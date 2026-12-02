@@ -10,23 +10,14 @@ import {
 } from '../lib/platformStore'
 import type { Opportunity } from '../data/mockData'
 
-type FilterId = 'all' | 'high-match' | 'full-ride' | 'fly-in' | 'no-essay' | 'deadlines' | 'saved'
-type SortId = 'match' | 'deadline' | 'name'
+type FilterId = 'all' | 'high-match' | 'full-ride' | 'deadlines' | 'saved'
 
 const filters: { id: FilterId; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'saved', label: 'Saved' },
   { id: 'high-match', label: 'High match' },
   { id: 'full-ride', label: 'Fully funded' },
-  { id: 'fly-in', label: 'Fly-in' },
-  { id: 'no-essay', label: 'No essay' },
   { id: 'deadlines', label: 'Closing soon' },
-]
-
-const sorts: { id: SortId; label: string }[] = [
-  { id: 'match', label: 'Best match' },
-  { id: 'deadline', label: 'Deadline' },
-  { id: 'name', label: 'A–Z' },
 ]
 
 const COUNTRIES = [
@@ -54,9 +45,7 @@ function matchesCountry(opp: Opportunity, country: string): boolean {
 export default function OpportunitiesPage() {
   const { user, profile } = useAuth()
   const [filter, setFilter] = useState<FilterId>('all')
-  const [sort, setSort] = useState<SortId>('match')
   const [query, setQuery] = useState('')
-  const [sortOpen, setSortOpen] = useState(false)
   const [opps, setOpps] = useState<Opportunity[]>([])
   const [savedIds, setSavedIds] = useState<string[]>([])
   const [detectedCountry, setDetectedCountry] = useState<string | null>(null)
@@ -106,8 +95,6 @@ export default function OpportunitiesPage() {
         (filter === 'saved' && savedIds.includes(opp.id)) ||
         (filter === 'high-match' && score >= 85) ||
         (filter === 'full-ride' && Boolean(opp.fullRide)) ||
-        (filter === 'fly-in' && Boolean(opp.flyIn)) ||
-        (filter === 'no-essay' && Boolean(opp.noEssay)) ||
         (filter === 'deadlines' && opp.daysLeft <= 21)
       const matchesQuery =
         !q ||
@@ -116,17 +103,7 @@ export default function OpportunitiesPage() {
         opp.tags.some((t) => t.toLowerCase().includes(q))
       return matchesFilter && matchesQuery
     })
-    let sorted: typeof list
-    switch (sort) {
-      case 'match':
-        sorted = [...list].sort((a, b) => b.score - a.score)
-        break
-      case 'deadline':
-        sorted = [...list].sort((a, b) => a.opp.daysLeft - b.opp.daysLeft)
-        break
-      default:
-        sorted = [...list].sort((a, b) => a.opp.title.localeCompare(b.opp.title))
-    }
+    let sorted = [...list].sort((a, b) => b.score - a.score)
     if (activeCountry) {
       sorted = sorted.sort(
         (a, b) =>
@@ -135,7 +112,7 @@ export default function OpportunitiesPage() {
       )
     }
     return sorted
-  }, [filter, sort, query, scored, savedIds, activeCountry])
+  }, [filter, query, scored, savedIds, activeCountry])
 
   const toggleBookmark = (id: string) => {
     if (!user) return
@@ -196,7 +173,6 @@ export default function OpportunitiesPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-y border-line py-2.5">
         <p className="text-[12px] text-on-surface-variant">
           <span className="font-medium text-on-surface tabular-nums">{visible.length}</span> opportunities
-          {activeCountry ? ` · eligible in ${activeCountry}` : ''}
         </p>
         <div className="flex items-center gap-2">
           <label className="flex items-center gap-1.5">
@@ -216,35 +192,6 @@ export default function OpportunitiesPage() {
               ))}
             </select>
           </label>
-
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setSortOpen((v) => !v)}
-              className="flex h-8 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-on-surface"
-            >
-              {sorts.find((s) => s.id === sort)?.label}
-              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">expand_more</span>
-            </button>
-            {sortOpen && (
-              <div className="absolute right-0 top-9 z-20 flex w-36 flex-col rounded-md border border-line bg-surface-container-lowest p-1 shadow-md">
-                {sorts.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => { setSort(s.id); setSortOpen(false) }}
-                    className={`rounded px-2.5 py-1.5 text-left text-[12px] transition-colors ${
-                      sort === s.id
-                        ? 'bg-primary-fixed font-medium text-on-primary-fixed-variant'
-                        : 'text-on-surface-variant hover:bg-surface-container-low'
-                    }`}
-                  >
-                    {s.label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
         </div>
       </div>
 
@@ -267,7 +214,6 @@ export default function OpportunitiesPage() {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {visible.map(({ opp, score }) => {
             const saved = savedIds.includes(opp.id)
-            const eligibleHere = activeCountry ? matchesCountry(opp, activeCountry) : false
             const meta = opp.eligibility?.educationLevels?.join(' / ') ?? ''
             return (
               <article
@@ -277,12 +223,6 @@ export default function OpportunitiesPage() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
                     <span className="font-medium text-primary-container tabular-nums">{score}% match</span>
-                    {eligibleHere && (
-                      <span className="flex items-center gap-1 text-secondary">
-                        <span className="h-1.5 w-1.5 rounded-full bg-secondary" aria-hidden="true" />
-                        Eligible in {activeCountry}
-                      </span>
-                    )}
                     {opp.fullRide && (
                       <span className="flex items-center gap-1 text-secondary">
                         <span className="h-1.5 w-1.5 rounded-full bg-secondary" aria-hidden="true" />

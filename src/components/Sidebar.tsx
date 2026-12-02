@@ -69,11 +69,72 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
         </aside>
       </div>
 
-      {/* Persistent desktop rail */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[248px] flex-col justify-between border-r border-line bg-surface-container-lowest md:flex">
-        <SidebarContent navItems={navItems} />
-      </aside>
+      {/* Persistent desktop rail — collapsed until hover/focus */}
+      <DesktopRail navItems={navItems} />
     </>
+  )
+}
+
+function DesktopRail({ navItems }: { navItems: NavItem[] }) {
+  const { user, logout } = useAuth()
+
+  return (
+    <aside className="group/sidebar fixed bottom-4 left-4 top-4 z-50 hidden w-[72px] flex-col overflow-hidden rounded-xl border border-line bg-surface-container-lowest shadow-sm transition-[width] duration-150 ease-out hover:w-[240px] focus-within:w-[240px] md:flex">
+      <div className="flex h-14 shrink-0 items-center px-4">
+        <Logo size="sm" />
+        <span className="ml-2.5 whitespace-nowrap text-[15px] font-semibold tracking-tight text-primary opacity-0 transition-opacity duration-100 group-hover/sidebar:opacity-100 group-focus-within/sidebar:opacity-100">
+          Eureka
+        </span>
+      </div>
+
+      <nav aria-label="Main" className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 pt-1">
+        {navItems.map((item) => (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            title={item.label}
+            className={({ isActive }) =>
+              `flex h-9 items-center justify-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors duration-150 group-hover/sidebar:justify-start group-focus-within/sidebar:justify-start ${
+                isActive
+                  ? 'bg-primary-fixed text-on-primary-fixed-variant'
+                  : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
+              }`
+            }
+          >
+            <span
+              className="material-symbols-outlined shrink-0 text-[20px]"
+              aria-hidden="true"
+              style={{ fontVariationSettings: "'FILL' 0" }}
+            >
+              {item.icon}
+            </span>
+            <span className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-[max-width,opacity] duration-150 group-hover/sidebar:max-w-[140px] group-hover/sidebar:opacity-100 group-focus-within/sidebar:max-w-[140px] group-focus-within/sidebar:opacity-100">
+              {item.label}
+            </span>
+          </NavLink>
+        ))}
+      </nav>
+
+      <div className="shrink-0 border-t border-line p-3">
+        <div className="flex items-center gap-2">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-fixed text-[11px] font-medium text-on-primary-fixed-variant">
+            {(user?.name ?? 'E').slice(0, 1).toUpperCase()}
+          </div>
+          <div className="min-w-0 max-w-0 overflow-hidden opacity-0 transition-[max-width,opacity] duration-150 group-hover/sidebar:max-w-[110px] group-hover/sidebar:opacity-100 group-focus-within/sidebar:max-w-[110px] group-focus-within/sidebar:opacity-100">
+            <p className="truncate text-[12px] font-medium text-on-surface">{user?.name ?? 'Guest'}</p>
+            <p className="truncate text-[11px] capitalize text-on-surface-variant">{user?.role ?? 'visitor'}</p>
+          </div>
+          <button
+            type="button"
+            onClick={logout}
+            aria-label="Sign out"
+            className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-on-surface-variant opacity-0 transition-opacity duration-150 hover:bg-surface-container-low hover:text-on-surface group-hover/sidebar:opacity-100 group-focus-within/sidebar:opacity-100"
+          >
+            <span className="material-symbols-outlined text-[17px]" aria-hidden="true">logout</span>
+          </button>
+        </div>
+      </div>
+    </aside>
   )
 }
 
