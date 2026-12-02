@@ -22,14 +22,6 @@ function greeting(): string {
   return 'Good evening'
 }
 
-function todayLabel(): string {
-  return new Date().toLocaleDateString('en-GB', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  })
-}
-
 export default function HomePage() {
   const navigate = useNavigate()
   const { user, profile } = useAuth()
@@ -104,8 +96,7 @@ export default function HomePage() {
     <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-12 pb-10">
       {/* Page intro — small, calm, one clear statement */}
       <section className="pt-2">
-        <p className="text-[12px] font-medium text-on-surface-variant">{todayLabel()}</p>
-        <h1 className="mt-2 text-[26px] font-semibold tracking-[-0.02em] text-on-surface">
+        <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-on-surface">
           {greeting()}, {firstName}
         </h1>
         <p className="mt-1 max-w-[52ch] text-[13px] leading-6 text-on-surface-variant">
@@ -116,32 +107,32 @@ export default function HomePage() {
       {/* Active sprint — the one strong band on the page */}
       {activeSprint && (
         <section className="overflow-hidden rounded-lg bg-[#1b2a6b] text-white">
-          <div className="flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+          <div className="flex flex-col gap-6 p-7 sm:flex-row sm:items-center sm:justify-between sm:p-8">
             <div className="min-w-0">
-              <p className="flex items-center gap-2 text-[11px] font-medium text-[#b9c6ff]">
+              <p className="flex items-center gap-2 text-[12px] font-medium text-[#b9c6ff]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#8fa3ff]" aria-hidden="true" />
                 Active sprint
               </p>
-              <h2 className="mt-2 text-[19px] font-semibold tracking-[-0.01em] text-white">
+              <h2 className="mt-2 text-[21px] font-semibold tracking-[-0.01em] text-white">
                 {activeSprint.title}
               </h2>
-              <p className="mt-1 max-w-[58ch] text-[12px] leading-5 text-white/70">
+              <p className="mt-1.5 max-w-[58ch] text-[13px] leading-6 text-white/70">
                 {activeSprint.meta}
                 {nextMilestone ? ` · Next: ${nextMilestone.title}` : ''}
               </p>
             </div>
             <div className="flex items-center justify-between gap-4 sm:flex-col sm:items-end">
-              <p className="text-[11px] text-white/55">
+              <p className="text-[12px] text-white/55">
                 {activeSprint.enrolledUsers.length}{' '}
                 {activeSprint.enrolledUsers.length === 1 ? 'student' : 'students'}
               </p>
               <button
                 type="button"
                 onClick={() => navigate('/sprints')}
-                className="flex h-9 items-center gap-1 rounded-md bg-white px-3.5 text-[12px] font-medium text-[#1b2a6b] transition-colors hover:bg-[#eef2ff]"
+                className="flex h-10 items-center gap-1 rounded-md bg-white px-4 text-[13px] font-medium text-[#1b2a6b] transition-colors hover:bg-[#eef2ff]"
               >
                 Open workspace
-                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
               </button>
             </div>
           </div>
@@ -201,22 +192,27 @@ export default function HomePage() {
             </button>
 
             {rest.length > 0 && (
-              <div className="border-t border-line">
+              <div className="grid gap-3 sm:grid-cols-2">
                 {rest.map(({ opp, score }) => (
                   <button
                     key={opp.id}
                     type="button"
                     onClick={() => navigate(`/opportunities/${opp.id}`)}
-                    className="flex w-full items-center justify-between gap-4 border-b border-line py-3.5 text-left transition-colors hover:bg-surface-container-low/60"
+                    className="group flex flex-col border border-line bg-surface-container-lowest p-4 text-left transition-colors hover:border-outline-variant"
                   >
-                    <div className="min-w-0">
-                      <p className="truncate text-[14px] font-medium text-on-surface">{opp.title}</p>
-                      <p className="mt-0.5 truncate text-[12px] text-on-surface-variant">
-                        {opp.award} · {opp.deadline}
-                      </p>
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="font-medium text-primary-container tabular-nums">{score}% match</span>
+                      <span className={opp.daysLeft <= 21 ? 'text-tertiary' : 'text-on-surface-variant'}>
+                        {opp.deadline}
+                      </span>
                     </div>
-                    <span className="shrink-0 text-[12px] font-medium text-primary-container tabular-nums">
-                      {score}%
+                    <p className="mt-2 text-[14px] font-medium leading-5 text-on-surface">{opp.title}</p>
+                    <p className="mt-1 line-clamp-1 text-[11px] text-on-surface-variant">{opp.award}</p>
+                    <span className="mt-3 flex items-center gap-1 text-[11px] font-medium text-primary-container">
+                      View
+                      <span className="material-symbols-outlined text-[14px] transition-transform group-hover:translate-x-0.5" aria-hidden="true">
+                        arrow_forward
+                      </span>
                     </span>
                   </button>
                 ))}
@@ -245,85 +241,139 @@ export default function HomePage() {
         )}
       </section>
 
-      {/* Live sessions — a ledger, not a card grid */}
-      <section className="flex flex-col gap-4">
-        <SectionHeader title="Live info sessions" />
-        {sessions.length === 0 ? (
-          <p className="border-t border-line pt-4 text-[13px] text-on-surface-variant">
-            No live sessions are scheduled this week.
-          </p>
-        ) : (
-          <div className="border-t border-line">
-            {sessions.slice(0, 4).map((session) => {
-              const isAttending = attending.includes(session.id)
-              const isLive = session.timeTone === 'error'
-              const [dayLabel, ...timeParts] = session.timeBadge
-                .split(/[·•]/)
-                .map((part) => part.trim())
-                .filter(Boolean)
-              return (
-                <div
-                  key={session.id}
-                  className="flex flex-col gap-3 border-b border-line py-4 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="flex min-w-0 items-start gap-4">
-                    <div className="w-24 shrink-0">
-                      <p className={`text-[12px] font-medium ${isLive ? 'text-error' : 'text-on-surface'}`}>
-                        {dayLabel}
-                      </p>
-                      <p className="mt-0.5 whitespace-nowrap text-[11px] text-on-surface-variant">
-                        {timeParts.join(' · ')}
-                      </p>
-                      <p className="mt-1 flex items-center gap-1 text-[11px] text-on-surface-variant">
-                        <span className="material-symbols-outlined text-[13px]" aria-hidden="true">group</span>
-                        {session.attendees}
-                      </p>
-                    </div>
+      {/* Agenda + cohorts — a different composition from the cards above */}
+      <div className="grid gap-10 lg:grid-cols-[1.45fr_0.75fr] lg:gap-12">
+        {/* Live sessions timeline */}
+        <section className="flex flex-col gap-5">
+          <SectionHeader
+            title="Live info sessions"
+            action={<span className="text-[11px] text-on-surface-variant">This week</span>}
+          />
+          {sessions.length === 0 ? (
+            <p className="border-t border-line pt-4 text-[13px] text-on-surface-variant">
+              No live sessions are scheduled this week.
+            </p>
+          ) : (
+            <div className="relative ml-1 border-l border-line pl-6">
+              {sessions.slice(0, 4).map((session) => {
+                const isAttending = attending.includes(session.id)
+                const isLive = session.timeTone === 'error'
+                const [dayLabel, ...timeParts] = session.timeBadge
+                  .split(/[·•]/)
+                  .map((part) => part.trim())
+                  .filter(Boolean)
+                return (
+                  <div key={session.id} className="relative pb-8 last:pb-0">
+                    <span
+                      className={`absolute -left-[29px] top-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-surface ${
+                        isLive ? 'bg-error' : 'bg-primary-container'
+                      }`}
+                      aria-hidden="true"
+                    />
                     <div className="min-w-0">
-                      <p className="text-[14px] font-medium leading-5 text-on-surface">{session.title}</p>
-                      <p className="mt-0.5 text-[12px] text-on-surface-variant">
+                      <p className={`text-[11px] font-medium ${isLive ? 'text-error' : 'text-on-surface-variant'}`}>
+                        {dayLabel} · {timeParts.join(' · ')}
+                      </p>
+                      <p className="mt-1 text-[15px] font-medium leading-5 text-on-surface">
+                        {session.title}
+                      </p>
+                      <p className="mt-1 text-[12px] text-on-surface-variant">
                         {session.host} · {session.hostDetail}
                       </p>
+                      <div className="mt-2.5 flex flex-wrap items-center gap-3">
+                        <span className="flex items-center gap-1 text-[11px] text-on-surface-variant">
+                          <span className="material-symbols-outlined text-[13px]" aria-hidden="true">group</span>
+                          {session.attendees} attending
+                        </span>
+                        {session.meetingLink ? (
+                          <a
+                            href={session.meetingLink}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="flex h-8 items-center gap-1 rounded-md bg-primary-container px-3 text-[12px] font-medium text-white transition-opacity hover:opacity-90"
+                          >
+                            Join room
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => toggleRsvp(session.id)}
+                            className={`flex h-8 items-center gap-1 rounded-md border px-3 text-[12px] font-medium transition-colors ${
+                              isAttending
+                                ? 'border-secondary/30 bg-secondary-container text-on-secondary-container'
+                                : 'border-line text-on-surface-variant hover:border-outline-variant hover:text-on-surface'
+                            }`}
+                          >
+                            <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                              {isAttending ? 'check' : 'notifications'}
+                            </span>
+                            {isAttending ? 'Attending' : 'RSVP'}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
-                  <div className="flex shrink-0 items-center pl-28 sm:pl-0">
-                    {session.meetingLink ? (
-                      <a
-                        href={session.meetingLink}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex h-8 items-center gap-1 rounded-md bg-primary-container px-3 text-[12px] font-medium text-white transition-opacity hover:opacity-90"
-                      >
-                        Join room
-                      </a>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => toggleRsvp(session.id)}
-                        className={`flex h-8 items-center gap-1 rounded-md border px-3 text-[12px] font-medium transition-colors ${
-                          isAttending
-                            ? 'border-secondary/30 bg-secondary-container text-on-secondary-container'
-                            : 'border-line text-on-surface-variant hover:border-outline-variant hover:text-on-surface'
-                        }`}
-                      >
-                        <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-                          {isAttending ? 'check' : 'notifications'}
-                        </span>
-                        {isAttending ? 'Attending' : 'RSVP'}
-                      </button>
-                    )}
+                )
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Upcoming sprints as cohort cards */}
+        <section className="flex flex-col gap-5">
+          <SectionHeader
+            title="Upcoming sprints"
+            action={<SeeAllLink label="Browse" onClick={() => navigate('/sprints')} />}
+          />
+          <div className="flex flex-col gap-3">
+            {sprints.slice(0, 3).map((sprint) => {
+              const dot =
+                sprint.badgeTone === 'secondary'
+                  ? 'bg-secondary'
+                  : sprint.badgeTone === 'tertiary'
+                    ? 'bg-tertiary'
+                    : 'bg-primary-container'
+              const label =
+                sprint.badgeTone === 'secondary'
+                  ? 'text-secondary'
+                  : sprint.badgeTone === 'tertiary'
+                    ? 'text-tertiary'
+                    : 'text-primary-container'
+              return (
+                <button
+                  key={sprint.id}
+                  type="button"
+                  onClick={() => navigate('/sprints')}
+                  className="group flex flex-col border border-line bg-surface-container-lowest p-4 text-left transition-colors hover:border-outline-variant"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`flex items-center gap-1.5 text-[11px] font-medium ${label}`}>
+                      <span className={`h-1.5 w-1.5 rounded-full ${dot}`} aria-hidden="true" />
+                      {sprint.badge}
+                    </span>
+                    <span className="material-symbols-outlined text-[15px] text-on-surface-variant/50" aria-hidden="true">
+                      arrow_outward
+                    </span>
                   </div>
-                </div>
+                  <p className="mt-2 text-[14px] font-medium leading-5 text-on-surface">{sprint.title}</p>
+                  <p className="mt-1 text-[11px] text-on-surface-variant">{sprint.meta}</p>
+                  <span className="mt-2.5 flex items-center gap-1 text-[11px] font-medium text-primary-container">
+                    View sprint
+                    <span className="material-symbols-outlined text-[14px] transition-transform group-hover:translate-x-0.5" aria-hidden="true">
+                      arrow_forward
+                    </span>
+                  </span>
+                </button>
               )
             })}
           </div>
-        )}
-      </section>
+        </section>
+      </div>
 
       {/* Info sessions from saved opportunities */}
       {linkedSessions.length > 0 && (
         <section className="flex flex-col gap-4">
-          <SectionHeader title="From your saved list" />
+          <SectionHeader title="Sessions from your saved list" />
           <div className="border-t border-line">
             {linkedSessions.map(({ session, opp }) => (
               <div
@@ -354,35 +404,6 @@ export default function HomePage() {
           </div>
         </section>
       )}
-
-      {/* Upcoming sprints */}
-      <section className="flex flex-col gap-4">
-        <SectionHeader
-          title="Upcoming sprints"
-          action={<SeeAllLink label="Browse" onClick={() => navigate('/sprints')} />}
-        />
-        <div className="border-t border-line">
-          {sprints.slice(0, 3).map((sprint) => (
-            <button
-              key={sprint.id}
-              type="button"
-              onClick={() => navigate('/sprints')}
-              className="flex w-full items-center gap-3 border-b border-line py-3.5 text-left transition-colors hover:bg-surface-container-low/60"
-            >
-              <span className="material-symbols-outlined text-[18px] text-on-surface-variant/70" aria-hidden="true">
-                {sprint.icon}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[14px] font-medium text-on-surface">{sprint.title}</p>
-                <p className="mt-0.5 text-[12px] text-on-surface-variant">{sprint.meta}</p>
-              </div>
-              <span className="material-symbols-outlined text-[16px] text-on-surface-variant/60" aria-hidden="true">
-                chevron_right
-              </span>
-            </button>
-          ))}
-        </div>
-      </section>
     </div>
   )
 }
