@@ -92,7 +92,7 @@ export default function SprintsPage() {
       {tab === 'active' && (
         <>
           {joined.length === 0 ? (
-            <div className="flex flex-col items-start gap-3 rounded-2xl border border-line bg-surface-container-lowest p-6">
+            <div className="flex flex-col items-start gap-3 border border-line bg-surface-container-lowest p-6">
               <div>
                 <p className="text-[16px] font-bold text-on-surface">No sprints joined yet</p>
                 <p className="mt-1 max-w-[52ch] text-[13px] leading-6 text-on-surface-variant">
@@ -127,7 +127,7 @@ export default function SprintsPage() {
       {tab === 'browse' && (
         <>
           {sprints.length === 0 ? (
-            <div className="rounded-2xl border border-line bg-surface-container-lowest p-6">
+            <div className="border border-line bg-surface-container-lowest p-6">
               <p className="text-[13px] text-on-surface-variant">
                 No sprints are open right now. Check back soon.
               </p>
@@ -191,28 +191,14 @@ function SprintDetail({
         : { dot: 'bg-primary-container', text: 'text-primary-container' }
 
   return (
-    <article className={`flex flex-col overflow-hidden rounded-2xl border bg-surface-container-lowest ${
-      joined ? 'border-midnight/20' : 'border-line'
-    }`}>
-      {joined && (
-        <div className="flex items-center justify-between gap-3 bg-midnight px-5 py-3">
-          <span className="flex items-center gap-1.5 text-[11px] font-semibold text-white/80">
-            <span className="h-1.5 w-1.5 rounded-full bg-midnight-muted" aria-hidden="true" />
-            Your sprint
-          </span>
-          <span className="text-[11px] text-white/60">{sprint.meta}</span>
-        </div>
-      )}
-
+    <article className="flex flex-col border border-line bg-surface-container-lowest">
       <div className="flex flex-col gap-3 p-5">
         <div className="flex items-center justify-between gap-3">
           <span className={`flex items-center gap-1.5 text-[11px] font-semibold ${badgeTone.text}`}>
             <span className={`h-1.5 w-1.5 rounded-full ${badgeTone.dot}`} aria-hidden="true" />
             {sprint.badge}
           </span>
-          {!joined && (
-            <span className="text-[11px] text-on-surface-variant">{sprint.meta}</span>
-          )}
+          <span className="text-[11px] text-on-surface-variant">{sprint.meta}</span>
         </div>
 
         <h2 className="text-[18px] font-bold leading-6 tracking-[-0.02em] text-on-surface">
@@ -339,7 +325,7 @@ function SprintDetail({
           <button
             type="button"
             onClick={onJoin}
-            className="flex h-9 items-center gap-1 rounded-xl bg-primary-container px-3.5 text-[12px] font-semibold text-white transition-opacity hover:opacity-95"
+            className="flex h-9 items-center gap-1 rounded-md bg-primary-container px-3.5 text-[12px] font-semibold text-white transition-opacity hover:opacity-95"
           >
             Register for sprint
             <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>

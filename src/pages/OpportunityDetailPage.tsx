@@ -191,7 +191,7 @@ export default function OpportunityDetailPage() {
         </div>
 
         {/* Deadline rail */}
-        <aside className="h-max rounded-2xl border border-line bg-surface-container-lowest p-5 lg:sticky lg:top-24">
+        <aside className="h-max border-t border-line pt-5 lg:sticky lg:top-24">
           <div className="flex items-start justify-between gap-4">
             <div>
               <p className="text-[11px] text-on-surface-variant">Deadline</p>
@@ -232,7 +232,7 @@ export default function OpportunityDetailPage() {
               href={opp.applicationLink}
               target="_blank"
               rel="noreferrer"
-              className="mt-6 flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-primary-container text-[13px] font-semibold text-white transition-opacity hover:opacity-95"
+              className="mt-6 flex h-10 w-full items-center justify-center gap-1.5 rounded-md bg-primary-container text-[13px] font-semibold text-white transition-opacity hover:opacity-95"
             >
               Open official application
               <span className="material-symbols-outlined text-[15px]" aria-hidden="true">open_in_new</span>
@@ -241,7 +241,7 @@ export default function OpportunityDetailPage() {
           <button
             type="button"
             onClick={toggleSave}
-            className={`mt-2 flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border text-[13px] font-semibold transition-colors ${
+            className={`mt-2 flex h-10 w-full items-center justify-center gap-1.5 rounded-md border text-[13px] font-semibold transition-colors ${
               saved
                 ? 'border-primary-container/30 bg-primary-fixed text-on-primary-fixed-variant'
                 : 'border-line text-on-surface-variant hover:border-outline-variant hover:text-on-surface'

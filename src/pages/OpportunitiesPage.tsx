@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { getPublishedOpportunities } from '../lib/store'
 import { matchScore } from '../lib/matching'
+import { shortDeadline } from '../lib/format'
 import {
   getSavedOpportunityIds,
   saveOpportunityForUser,
@@ -85,7 +86,7 @@ export default function OpportunitiesPage() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search by programme, country or subject"
-          className="h-11 w-full rounded-xl border border-line bg-surface-container-lowest pl-10 pr-4 text-[13px] text-on-surface transition-colors placeholder:text-on-surface-variant/60 focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-fixed"
+          className="h-10 w-full rounded-md border border-line bg-surface-container-lowest pl-10 pr-4 text-[13px] text-on-surface transition-colors placeholder:text-on-surface-variant/60 focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-fixed"
         />
       </div>
 
@@ -96,9 +97,9 @@ export default function OpportunitiesPage() {
             key={f.id}
             type="button"
             onClick={() => setFilter(f.id)}
-            className={`shrink-0 rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors ${
+            className={`shrink-0 rounded-md px-2.5 py-1.5 text-[12px] font-semibold transition-colors ${
               filter === f.id
-                ? 'bg-midnight-soft text-midnight'
+                ? 'bg-primary-fixed text-on-primary-fixed-variant'
                 : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
             }`}
           >
@@ -118,7 +119,7 @@ export default function OpportunitiesPage() {
 
       {/* Results */}
       {visible.length === 0 ? (
-        <div className="rounded-2xl border border-line bg-surface-container-lowest px-5 py-10 text-center">
+        <div className="border border-line bg-surface-container-lowest px-5 py-10 text-center">
           <p className="text-[15px] font-semibold text-on-surface">No opportunities match these filters</p>
           <p className="mx-auto mt-1 max-w-[46ch] text-[13px] leading-6 text-on-surface-variant">
             Clear the search or choose a different filter. Your saved opportunities stay in your tracker.
@@ -139,7 +140,7 @@ export default function OpportunitiesPage() {
             return (
               <article
                 key={opp.id}
-                className="group flex flex-col rounded-2xl border border-line bg-surface-container-lowest p-5 transition-colors hover:border-outline-variant"
+                className="group flex flex-col border border-line bg-surface-container-lowest p-5 transition-colors hover:border-outline-variant"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
@@ -181,8 +182,8 @@ export default function OpportunitiesPage() {
                   <div>
                     <p className="text-[11px] text-on-surface-variant">Deadline</p>
                     <p className={`mt-0.5 text-[12px] font-medium ${opp.daysLeft <= 21 ? 'text-tertiary' : 'text-on-surface'}`}>
-                      {opp.deadline}
-                      {opp.daysLeft > 0 && (
+                      {shortDeadline(opp.deadline)}
+                      {opp.daysLeft > 0 && shortDeadline(opp.deadline) !== 'Rolling' && (
                         <span className="ml-1 font-normal text-on-surface-variant">· {opp.daysLeft} days left</span>
                       )}
                     </p>

@@ -18,7 +18,7 @@ const typeIcons: Record<AppNotification['type'], string> = {
 
 const typeTones: Record<AppNotification['type'], string> = {
   opportunity: 'bg-primary-fixed text-primary-container',
-  sprint: 'bg-midnight-soft text-midnight',
+  sprint: 'bg-primary-fixed text-primary-container',
   community: 'bg-primary-fixed text-primary-container',
   deadline: 'bg-tertiary-container text-tertiary',
   booking: 'bg-secondary-container text-secondary',
@@ -63,7 +63,7 @@ export default function NotificationsPage() {
               Notifications
             </h1>
             {unread > 0 && (
-              <span className="rounded-full bg-midnight px-2.5 py-1 text-[11px] font-bold text-white tabular-nums">
+              <span className="rounded-full bg-primary-container px-2.5 py-1 text-[11px] font-bold text-white tabular-nums">
                 {unread} new
               </span>
             )}
@@ -85,8 +85,8 @@ export default function NotificationsPage() {
       </header>
 
       {notifs.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-line bg-surface-container-lowest px-6 py-14 text-center">
-          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-midnight-soft text-midnight">
+        <div className="flex flex-col items-center justify-center gap-3 border border-line bg-surface-container-lowest px-6 py-14 text-center">
+          <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary-fixed text-primary-container">
             <span className="material-symbols-outlined text-[26px]" aria-hidden="true">
               notifications_off
             </span>
@@ -97,7 +97,7 @@ export default function NotificationsPage() {
           </p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-line bg-surface-container-lowest">
+        <div className="overflow-hidden border border-line bg-surface-container-lowest">
           {notifs.map((n) => (
             <button
               key={n.id}
@@ -106,7 +106,7 @@ export default function NotificationsPage() {
               className={`flex w-full items-start gap-3 border-b border-line px-4 py-4 text-left transition-colors last:border-0 sm:px-5 ${
                 n.read
                   ? 'bg-surface-container-lowest hover:bg-surface-container-low/70'
-                  : 'bg-midnight-soft/50 hover:bg-midnight-soft'
+                  : 'bg-primary-fixed/50 hover:bg-primary-fixed'
               }`}
             >
               <span
@@ -127,7 +127,7 @@ export default function NotificationsPage() {
                   </span>
                   {!n.read && (
                     <span
-                      className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-midnight"
+                      className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary-container"
                       aria-label="Unread"
                     />
                   )}

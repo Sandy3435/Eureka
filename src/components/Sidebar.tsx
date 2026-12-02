@@ -92,7 +92,7 @@ function DesktopRail({ navItems }: { navItems: NavItem[] }) {
       {/* Main navigation rail */}
       <nav
         aria-label="Main"
-        className={`flex shrink-0 flex-col gap-1.5 overflow-hidden rounded-2xl border border-line bg-surface-container-lowest p-2.5 shadow-sm transition-[width] duration-150 ease-out ${
+        className={`flex shrink-0 flex-col gap-1.5 overflow-hidden rounded-xl border border-line bg-surface-container-lowest p-2.5 shadow-sm transition-[width] duration-150 ease-out ${
           expanded ? 'w-[240px]' : 'w-[72px]'
         }`}
       >
@@ -103,7 +103,7 @@ function DesktopRail({ navItems }: { navItems: NavItem[] }) {
             title={item.label}
             onClick={() => setExpanded(false)}
             className={({ isActive }) =>
-              `relative flex h-9 shrink-0 items-center gap-2.5 rounded-xl px-2.5 text-[13px] font-medium transition-colors duration-150 ${
+              `relative flex h-9 shrink-0 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors duration-150 ${
                 expanded ? 'justify-start' : 'justify-center'
               } ${
                 isActive
@@ -144,7 +144,7 @@ function DesktopRail({ navItems }: { navItems: NavItem[] }) {
         onClick={() => setExpanded(false)}
         aria-label="Open profile"
         title="Profile"
-        className="mt-4 flex h-11 w-[72px] shrink-0 items-center justify-center rounded-2xl border border-line bg-surface-container-lowest shadow-sm transition-colors hover:border-outline-variant hover:bg-surface-container-low"
+        className="mt-4 flex h-11 w-[72px] shrink-0 items-center justify-center rounded-xl border border-line bg-surface-container-lowest shadow-sm transition-colors hover:border-outline-variant hover:bg-surface-container-low"
       >
         <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary-fixed text-[11px] font-medium text-on-primary-fixed-variant">
           {initial}
@@ -196,7 +196,7 @@ function SidebarContent({
               to={item.to}
               onClick={onNavigate}
               className={({ isActive }) =>
-                `flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium transition-colors duration-150 ${
+                `flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] font-medium transition-colors duration-150 ${
                   isActive
                     ? 'bg-primary-fixed text-on-primary-fixed-variant'
                     : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'

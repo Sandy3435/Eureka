@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { matchScore } from '../lib/matching'
+import { shortDeadline } from '../lib/format'
 import { getPublishedOpportunities } from '../lib/store'
 import type { AcademicInstitution, Activity, Profile } from '../lib/auth'
 import type { Opportunity } from '../data/mockData'
@@ -262,7 +263,7 @@ export default function ProfilePage() {
       {/* Identity — open header, not a card */}
       <header className="flex items-start justify-between gap-4 border-b border-line pb-6">
         <div className="flex min-w-0 items-center gap-4">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-midnight text-[18px] font-bold text-white">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary-fixed text-[18px] font-semibold text-on-primary-fixed-variant">
             {initials}
           </div>
           <div className="min-w-0">
@@ -276,7 +277,7 @@ export default function ProfilePage() {
         <button
           type="button"
           onClick={logout}
-          className="flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-line bg-white px-3 text-[12px] font-semibold text-on-surface-variant transition-colors hover:border-outline-variant hover:text-on-surface"
+          className="flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-line bg-white px-3 text-[12px] font-semibold text-on-surface-variant transition-colors hover:border-outline-variant hover:text-on-surface"
         >
           <span className="material-symbols-outlined text-[15px]" aria-hidden="true">logout</span>
           Sign out
@@ -284,14 +285,14 @@ export default function ProfilePage() {
       </header>
 
       {/* Completion */}
-      <section className="flex flex-col gap-3 rounded-2xl border border-surface-container-highest bg-surface-container-lowest p-5">
+      <section className="flex flex-col gap-3 border border-surface-container-highest bg-surface-container-lowest p-5">
         <div className="flex items-baseline justify-between text-[12px]">
           <span className="font-semibold text-on-surface">Profile completion</span>
-          <span className="font-bold text-midnight tabular-nums">{completion}%</span>
+          <span className="font-bold text-primary-container tabular-nums">{completion}%</span>
         </div>
         <div className="h-2 w-full overflow-hidden rounded-full bg-surface-container-highest">
           <div
-            className="h-full rounded-full bg-midnight transition-all"
+            className="h-full rounded-full bg-primary-container transition-all"
             style={{ width: `${completion}%` }}
           />
         </div>
@@ -426,7 +427,7 @@ export default function ProfilePage() {
           </p>
         )}
         {schools.map((school, index) => (
-          <div key={school.id} className="flex flex-col gap-3 rounded-2xl border border-line bg-surface-container-lowest p-4">
+          <div key={school.id} className="flex flex-col gap-3 border border-line bg-surface-container-lowest p-4">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-medium text-on-surface-variant">Institution {index + 1}</span>
               <button
@@ -494,7 +495,7 @@ export default function ProfilePage() {
           <p className="text-[13px] text-on-surface-variant">No activities added yet.</p>
         )}
         {activities.map((activity, index) => (
-          <div key={activity.id} className="flex flex-col gap-3 rounded-2xl border border-line bg-surface-container-lowest p-4">
+          <div key={activity.id} className="flex flex-col gap-3 border border-line bg-surface-container-lowest p-4">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-medium text-on-surface-variant">Activity {index + 1}</span>
               <button
@@ -550,10 +551,12 @@ export default function ProfilePage() {
         <h2 className="text-[18px] font-bold tracking-[-0.01em] text-on-surface">Your top matches</h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {matched.map(({ opp, score }) => (
-            <div key={opp.id} className="flex flex-col gap-2 rounded-2xl border border-line bg-surface-container-lowest p-4">
+            <div key={opp.id} className="flex flex-col gap-2 border border-line bg-surface-container-lowest p-4">
               <div className="flex items-center justify-between gap-2">
                 <MatchBadge score={score} />
-                <span className="text-[11px] text-tertiary">{opp.deadline}</span>
+                <span className="max-w-[45%] truncate text-[11px] text-tertiary">
+                  {shortDeadline(opp.deadline)}
+                </span>
               </div>
               <p className="text-[15px] font-semibold leading-5 text-on-surface">{opp.title}</p>
               <p className="line-clamp-1 text-[11px] text-on-surface-variant">{opp.award}</p>

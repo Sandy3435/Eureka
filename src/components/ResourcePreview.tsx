@@ -33,12 +33,12 @@ export default function ResourcePreview({
     >
       <button
         type="button"
-        className="absolute inset-0 bg-midnight/55 backdrop-blur-[2px]"
+        className="absolute inset-0 bg-on-surface/40 backdrop-blur-[2px]"
         onClick={onClose}
         aria-label="Close resource preview"
       />
 
-      <div className="relative flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-y-auto rounded-t-3xl border border-line bg-white shadow-xl md:rounded-3xl">
+      <div className="relative flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-y-auto rounded-t-xl border border-line bg-white shadow-xl md:rounded-xl">
         <div className="flex items-start justify-between gap-4 border-b border-line p-5 md:p-6">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold text-on-surface-variant">
@@ -63,7 +63,7 @@ export default function ResourcePreview({
 
         <div className="grid gap-5 p-5 md:grid-cols-[minmax(0,1fr)_240px] md:p-6">
           <div className="flex flex-col gap-4">
-            <div className="relative overflow-hidden rounded-2xl border border-line bg-surface-container-low p-4">
+            <div className="relative overflow-hidden border border-line bg-surface-container-low p-4">
               <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-on-surface-variant">
                 Preview
               </p>
@@ -75,7 +75,7 @@ export default function ResourcePreview({
               </div>
               {paid && (
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-28 items-end justify-center bg-gradient-to-t from-surface-container-low via-surface-container-low/90 to-transparent pb-3">
-                  <span className="flex items-center gap-1.5 rounded-full bg-midnight px-3 py-1.5 text-[11px] font-semibold text-white">
+                  <span className="flex items-center gap-1.5 rounded-full bg-on-surface px-3 py-1.5 text-[11px] font-semibold text-white">
                     <span className="material-symbols-outlined text-[14px]" aria-hidden="true">lock</span>
                     Full resource locked
                   </span>
@@ -98,18 +98,18 @@ export default function ResourcePreview({
             </div>
           </div>
 
-          <aside className="flex h-max flex-col gap-3 rounded-2xl bg-midnight-soft p-4">
+          <aside className="flex h-max flex-col gap-3 border border-line bg-surface-container-low p-4">
             <span
               className={`w-max rounded-full px-2.5 py-1 text-[10px] font-bold ${
-                paid ? 'bg-midnight text-white' : 'bg-secondary-container text-on-secondary-container'
+                paid ? 'bg-primary-fixed text-primary-container' : 'bg-secondary-container text-on-secondary-container'
               }`}
             >
               {paid ? 'Paid' : 'Free'}
             </span>
-            <p className="text-[22px] font-bold leading-7 text-midnight">
+            <p className="text-[22px] font-bold leading-7 text-on-surface">
               {paid ? `$${resource.price}` : 'Free'}
             </p>
-            <p className="text-[11px] leading-5 text-midnight/70">
+            <p className="text-[11px] leading-5 text-on-surface-variant">
               {paid
                 ? 'One-time purchase. The preview stays free.'
                 : 'Download the full template and keep it.'}
@@ -122,7 +122,7 @@ export default function ResourcePreview({
                   onClick={() =>
                     setNotice('Checkout is not enabled in this version yet. Keep this preview for now.')
                   }
-                  className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-midnight text-[12px] font-semibold text-white transition-opacity hover:opacity-95"
+                  className="flex h-10 w-full items-center justify-center gap-1.5 rounded-md bg-primary-container text-[12px] font-semibold text-white transition-opacity hover:opacity-95"
                 >
                   Pay ${resource.price} to access
                   <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
@@ -130,7 +130,7 @@ export default function ResourcePreview({
                   </span>
                 </button>
                 {notice && (
-                  <p className="rounded-xl bg-white/70 px-3 py-2 text-[11px] leading-5 text-midnight">
+                  <p className="border border-line bg-white px-3 py-2 text-[11px] leading-5 text-on-surface-variant">
                     {notice}
                   </p>
                 )}
@@ -139,7 +139,7 @@ export default function ResourcePreview({
               <a
                 href={resource.file}
                 download
-                className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-midnight text-[12px] font-semibold text-white transition-opacity hover:opacity-95"
+                className="flex h-10 w-full items-center justify-center gap-1.5 rounded-md bg-primary-container text-[12px] font-semibold text-white transition-opacity hover:opacity-95"
               >
                 Download file
                 <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
@@ -148,7 +148,7 @@ export default function ResourcePreview({
               </a>
             )}
 
-            <p className="text-[10px] leading-4 text-midnight/60">
+            <p className="text-[10px] leading-4 text-on-surface-variant">
               Updated {resource.updated}
             </p>
           </aside>

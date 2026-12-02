@@ -6,9 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import type { Course } from '../data/mockData'
 import {
   libraryResources,
-  resourceCategories,
   type LibraryResource,
-  type ResourceCategory,
 } from '../data/resources'
 import { ProgressBar } from '../components/ui'
 import ResourcePreview from '../components/ResourcePreview'
@@ -32,7 +30,6 @@ export default function CoursesPage() {
   const [query, setQuery] = useState('')
   const [courses, setCourses] = useState<Course[]>([])
   const [completed, setCompleted] = useState<string[]>([])
-  const [resourceCategory, setResourceCategory] = useState<ResourceCategory | 'all'>('all')
   const [preview, setPreview] = useState<LibraryResource | null>(null)
 
   useEffect(() => {
@@ -59,16 +56,14 @@ export default function CoursesPage() {
   const visibleResources = useMemo(
     () =>
       libraryResources.filter((resource) => {
-        const matchesCategory =
-          resourceCategory === 'all' || resource.category === resourceCategory
         const matchesQuery =
           !q ||
           resource.title.toLowerCase().includes(q) ||
           resource.blurb.toLowerCase().includes(q) ||
           resource.category.toLowerCase().includes(q)
-        return matchesCategory && matchesQuery
+        return matchesQuery
       }),
-    [q, resourceCategory],
+    [q],
   )
 
   const inProgress = courses.find((course) => {
@@ -101,7 +96,7 @@ export default function CoursesPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search courses and resources"
-            className="h-11 w-full rounded-xl border border-line bg-surface-container-lowest pl-10 pr-4 text-[13px] text-on-surface transition-colors placeholder:text-on-surface-variant/60 focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-fixed"
+            className="h-10 w-full rounded-md border border-line bg-surface-container-lowest pl-10 pr-4 text-[13px] text-on-surface transition-colors placeholder:text-on-surface-variant/60 focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-fixed"
           />
         </div>
 
@@ -132,44 +127,30 @@ export default function CoursesPage() {
       {tab === 'courses' ? (
         <div className="flex flex-col gap-8">
           {inProgress && heroProgress && (
-            <section className="relative overflow-hidden rounded-3xl bg-midnight p-6 text-white sm:p-8">
-              <span
-                className="material-symbols-outlined absolute -right-4 -top-5 text-[130px] text-white/10"
-                aria-hidden="true"
-                style={{ fontVariationSettings: "'FILL' 1" }}
-              >
-                {inProgress.icon}
-              </span>
-              <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-                <div className="min-w-0">
-                  <p className="flex items-center gap-2 text-[11px] font-semibold text-midnight-muted">
-                    <span className="h-1.5 w-1.5 rounded-full bg-midnight-muted" aria-hidden="true" />
-                    Continue where you left off
-                  </p>
-                  <h2 className="mt-2 max-w-[28ch] text-[22px] font-bold leading-7 tracking-[-0.02em] text-white">
-                    {inProgress.title}
-                  </h2>
-                  <p className="mt-1.5 text-[12px] leading-5 text-white/70">
-                    {heroProgress.done} of {heroProgress.total} lessons complete
-                    {nextLesson ? ` · Next: ${nextLesson.title}` : ''}
-                  </p>
-                  <div className="mt-3 max-w-sm">
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/20">
-                      <div
-                        className="h-full rounded-full bg-white transition-all"
-                        style={{ width: `${heroProgress.pct}%` }}
-                      />
-                    </div>
-                  </div>
+            <section className="flex flex-col gap-4 border border-line bg-surface-container-lowest p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+              <div className="min-w-0">
+                <p className="flex items-center gap-2 text-[11px] font-semibold text-primary-container">
+                  <span className="h-1.5 w-1.5 rounded-full bg-primary-container" aria-hidden="true" />
+                  Continue where you left off
+                </p>
+                <h2 className="mt-2 max-w-[28ch] text-[20px] font-bold leading-7 tracking-[-0.02em] text-on-surface">
+                  {inProgress.title}
+                </h2>
+                <p className="mt-1 text-[12px] leading-5 text-on-surface-variant">
+                  {heroProgress.done} of {heroProgress.total} lessons complete
+                  {nextLesson ? ` · Next: ${nextLesson.title}` : ''}
+                </p>
+                <div className="mt-3 max-w-sm">
+                  <ProgressBar value={heroProgress.pct} />
                 </div>
-                <Link
-                  to={`/courses/${inProgress.id}`}
-                  className="flex h-10 w-max shrink-0 items-center justify-center gap-1.5 rounded-xl bg-white px-4 text-[13px] font-semibold text-midnight transition-colors hover:bg-[#eef2ff]"
-                >
-                  Continue course
-                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
-                </Link>
               </div>
+              <Link
+                to={`/courses/${inProgress.id}`}
+                className="flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-md bg-primary-container px-4 text-[13px] font-semibold text-white transition-opacity hover:opacity-95"
+              >
+                Continue course
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+              </Link>
             </section>
           )}
 
@@ -182,7 +163,7 @@ export default function CoursesPage() {
             </div>
 
             {visibleCourses.length === 0 ? (
-              <div className="rounded-2xl border border-line bg-surface-container-lowest px-5 py-10 text-center">
+              <div className="border border-line bg-surface-container-lowest px-5 py-10 text-center">
                 <p className="text-[15px] font-semibold text-on-surface">No courses match “{query}”</p>
                 <p className="mt-1 text-[12px] text-on-surface-variant">
                   Try a different topic, or clear the search.
@@ -203,7 +184,7 @@ export default function CoursesPage() {
                   return (
                     <article
                       key={course.id}
-                      className="group flex flex-col overflow-hidden rounded-3xl border border-line bg-surface-container-lowest transition-shadow hover:shadow-sm"
+                      className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface-container-lowest transition-shadow hover:shadow-sm"
                     >
                       <div className={`relative h-36 overflow-hidden bg-gradient-to-br ${course.gradient}`}>
                         <div className="absolute inset-0 flex items-center justify-center">
@@ -299,35 +280,18 @@ export default function CoursesPage() {
             </span>
           </div>
 
-          <div className="no-scrollbar -mx-1 flex items-center gap-1 overflow-x-auto px-1">
-            {(['all', ...resourceCategories] as const).map((category) => (
-              <button
-                key={category}
-                type="button"
-                onClick={() => setResourceCategory(category)}
-                className={`shrink-0 rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors ${
-                  resourceCategory === category
-                    ? 'bg-midnight-soft text-midnight'
-                    : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
-                }`}
-              >
-                {category === 'all' ? 'All resources' : category}
-              </button>
-            ))}
-          </div>
-
           {visibleResources.length === 0 ? (
-            <div className="rounded-2xl border border-line bg-surface-container-lowest px-5 py-10 text-center">
+            <div className="border border-line bg-surface-container-lowest px-5 py-10 text-center">
               <p className="text-[15px] font-semibold text-on-surface">No resources match “{query}”</p>
               <p className="mt-1 text-[12px] text-on-surface-variant">
-                Try a different search term or category.
+                Try a different search term.
               </p>
               <button
                 type="button"
-                onClick={() => { setQuery(''); setResourceCategory('all') }}
+                onClick={() => setQuery('')}
                 className="mt-3 text-[12px] font-semibold text-primary-container hover:text-primary"
               >
-                Reset filters
+                Clear search
               </button>
             </div>
           ) : (
@@ -339,22 +303,16 @@ export default function CoursesPage() {
                     key={resource.id}
                     type="button"
                     onClick={() => setPreview(resource)}
-                    className="group flex flex-col rounded-2xl border border-line bg-surface-container-lowest p-5 text-left transition-colors hover:border-outline-variant"
+                    className="group flex flex-col border border-line bg-surface-container-lowest p-5 text-left transition-colors hover:border-outline-variant"
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <span
-                        className={`flex h-10 w-10 items-center justify-center rounded-xl ${
-                          paid ? 'bg-midnight text-white' : 'bg-midnight-soft text-midnight'
-                        }`}
-                      >
-                        <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
-                          {resource.icon}
-                        </span>
-                      </span>
+                      <p className="text-[11px] font-medium text-on-surface-variant">
+                        {resource.category} · {resource.format}
+                      </p>
                       <span
                         className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
                           paid
-                            ? 'bg-midnight text-white'
+                            ? 'bg-primary-fixed text-primary-container'
                             : 'bg-secondary-container text-on-secondary-container'
                         }`}
                       >
@@ -362,10 +320,7 @@ export default function CoursesPage() {
                       </span>
                     </div>
 
-                    <p className="mt-3 text-[11px] font-medium text-on-surface-variant">
-                      {resource.category} · {resource.format}
-                    </p>
-                    <h3 className="mt-1 text-[18px] font-bold leading-6 tracking-[-0.01em] text-on-surface">
+                    <h3 className="mt-2 text-[18px] font-bold leading-6 tracking-[-0.01em] text-on-surface">
                       {resource.title}
                     </h3>
                     <p className="mt-1.5 line-clamp-2 text-[12px] leading-5 text-on-surface-variant">

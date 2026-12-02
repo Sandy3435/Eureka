@@ -1,8 +1,8 @@
 # Eureka — design system
 
 **Direction:** quiet confidence. A calm, editorial product surface inspired by
-Schoolhouse's restraint, not its brand. Eureka blue is an action accent; deep navy carries
-the few high-emphasis moments.
+Schoolhouse's restraint, not its brand. Eureka blue is the interface accent; the one deep
+navy band is reserved for the Home active sprint.
 
 **Last updated:** 2026-12-02
 
@@ -14,13 +14,12 @@ the few high-emphasis moments.
    through size, weight, contrast or surrounding space. Demote everything else.
 2. **Hierarchy comes from weight and colour, not size alone.** Headings 700 · card titles 700 ·
    labels 500 · meta 400/muted. If you squint, the hierarchy should still read.
-3. **Two purposeful accents.** Eureka blue (`#3b5af0`) is for actions, links and active states.
-   Deep navy (`#1b2a6b`) is for high-emphasis bands — the active sprint, continue-learning,
-   joined cohorts and unread notifications. Green means confirmed/eligible; amber means
-   deadline pressure. Neither is decoration.
+3. **One interface accent.** Eureka blue (`#3b5af0`) is for actions, links and active states.
+   The deep navy `#1b2a6b` is reserved for the single Home active-sprint band. Green means
+   confirmed/eligible; amber means deadline pressure. Neither is decoration.
 4. **Whitespace is structure.** 8px base, generous section rhythm, fewer borders and boxes.
-5. **Borders for structure, soft depth for lift.** Surfaces are white; the page is `#f7f8fa`;
-   1px `#e8eaee` hairline. A light shadow is allowed on hover, never as the default card weight.
+5. **Borders for structure, shadows for overlays only.** Surfaces are white; the page is
+   `#f7f8fa`; 1px `#e8eaee` hairline. No drop shadows on cards.
 6. **Less text, read once.** Titles, one-line awards and deadlines. Detail pages carry the
    long copy.
 7. **States are not optional.** Hover, focus, active, disabled, empty, error. 44px touch targets.
@@ -39,8 +38,6 @@ the few high-emphasis moments.
 | Muted | `#6b7280` (`--color-on-surface-variant`) |
 | Hairline | `#e8eaee` (`--color-line`), `#e6e8ec` (`--color-outline-variant`) |
 | Action blue | `#3b5af0` (`--color-primary-container`) |
-| Deep navy | `#1b2a6b` (`--color-midnight`) |
-| Navy tint | `#e9edfb` (`--color-midnight-soft`) |
 | Logo blue | `#5170ff` (asset only) |
 | Tint | `#eef2ff` (`--color-primary-fixed`) |
 | Success | `#127a47` (`--color-secondary`) |
@@ -65,10 +62,10 @@ Page titles and card titles are bold (700); body copy stays 400. Do not use 800.
 
 ### Shape and space
 
-- Radii: controls 12px, tiles/cards 16–24px, overlays 24–32px. Square cards are off-system.
+- Radii: controls 6px, cards 8–12px, course tiles 16px, overlays 12–16px.
 - Spacing: 4/8/12/16/20/24/32/48/64. Section gaps 40–48px; card padding 20px.
 - Shell: sidebar 248px, mobile header 56px, content max 1120px, page padding 32px desktop.
-- Depth: borders by default; shadow only on hover or overlays (`--shadow-sm` / `--shadow-xl`).
+- Depth: borders only. Shadow only on menus/popovers (`--shadow-md`).
 
 ---
 
@@ -85,18 +82,16 @@ Page titles and card titles are bold (700); body copy stays 400. Do not use 800.
 - **Header:** mobile only (56px) with the menu control. Desktop has no top bar; notifications
   and sign-out live in the sidebar / profile. The profile page carries a small sign-out action.
 - **Page header:** 30px/700 title, one 13px muted line, then content. No hero card.
-- **Primary button:** 40px high, 12px radius, action blue, white 13px/600 text.
+- **Primary button:** 40px high, 6px radius, action blue, white 13px/600 text.
   Secondary: white, 1px hairline, ink text. Text link: 12px/600 action blue.
-- **Card:** white, 1px hairline, 16–24px radius, 20px padding. Shadow only on hover.
+- **Card:** white, 1px hairline, 8–12px radius, 20px padding, no shadow.
   Title first (18/700); then one meta line, one award line, deadline, text link.
   Maximum two status statements; never a wall of chips.
-- **Feature band:** deep navy, 24–32px radius, white text and a white primary action.
-  Used for the active sprint, continue-learning and joined-cohort surfaces.
-- **Filters:** 12px/600 pill chips, active = tint + blue or navy text; inactive = muted text,
-  hover tint. No filled blue chips.
-- **Deadline rail (signature):** on detail pages, a 300px right column in a rounded card with
-  the deadline, match, award, level, funding, primary apply button and save.
-- **Inputs:** 40px high, white, 1px hairline, 13px text, 12px radius; focus = blue border +
+- **Filters:** 12px/600 text chips, 28–32px high, 6px radius. Active = tint + blue text;
+  inactive = muted text, hover tint. No filled blue chips.
+- **Deadline rail (signature):** on detail pages, a 300px right column with the deadline,
+  match, award, level, funding, primary apply button and save. Uses hairline rules, not boxes.
+- **Inputs:** 40px high, white, 1px hairline, 13px text, 6px radius; focus = blue border +
   2px `#eef2ff` ring. Labels above, 12px/500, sentence case.
 - **Icons:** Material Symbols, 15–19px, `currentColor`, outline by default, fill only for
   active states, `aria-hidden` when decorative. Icon stroke/size must match adjacent text.
@@ -108,26 +103,27 @@ Page titles and card titles are bold (700); body copy stays 400. Do not use 800.
 - **Auth:** single 360–400px column, logo, 28px/700 heading, one muted line, no card. Form
   fields stacked; one primary button; one text link; small note.
 - **Home:** greeting and one line (“Choose a sprint and begin applying”), then the active
-  sprint in the deep-navy band, one featured opportunity + two smaller bordered tiles, then
-  a two-column agenda: live sessions as a timeline and upcoming sprints as tiles. Sprint
-  tiles lead with a small month/day block, not a generic icon.
+  sprint in the one deep-navy band (large title, generous padding), one featured opportunity
+  + two smaller bordered tiles, then a two-column agenda: live sessions as a timeline and
+  upcoming sprints as tiles. Sprint tiles lead with a small month/day block.
 - **Catalogue:** title, one-line intro, search, text filters, count toolbar, two-column
-  rounded cards at desktop. Card = match, title, level, award, deadline, text link.
+  cards at desktop. Card = match, title, level, award, deadline, text link.
 - **Resource Hub:** title, intro, search, then two underlined tabs — Courses and Resources.
-  Courses tab shows a navy continue band only for a started course, then “Explore courses”
-  cards with the original gradient covers, topic chips, stats and a full-width CTA.
+  Courses tab shows a continue band only for a started course, then “Explore courses” cards
+  with the original gradient covers, topic chips, stats and a full-width CTA.
   Resources tab is a standalone grid of downloads (resume templates, past essays, guides),
-  each marked Free or paid. Selecting one opens a preview: free resources download from the
-  preview, paid resources show the price and a “Pay to access” action.
-- **Sprints:** title, one line, two underlined tabs (My sprints / Browse). Joined cards carry
-  a navy header strip. Cards use a white rounded surface, hairline sections for objectives,
-  milestones, mentors and sessions, a solid progress line, and a bold “spots left” figure.
+  each marked Free or paid. No category rail, no decorative icon block. Selecting a resource
+  opens a preview: free resources download from the preview, paid resources show the price
+  and a “Pay to access” action.
+- **Sprints:** title, one line, two underlined tabs (My sprints / Browse). Cards use a white
+  surface, hairline sections for objectives, milestones, mentors and sessions, a solid
+  progress line, and a bold “spots left” figure.
 - **Services:** title, one line, search, text filters. Every service card follows one
   pattern: category, price, title, short description, benefits list, mentor line, text CTA.
-- **Notifications:** 30px title with an unread count pill, one list inside a rounded container.
-  Unread rows use the navy tint and a bold title; icons are tinted by notification type.
-- **Detail:** back/save bar, 32px/700 title, 14px summary, two-column body + rounded deadline
-  rail, sections separated by hairlines. Long copy capped at ~68ch.
+- **Notifications:** 30px title with an unread count pill, one list inside a bordered container.
+  Unread rows use the blue tint and a bold title; icons are tinted by notification type.
+- **Detail:** back/save bar, 32px/700 title, 14px summary, two-column body + deadline rail,
+  sections separated by hairlines. Long copy capped at ~68ch.
 
 ---
 
@@ -135,12 +131,12 @@ Page titles and card titles are bold (700); body copy stays 400. Do not use 800.
 
 | Do | Don’t |
 | --- | --- |
-| Use one blue action and one navy band per screen | Fill nav, chips, badges and buttons with blue |
+| Use one blue action per screen | Fill nav, chips, badges and buttons with blue |
 | Use 400/500 for body copy | Use 700 for paragraphs or metadata |
 | Bold page, section and card titles | Leave major headings at 600 and 16px |
-| Use 16–24px radii on cards and tiles | Use square, border-only cards |
+| Use 8–12px radii on cards | Use 20–32px card radii |
 | Let white space separate groups | Wrap every group in a rounded card |
-| Use a hairline + slight tint | Use heavy shadows on default cards |
+| Use a hairline + slight tint | Use heavy shadows or gradient fills |
 | Show two facts and a deadline | Stack six pills before the title |
 | Use sentence case | Use all-caps eyebrows on every section |
 | 44px touch targets | Tiny icon-only controls without labels |

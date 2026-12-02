@@ -79,8 +79,8 @@ export default function CourseDetailPage() {
         Resource Hub
       </Link>
 
-      <section className={`relative overflow-hidden rounded-3xl bg-gradient-to-br ${course.gradient} p-6 text-white sm:p-8`}>
-        <div className="absolute inset-0 bg-gradient-to-r from-[#101a45]/75 via-[#101a45]/45 to-transparent" aria-hidden="true" />
+      <section className={`relative overflow-hidden rounded-2xl bg-gradient-to-br ${course.gradient} p-6 text-white sm:p-8`}>
+        <div className="absolute inset-0 bg-gradient-to-r from-black/55 via-black/30 to-transparent" aria-hidden="true" />
         <span
           className="material-symbols-outlined absolute -right-4 -top-5 text-[150px] text-white/15"
           aria-hidden="true"
@@ -184,7 +184,7 @@ export default function CourseDetailPage() {
                           <button
                             type="button"
                             onClick={() => toggle(lesson.id)}
-                            className={`flex h-9 w-max items-center gap-1.5 rounded-xl px-3 text-[12px] font-semibold transition-colors ${
+                            className={`flex h-9 w-max items-center gap-1.5 rounded-md px-3 text-[12px] font-semibold transition-colors ${
                               isDone
                                 ? 'border border-secondary/25 text-secondary'
                                 : 'bg-primary-container text-white hover:opacity-95'

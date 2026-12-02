@@ -12,6 +12,7 @@ import {
   getSessionRsvps,
 } from '../lib/platformStore'
 import { matchScore } from '../lib/matching'
+import { shortDeadline } from '../lib/format'
 import type { Opportunity, LiveSession, Sprint } from '../data/mockData'
 import { MatchBadge, SectionHeader, SeeAllLink } from '../components/ui'
 
@@ -113,17 +114,17 @@ export default function HomePage() {
 
       {/* Active sprint — the one strong band on the page */}
       {activeSprint && (
-        <section className="overflow-hidden rounded-3xl bg-midnight text-white">
-          <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+        <section className="overflow-hidden rounded-lg bg-[#1b2a6b] text-white">
+          <div className="flex flex-col gap-7 p-8 sm:min-h-[190px] sm:flex-row sm:items-center sm:justify-between sm:p-10">
             <div className="min-w-0">
-              <p className="flex items-center gap-2 text-[12px] font-semibold text-midnight-muted">
-                <span className="h-1.5 w-1.5 rounded-full bg-midnight-muted" aria-hidden="true" />
+              <p className="flex items-center gap-2 text-[12px] font-semibold text-[#b9c6ff]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#8fa3ff]" aria-hidden="true" />
                 Active sprint
               </p>
-              <h2 className="mt-2 text-[22px] font-bold tracking-[-0.02em] text-white">
+              <h2 className="mt-3 max-w-[28ch] text-[28px] font-bold leading-tight tracking-[-0.02em] text-white sm:text-[32px]">
                 {activeSprint.title}
               </h2>
-              <p className="mt-1.5 max-w-[58ch] text-[13px] leading-6 text-white/70">
+              <p className="mt-2 max-w-[58ch] text-[14px] leading-6 text-white/75">
                 {activeSprint.meta}
                 {nextMilestone ? ` · Next: ${nextMilestone.title}` : ''}
               </p>
@@ -136,10 +137,10 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => navigate('/sprints')}
-                className="flex h-10 items-center gap-1 rounded-xl bg-white px-4 text-[13px] font-semibold text-midnight transition-colors hover:bg-[#eef2ff]"
+                className="flex h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-white px-5 text-[14px] font-semibold text-[#1b2a6b] transition-colors hover:bg-[#eef2ff]"
               >
                 Open workspace
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+                <span className="material-symbols-outlined text-[17px]" aria-hidden="true">arrow_forward</span>
               </button>
             </div>
           </div>
@@ -158,13 +159,11 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => navigate(`/opportunities/${featured.opp.id}`)}
-              className="group grid grid-cols-1 gap-5 rounded-3xl border border-line bg-surface-container-lowest p-5 text-left transition-colors hover:border-outline-variant sm:grid-cols-[1fr_auto] sm:items-start sm:p-6"
+              className="group grid grid-cols-1 gap-5 border border-line bg-surface-container-lowest p-5 text-left transition-colors hover:border-outline-variant sm:grid-cols-[1fr_auto] sm:items-start sm:p-6"
             >
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-midnight-soft px-2.5 py-1 text-[11px] font-semibold text-midnight">
-                    Recommended
-                  </span>
+                  <span className="text-[11px] font-semibold text-primary-container">Recommended</span>
                   <MatchBadge score={featured.score} />
                 </div>
                 <h2 className="mt-3 max-w-[44ch] text-[22px] font-bold leading-7 tracking-[-0.02em] text-on-surface text-balance">
@@ -175,15 +174,21 @@ export default function HomePage() {
                 </p>
                 <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-on-surface-variant">
                   <span>{featured.opp.eligibility?.educationLevels?.join(' · ') || 'Open to all levels'}</span>
-                  <span className="text-tertiary">{featured.opp.deadline}</span>
+                  <span className="text-tertiary">{shortDeadline(featured.opp.deadline)}</span>
                 </div>
               </div>
               <div className="flex items-end justify-between gap-3 sm:w-32 sm:flex-col sm:items-end sm:border-l sm:border-line sm:pl-6">
                 <div className="text-right">
-                  <p className="text-[28px] font-semibold leading-none tracking-[-0.03em] text-on-surface tabular-nums">
-                    {featured.opp.daysLeft}
-                  </p>
-                  <p className="mt-1 text-[11px] text-on-surface-variant">days left</p>
+                  {shortDeadline(featured.opp.deadline) === 'Rolling' ? (
+                    <p className="text-[14px] font-semibold text-on-surface">Rolling</p>
+                  ) : (
+                    <>
+                      <p className="text-[28px] font-semibold leading-none tracking-[-0.03em] text-on-surface tabular-nums">
+                        {featured.opp.daysLeft}
+                      </p>
+                      <p className="mt-1 text-[11px] text-on-surface-variant">days left</p>
+                    </>
+                  )}
                 </div>
                 <span className="flex h-8 items-center gap-1 text-[12px] font-medium text-primary-container">
                   View
@@ -201,12 +206,12 @@ export default function HomePage() {
                     key={opp.id}
                     type="button"
                     onClick={() => navigate(`/opportunities/${opp.id}`)}
-                    className="group flex flex-col rounded-2xl border border-line bg-surface-container-lowest p-4 text-left transition-colors hover:border-outline-variant"
+                    className="group flex flex-col border border-line bg-surface-container-lowest p-4 text-left transition-colors hover:border-outline-variant"
                   >
                     <div className="flex items-center justify-between gap-2 text-[11px]">
                       <span className="font-semibold text-primary-container tabular-nums">{score}% match</span>
                       <span className={opp.daysLeft <= 21 ? 'text-tertiary' : 'text-on-surface-variant'}>
-                        {opp.deadline}
+                        {shortDeadline(opp.deadline)}
                       </span>
                     </div>
                     <p className="mt-2 text-[15px] font-semibold leading-5 text-on-surface">{opp.title}</p>
@@ -223,7 +228,7 @@ export default function HomePage() {
             )}
           </>
         ) : (
-          <div className="rounded-2xl border border-line bg-surface-container-lowest p-5">
+          <div className="border border-line bg-surface-container-lowest p-5">
             <p className="text-[15px] font-semibold text-on-surface">
               {profile ? 'No strong matches yet' : 'Set up your profile to see matches'}
             </p>
@@ -348,7 +353,7 @@ export default function HomePage() {
                   key={sprint.id}
                   type="button"
                   onClick={() => navigate('/sprints')}
-                  className="group flex items-stretch gap-3.5 rounded-2xl border border-line bg-surface-container-lowest p-4 text-left transition-colors hover:border-outline-variant"
+                  className="group flex items-stretch gap-3.5 border border-line bg-surface-container-lowest p-4 text-left transition-colors hover:border-outline-variant"
                 >
                   <div className="flex w-10 shrink-0 flex-col items-center justify-center border-r border-line pr-3.5 text-center">
                     {date ? (

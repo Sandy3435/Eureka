@@ -23,15 +23,6 @@ export interface LibraryResource {
   updated: string
 }
 
-export const resourceCategories: ResourceCategory[] = [
-  'Resumes & CVs',
-  'Essays & statements',
-  'Applications',
-  'Interviews',
-  'Research',
-  'Finance',
-]
-
 export const libraryResources: LibraryResource[] = [
   {
     id: 'resume-starter',
