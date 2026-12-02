@@ -82,10 +82,10 @@ function DesktopRail({ navItems }: { navItems: NavItem[] }) {
       onMouseEnter={() => setExpanded(true)}
       onMouseLeave={() => setExpanded(false)}
       onFocusCapture={() => setExpanded(true)}
-      className="fixed bottom-4 left-4 top-4 z-50 hidden w-[72px] flex-col md:flex"
+      className="fixed bottom-4 left-4 top-8 z-50 hidden w-[72px] flex-col md:flex"
     >
       {/* Logo sits on the page, above the rail — static, no wordmark */}
-      <div className="mb-4 flex h-8 w-[72px] shrink-0 items-center justify-center">
+      <div className="mb-7 flex h-8 w-[72px] shrink-0 items-center justify-center">
         <Logo size="sm" />
       </div>
 
@@ -144,7 +144,7 @@ function DesktopRail({ navItems }: { navItems: NavItem[] }) {
         onClick={() => setExpanded(false)}
         aria-label="Open profile"
         title="Profile"
-        className="mt-4 flex h-11 w-[72px] shrink-0 items-center justify-center rounded-xl border border-line bg-surface-container-lowest shadow-sm transition-colors hover:border-outline-variant hover:bg-surface-container-low"
+        className="mt-7 flex h-11 w-[72px] shrink-0 items-center justify-center rounded-xl border border-line bg-surface-container-lowest shadow-sm transition-colors hover:border-outline-variant hover:bg-surface-container-low"
       >
         <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary-fixed text-[11px] font-medium text-on-primary-fixed-variant">
           {initial}
