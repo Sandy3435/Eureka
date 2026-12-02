@@ -50,37 +50,33 @@ export default function SprintsPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-space-lg pb-4">
-      <div>
-        <h1 className="text-headline-lg-mobile font-bold tracking-tight text-primary md:text-headline-lg">
-          Sprints &amp; Cohorts
-        </h1>
-        <p className="font-body-sm text-body-sm text-on-surface-variant">
-          Administrator-led accountability sprints with mentors and live sessions.
+    <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-8 pb-10">
+      <header className="pt-2">
+        <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-on-surface">Sprints</h1>
+        <p className="mt-1 max-w-[60ch] text-[13px] leading-6 text-on-surface-variant">
+          Short, guided cohorts that get one application task finished.
         </p>
-      </div>
+      </header>
 
-      <div className="flex w-full items-center gap-1 rounded-xl bg-surface-container p-1 text-center">
+      <div className="flex items-center gap-6 border-b border-line">
         {([
-          { id: 'active' as const, label: 'My Sprints', count: joined.length },
-          { id: 'browse' as const, label: 'Browse Sprints', count: undefined },
-        ]).map((t) => (
+          { id: 'active' as const, label: 'My sprints', count: joined.length },
+          { id: 'browse' as const, label: 'Browse sprints', count: undefined },
+        ]).map((item) => (
           <button
-            key={t.id}
+            key={item.id}
             type="button"
-            onClick={() => setTab(t.id)}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 font-label-sm text-label-sm transition-all ${
-              tab === t.id
-                ? 'bg-surface-container-lowest font-bold text-primary shadow-sm'
-                : 'text-on-surface-variant hover:text-primary'
+            onClick={() => setTab(item.id)}
+            className={`-mb-px flex items-center gap-2 border-b-2 pb-2.5 text-[13px] font-medium transition-colors ${
+              tab === item.id
+                ? 'border-primary-container text-on-surface'
+                : 'border-transparent text-on-surface-variant hover:text-on-surface'
             }`}
           >
-            <span>{t.label}</span>
-            {t.count !== undefined && (
-              <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold ${
-                tab === t.id ? 'bg-primary-container text-on-primary' : 'bg-surface-container text-on-surface-variant'
-              }`}>
-                {t.count}
+            {item.label}
+            {item.count !== undefined && (
+              <span className="text-[11px] font-normal text-on-surface-variant tabular-nums">
+                {item.count}
               </span>
             )}
           </button>
@@ -88,70 +84,77 @@ export default function SprintsPage() {
       </div>
 
       {error && (
-        <div className="rounded-lg bg-error-container px-3 py-2 font-label-sm text-label-sm text-on-error-container">
+        <p className="border border-error/15 bg-error-container px-3 py-2 text-[12px] text-on-error-container">
           {error}
-        </div>
+        </p>
       )}
 
       {tab === 'active' && (
-        <div className="grid grid-cols-1 gap-space-md md:grid-cols-2">
-          {joined.length === 0 && (
-            <div className="flex flex-col items-center gap-3 rounded-2xl bg-surface-container-low p-space-xl text-center md:col-span-2">
-              <span className="material-symbols-outlined text-[44px] text-outline">school</span>
+        <>
+          {joined.length === 0 ? (
+            <div className="flex flex-col items-start gap-3 border border-line bg-surface-container-lowest p-6">
               <div>
-                <p className="text-headline-sm font-bold text-on-surface">No sprints joined yet</p>
-                <p className="mt-1 font-body-sm text-body-sm text-on-surface-variant">
-                  Browse administrator-created sprints and register for one that fits your goals.
+                <p className="text-[15px] font-medium text-on-surface">No sprints joined yet</p>
+                <p className="mt-1 max-w-[52ch] text-[13px] leading-6 text-on-surface-variant">
+                  Join a short cohort and finish one part of your application with other students.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setTab('browse')}
-                className="rounded-lg bg-primary-container px-4 py-2 font-label-md text-label-md font-bold text-on-primary"
+                className="flex items-center gap-1 text-[12px] font-medium text-primary-container transition-colors hover:text-primary"
               >
                 Browse sprints
+                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
               </button>
             </div>
+          ) : (
+            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+              {joined.map((sprint) => (
+                <SprintDetail
+                  key={sprint.id}
+                  sprint={sprint}
+                  sessions={sessions}
+                  joined
+                  onLeave={() => leave(sprint.id)}
+                />
+              ))}
+            </div>
           )}
-
-          {joined.map((sprint) => (
-            <SprintDetail
-              key={sprint.id}
-              sprint={sprint}
-              sessions={sessions}
-              joined
-              onLeave={() => leave(sprint.id)}
-            />
-          ))}
-        </div>
+        </>
       )}
 
       {tab === 'browse' && (
-        <div className="grid grid-cols-1 gap-space-md md:grid-cols-2">
-          {sprints.filter((s) => s.published !== false).length === 0 && (
-            <div className="rounded-xl bg-surface-container-low p-space-md text-center md:col-span-2">
-              <p className="font-body-sm text-body-sm text-on-surface-variant">
+        <>
+          {sprints.length === 0 ? (
+            <div className="border border-line bg-surface-container-lowest p-6">
+              <p className="text-[13px] text-on-surface-variant">
                 No sprints are open right now. Check back soon.
               </p>
             </div>
+          ) : (
+            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+              {sprints.map((sprint) => {
+                const isJoined = sprint.enrolledUsers.includes(user.id)
+                const hasCapacity = (sprint.capacity ?? 0) > 0
+                const remaining = hasCapacity
+                  ? Math.max(0, (sprint.capacity ?? 0) - sprint.enrolledUsers.length)
+                  : null
+                return (
+                  <SprintDetail
+                    key={sprint.id}
+                    sprint={sprint}
+                    sessions={sessions}
+                    joined={isJoined}
+                    full={hasCapacity && remaining === 0}
+                    onJoin={() => enroll(sprint.id)}
+                    onLeave={() => leave(sprint.id)}
+                  />
+                )
+              })}
+            </div>
           )}
-          {sprints.map((sprint) => {
-            const isJoined = sprint.enrolledUsers.includes(user.id)
-            const remaining = Math.max(0, (sprint.capacity ?? 0) - sprint.enrolledUsers.length)
-            const full = remaining === 0
-            return (
-              <SprintDetail
-                key={sprint.id}
-                sprint={sprint}
-                sessions={sessions}
-                joined={isJoined}
-                full={full}
-                onJoin={() => enroll(sprint.id)}
-                onLeave={() => leave(sprint.id)}
-              />
-            )
-          })}
-        </div>
+        </>
       )}
     </div>
   )
@@ -172,117 +175,152 @@ function SprintDetail({
   onJoin?: () => void
   onLeave?: () => void
 }) {
-  const remaining = Math.max(0, (sprint.capacity ?? 0) - sprint.enrolledUsers.length)
-  const pct = sprint.capacity ? Math.min(100, (sprint.enrolledUsers.length / sprint.capacity) * 100) : 0
+  const hasCapacity = (sprint.capacity ?? 0) > 0
+  const remaining = hasCapacity
+    ? Math.max(0, (sprint.capacity ?? 0) - sprint.enrolledUsers.length)
+    : null
+  const pct = hasCapacity
+    ? Math.min(100, (sprint.enrolledUsers.length / (sprint.capacity ?? 1)) * 100)
+    : 0
   const sprintSessions = sessions.filter((s) => (sprint.liveSessionIds ?? []).includes(s.id))
+  const badgeTone =
+    sprint.badgeTone === 'secondary'
+      ? { dot: 'bg-secondary', text: 'text-secondary' }
+      : sprint.badgeTone === 'tertiary'
+        ? { dot: 'bg-tertiary', text: 'text-tertiary' }
+        : { dot: 'bg-primary-container', text: 'text-primary-container' }
 
   return (
-    <article className="flex flex-col gap-3 overflow-hidden rounded-2xl bg-surface-container-lowest shadow-sm">
-      <div className="h-1.5 w-full bg-gradient-to-r from-primary-container via-secondary to-secondary-fixed" />
-      <div className="flex flex-col gap-3 p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="rounded-full bg-secondary-container px-2.5 py-0.5 font-label-xs text-label-xs font-bold text-on-secondary-container">
-                {sprint.badge}
-              </span>
-              <span className="font-label-xs text-label-xs text-on-surface-variant">{sprint.meta}</span>
-            </div>
-            <h2 className="text-headline-sm font-bold leading-tight text-primary">{sprint.title}</h2>
-            <p className="font-label-xs text-label-xs text-on-surface-variant">
-              {sprint.enrolledUsers.length} enrolled • {remaining} of {sprint.capacity ?? '—'} spots remaining
-            </p>
-          </div>
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-container text-primary">
-            <span className="material-symbols-outlined text-[22px]">{sprint.icon}</span>
-          </div>
+    <article className="flex flex-col border border-line bg-surface-container-lowest">
+      <div className="flex flex-col gap-3 p-5">
+        <div className="flex items-center justify-between gap-3">
+          <span className={`flex items-center gap-1.5 text-[11px] font-medium ${badgeTone.text}`}>
+            <span className={`h-1.5 w-1.5 rounded-full ${badgeTone.dot}`} aria-hidden="true" />
+            {sprint.badge}
+          </span>
+          <span className="text-[11px] text-on-surface-variant">{sprint.meta}</span>
         </div>
 
-        <ProgressBar value={pct} className="bg-surface-container-high" />
+        <h2 className="text-[17px] font-semibold leading-6 tracking-[-0.01em] text-on-surface">
+          {sprint.title}
+        </h2>
+        <p className="text-[13px] leading-6 text-on-surface-variant">{sprint.description}</p>
 
-        <p className="font-body-sm text-body-sm text-on-surface-variant">{sprint.description}</p>
-
-        {sprint.objectives && sprint.objectives.length > 0 && (
-          <div>
-            <p className="font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">Objectives</p>
-            <ul className="mt-1 flex flex-col gap-1">
-              {sprint.objectives.map((objective) => (
-                <li key={objective} className="flex items-start gap-1.5 font-body-sm text-body-sm text-on-surface">
-                  <span className="material-symbols-outlined mt-0.5 text-[15px] text-primary-container">target</span>
-                  {objective}
-                </li>
-              ))}
-            </ul>
+        {hasCapacity && (
+          <div className="mt-1 flex flex-col gap-1.5">
+            <div className="flex items-center justify-between text-[11px] text-on-surface-variant">
+              <span>{sprint.enrolledUsers.length} enrolled</span>
+              <span className="tabular-nums">{remaining} of {sprint.capacity} spots left</span>
+            </div>
+            <ProgressBar value={pct} />
           </div>
         )}
+      </div>
 
-        {sprint.milestones && sprint.milestones.length > 0 && (
-          <div>
-            <p className="font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">Milestones</p>
-            <div className="mt-1 flex flex-col gap-1">
-              {sprint.milestones.map((milestone) => (
-                <div key={milestone.id} className="flex items-center justify-between rounded-lg bg-surface-container-low px-2.5 py-1.5">
-                  <span className="font-label-xs text-label-xs font-semibold text-on-surface">{milestone.title}</span>
-                  <span className="font-label-xs text-label-xs text-on-surface-variant">{milestone.date}</span>
-                </div>
-              ))}
+      {(sprint.objectives?.length ||
+        sprint.milestones?.length ||
+        sprint.mentorNames?.length ||
+        sprintSessions.length > 0) && (
+        <div className="flex flex-col gap-4 border-t border-line px-5 py-4">
+          {sprint.objectives && sprint.objectives.length > 0 && (
+            <div>
+              <p className="text-[11px] font-medium text-on-surface-variant">What you will finish</p>
+              <ul className="mt-2 flex flex-col gap-1.5">
+                {sprint.objectives.map((objective) => (
+                  <li key={objective} className="flex items-start gap-2 text-[12px] leading-5 text-on-surface">
+                    <span className="material-symbols-outlined mt-0.5 text-[14px] text-primary-container" aria-hidden="true">
+                      check
+                    </span>
+                    {objective}
+                  </li>
+                ))}
+              </ul>
             </div>
-          </div>
-        )}
+          )}
 
-        {sprint.mentorNames && sprint.mentorNames.length > 0 && (
-          <div className="flex items-center gap-2 rounded-lg bg-surface-container-low p-2.5">
-            <span className="material-symbols-outlined text-[18px] text-primary-container">school</span>
-            <div className="min-w-0">
-              <p className="font-label-xs text-label-xs text-on-surface-variant">Assigned mentors</p>
-              <p className="truncate font-label-sm text-label-sm font-semibold text-primary">
-                {sprint.mentorNames.join(', ')}
-              </p>
+          {sprint.milestones && sprint.milestones.length > 0 && (
+            <div>
+              <p className="text-[11px] font-medium text-on-surface-variant">Milestones</p>
+              <div className="mt-1 border-t border-line">
+                {sprint.milestones.map((milestone) => (
+                  <div
+                    key={milestone.id}
+                    className="flex items-center justify-between gap-3 border-b border-line py-2 last:border-0"
+                  >
+                    <span className="text-[12px] text-on-surface">{milestone.title}</span>
+                    <span className="shrink-0 text-[11px] text-on-surface-variant tabular-nums">
+                      {milestone.date}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {sprintSessions.length > 0 && (
-          <div>
-            <p className="font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">Live sessions</p>
-            <div className="mt-1 flex flex-col gap-1">
-              {sprintSessions.map((session) => (
-                <div key={session.id} className="flex flex-col rounded-lg bg-surface-container-low px-2.5 py-1.5">
-                  <span className="font-label-xs text-label-xs font-semibold text-on-surface">{session.title}</span>
-                  <span className="font-label-xs text-label-xs text-on-surface-variant">{session.timeBadge}</span>
-                </div>
-              ))}
+          {sprint.mentorNames && sprint.mentorNames.length > 0 && (
+            <div className="flex items-center gap-2 text-[12px]">
+              <span className="material-symbols-outlined text-[15px] text-on-surface-variant" aria-hidden="true">
+                person
+              </span>
+              <span className="text-on-surface-variant">Mentors</span>
+              <span className="truncate text-on-surface">{sprint.mentorNames.join(', ')}</span>
             </div>
-          </div>
+          )}
+
+          {sprintSessions.length > 0 && (
+            <div>
+              <p className="text-[11px] font-medium text-on-surface-variant">Live sessions</p>
+              <div className="mt-1 border-t border-line">
+                {sprintSessions.map((session) => (
+                  <div
+                    key={session.id}
+                    className="flex items-center justify-between gap-3 border-b border-line py-2 last:border-0"
+                  >
+                    <span className="min-w-0 truncate text-[12px] text-on-surface">{session.title}</span>
+                    <span className="shrink-0 text-[11px] text-on-surface-variant">{session.timeBadge}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div
+        className={`mt-auto flex flex-wrap items-center gap-3 border-t border-line px-5 py-3.5 ${
+          hasCapacity ? 'justify-end' : 'justify-between'
+        }`}
+      >
+        {!hasCapacity && (
+          <span className="text-[11px] text-on-surface-variant">
+            {sprint.enrolledUsers.length} enrolled
+          </span>
         )}
 
         {joined ? (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
+            <span className="flex items-center gap-1 text-[11px] font-medium text-secondary">
+              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">check_circle</span>
+              Registered
+            </span>
             <button
               type="button"
               onClick={onLeave}
-              className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-surface-container font-label-sm text-label-sm font-bold text-on-surface-variant"
+              className="text-[11px] text-on-surface-variant underline-offset-2 transition-colors hover:text-on-surface hover:underline"
             >
-              <span className="material-symbols-outlined text-[17px]">logout</span>
-              Leave sprint
+              Leave
             </button>
-            <span className="flex items-center gap-1 rounded-lg bg-secondary-container px-3 py-2.5 font-label-sm text-label-sm font-bold text-on-secondary-container">
-              <span className="material-symbols-outlined text-[17px]">check_circle</span>
-              Registered
-            </span>
           </div>
         ) : full ? (
-          <div className="flex h-10 items-center justify-center rounded-lg bg-surface-container-high font-label-sm text-label-sm font-bold text-on-surface-variant">
-            Sprint full — registration closed
-          </div>
+          <span className="text-[11px] text-on-surface-variant">Cohort full</span>
         ) : (
           <button
             type="button"
             onClick={onJoin}
-            className="flex h-10 items-center justify-center gap-1.5 rounded-lg bg-primary-container font-label-md text-label-md font-bold text-on-primary shadow-sm"
+            className="flex h-9 items-center gap-1 rounded-md bg-primary-container px-3.5 text-[12px] font-medium text-white transition-opacity hover:opacity-95"
           >
-            <span className="material-symbols-outlined text-[18px]">how_to_reg</span>
             Register for sprint
+            <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
           </button>
         )}
       </div>

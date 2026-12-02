@@ -72,10 +72,13 @@ Never use 700/800 for headings; 600 is the ceiling.
 - **Sidebar (desktop):** three separate floating surfaces, left inset 16px.
   1. **Logo** on the page above the rail, centred, static — no wordmark on hover.
   2. **Navigation rail** (72px → 240px on hover/focus) with 19px outline icons and
-     13px/500 labels. Active = `#eef2ff` + action-blue text.
-  3. **Account bubble** 16px below the rail, containing avatar, name, role and sign-out.
+     13px/500 labels. Active = `#eef2ff` + action-blue text. Choosing a destination
+     closes the rail immediately.
+  3. **Account tile** 16px below the rail: a 44px surface holding the avatar only. It is
+     a link to the profile, never expands with the rail, and carries no name or sign-out.
   The rail expands quickly (150ms) over content and collapses on leave. Mobile uses a drawer.
-- **Header:** 56px, hairline bottom border, right-aligned bell + 28px avatar. No duplicate logout.
+- **Header:** 56px, hairline bottom border, right-aligned bell + sign-out. Profile lives in
+  the sidebar account tile, not in either menu.
 - **Page header:** 24px/600 title, one 13px muted line, then content. No hero card.
 - **Primary button:** 40px high, 6px radius, action blue, white 13px/500 text.
   Secondary: white, 1px hairline, ink text. Text link: 12px/500 action blue.
@@ -97,12 +100,21 @@ Never use 700/800 for headings; 600 is the ceiling.
 
 - **Auth:** single 360–400px column, logo, 24px heading, one muted line, no card. Form
   fields stacked; one primary button; one text link; small note.
-- **Home:** greeting, then a row of **five quick-destination tiles** (icon in a tinted
-  block, title, one-line description, blue dot for something new), then the active sprint
-  band, one featured opportunity + two smaller bordered tiles, then a two-column agenda:
-  live sessions as a timeline and upcoming sprints as tiles matching the quick links.
+- **Home:** greeting and one line (“Choose a sprint and begin applying”), then the active
+  sprint band, one featured opportunity + two smaller bordered tiles, then a two-column
+  agenda: live sessions as a timeline and upcoming sprints as tiles. Sprint tiles lead with
+  a small month/day block, not a generic icon.
 - **Catalogue:** title, one-line intro, search, text filters, count toolbar, two-column
-  cards at desktop. Card = match, status, title, level, award, deadline, text link.
+  cards at desktop. Card = match, title, level, award, deadline, text link.
+- **Resource Hub:** title, intro, search, then two underlined tabs — Courses and Resources.
+  Courses tab shows a continue band only for a started course, then “Explore courses” cards.
+  Resources tab is a hairline-separated list of worksheets, checklists and templates grouped
+  by their course.
+- **Sprints:** title, one line, two underlined tabs (My sprints / Browse). Cards use a white
+  surface, hairline sections for objectives, milestones, mentors and sessions, and a solid
+  progress line only when the cohort has a capacity.
+- **Services:** title, one line, search, text filters. Every service card follows one
+  pattern: category, price, title, short description, benefits list, mentor line, text CTA.
 - **Detail:** back/save bar, 30px title, 14px summary, two-column body + deadline rail,
   sections separated by hairlines. Long copy capped at ~68ch.
 
@@ -138,11 +150,11 @@ Never use 700/800 for headings; 600 is the ceiling.
 
 ## Status
 
-**Migrated:** tokens, shell (floating rail, static logo, account bubble), login, signup,
-home, opportunities, opportunity detail.
+**Migrated:** tokens, shell (floating rail, static logo, profile account tile), login, signup,
+home, opportunities, opportunity detail, profile, Resource Hub, course detail, sprints,
+services.
 
 **Removed:** the Community section (nav, routes, pages, mentor questions tab) and
 community notifications.
 
-**Next:** profile, courses + course detail, sprints, services, notifications, admin.
-Until then, those pages inherit the new tokens but keep older card patterns.
+**Next:** notifications and admin.

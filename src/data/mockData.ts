@@ -114,6 +114,12 @@ export const services: Service[] = [
     priceUnit: 'Full package',
     description:
       'Complete holistic review: Personal statement, up to 5 supplements, Activities List priority re-ordering, and a 30-min recorded mentor video walkthrough.',
+    features: [
+      { icon: 'article', label: 'Personal statement review' },
+      { icon: 'description', label: 'Up to 5 supplements' },
+      { icon: 'reorder', label: 'Activities list re-order' },
+      { icon: 'video_library', label: 'Recorded walkthrough' },
+    ],
     cta: 'Book Full Package Audit',
     ctaTone: 'primary',
   },
@@ -128,6 +134,11 @@ export const services: Service[] = [
     priceUnit: '/ 45 min',
     description:
       'Direct 45-minute video call tailored to your intended major and target colleges. Mock interview, school list curation, or essay brain dumps.',
+    features: [
+      { icon: 'record_voice_over', label: 'Mock interview practice' },
+      { icon: 'list_alt', label: 'School list review' },
+      { icon: 'lightbulb', label: 'Essay brainstorm' },
+    ],
     cta: 'Schedule Live Session',
     ctaTone: 'primary',
   },
@@ -140,6 +151,12 @@ export const services: Service[] = [
     priceUnit: 'or Free w/ aid',
     description:
       'Complete help navigating Flywire, Convera, ISFAA/CSS Profile aid applications, currency conversions, and testing fee waiver verification.',
+    features: [
+      { icon: 'payments', label: 'Payment walkthrough' },
+      { icon: 'description', label: 'Aid form review' },
+      { icon: 'currency_exchange', label: 'Currency guidance' },
+      { icon: 'verified', label: 'Fee waiver check' },
+    ],
     cta: 'Get Payment & Aid Guidance',
     ctaTone: 'sage',
   },
@@ -292,6 +309,11 @@ export const courses: Course[] = [
     ctaIcon: 'arrow_forward',
     gradient: 'from-primary-container to-inverse-primary',
     icon: 'auto_stories',
+    resources: [
+      { label: 'Application timeline checklist', url: '#' },
+      { label: 'College list worksheet', url: '#' },
+      { label: 'Activities list template', url: '#' },
+    ],
   },
   {
     id: 'course-essay',
@@ -316,6 +338,11 @@ export const courses: Course[] = [
     ctaIcon: 'edit_note',
     gradient: 'from-inverse-primary to-primary-fixed',
     icon: 'edit_note',
+    resources: [
+      { label: 'Personal statement workbook', url: '#' },
+      { label: 'Supplemental essay planner', url: '#' },
+      { label: 'Essay feedback checklist', url: '#' },
+    ],
   },
   {
     id: 'course-research',
@@ -340,6 +367,11 @@ export const courses: Course[] = [
     ctaIcon: 'biotech',
     gradient: 'from-primary-fixed-dim to-primary-container',
     icon: 'biotech',
+    resources: [
+      { label: 'Cold email template', url: '#' },
+      { label: 'Research abstract outline', url: '#' },
+      { label: 'Portfolio checklist', url: '#' },
+    ],
   },
   {
     id: 'course-financial',
@@ -364,6 +396,11 @@ export const courses: Course[] = [
     ctaIcon: 'arrow_forward',
     gradient: 'from-primary-container to-primary-fixed',
     icon: 'account_balance',
+    resources: [
+      { label: 'FAFSA document checklist', url: '#' },
+      { label: 'Scholarship tracker', url: '#' },
+      { label: 'Financial aid appeal template', url: '#' },
+    ],
   },
 ]
 

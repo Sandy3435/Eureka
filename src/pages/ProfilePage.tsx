@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { supabase } from '../lib/supabase'
 import { matchScore } from '../lib/matching'
 import { getPublishedOpportunities } from '../lib/store'
 import type { AcademicInstitution, Activity, Profile } from '../lib/auth'
 import type { Opportunity } from '../data/mockData'
-import { MatchBadge, SectionHeader, Toggle } from '../components/ui'
+import { MatchBadge } from '../components/ui'
 
-const MAJORS = [
+const FIELDS = [
   'Undecided',
   'Computer Science',
   'Engineering',
@@ -18,6 +17,9 @@ const MAJORS = [
   'Social Sciences / Psychology',
   'Arts / Design',
   'Mathematics / Physics',
+  'Law',
+  'Medicine',
+  'Environmental Science',
   'Other',
 ]
 
@@ -34,10 +36,21 @@ const INTERESTS = [
   'Social Justice',
 ]
 
-const EDUCATION_LEVELS = ['High school', 'Gap year', 'Undergraduate', 'Transfer student']
+const EDUCATION_LEVELS = [
+  'High school',
+  'Undergraduate',
+  'Masters',
+  'PhD',
+  'Gap year',
+  'Early career',
+  'Other',
+]
 
 const BIO_EXAMPLE =
-  'Example: I am a first-generation student from Brooklyn, NY who fell in love with public health while volunteering at a community clinic. I want to study Biology and eventually work on health equity policy. Outside class I captain the debate team and run a peer tutoring programme.'
+  'Example: I am a secondary school student in Nairobi interested in public health and data science. I am looking for fully funded undergraduate scholarships in Europe and North America, and I want to build a career in health policy.'
+
+const FIELD_CLASS =
+  'h-10 w-full rounded-md border border-line bg-white px-3 text-[13px] text-on-surface transition-colors placeholder:text-on-surface-variant/50 focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-fixed'
 
 function newId(prefix: string): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
@@ -71,21 +84,20 @@ function emptyActivity(): Activity {
 }
 
 export default function ProfilePage() {
-  const { user, profile, updateProfile, refreshProfile } = useAuth()
+  const { user, profile, updateProfile } = useAuth()
+
+  const initialField = profile?.intendedMajor ?? ''
+  const initialKnown = FIELDS.includes(initialField) && initialField !== 'Other'
+  const initialCustom = Boolean(initialField) && !initialKnown && initialField !== 'Other'
 
   const [firstName, setFirstName] = useState(profile?.firstName ?? '')
   const [lastName, setLastName] = useState(profile?.lastName ?? '')
   const [bio, setBio] = useState(profile?.bio ?? '')
   const [gpa, setGpa] = useState(profile?.gpa?.toString() ?? '')
-  const [sat, setSat] = useState(profile?.sat?.toString() ?? '')
-  const [act, setAct] = useState(profile?.act?.toString() ?? '')
-  const [intendedMajor, setIntendedMajor] = useState(profile?.intendedMajor ?? '')
+  const [intendedMajor, setIntendedMajor] = useState(initialKnown ? initialField : initialField ? 'Other' : '')
+  const [interestOther, setInterestOther] = useState(initialCustom ? initialField : '')
   const [graduationYear, setGraduationYear] = useState(profile?.graduationYear?.toString() ?? '')
-  const [firstGen, setFirstGen] = useState(profile?.firstGen ?? false)
-  const [lowIncome, setLowIncome] = useState(profile?.lowIncome ?? false)
-  const [urm, setUrm] = useState(profile?.urm ?? false)
   const [interests, setInterests] = useState<string[]>(profile?.interests ?? [])
-  const [targetSchools, setTargetSchools] = useState(profile?.targetSchools?.join(', ') ?? '')
   const [location, setLocation] = useState(profile?.location ?? '')
   const [schools, setSchools] = useState<AcademicInstitution[]>(profile?.schools ?? [])
   const [activities, setActivities] = useState<Activity[]>(profile?.activities ?? [])
@@ -93,28 +105,25 @@ export default function ProfilePage() {
   const [countryOfResidence, setCountryOfResidence] = useState(profile?.countryOfResidence ?? '')
   const [nationality, setNationality] = useState(profile?.nationality ?? '')
   const [educationLevel, setEducationLevel] = useState(profile?.educationLevel ?? 'High school')
+  const [editingBio, setEditingBio] = useState(false)
   const [saved, setSaved] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [opps, setOpps] = useState<Opportunity[]>([])
-  const [adminCode, setAdminCode] = useState('')
-  const [adminMsg, setAdminMsg] = useState('')
   const [reportMsg, setReportMsg] = useState('')
 
   useEffect(() => {
     if (!profile) return
+    const field = profile.intendedMajor ?? ''
+    const known = FIELDS.includes(field) && field !== 'Other'
+    const custom = Boolean(field) && !known && field !== 'Other'
     setFirstName(profile.firstName)
     setLastName(profile.lastName)
     setBio(profile.bio)
     setGpa(profile.gpa?.toString() ?? '')
-    setSat(profile.sat?.toString() ?? '')
-    setAct(profile.act?.toString() ?? '')
-    setIntendedMajor(profile.intendedMajor)
+    setIntendedMajor(known ? field : field ? 'Other' : '')
+    setInterestOther(custom ? field : '')
     setGraduationYear(profile.graduationYear?.toString() ?? '')
-    setFirstGen(profile.firstGen)
-    setLowIncome(profile.lowIncome)
-    setUrm(profile.urm)
     setInterests(profile.interests)
-    setTargetSchools(profile.targetSchools.join(', '))
     setLocation(profile.location)
     setSchools(profile.schools ?? [])
     setActivities(profile.activities ?? [])
@@ -128,6 +137,8 @@ export default function ProfilePage() {
     getPublishedOpportunities().then(setOpps)
   }, [])
 
+  const fieldOfInterest = intendedMajor === 'Other' ? interestOther.trim() : intendedMajor
+
   const draftProfile: Profile | null = useMemo(() => {
     if (!profile || !user) return null
     return {
@@ -137,15 +148,9 @@ export default function ProfilePage() {
       lastName,
       bio,
       gpa: gpa ? Number(gpa) : null,
-      sat: sat ? Number(sat) : null,
-      act: act ? Number(act) : null,
-      intendedMajor,
+      intendedMajor: fieldOfInterest,
       graduationYear: graduationYear ? Number(graduationYear) : null,
-      firstGen,
-      lowIncome,
-      urm,
       interests,
-      targetSchools: targetSchools.split(',').map((s) => s.trim()).filter(Boolean),
       location,
       schools,
       activities,
@@ -155,9 +160,9 @@ export default function ProfilePage() {
       educationLevel,
     }
   }, [
-    profile, user, firstName, lastName, bio, gpa, sat, act, intendedMajor,
-    graduationYear, firstGen, lowIncome, urm, interests, targetSchools, location,
-    schools, activities, countryOfOrigin, countryOfResidence, nationality, educationLevel,
+    profile, user, firstName, lastName, bio, gpa, fieldOfInterest, graduationYear,
+    interests, location, schools, activities, countryOfOrigin, countryOfResidence,
+    nationality, educationLevel,
   ])
 
   if (!user || !profile) {
@@ -165,9 +170,7 @@ export default function ProfilePage() {
   }
 
   const toggleInterest = (i: string) => {
-    setInterests((prev) =>
-      prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i],
-    )
+    setInterests((prev) => (prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i]))
   }
 
   const updateSchool = (id: string, patch: Partial<AcademicInstitution>) => {
@@ -181,98 +184,51 @@ export default function ProfilePage() {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
-
     const text = await file.text()
-    const rows = text
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter(Boolean)
-
+    const rows = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
     if (rows.length === 0) {
       setReportMsg('That file is empty.')
       return
     }
-
     const isCsv = file.name.toLowerCase().endsWith('.csv')
     const body = isCsv ? rows.slice(1) : rows
     const parsed: Activity[] = body.map((line) => {
-      const cells = isCsv
-        ? line.split(',').map((c) => c.trim().replace(/^"|"$/g, ''))
-        : [line]
+      const cells = isCsv ? line.split(',').map((c) => c.trim().replace(/^"|"$/g, '')) : [line]
       return {
         id: newId('activity'),
         title: cells[0] ?? '',
         organization: cells[1] ?? '',
         role: cells[2] ?? '',
         description: cells[3] ?? '',
-        hoursPerWeek: cells[4] ?? '',
-        weeksPerYear: cells[5] ?? '',
-        gradeLevels: cells[6] ?? '',
+        hoursPerWeek: '',
+        weeksPerYear: '',
+        gradeLevels: cells[4] ?? '',
       }
     })
-
     const available = Math.max(0, 15 - activities.length)
     const accepted = parsed.filter((a) => a.title).slice(0, available)
     if (accepted.length === 0) {
-      setReportMsg('No importable activities found. Check the CSV columns and the 15-activity limit.')
+      setReportMsg('No importable activities found. Check the columns and the 15-activity limit.')
       return
     }
     setActivities((prev) => [...prev, ...accepted])
-    setReportMsg(`Imported ${accepted.length} ${accepted.length === 1 ? 'activity' : 'activities'}. Remember to save your profile.`)
+    setReportMsg(`Imported ${accepted.length} ${accepted.length === 1 ? 'activity' : 'activities'}. Remember to save.`)
   }
 
   const handleSave = () => {
     setSaveError('')
     if (!bio.trim()) {
-      setSaveError('A short bio is required. Use the example above if you need a starting point.')
+      setSaveError('Add a short bio before saving.')
+      return
+    }
+    if (intendedMajor === 'Other' && !interestOther.trim()) {
+      setSaveError('Type your field of interest before saving.')
       return
     }
     if (!draftProfile) return
     updateProfile(draftProfile)
     setSaved(true)
     window.setTimeout(() => setSaved(false), 2000)
-  }
-
-  const handleRedeemAdmin = async () => {
-    setAdminMsg('')
-    const code = adminCode.trim().toUpperCase()
-    const role: 'admin' | 'mentor' | null =
-      code === 'EUREKA-ADMIN-2026' ? 'admin' : code === 'EUREKA-MENTOR-2026' ? 'mentor' : null
-    if (!role) {
-      setAdminMsg('Invalid access code.')
-      return
-    }
-
-    // 1. Preferred: security-definer function (works even while still a student).
-    const rpc = await supabase.rpc('redeem_access_code', { code })
-    if (!rpc.error) {
-      if (!rpc.data?.ok) {
-        setAdminMsg(rpc.data?.error ?? 'Invalid access code.')
-        return
-      }
-    } else {
-      // 2. Legacy admin-only function.
-      const legacy = await supabase.rpc('redeem_admin_code', { code })
-      if (legacy.error) {
-        // 3. Fallback: update own profile (allowed by the "profiles update own" policy).
-        const { error } = await supabase.from('profiles').update({ role }).eq('id', user.id)
-        if (error) {
-          const message =
-            role === 'mentor' && /check constraint|profiles_role_check/i.test(error.message)
-              ? 'Mentor accounts need the Version 1 database migration. Run supabase/v1_schema.sql in Supabase, then try again.'
-              : error.message
-          setAdminMsg('Failed: ' + message)
-          return
-        }
-      } else if (!legacy.data?.ok) {
-        setAdminMsg(legacy.data?.error ?? 'Invalid access code.')
-        return
-      }
-    }
-
-    setAdminMsg(`${role === 'admin' ? 'Admin' : 'Mentor'} access granted! Reloading…`)
-    await refreshProfile()
-    window.setTimeout(() => window.location.reload(), 700)
   }
 
   const matched = draftProfile
@@ -287,7 +243,7 @@ export default function ProfilePage() {
     lastName,
     bio,
     gpa,
-    intendedMajor,
+    fieldOfInterest,
     location,
     countryOfResidence,
     interests.length > 0,
@@ -297,302 +253,139 @@ export default function ProfilePage() {
   const completion = Math.round(
     (completionFields.filter(Boolean).length / completionFields.length) * 100,
   )
+  const initials =
+    `${firstName?.charAt(0) ?? ''}${lastName?.charAt(0) ?? ''}`.toUpperCase() ||
+    user.name.slice(0, 1).toUpperCase()
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-space-lg pb-6">
-      {/* Header */}
-      <section className="flex flex-col gap-3 rounded-2xl bg-surface-container-lowest p-space-lg shadow-sm">
-        <div className="flex items-center gap-space-md">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-primary-container">
-            <span
-              className="material-symbols-outlined text-[32px] text-on-primary"
-              style={{ fontVariationSettings: "'FILL' 1" }}
-            >
-              person
-            </span>
-          </div>
-          <div className="flex min-w-0 flex-1 flex-col">
-            <h1 className="truncate text-headline-lg-mobile font-bold tracking-tight text-primary md:text-headline-lg">
-              {firstName || user.name}
-            </h1>
-            <p className="truncate font-body-sm text-body-sm text-on-surface-variant">
-              {user.email}
-            </p>
-          </div>
+    <div className="mx-auto flex w-full max-w-[860px] flex-col gap-8 pb-12">
+      {/* Identity — open header, not a card */}
+      <header className="flex items-center gap-4 border-b border-line pb-6">
+        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary-fixed text-[18px] font-medium text-on-primary-fixed-variant">
+          {initials}
         </div>
-      </section>
-
-      {/* Access code redemption */}
-      {user.role === 'student' && (
-        <section className="flex flex-col gap-2 rounded-2xl bg-surface-container-low p-space-md shadow-sm">
-          <p className="font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
-            Redeem access code
-          </p>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={adminCode}
-              onChange={(e) => setAdminCode(e.target.value)}
-              placeholder="Admin or mentor code"
-              className="h-10 flex-1 rounded-lg bg-surface-container-lowest px-3 font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/40"
-            />
-            <button
-              type="button"
-              onClick={handleRedeemAdmin}
-              className="flex h-10 items-center gap-1.5 rounded-lg bg-primary-container px-3 font-label-sm text-label-sm font-bold text-on-primary shadow-sm transition-all hover:opacity-95 active:scale-95"
-            >
-              <span className="material-symbols-outlined text-[16px]">verified</span>
-              Redeem
-            </button>
-          </div>
-          {adminMsg && (
-            <p className={`font-label-xs text-label-xs ${adminMsg.includes('granted') ? 'text-secondary' : 'text-error'}`}>
-              {adminMsg}
-            </p>
-          )}
-        </section>
-      )}
+        <div className="min-w-0">
+          <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-on-surface">
+            {[firstName, lastName].filter(Boolean).join(' ') || user.name}
+          </h1>
+          <p className="mt-0.5 truncate text-[12px] text-on-surface-variant">{user.email}</p>
+          <p className="mt-1 text-[11px] capitalize text-on-surface-variant">{user.role}</p>
+        </div>
+      </header>
 
       {/* Completion */}
-      <section className="flex flex-col gap-3 rounded-2xl bg-surface-container-lowest p-space-lg shadow-sm">
-        <div className="space-y-1">
-          <div className="flex items-center justify-between font-label-xs text-label-xs">
-            <span className="font-semibold text-on-surface">Profile completion</span>
-            <span className="font-bold text-primary">{completion}%</span>
-          </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-surface-container-high">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-primary-container to-secondary transition-all"
-              style={{ width: `${completion}%` }}
-            />
-          </div>
-          <p className="font-label-xs text-label-xs text-on-surface-variant">
-            Complete your profile to unlock better opportunity matches.
-          </p>
+      <section className="flex flex-col gap-2">
+        <div className="flex items-baseline justify-between text-[12px]">
+          <span className="font-medium text-on-surface">Profile completion</span>
+          <span className="font-medium text-primary-container tabular-nums">{completion}%</span>
         </div>
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-container">
+          <div
+            className="h-full rounded-full bg-primary-container transition-all"
+            style={{ width: `${completion}%` }}
+          />
+        </div>
+        <p className="text-[11px] text-on-surface-variant">
+          The more we know, the better we can match you to opportunities that fit.
+        </p>
       </section>
 
       {/* Basic information */}
-      <section className="flex flex-col gap-space-md rounded-2xl bg-surface-container-lowest p-space-lg shadow-sm">
-        <SectionHeader icon="person" title="Basic information" />
-        <div className="grid grid-cols-2 gap-3">
+      <section className="flex flex-col gap-4 border-t border-line pt-6">
+        <h2 className="text-[16px] font-semibold text-on-surface">Basic information</h2>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="First name" value={firstName} onChange={setFirstName} />
           <Field label="Last name" value={lastName} onChange={setLastName} />
         </div>
-        <div className="flex flex-col gap-1">
-          <label className="font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
-            Current educational status
-          </label>
+        <div className="flex flex-col gap-1.5">
+          <label className="text-[12px] font-medium text-on-surface">Current stage</label>
           <select
             value={educationLevel}
             onChange={(e) => setEducationLevel(e.target.value)}
-            className="h-11 w-full rounded-xl bg-surface-container-low px-3.5 font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/40"
+            className={FIELD_CLASS}
           >
             {EDUCATION_LEVELS.map((level) => (
               <option key={level} value={level}>{level}</option>
             ))}
           </select>
         </div>
-        <div className="flex flex-col gap-1">
-          <label className="font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
-            Personal bio <span className="text-error">*</span>
-          </label>
-          <textarea
-            value={bio}
-            onChange={(e) => setBio(e.target.value)}
-            rows={3}
-            placeholder={BIO_EXAMPLE}
-            className="w-full resize-none rounded-xl bg-surface-container-low p-3.5 font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/40"
-          />
-          <p className="mt-2.5 font-label-xs text-label-xs leading-relaxed text-on-surface-variant">
-            Required. Write 2–4 sentences about your academic background, interests, and aspirations.
-          </p>
-        </div>
-      </section>
-
-      {/* Academic institutions */}
-      <section className="flex flex-col gap-space-md rounded-2xl bg-surface-container-lowest p-space-lg shadow-sm">
-        <div className="flex items-center justify-between">
-          <SectionHeader icon="school" title={`Academic institutions (${schools.length}/4)`} />
-          {schools.length < 4 && (
-            <button
-              type="button"
-              onClick={() => setSchools((prev) => [...prev, emptySchool(prev.length === 0 ? 'high_school' : 'college')])}
-              className="flex h-8 items-center gap-1 rounded-lg bg-primary-container px-2.5 font-label-xs text-label-xs font-bold text-on-primary"
-            >
-              <span className="material-symbols-outlined text-[15px]">add</span>
-              Add school
-            </button>
-          )}
-        </div>
-        {schools.length === 0 && (
-          <p className="font-body-sm text-body-sm text-on-surface-variant">
-            Add your high school and any colleges or dual-enrollment institutions (up to 4).
-          </p>
-        )}
-        {schools.map((school, index) => (
-          <div key={school.id} className="flex flex-col gap-2 rounded-xl border border-surface-container bg-surface-container-lowest p-space-md">
-            <div className="flex items-center justify-between">
-              <span className="font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
-                Institution {index + 1}
-              </span>
-              <button
-                type="button"
-                onClick={() => setSchools((prev) => prev.filter((s) => s.id !== school.id))}
-                className="text-error"
-                aria-label="Remove institution"
-              >
-                <span className="material-symbols-outlined text-[18px]">delete</span>
-              </button>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <Field label="School name" value={school.name} onChange={(v) => updateSchool(school.id, { name: v })} />
-              <SelectField
-                label="Type"
-                value={school.type}
-                onChange={(v) => updateSchool(school.id, { type: v as AcademicInstitution['type'] })}
-                options={[
-                  { value: 'high_school', label: 'High school' },
-                  { value: 'college', label: 'College / university' },
-                ]}
-              />
-              <Field label="Country" value={school.country} onChange={(v) => updateSchool(school.id, { country: v })} />
-              <Field label="Status" value={school.status} onChange={(v) => updateSchool(school.id, { status: v })} />
-              <Field label="Start year" value={school.startYear} onChange={(v) => updateSchool(school.id, { startYear: v })} type="number" />
-              <Field label="End year" value={school.endYear} onChange={(v) => updateSchool(school.id, { endYear: v })} type="number" />
-              <Field label="GPA" value={school.gpa} onChange={(v) => updateSchool(school.id, { gpa: v })} />
-              <Field label="GPA scale" value={school.gpaScale} onChange={(v) => updateSchool(school.id, { gpaScale: v })} />
-            </div>
-          </div>
-        ))}
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Overall GPA (0-4.0)" value={gpa} onChange={setGpa} type="number" step="0.01" />
-          <Field label="Graduation year" value={graduationYear} onChange={setGraduationYear} type="number" />
-          <Field label="SAT (optional)" value={sat} onChange={setSat} type="number" />
-          <Field label="ACT (optional)" value={act} onChange={setAct} type="number" />
-        </div>
-        <div className="flex flex-col gap-1">
-          <label className="font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
-            Intended major
-          </label>
-          <select
-            value={intendedMajor}
-            onChange={(e) => setIntendedMajor(e.target.value)}
-            className="h-11 w-full rounded-xl bg-surface-container-low px-3.5 font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/40"
-          >
-            <option value="">Select a major</option>
-            {MAJORS.map((m) => (
-              <option key={m} value={m}>{m}</option>
-            ))}
-          </select>
-        </div>
-        <Field label="City, state / location" value={location} onChange={setLocation} placeholder="Brooklyn, NY" />
-        <Field label="Target schools (comma separated)" value={targetSchools} onChange={setTargetSchools} placeholder="Stanford, MIT, Yale" />
-      </section>
-
-      {/* Activities */}
-      <section className="flex flex-col gap-space-md rounded-2xl bg-surface-container-lowest p-space-lg shadow-sm">
-        <div className="flex items-center justify-between">
-          <SectionHeader icon="emoji_events" title={`Leadership & activities (${activities.length}/15)`} />
-          {activities.length < 15 && (
-            <button
-              type="button"
-              onClick={() => setActivities((prev) => [...prev, emptyActivity()])}
-              className="flex h-8 items-center gap-1 rounded-lg bg-primary-container px-2.5 font-label-xs text-label-xs font-bold text-on-primary"
-            >
-              <span className="material-symbols-outlined text-[15px]">add</span>
-              Add activity
-            </button>
-          )}
-        </div>
-        <p className="font-body-sm text-body-sm text-on-surface-variant">
-          Add up to 15 activities. Leadership roles are weighted more heavily in opportunity matching.
-        </p>
-        <div className="flex flex-col gap-1.5 rounded-xl bg-surface-container-low p-3">
-          <label className="flex w-max cursor-pointer items-center gap-1.5 rounded-lg bg-surface-container-lowest px-2.5 py-1.5 font-label-xs text-label-xs font-bold text-primary shadow-sm">
-            <span className="material-symbols-outlined text-[15px]">upload_file</span>
-            Upload activities report
-            <input
-              type="file"
-              accept=".csv,.txt"
-              className="hidden"
-              onChange={handleReportUpload}
+        <div className="flex flex-col gap-1.5">
+          <label className="text-[12px] font-medium text-on-surface">About you</label>
+          {editingBio || !bio ? (
+            <textarea
+              autoFocus={editingBio}
+              value={bio}
+              onChange={(e) => setBio(e.target.value)}
+              onBlur={() => {
+                if (bio.trim()) setEditingBio(false)
+              }}
+              rows={3}
+              placeholder={BIO_EXAMPLE}
+              className="w-full resize-none rounded-md border border-line bg-white p-3 text-[13px] leading-6 text-on-surface transition-colors placeholder:text-on-surface-variant/50 focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-fixed"
             />
-          </label>
-          <p className="font-label-xs text-label-xs text-on-surface-variant">
-            CSV columns: Title, Organisation, Role, Description, Hours/week, Weeks/year, Grades.
-            A .txt file with one activity per line also works. Entries are merged up to the 15 limit.
-          </p>
-          {reportMsg && (
-            <p className={`font-label-xs text-label-xs ${reportMsg.startsWith('Imported') ? 'text-secondary' : 'text-error'}`}>
-              {reportMsg}
-            </p>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setEditingBio(true)}
+              className="flex w-full items-center justify-between gap-3 rounded-md border border-line bg-white px-3 py-2.5 text-left text-[13px] leading-6 text-on-surface transition-colors hover:border-outline-variant"
+              title="Click to edit"
+            >
+              <span className="line-clamp-1">{bio}</span>
+              <span className="material-symbols-outlined shrink-0 text-[14px] text-on-surface-variant/60" aria-hidden="true">
+                edit
+              </span>
+            </button>
           )}
+          <p className="text-[11px] leading-5 text-on-surface-variant">
+            Two or three sentences about your background, interests and what you are working towards.
+          </p>
         </div>
-        {activities.length === 0 && (
-          <div className="rounded-xl bg-surface-container-low p-space-md text-center">
-            <p className="font-body-sm text-body-sm text-on-surface-variant">
-              No activities added yet. Add clubs, jobs, research, volunteering, or family responsibilities.
-            </p>
+      </section>
+
+      {/* Study & interests */}
+      <section className="flex flex-col gap-4 border-t border-line pt-6">
+        <h2 className="text-[16px] font-semibold text-on-surface">Study & interests</h2>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="flex flex-col gap-1.5">
+            <label className="text-[12px] font-medium text-on-surface">Field of interest</label>
+            <select
+              value={intendedMajor}
+              onChange={(e) => setIntendedMajor(e.target.value)}
+              className={FIELD_CLASS}
+            >
+              <option value="">Select a field</option>
+              {FIELDS.map((f) => (
+                <option key={f} value={f}>{f}</option>
+              ))}
+            </select>
+          </div>
+          <Field label="Graduation year (optional)" value={graduationYear} onChange={setGraduationYear} type="number" />
+        </div>
+        {intendedMajor === 'Other' && (
+          <div className="flex flex-col gap-1.5">
+            <label className="text-[12px] font-medium text-on-surface">Specify your field</label>
+            <input
+              value={interestOther}
+              onChange={(e) => setInterestOther(e.target.value)}
+              placeholder="e.g. Public health, Architecture, Agriculture"
+              className={FIELD_CLASS}
+            />
           </div>
         )}
-        {activities.map((activity, index) => (
-          <div key={activity.id} className="flex flex-col gap-2 rounded-xl border border-surface-container bg-surface-container-lowest p-space-md">
-            <div className="flex items-center justify-between">
-              <span className="font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
-                Activity {index + 1}
-              </span>
-              <button
-                type="button"
-                onClick={() => setActivities((prev) => prev.filter((a) => a.id !== activity.id))}
-                className="text-error"
-                aria-label="Remove activity"
-              >
-                <span className="material-symbols-outlined text-[18px]">delete</span>
-              </button>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <Field label="Title" value={activity.title} onChange={(v) => updateActivity(activity.id, { title: v })} />
-              <Field label="Organisation" value={activity.organization} onChange={(v) => updateActivity(activity.id, { organization: v })} />
-              <Field label="Role / position" value={activity.role} onChange={(v) => updateActivity(activity.id, { role: v })} placeholder="President" />
-              <Field label="Grade levels" value={activity.gradeLevels} onChange={(v) => updateActivity(activity.id, { gradeLevels: v })} placeholder="9, 10, 11, 12" />
-              <Field label="Hours / week" value={activity.hoursPerWeek} onChange={(v) => updateActivity(activity.id, { hoursPerWeek: v })} type="number" />
-              <Field label="Weeks / year" value={activity.weeksPerYear} onChange={(v) => updateActivity(activity.id, { weeksPerYear: v })} type="number" />
-            </div>
-            <Field label="Description" value={activity.description} onChange={(v) => updateActivity(activity.id, { description: v })} textarea />
-          </div>
-        ))}
-      </section>
-
-      {/* Background */}
-      <section className="flex flex-col gap-space-md rounded-2xl bg-surface-container-lowest p-space-lg shadow-sm">
-        <SectionHeader icon="public" title="Personal background" />
-        <p className="font-body-sm text-body-sm text-on-surface-variant">
-          Used only to match you with relevant scholarships and programmes.
-        </p>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Country of origin" value={countryOfOrigin} onChange={setCountryOfOrigin} placeholder="Nigeria" />
-          <Field label="Country of residence" value={countryOfResidence} onChange={setCountryOfResidence} placeholder="United States" />
-          <Field label="Nationality" value={nationality} onChange={setNationality} placeholder="Nigerian" />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field label="Grade average / GPA (optional)" value={gpa} onChange={setGpa} type="number" step="0.01" />
+          <Field label="City / location" value={location} onChange={setLocation} placeholder="Nairobi, Kenya" />
         </div>
-        <Toggle label="First-generation college student" checked={firstGen} onChange={setFirstGen} />
-        <Toggle label="Low-income / Pell-eligible" checked={lowIncome} onChange={setLowIncome} />
-        <Toggle label="Underrepresented minority (URM)" checked={urm} onChange={setUrm} />
-      </section>
-
-      {/* Interests */}
-      <section className="flex flex-col gap-space-md rounded-2xl bg-surface-container-lowest p-space-lg shadow-sm">
-        <SectionHeader icon="interests" title="Interests" />
         <div className="flex flex-wrap gap-2">
           {INTERESTS.map((i) => (
             <button
               key={i}
               type="button"
               onClick={() => toggleInterest(i)}
-              className={`rounded-full px-3 py-1.5 font-label-xs text-label-xs font-bold transition-all ${
+              className={`rounded-md border px-2.5 py-1.5 text-[12px] font-medium transition-colors ${
                 interests.includes(i)
-                  ? 'bg-primary-container text-on-primary shadow-sm'
-                  : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container'
+                  ? 'border-primary-container/20 bg-primary-fixed text-on-primary-fixed-variant'
+                  : 'border-line text-on-surface-variant hover:border-outline-variant hover:text-on-surface'
               }`}
             >
               {i}
@@ -601,39 +394,159 @@ export default function ProfilePage() {
         </div>
       </section>
 
+      {/* Institutions */}
+      <section className="flex flex-col gap-4 border-t border-line pt-6">
+        <div className="flex items-center justify-between gap-4">
+          <h2 className="text-[16px] font-semibold text-on-surface">
+            Schools & institutions <span className="font-normal text-on-surface-variant">({schools.length}/4)</span>
+          </h2>
+          {schools.length < 4 && (
+            <button
+              type="button"
+              onClick={() => setSchools((prev) => [...prev, emptySchool(prev.length === 0 ? 'high_school' : 'college')])}
+              className="text-[12px] font-medium text-primary-container hover:text-primary"
+            >
+              Add school
+            </button>
+          )}
+        </div>
+        {schools.length === 0 && (
+          <p className="text-[13px] text-on-surface-variant">
+            Add the schools or universities you have attended.
+          </p>
+        )}
+        {schools.map((school, index) => (
+          <div key={school.id} className="flex flex-col gap-3 border border-line bg-surface-container-lowest p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-medium text-on-surface-variant">Institution {index + 1}</span>
+              <button
+                type="button"
+                onClick={() => setSchools((prev) => prev.filter((s) => s.id !== school.id))}
+                className="text-on-surface-variant/60 transition-colors hover:text-error"
+                aria-label="Remove institution"
+              >
+                <span className="material-symbols-outlined text-[17px]" aria-hidden="true">delete</span>
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Name" value={school.name} onChange={(v) => updateSchool(school.id, { name: v })} />
+              <SelectField
+                label="Level"
+                value={school.type}
+                onChange={(v) => updateSchool(school.id, { type: v as AcademicInstitution['type'] })}
+                options={[
+                  { value: 'high_school', label: 'Secondary school' },
+                  { value: 'college', label: 'University / college' },
+                ]}
+              />
+              <Field label="Country" value={school.country} onChange={(v) => updateSchool(school.id, { country: v })} />
+              <Field label="Status" value={school.status} onChange={(v) => updateSchool(school.id, { status: v })} />
+              <Field label="Start year" value={school.startYear} onChange={(v) => updateSchool(school.id, { startYear: v })} type="number" />
+              <Field label="End year" value={school.endYear} onChange={(v) => updateSchool(school.id, { endYear: v })} type="number" />
+            </div>
+          </div>
+        ))}
+      </section>
+
+      {/* Activities */}
+      <section className="flex flex-col gap-4 border-t border-line pt-6">
+        <div className="flex items-center justify-between gap-4">
+          <h2 className="text-[16px] font-semibold text-on-surface">
+            Activities & leadership <span className="font-normal text-on-surface-variant">({activities.length}/15)</span>
+          </h2>
+          {activities.length < 15 && (
+            <button
+              type="button"
+              onClick={() => setActivities((prev) => [...prev, emptyActivity()])}
+              className="text-[12px] font-medium text-primary-container hover:text-primary"
+            >
+              Add activity
+            </button>
+          )}
+        </div>
+        <p className="text-[12px] text-on-surface-variant">
+          Clubs, jobs, research, volunteering, family responsibilities — anything that shows what you do.
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex w-max cursor-pointer items-center gap-1.5 rounded-md border border-line bg-white px-3 py-2 text-[12px] font-medium text-on-surface transition-colors hover:border-outline-variant">
+            <span className="material-symbols-outlined text-[15px]" aria-hidden="true">upload_file</span>
+            Import from CSV
+            <input type="file" accept=".csv,.txt" className="hidden" onChange={handleReportUpload} />
+          </label>
+          <span className="text-[11px] text-on-surface-variant">Title, Organisation, Role, Description, Years</span>
+        </div>
+        {reportMsg && (
+          <p className={`text-[11px] ${reportMsg.startsWith('Imported') ? 'text-secondary' : 'text-error'}`}>
+            {reportMsg}
+          </p>
+        )}
+        {activities.length === 0 && (
+          <p className="text-[13px] text-on-surface-variant">No activities added yet.</p>
+        )}
+        {activities.map((activity, index) => (
+          <div key={activity.id} className="flex flex-col gap-3 border border-line bg-surface-container-lowest p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-medium text-on-surface-variant">Activity {index + 1}</span>
+              <button
+                type="button"
+                onClick={() => setActivities((prev) => prev.filter((a) => a.id !== activity.id))}
+                className="text-on-surface-variant/60 transition-colors hover:text-error"
+                aria-label="Remove activity"
+              >
+                <span className="material-symbols-outlined text-[17px]" aria-hidden="true">delete</span>
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Title" value={activity.title} onChange={(v) => updateActivity(activity.id, { title: v })} />
+              <Field label="Organisation" value={activity.organization} onChange={(v) => updateActivity(activity.id, { organization: v })} />
+              <Field label="Role" value={activity.role} onChange={(v) => updateActivity(activity.id, { role: v })} />
+              <Field label="Years involved" value={activity.gradeLevels} onChange={(v) => updateActivity(activity.id, { gradeLevels: v })} placeholder="2024–2026" />
+            </div>
+            <Field label="Description" value={activity.description} onChange={(v) => updateActivity(activity.id, { description: v })} textarea />
+          </div>
+        ))}
+      </section>
+
+      {/* Background */}
+      <section className="flex flex-col gap-4 border-t border-line pt-6">
+        <h2 className="text-[16px] font-semibold text-on-surface">Where you are applying from</h2>
+        <p className="text-[12px] text-on-surface-variant">
+          Used only to match you with opportunities you are eligible for.
+        </p>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Field label="Country of origin" value={countryOfOrigin} onChange={setCountryOfOrigin} placeholder="Nigeria" />
+          <Field label="Country of residence" value={countryOfResidence} onChange={setCountryOfResidence} placeholder="Kenya" />
+          <Field label="Nationality" value={nationality} onChange={setNationality} placeholder="Nigerian" />
+        </div>
+      </section>
+
       {/* Save */}
       {saveError && (
-        <div className="rounded-lg bg-error-container px-3 py-2 font-label-sm text-label-sm text-on-error-container">
+        <p className="rounded-md border border-error/15 bg-error-container px-3 py-2 text-[12px] text-on-error-container">
           {saveError}
-        </div>
+        </p>
       )}
       <button
         type="button"
         onClick={handleSave}
-        className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary-container font-label-md text-label-md font-bold text-on-primary shadow-sm transition-all hover:opacity-95 active:scale-[0.98]"
+        className="flex h-10 w-full items-center justify-center gap-1.5 rounded-md bg-primary-container text-[13px] font-medium text-white transition-opacity hover:opacity-95"
       >
-        <span className="material-symbols-outlined text-[18px]">save</span>
-        <span>{saved ? 'Saved!' : 'Save profile'}</span>
+        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">save</span>
+        {saved ? 'Saved' : 'Save profile'}
       </button>
 
-      {/* Matched opportunities */}
-      <section className="flex flex-col gap-space-md">
-        <SectionHeader icon="auto_awesome" title="Your top matches" />
-        <div className="flex flex-col gap-3">
+      {/* Matches */}
+      <section className="flex flex-col gap-4 border-t border-line pt-6">
+        <h2 className="text-[16px] font-semibold text-on-surface">Your top matches</h2>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {matched.map(({ opp, score }) => (
-            <div
-              key={opp.id}
-              className="flex items-center justify-between gap-3 rounded-xl bg-surface-container-lowest p-space-md shadow-sm"
-            >
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-label-md text-label-md font-bold text-on-surface">
-                  {opp.title}
-                </p>
-                <p className="truncate font-label-xs text-label-xs text-on-surface-variant">
-                  {opp.award}
-                </p>
+            <div key={opp.id} className="flex flex-col gap-2 border border-line bg-surface-container-lowest p-4">
+              <div className="flex items-center justify-between gap-2">
+                <MatchBadge score={score} />
+                <span className="text-[11px] text-tertiary">{opp.deadline}</span>
               </div>
-              <MatchBadge score={score} />
+              <p className="text-[14px] font-medium leading-5 text-on-surface">{opp.title}</p>
+              <p className="line-clamp-1 text-[11px] text-on-surface-variant">{opp.award}</p>
             </div>
           ))}
         </div>
@@ -660,17 +573,15 @@ function Field({
   textarea?: boolean
 }) {
   return (
-    <div className="flex flex-col gap-1">
-      <label className="font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
-        {label}
-      </label>
+    <div className="flex flex-col gap-1.5">
+      <label className="text-[12px] font-medium text-on-surface">{label}</label>
       {textarea ? (
         <textarea
           value={value}
           onChange={(e) => onChange(e.target.value)}
           rows={2}
           placeholder={placeholder}
-          className="w-full resize-none rounded-xl bg-surface-container-low p-3 font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/40"
+          className="w-full resize-none rounded-md border border-line bg-white p-3 text-[13px] text-on-surface transition-colors placeholder:text-on-surface-variant/50 focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-fixed"
         />
       ) : (
         <input
@@ -679,7 +590,7 @@ function Field({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className="h-11 w-full rounded-xl bg-surface-container-low px-3 font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/40"
+          className={FIELD_CLASS}
         />
       )}
     </div>
@@ -698,15 +609,9 @@ function SelectField({
   options: { value: string; label: string }[]
 }) {
   return (
-    <div className="flex flex-col gap-1">
-      <label className="font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
-        {label}
-      </label>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-11 w-full rounded-xl bg-surface-container-low px-3 font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/40"
-      >
+    <div className="flex flex-col gap-1.5">
+      <label className="text-[12px] font-medium text-on-surface">{label}</label>
+      <select value={value} onChange={(e) => onChange(e.target.value)} className={FIELD_CLASS}>
         {options.map((option) => (
           <option key={option.value} value={option.value}>{option.label}</option>
         ))}

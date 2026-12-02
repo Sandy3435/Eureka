@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { getPublishedCourses } from '../lib/store'
 import {
@@ -25,7 +25,6 @@ function lessonsFor(course: Course): CourseLesson[] {
 
 export default function CourseDetailPage() {
   const { courseId } = useParams()
-  const navigate = useNavigate()
   const { user } = useAuth()
   const [courses, setCourses] = useState<Course[]>([])
   const [completed, setCompleted] = useState<string[]>([])
@@ -50,14 +49,14 @@ export default function CourseDetailPage() {
 
   if (!course) {
     return (
-      <div className="flex flex-col items-center gap-3 py-space-xl text-center">
-        <span className="material-symbols-outlined text-[44px] text-outline">menu_book</span>
-        <p className="text-headline-sm font-bold text-on-surface">Course not found</p>
+      <div className="mx-auto flex w-full max-w-[860px] flex-col items-start gap-3 py-10">
+        <p className="text-[20px] font-semibold text-on-surface">Course not found</p>
         <Link
           to="/courses"
-          className="rounded-lg bg-primary-container px-4 py-2 font-label-md text-label-md font-bold text-on-primary"
+          className="flex items-center gap-1 text-[12px] font-medium text-primary-container hover:text-primary"
         >
-          Back to courses
+          <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_back</span>
+          Back to Resource Hub
         </Link>
       </div>
     )
@@ -72,131 +71,153 @@ export default function CourseDetailPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-space-lg pb-6">
-      <button
-        type="button"
-        onClick={() => navigate(-1)}
-        className="flex h-9 w-9 items-center justify-center rounded-lg bg-surface-container-low text-on-surface-variant"
-        aria-label="Back"
+    <div className="mx-auto flex w-full max-w-[860px] flex-col gap-8 pb-10">
+      <Link
+        to="/courses"
+        className="flex w-max items-center gap-1 text-[12px] font-medium text-on-surface-variant transition-colors hover:text-on-surface"
       >
-        <span className="material-symbols-outlined text-[20px]">arrow_back</span>
-      </button>
+        <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_back</span>
+        Resource Hub
+      </Link>
 
-      <section className={`relative overflow-hidden rounded-2xl bg-gradient-to-br ${course.gradient} p-5 text-white shadow-md`}>
-        <span
-          className="material-symbols-outlined absolute -right-3 -top-3 text-[96px] text-white/15"
-          style={{ fontVariationSettings: "'FILL' 1" }}
-        >
-          {course.icon}
-        </span>
-        <div className="relative z-10 flex flex-col gap-2">
-          <span className="w-max rounded-full bg-white/15 px-2.5 py-0.5 font-label-xs text-label-xs font-bold backdrop-blur-sm">
-            {course.modules} modules • Free access
-          </span>
-          <h1 className="text-headline-lg-mobile font-bold leading-tight md:text-headline-lg">{course.title}</h1>
-          <p className="font-body-sm text-body-sm text-white/80">{course.description}</p>
-          <div className="mt-2 flex flex-col gap-1.5">
-            <div className="flex items-center justify-between font-label-xs text-label-xs">
-              <span>Your progress</span>
-              <span className="font-bold">{pct}%</span>
-            </div>
-            <ProgressBar value={pct} className="bg-white/25" />
-          </div>
+      <header className="flex flex-col gap-5 border-b border-line pb-6">
+        <div>
+          <p className="text-[11px] font-medium text-primary-container">
+            {course.modules} modules · {course.free ? 'Free access' : course.price ?? 'Paid'}
+          </p>
+          <h1 className="mt-2 max-w-[24ch] text-[26px] font-semibold leading-8 tracking-[-0.02em] text-on-surface text-balance">
+            {course.title}
+          </h1>
+          <p className="mt-2 max-w-[62ch] text-[13px] leading-6 text-on-surface-variant">
+            {course.description}
+          </p>
         </div>
-      </section>
 
-      <div className="grid grid-cols-1 gap-space-md md:grid-cols-2">
-        {groups.map(([moduleTitle, moduleLessons]) => (
-          <section key={moduleTitle} className="flex flex-col gap-2 rounded-2xl bg-surface-container-lowest p-space-md shadow-sm">
-            <h2 className="font-label-md text-label-md font-bold text-primary">{moduleTitle}</h2>
-            <div className="flex flex-col gap-2">
-              {moduleLessons.map((lesson) => {
-              const isDone = completed.includes(lesson.id)
-              const isOpen = openLesson === lesson.id
-              return (
-                <div key={lesson.id} className="overflow-hidden rounded-xl bg-surface-container-low">
-                  <button
-                    type="button"
-                    onClick={() => setOpenLesson(isOpen ? null : lesson.id)}
-                    className="flex w-full items-center gap-2.5 p-3 text-left"
-                  >
-                    <span
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-                        isDone ? 'bg-secondary text-on-secondary' : 'bg-surface-container-lowest text-primary'
-                      }`}
-                    >
-                      <span className="material-symbols-outlined text-[18px]">
-                        {isDone ? 'check' : 'play_arrow'}
-                      </span>
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-label-sm text-label-sm font-semibold text-on-surface">
-                        {lesson.title}
-                      </span>
-                      <span className="block font-label-xs text-label-xs text-on-surface-variant">
-                        {lesson.duration ?? 'Self-paced'}
-                      </span>
-                    </span>
-                    <span className="material-symbols-outlined text-[18px] text-on-surface-variant">
-                      {isOpen ? 'expand_less' : 'expand_more'}
-                    </span>
-                  </button>
-                  {isOpen && (
-                    <div className="flex flex-col gap-2 border-t border-surface-container px-3 pb-3 pt-2">
-                      <p className="font-body-sm text-body-sm leading-relaxed text-on-surface-variant">
-                        {lesson.content}
-                      </p>
-                      {lesson.resourceLabel && (
-                        <a
-                          href={lesson.resourceUrl || '#'}
-                          target={lesson.resourceUrl && lesson.resourceUrl !== '#' ? '_blank' : undefined}
-                          rel="noreferrer"
-                          className="flex w-max items-center gap-1 rounded-lg bg-surface-container-lowest px-2.5 py-1.5 font-label-xs text-label-xs font-bold text-primary"
-                        >
-                          <span className="material-symbols-outlined text-[15px]">download</span>
-                          {lesson.resourceLabel}
-                        </a>
-                      )}
+        <div className="flex max-w-sm flex-col gap-1.5">
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="text-on-surface-variant">Your progress</span>
+            <span className="text-on-surface tabular-nums">{done} of {lessons.length} lessons</span>
+          </div>
+          <ProgressBar value={pct} />
+        </div>
+      </header>
+
+      <div className="flex flex-col gap-8">
+        {groups.map(([moduleTitle, moduleLessons]) => {
+          const moduleDone = moduleLessons.filter((lesson) => completed.includes(lesson.id)).length
+          return (
+            <section key={moduleTitle} className="flex flex-col gap-3">
+              <div className="flex items-baseline justify-between gap-4">
+                <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-on-surface">
+                  {moduleTitle}
+                </h2>
+                <span className="text-[11px] text-on-surface-variant tabular-nums">
+                  {moduleDone}/{moduleLessons.length} done
+                </span>
+              </div>
+
+              <div className="border-t border-line">
+                {moduleLessons.map((lesson) => {
+                  const isDone = completed.includes(lesson.id)
+                  const isOpen = openLesson === lesson.id
+                  return (
+                    <div key={lesson.id} className="border-b border-line">
                       <button
                         type="button"
-                        onClick={() => toggle(lesson.id)}
-                        className={`flex h-9 items-center justify-center gap-1.5 rounded-lg font-label-sm text-label-sm font-bold ${
-                          isDone
-                            ? 'bg-secondary-container text-on-secondary-container'
-                            : 'bg-primary-container text-on-primary'
-                        }`}
+                        onClick={() => setOpenLesson(isOpen ? null : lesson.id)}
+                        className="flex w-full items-center gap-3 py-3 text-left"
                       >
-                        <span className="material-symbols-outlined text-[17px]">
-                          {isDone ? 'task_alt' : 'check_circle'}
+                        <span
+                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border ${
+                            isDone
+                              ? 'border-secondary/25 bg-secondary-container text-secondary'
+                              : 'border-line text-on-surface-variant'
+                          }`}
+                        >
+                          <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                            {isDone ? 'check' : 'play_arrow'}
+                          </span>
                         </span>
-                        {isDone ? 'Completed' : 'Mark as complete'}
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[13px] font-medium text-on-surface">
+                            {lesson.title}
+                          </span>
+                          <span className="block text-[11px] text-on-surface-variant">
+                            {lesson.duration ?? 'Self-paced'}
+                          </span>
+                        </span>
+                        <span className="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true">
+                          {isOpen ? 'expand_less' : 'expand_more'}
+                        </span>
                       </button>
+
+                      {isOpen && (
+                        <div className="flex flex-col gap-3 pb-4 pl-10 pr-1">
+                          <p className="max-w-[68ch] text-[12px] leading-6 text-on-surface-variant">
+                            {lesson.content}
+                          </p>
+                          {lesson.resourceLabel && (
+                            <a
+                              href={lesson.resourceUrl || '#'}
+                              target={lesson.resourceUrl && lesson.resourceUrl !== '#' ? '_blank' : undefined}
+                              rel="noreferrer"
+                              className="flex w-max items-center gap-1 text-[11px] font-medium text-primary-container hover:text-primary"
+                            >
+                              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">download</span>
+                              {lesson.resourceLabel}
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => toggle(lesson.id)}
+                            className={`flex h-8 w-max items-center gap-1.5 rounded-md px-3 text-[12px] font-medium transition-colors ${
+                              isDone
+                                ? 'border border-secondary/25 text-secondary'
+                                : 'bg-primary-container text-white hover:opacity-95'
+                            }`}
+                          >
+                            <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                              {isDone ? 'task_alt' : 'check'}
+                            </span>
+                            {isDone ? 'Completed' : 'Mark as complete'}
+                          </button>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        </section>
-      ))}
+                  )
+                })}
+              </div>
+            </section>
+          )
+        })}
       </div>
 
       {(course.resources?.length ?? 0) > 0 && (
-        <section className="flex flex-col gap-2 rounded-2xl bg-surface-container-lowest p-space-md shadow-sm">
-          <h2 className="font-label-md text-label-md font-bold text-primary">Downloadable resources</h2>
-          {course.resources?.map((resource) => (
-            <a
-              key={resource.label}
-              href={resource.url || '#'}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center gap-2 rounded-xl bg-surface-container-low p-3 font-label-sm text-label-sm text-on-surface"
-            >
-              <span className="material-symbols-outlined text-[18px] text-primary-container">description</span>
-              <span className="min-w-0 flex-1 truncate">{resource.label}</span>
-              <span className="material-symbols-outlined text-[16px] text-on-surface-variant">download</span>
-            </a>
-          ))}
+        <section className="flex flex-col gap-3 border-t border-line pt-6">
+          <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-on-surface">
+            Downloadable resources
+          </h2>
+          <div className="border-t border-line">
+            {course.resources?.map((resource) => (
+              <a
+                key={resource.label}
+                href={resource.url || '#'}
+                target={resource.url && resource.url !== '#' ? '_blank' : undefined}
+                rel="noreferrer"
+                className="group flex items-center gap-3 border-b border-line py-3"
+              >
+                <span className="material-symbols-outlined text-[17px] text-on-surface-variant" aria-hidden="true">
+                  description
+                </span>
+                <span className="min-w-0 flex-1 truncate text-[13px] text-on-surface transition-colors group-hover:text-primary-container">
+                  {resource.label}
+                </span>
+                <span className="material-symbols-outlined text-[15px] text-on-surface-variant/60" aria-hidden="true">
+                  {resource.url && resource.url !== '#' ? 'arrow_outward' : 'arrow_forward'}
+                </span>
+              </a>
+            ))}
+          </div>
         </section>
       )}
     </div>

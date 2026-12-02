@@ -6,18 +6,15 @@ import { useAuth } from '../context/AuthContext'
 import type { Service, ServiceCategory } from '../data/mockData'
 import type { Booking } from '../lib/platformStore'
 
-const badgeTones: Record<string, string> = {
-  popular: 'bg-secondary-container text-on-secondary-container',
-  comprehensive: 'bg-surface-container-high text-primary',
-  live: 'bg-secondary-container text-on-secondary-container',
-  neutral: 'bg-surface-container text-on-surface-variant',
+const categoryLabels: Record<ServiceCategory, string> = {
+  writing: 'Essay & writing',
+  audit: 'Application review',
+  mentorship: '1-on-1 mentorship',
+  intl: 'Financial & international',
 }
 
-const ctaTones: Record<string, string> = {
-  primary: 'bg-primary-container text-on-primary shadow-sm hover:opacity-95',
-  secondary: 'bg-primary text-on-primary shadow-sm hover:opacity-95',
-  sage: 'bg-surface-container-high text-on-surface hover:bg-surface-container',
-}
+const FIELD_CLASS =
+  'h-10 w-full rounded-md border border-line bg-white px-3 text-[13px] text-on-surface transition-colors placeholder:text-on-surface-variant/50 focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-fixed'
 
 export default function ServicesPage() {
   const { user } = useAuth()
@@ -48,30 +45,86 @@ export default function ServicesPage() {
   }, [category, query, services])
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-space-lg pb-4">
+    <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-8 pb-10">
+      <header className="flex flex-col gap-5 pt-2">
+        <div>
+          <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-on-surface">Services</h1>
+          <p className="mt-1 max-w-[60ch] text-[13px] leading-6 text-on-surface-variant">
+            Work directly with a mentor on one specific part of your application. Every service
+            is included in this version — no payment is collected.
+          </p>
+        </div>
+
+        <div className="relative max-w-xl">
+          <span
+            className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-on-surface-variant/70"
+            aria-hidden="true"
+          >
+            <span className="material-symbols-outlined text-[19px]">search</span>
+          </span>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search services and topics"
+            className="h-10 w-full rounded-md border border-line bg-surface-container-lowest pl-10 pr-4 text-[13px] text-on-surface transition-colors placeholder:text-on-surface-variant/60 focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-fixed"
+          />
+        </div>
+
+        <div className="no-scrollbar -mx-1 flex items-center gap-1 overflow-x-auto px-1">
+          {serviceCategories.map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => setCategory(cat.id)}
+              className={`shrink-0 rounded-md px-2.5 py-1.5 text-[12px] font-medium transition-colors ${
+                category === cat.id
+                  ? 'bg-primary-fixed text-on-primary-fixed-variant'
+                  : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
+              }`}
+            >
+              {cat.label}
+            </button>
+          ))}
+        </div>
+      </header>
+
       {bookings.length > 0 && (
-        <section className="flex flex-col gap-2 rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
-          <p className="font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
-            My service requests
+        <section className="border border-line bg-surface-container-lowest">
+          <p className="border-b border-line px-4 py-3 text-[12px] font-medium text-on-surface">
+            My requests
           </p>
           {bookings.map((booking) => (
-            <div key={booking.id} className="flex items-center justify-between gap-2 rounded-lg bg-surface-container-low p-2.5">
+            <div
+              key={booking.id}
+              className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 last:border-0"
+            >
               <div className="min-w-0">
-                <p className="truncate font-label-sm text-label-sm font-semibold text-on-surface">
-                  {booking.serviceTitle}
-                </p>
-                <p className="font-label-xs text-label-xs text-on-surface-variant">
-                  {booking.date} • {booking.time}
-                  {booking.mentorName ? ` • ${booking.mentorName}` : ' • Mentor to be assigned'}
+                <p className="truncate text-[13px] font-medium text-on-surface">{booking.serviceTitle}</p>
+                <p className="mt-0.5 text-[11px] text-on-surface-variant">
+                  {booking.date} · {booking.time}
+                  {booking.mentorName ? ` · ${booking.mentorName}` : ' · Mentor to be assigned'}
                 </p>
               </div>
-              <span className={`shrink-0 rounded-full px-2 py-0.5 font-label-xs text-[10px] font-bold capitalize ${
-                booking.status === 'confirmed'
-                  ? 'bg-secondary-container text-on-secondary-container'
-                  : booking.status === 'cancelled'
-                    ? 'bg-error-container text-on-error-container'
-                    : 'bg-tertiary-fixed text-on-tertiary-fixed'
-              }`}>
+              <span
+                className={`flex shrink-0 items-center gap-1.5 text-[11px] font-medium capitalize ${
+                  booking.status === 'confirmed'
+                    ? 'text-secondary'
+                    : booking.status === 'cancelled'
+                      ? 'text-error'
+                      : 'text-tertiary'
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    booking.status === 'confirmed'
+                      ? 'bg-secondary'
+                      : booking.status === 'cancelled'
+                        ? 'bg-error'
+                        : 'bg-tertiary'
+                  }`}
+                  aria-hidden="true"
+                />
                 {booking.status}
               </span>
             </div>
@@ -79,113 +132,92 @@ export default function ServicesPage() {
         </section>
       )}
 
-      <section className="flex flex-col gap-3 rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
-        <div className="flex items-start justify-between gap-space-sm">
-          <h1 className="text-headline-lg-mobile font-bold tracking-tight text-on-surface">
-            1-on-1 Services &amp; Reviews
-          </h1>
-          <div className="shrink-0 rounded-xl bg-surface-container-low p-2 text-primary">
-            <span className="material-symbols-outlined text-[26px]">school</span>
-          </div>
-        </div>
-        <p className="font-body-sm text-body-sm text-on-surface-variant">
-          Request support from Eureka mentors. All services are included in Version 1.0 —
-          no payment is collected in the platform.
-        </p>
-        <div className="relative w-full">
-          <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-outline">
-            <span className="material-symbols-outlined text-[20px]">search</span>
+      <section className="flex flex-col gap-4">
+        <div className="flex items-baseline justify-between gap-4">
+          <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-on-surface">
+            Mentor services
+          </h2>
+          <span className="text-[11px] text-on-surface-variant tabular-nums">
+            {visible.length} {visible.length === 1 ? 'service' : 'services'}
           </span>
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search services, mentors, topics..."
-            className="h-11 w-full rounded-xl bg-surface-container-lowest pl-11 pr-4 font-body-sm text-body-sm text-on-surface shadow-sm transition-all placeholder:text-outline/70 focus:outline-none focus:ring-2 focus:ring-secondary/40"
-          />
         </div>
-      </section>
 
-      <div className="no-scrollbar -mx-margin flex flex-wrap items-center gap-2 overflow-x-auto px-margin py-1 md:mx-0 md:px-0">
-        {serviceCategories.map((cat) => (
-          <button
-            key={cat.id}
-            type="button"
-            onClick={() => setCategory(cat.id)}
-            className={`shrink-0 rounded-full px-3.5 py-1.5 font-label-xs text-label-xs font-bold transition-all ${
-              category === cat.id
-                ? 'bg-primary-container text-on-primary shadow-sm'
-                : 'bg-surface-container-lowest text-on-surface-variant shadow-sm hover:bg-surface-container'
-            }`}
-          >
-            {cat.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-1 gap-space-md md:grid-cols-2 xl:grid-cols-3">
-        {visible.length === 0 && (
-          <div className="rounded-xl bg-surface-container-low p-space-md text-center md:col-span-2 xl:col-span-3">
-            <p className="font-label-md text-label-md font-semibold text-on-surface">
-              No services match “{query}”
-            </p>
-            <p className="mt-1 font-body-sm text-body-sm text-on-surface-variant">
+        {visible.length === 0 ? (
+          <div className="border border-line bg-surface-container-lowest px-5 py-10 text-center">
+            <p className="text-[14px] font-medium text-on-surface">No services match “{query}”</p>
+            <p className="mt-1 text-[12px] text-on-surface-variant">
               Try a different search term or category.
             </p>
-          </div>
-        )}
-
-        {visible.map((svc) => (
-          <article key={svc.id} className="flex flex-col gap-2 rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
-            {svc.badge && (
-              <div className="mb-1 flex items-center gap-1.5">
-                <span className={`flex items-center gap-1 rounded-full px-2.5 py-0.5 font-label-xs text-label-xs font-extrabold ${badgeTones[svc.badgeTone]}`}>
-                  <span className="material-symbols-outlined text-[14px]" style={{ fontVariationSettings: "'FILL' 1" }}>
-                    {svc.badgeIcon ?? 'star'}
-                  </span>
-                  {svc.badge}
-                </span>
-              </div>
-            )}
-
-            <div className="flex items-start justify-between gap-3">
-              <h3 className="flex-1 text-headline-sm font-semibold text-on-surface">{svc.title}</h3>
-              <div className="shrink-0 text-right">
-                <span className="block text-headline-sm font-bold text-primary">{svc.price}</span>
-                <span className="block font-label-xs text-label-xs text-on-surface-variant">{svc.priceUnit}</span>
-              </div>
-            </div>
-            <p className="font-body-sm text-body-sm text-on-surface-variant">{svc.description}</p>
-
-            {svc.mentorName && (
-              <div className="flex items-center gap-1.5 font-label-xs text-label-xs text-on-surface-variant">
-                <span className="material-symbols-outlined text-[16px] text-primary-container">school</span>
-                Mentor: <span className="font-semibold text-on-surface">{svc.mentorName}</span>
-              </div>
-            )}
-
-            {svc.features && (
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                {svc.features.map((feat) => (
-                  <div key={feat.label} className="flex items-center gap-2 rounded-lg bg-surface-container-low p-2">
-                    <span className="material-symbols-outlined text-[18px] text-primary">{feat.icon}</span>
-                    <span className="font-label-xs text-label-xs font-semibold text-on-surface">{feat.label}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-
             <button
               type="button"
-              onClick={() => setSelected(svc)}
-              className={`mt-1 flex h-11 w-full items-center justify-center gap-1.5 rounded-lg font-label-md text-label-md font-bold transition-all active:scale-[0.98] ${ctaTones[svc.ctaTone]}`}
+              onClick={() => { setQuery(''); setCategory('all') }}
+              className="mt-3 text-[12px] font-medium text-primary-container hover:text-primary"
             >
-              <span>{svc.cta}</span>
-              <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
+              Reset filters
             </button>
-          </article>
-        ))}
-      </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {visible.map((svc) => (
+              <article
+                key={svc.id}
+                className="group flex flex-col border border-line bg-surface-container-lowest p-5 transition-colors hover:border-outline-variant"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <p className="text-[11px] font-medium text-on-surface-variant">
+                    {categoryLabels[svc.category]}
+                  </p>
+                  <p className="shrink-0 text-[14px] font-semibold text-on-surface tabular-nums">
+                    {svc.price}
+                    <span className="ml-1 text-[11px] font-normal text-on-surface-variant">
+                      {svc.priceUnit}
+                    </span>
+                  </p>
+                </div>
+
+                <h3 className="mt-2 text-[16px] font-semibold leading-6 tracking-[-0.01em] text-on-surface">
+                  {svc.title}
+                </h3>
+                <p className="mt-1.5 text-[12px] leading-5 text-on-surface-variant">
+                  {svc.description}
+                </p>
+
+                {svc.features && svc.features.length > 0 && (
+                  <ul className="mt-4 flex flex-col gap-1.5 border-t border-line pt-3">
+                    {svc.features.map((feature) => (
+                      <li key={feature.label} className="flex items-center gap-2 text-[12px] text-on-surface">
+                        <span
+                          className="material-symbols-outlined text-[14px] text-primary-container"
+                          aria-hidden="true"
+                        >
+                          check
+                        </span>
+                        {feature.label}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <div className="mt-auto flex items-center justify-between gap-3 pt-5">
+                  <span className="truncate text-[11px] text-on-surface-variant">
+                    {svc.mentorName ? `Mentor: ${svc.mentorName}` : 'Mentor assigned after request'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelected(svc)}
+                    className="flex shrink-0 items-center gap-0.5 text-[12px] font-medium text-primary-container transition-colors hover:text-primary"
+                  >
+                    Request
+                    <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                      arrow_forward
+                    </span>
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
 
       {selected && user && (
         <BookingModal
@@ -237,36 +269,76 @@ function BookingModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[60] mx-auto flex max-w-[430px] items-end justify-center md:max-w-lg md:items-center" role="dialog" aria-modal="true">
-      <div className="absolute inset-0 bg-on-surface/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative flex max-h-[92dvh] w-full flex-col gap-3 overflow-y-auto rounded-2xl bg-surface-container-lowest p-space-md shadow-2xl md:rounded-2xl">
-        <div className="flex items-center justify-between">
-          <h3 className="text-headline-sm font-bold text-on-surface">Request a booking</h3>
-          <button type="button" onClick={onClose} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container">
-            <span className="material-symbols-outlined text-[20px]">close</span>
+    <div
+      className="fixed inset-0 z-[60] flex items-end justify-center p-0 md:items-center md:p-6"
+      role="dialog"
+      aria-modal="true"
+    >
+      <button
+        type="button"
+        className="absolute inset-0 bg-on-surface/40"
+        onClick={onClose}
+        aria-label="Close dialog"
+      />
+      <div className="relative flex max-h-[92dvh] w-full max-w-md flex-col gap-4 overflow-y-auto rounded-t-xl border border-line bg-surface-container-lowest p-5 shadow-xl md:rounded-xl md:p-6">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h3 className="text-[18px] font-semibold text-on-surface">Request a booking</h3>
+            <p className="mt-0.5 text-[12px] text-on-surface-variant">
+              {service.title} · {service.price}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-on-surface"
+          >
+            <span className="material-symbols-outlined text-[19px]" aria-hidden="true">close</span>
           </button>
         </div>
-        <p className="rounded-lg bg-surface-container-low p-2.5 font-label-sm text-label-sm font-semibold text-primary">
-          {service.title}
-        </p>
-        <div className="grid grid-cols-2 gap-2">
-          <div className="flex flex-col gap-1">
-            <label className="font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">Preferred date</label>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-11 rounded-xl bg-surface-container-low px-3 font-body-sm text-body-sm text-on-surface" />
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="flex flex-col gap-1.5">
+            <label className="text-[12px] font-medium text-on-surface">Preferred date</label>
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className={FIELD_CLASS}
+            />
           </div>
-          <div className="flex flex-col gap-1">
-            <label className="font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">Preferred time</label>
-            <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="h-11 rounded-xl bg-surface-container-low px-3 font-body-sm text-body-sm text-on-surface" />
+          <div className="flex flex-col gap-1.5">
+            <label className="text-[12px] font-medium text-on-surface">Preferred time</label>
+            <input
+              type="time"
+              value={time}
+              onChange={(e) => setTime(e.target.value)}
+              className={FIELD_CLASS}
+            />
           </div>
         </div>
-        <div className="flex flex-col gap-1">
-          <label className="font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">What do you need help with?</label>
-          <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="Share context so your mentor can prepare…" className="w-full resize-none rounded-xl bg-surface-container-low p-3 font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/40" />
+
+        <div className="flex flex-col gap-1.5">
+          <label className="text-[12px] font-medium text-on-surface">What do you need help with?</label>
+          <textarea
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            rows={3}
+            placeholder="Share context so your mentor can prepare…"
+            className="w-full resize-none rounded-md border border-line bg-white p-3 text-[13px] leading-6 text-on-surface transition-colors placeholder:text-on-surface-variant/50 focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-fixed"
+          />
         </div>
-        {error && <p className="font-label-xs text-label-xs text-error">{error}</p>}
-        <button type="button" onClick={submit} className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-primary-container font-label-md text-label-md font-bold text-on-primary">
-          <span className="material-symbols-outlined text-[18px]">event_available</span>
+
+        {error && <p className="text-[12px] text-error">{error}</p>}
+
+        <button
+          type="button"
+          onClick={submit}
+          className="flex h-10 w-full items-center justify-center gap-1.5 rounded-md bg-primary-container text-[13px] font-medium text-white transition-opacity hover:opacity-95"
+        >
           Submit request
+          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
         </button>
       </div>
     </div>

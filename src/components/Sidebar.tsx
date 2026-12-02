@@ -1,4 +1,5 @@
-import { NavLink } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, NavLink } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import Logo from './Logo'
 
@@ -13,16 +14,14 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
 
   const studentItems = [
     { to: '/', label: 'Home', icon: 'dashboard' },
-    { to: '/profile', label: 'Profile', icon: 'person' },
     { to: '/notifications', label: 'Notifications', icon: 'notifications' },
-    { to: '/courses', label: 'Courses', icon: 'auto_stories' },
+    { to: '/courses', label: 'Resource Hub', icon: 'library_books' },
     { to: '/opportunities', label: 'Opportunities', icon: 'explore' },
     { to: '/sprints', label: 'Sprints', icon: 'school' },
     { to: '/services', label: 'Services', icon: 'handshake' },
   ]
   const mentorItems = [
     { to: '/mentor', label: 'Mentor Dashboard', icon: 'school' },
-    { to: '/profile', label: 'Profile', icon: 'person' },
     { to: '/notifications', label: 'Notifications', icon: 'notifications' },
     { to: '/sprints', label: 'My Sprints', icon: 'groups' },
     { to: '/services', label: 'Bookings', icon: 'calendar_month' },
@@ -31,10 +30,9 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
     { to: '/admin', label: 'Admin Dashboard', icon: 'admin_panel_settings' },
     { to: '/notifications', label: 'Notifications', icon: 'notifications' },
     { to: '/opportunities', label: 'Opportunities', icon: 'explore' },
-    { to: '/courses', label: 'Courses', icon: 'auto_stories' },
+    { to: '/courses', label: 'Resource Hub', icon: 'library_books' },
     { to: '/sprints', label: 'Sprints', icon: 'school' },
     { to: '/services', label: 'Services', icon: 'handshake' },
-    { to: '/profile', label: 'My Profile', icon: 'person' },
   ]
   const navItems =
     role === 'admin' ? adminItems : role === 'mentor' ? mentorItems : studentItems
@@ -73,10 +71,17 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
 }
 
 function DesktopRail({ navItems }: { navItems: NavItem[] }) {
-  const { user, logout } = useAuth()
+  const { user } = useAuth()
+  const [expanded, setExpanded] = useState(false)
+  const initial = (user?.name ?? 'E').slice(0, 1).toUpperCase()
 
   return (
-    <aside className="group/sidebar fixed bottom-4 left-4 top-[72px] z-50 hidden w-[72px] flex-col md:flex">
+    <aside
+      onMouseEnter={() => setExpanded(true)}
+      onMouseLeave={() => setExpanded(false)}
+      onFocusCapture={() => setExpanded(true)}
+      className="fixed bottom-4 left-4 top-[72px] z-50 hidden w-[72px] flex-col md:flex"
+    >
       {/* Logo sits on the page, above the rail — static, no wordmark */}
       <div className="mb-4 flex h-8 w-[72px] shrink-0 items-center justify-center">
         <Logo size="sm" />
@@ -85,15 +90,20 @@ function DesktopRail({ navItems }: { navItems: NavItem[] }) {
       {/* Main navigation rail */}
       <nav
         aria-label="Main"
-        className="flex w-[72px] shrink-0 flex-col gap-1.5 overflow-hidden rounded-xl border border-line bg-surface-container-lowest p-2.5 shadow-sm transition-[width] duration-150 ease-out group-hover/sidebar:w-[240px] group-focus-within/sidebar:w-[240px]"
+        className={`flex shrink-0 flex-col gap-1.5 overflow-hidden rounded-xl border border-line bg-surface-container-lowest p-2.5 shadow-sm transition-[width] duration-150 ease-out ${
+          expanded ? 'w-[240px]' : 'w-[72px]'
+        }`}
       >
         {navItems.map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
             title={item.label}
+            onClick={() => setExpanded(false)}
             className={({ isActive }) =>
-              `flex h-9 shrink-0 items-center justify-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors duration-150 group-hover/sidebar:justify-start group-focus-within/sidebar:justify-start ${
+              `flex h-9 shrink-0 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors duration-150 ${
+                expanded ? 'justify-start' : 'justify-center'
+              } ${
                 isActive
                   ? 'bg-primary-fixed text-on-primary-fixed-variant'
                   : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
@@ -107,31 +117,29 @@ function DesktopRail({ navItems }: { navItems: NavItem[] }) {
             >
               {item.icon}
             </span>
-            <span className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-[max-width,opacity] duration-150 group-hover/sidebar:max-w-[150px] group-hover/sidebar:opacity-100 group-focus-within/sidebar:max-w-[150px] group-focus-within/sidebar:opacity-100">
+            <span
+              className={`overflow-hidden whitespace-nowrap transition-[max-width,opacity] duration-150 ${
+                expanded ? 'max-w-[150px] opacity-100' : 'max-w-0 opacity-0'
+              }`}
+            >
               {item.label}
             </span>
           </NavLink>
         ))}
       </nav>
 
-      {/* Account bubble, deliberately separate from the navigation */}
-      <div className="mt-4 flex w-[72px] shrink-0 items-center justify-center rounded-xl border border-line bg-surface-container-lowest p-2.5 shadow-sm transition-[width] duration-150 ease-out group-hover/sidebar:w-[240px] group-hover/sidebar:justify-start group-focus-within/sidebar:w-[240px] group-focus-within/sidebar:justify-start">
-        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-fixed text-[11px] font-medium text-on-primary-fixed-variant">
-          {(user?.name ?? 'E').slice(0, 1).toUpperCase()}
-        </div>
-        <div className="min-w-0 max-w-0 overflow-hidden opacity-0 transition-[max-width,opacity] duration-150 group-hover/sidebar:max-w-[110px] group-hover/sidebar:opacity-100 group-focus-within/sidebar:max-w-[110px] group-focus-within/sidebar:opacity-100">
-          <p className="truncate text-[12px] font-medium text-on-surface">{user?.name ?? 'Guest'}</p>
-          <p className="truncate text-[11px] capitalize text-on-surface-variant">{user?.role ?? 'visitor'}</p>
-        </div>
-        <button
-          type="button"
-          onClick={logout}
-          aria-label="Sign out"
-          className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-on-surface-variant opacity-0 transition-opacity duration-150 hover:bg-surface-container-low hover:text-on-surface group-hover/sidebar:opacity-100 group-focus-within/sidebar:opacity-100"
-        >
-          <span className="material-symbols-outlined text-[17px]" aria-hidden="true">logout</span>
-        </button>
-      </div>
+      {/* Account tile — fixed size, clickable, does not expand */}
+      <Link
+        to="/profile"
+        onClick={() => setExpanded(false)}
+        aria-label="Open profile"
+        title="Profile"
+        className="mt-4 flex h-11 w-[72px] shrink-0 items-center justify-center rounded-xl border border-line bg-surface-container-lowest shadow-sm transition-colors hover:border-outline-variant hover:bg-surface-container-low"
+      >
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary-fixed text-[11px] font-medium text-on-primary-fixed-variant">
+          {initial}
+        </span>
+      </Link>
     </aside>
   )
 }
@@ -204,7 +212,12 @@ function SidebarContent({
       {/* Footer */}
       <div className="border-t border-line p-2.5">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
+          <Link
+            to="/profile"
+            onClick={onNavigate}
+            className="flex min-w-0 items-center gap-2"
+            aria-label="Open profile"
+          >
             <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-fixed text-[11px] font-medium text-on-primary-fixed-variant">
               {(user?.name ?? 'E').slice(0, 1).toUpperCase()}
             </div>
@@ -216,7 +229,7 @@ function SidebarContent({
                 {user?.role ?? 'visitor'}
               </p>
             </div>
-          </div>
+          </Link>
           <button
             type="button"
             onClick={() => {

@@ -7,7 +7,7 @@ interface HeaderProps {
 }
 
 export default function Header({ onOpenSidebar }: HeaderProps) {
-  const { user } = useAuth()
+  const { user, logout } = useAuth()
   const unread = user ? getUnreadCount(user.id) : 0
 
   return (
@@ -39,6 +39,15 @@ export default function Header({ onOpenSidebar }: HeaderProps) {
               </span>
             )}
           </Link>
+          <button
+            type="button"
+            onClick={logout}
+            aria-label="Sign out"
+            title="Sign out"
+            className="flex h-9 w-9 items-center justify-center rounded-md text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-on-surface"
+          >
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+          </button>
         </div>
       </div>
     </header>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { getPublishedOpportunities, getOpportunityInfoSessions } from '../lib/store'
 import type { OpportunityInfoSession } from '../lib/store'
@@ -22,48 +22,12 @@ function greeting(): string {
   return 'Good evening'
 }
 
-const QUICK_LINKS = [
-  {
-    href: '/opportunities',
-    title: 'Opportunities',
-    body: 'Scholarships, fellowships and programmes.',
-    icon: 'explore',
-    tone: 'bg-primary-fixed text-on-primary-fixed-variant',
-    dot: 'matches',
-  },
-  {
-    href: '/courses',
-    title: 'Courses',
-    body: 'Essays, tests and research, at your pace.',
-    icon: 'auto_stories',
-    tone: 'bg-secondary-container text-on-secondary-container',
-    dot: null,
-  },
-  {
-    href: '/sprints',
-    title: 'Sprints',
-    body: 'Short guided cohorts with real deadlines.',
-    icon: 'school',
-    tone: 'bg-tertiary-fixed text-on-tertiary-fixed',
-    dot: 'sprint',
-  },
-  {
-    href: '/services',
-    title: 'Mentor services',
-    body: 'Book help with one specific problem.',
-    icon: 'handshake',
-    tone: 'bg-surface-container text-on-surface',
-    dot: null,
-  },
-  {
-    href: '/profile',
-    title: 'Profile',
-    body: 'Keep your eligibility details current.',
-    icon: 'person',
-    tone: 'bg-surface-container text-on-surface',
-    dot: 'profile',
-  },
-] as const
+function sprintDate(sprint: Sprint): { month: string; day: string } | null {
+  const source = sprint.startDate || sprint.meta
+  const match = source.match(/\b([A-Z][a-z]{2})[a-z]*\s+(\d{1,2})\b/)
+  if (!match) return null
+  return { month: match[1], day: match[2].padStart(2, '0') }
+}
 
 export default function HomePage() {
   const navigate = useNavigate()
@@ -134,15 +98,6 @@ export default function HomePage() {
   const featured = watchlist[0]
   const rest = watchlist.slice(1)
   const firstName = profile?.firstName || user?.name?.split(' ')[0] || 'there'
-  const needsProfile =
-    !profile || !profile.intendedMajor || (!profile.countryOfOrigin && !profile.nationality)
-
-  const showDot = (kind: 'matches' | 'sprint' | 'profile' | null) => {
-    if (kind === 'matches') return watchlist.length > 0
-    if (kind === 'sprint') return Boolean(activeSprint)
-    if (kind === 'profile') return needsProfile
-    return false
-  }
 
   return (
     <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-12 pb-10">
@@ -152,34 +107,8 @@ export default function HomePage() {
           {greeting()}, {firstName}
         </h1>
         <p className="mt-1 max-w-[52ch] text-[13px] leading-6 text-on-surface-variant">
-          One opportunity, one deadline, one next step.
+          Choose a sprint and begin applying.
         </p>
-      </section>
-
-      {/* Quick destinations — the five paths through the product */}
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        {QUICK_LINKS.map((item) => (
-          <Link
-            key={item.href}
-            to={item.href}
-            className="group relative flex min-h-[148px] flex-col border border-line bg-surface-container-lowest p-4 transition-colors hover:border-outline-variant last:col-span-2 last:min-h-[92px] last:flex-row last:items-center last:gap-3 sm:last:col-span-1 sm:last:min-h-[148px] sm:last:flex-col sm:last:items-start sm:last:gap-0"
-          >
-            {showDot(item.dot) && (
-              <span className="absolute right-4 top-4 h-1.5 w-1.5 rounded-full bg-primary-container">
-                <span className="sr-only">New</span>
-              </span>
-            )}
-            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md ${item.tone}`}>
-              <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
-                {item.icon}
-              </span>
-            </span>
-            <div className="flex flex-col sm:mt-3">
-              <span className="text-[14px] font-medium text-on-surface">{item.title}</span>
-              <span className="mt-1 text-[11px] leading-4 text-on-surface-variant">{item.body}</span>
-            </div>
-          </Link>
-        ))}
       </section>
 
       {/* Active sprint — the one strong band on the page */}
@@ -244,12 +173,6 @@ export default function HomePage() {
                 </p>
                 <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-on-surface-variant">
                   <span>{featured.opp.eligibility?.educationLevels?.join(' · ') || 'Open to all levels'}</span>
-                  {featured.opp.fullRide && (
-                    <span className="flex items-center gap-1 text-secondary">
-                      <span className="h-1.5 w-1.5 rounded-full bg-secondary" aria-hidden="true" />
-                      Fully funded
-                    </span>
-                  )}
                   <span className="text-tertiary">{featured.opp.deadline}</span>
                 </div>
               </div>
@@ -405,6 +328,7 @@ export default function HomePage() {
           />
           <div className="flex flex-col gap-3">
             {sprints.slice(0, 3).map((sprint) => {
+              const date = sprintDate(sprint)
               const dot =
                 sprint.badgeTone === 'secondary'
                   ? 'bg-secondary'
@@ -417,35 +341,42 @@ export default function HomePage() {
                   : sprint.badgeTone === 'tertiary'
                     ? 'text-tertiary'
                     : 'text-primary-container'
-              const tone =
-                sprint.badgeTone === 'secondary'
-                  ? 'bg-secondary-container text-on-secondary-container'
-                  : sprint.badgeTone === 'tertiary'
-                    ? 'bg-tertiary-fixed text-on-tertiary-fixed'
-                    : 'bg-surface-container text-on-surface'
               return (
                 <button
                   key={sprint.id}
                   type="button"
                   onClick={() => navigate('/sprints')}
-                  className="group flex flex-col border border-line bg-surface-container-lowest p-4 text-left transition-colors hover:border-outline-variant"
+                  className="group flex items-stretch gap-3.5 border border-line bg-surface-container-lowest p-4 text-left transition-colors hover:border-outline-variant"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <span className={`flex h-9 w-9 items-center justify-center rounded-md ${tone}`}>
-                      <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
-                        {sprint.icon}
+                  <div className="flex w-10 shrink-0 flex-col items-center justify-center border-r border-line pr-3.5 text-center">
+                    {date ? (
+                      <>
+                        <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-on-surface-variant">
+                          {date.month}
+                        </span>
+                        <span className="text-[17px] font-semibold leading-6 tracking-[-0.02em] text-on-surface tabular-nums">
+                          {date.day}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-[10px] font-medium uppercase tracking-[0.08em] text-on-surface-variant">
+                        Sprint
                       </span>
-                    </span>
-                    <span className="material-symbols-outlined text-[15px] text-on-surface-variant/50" aria-hidden="true">
-                      arrow_outward
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-[14px] font-medium leading-5 text-on-surface">{sprint.title}</p>
+                      <span className="material-symbols-outlined shrink-0 text-[15px] text-on-surface-variant/50 transition-colors group-hover:text-on-surface-variant" aria-hidden="true">
+                        arrow_outward
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-on-surface-variant">{sprint.meta}</p>
+                    <span className={`mt-2 flex items-center gap-1.5 text-[11px] font-medium ${label}`}>
+                      <span className={`h-1.5 w-1.5 rounded-full ${dot}`} aria-hidden="true" />
+                      {sprint.badge}
                     </span>
                   </div>
-                  <p className="mt-3 text-[14px] font-medium leading-5 text-on-surface">{sprint.title}</p>
-                  <p className="mt-1 text-[11px] text-on-surface-variant">{sprint.meta}</p>
-                  <span className={`mt-2 flex items-center gap-1.5 text-[11px] font-medium ${label}`}>
-                    <span className={`h-1.5 w-1.5 rounded-full ${dot}`} aria-hidden="true" />
-                    {sprint.badge}
-                  </span>
                 </button>
               )
             })}
