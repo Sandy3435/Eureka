@@ -6,10 +6,13 @@ import {
   logout as authLogout,
   login as authLogin,
   signup as authSignup,
+  redeemCode as authRedeemCode,
+  requestPasswordReset as authRequestPasswordReset,
+  updatePassword as authUpdatePassword,
   saveProfile as authSaveProfile,
   updateUserName,
 } from '../lib/auth'
-import type { AuthUser, Profile } from '../lib/auth'
+import type { AuthUser, Profile, SignupResult, UserRole } from '../lib/auth'
 import { hydratePlatformStore, resetPlatformHydration } from '../lib/platformStore'
 import { supabase } from '../lib/supabase'
 
@@ -18,10 +21,20 @@ interface AuthContextValue {
   profile: Profile | null
   loading: boolean
   login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>
-  signup: (input: { name: string; email: string; password: string; adminCode?: string }) => Promise<{ ok: boolean; error?: string }>
+  signup: (input: {
+    name: string
+    email: string
+    password: string
+    adminCode?: string
+  }) => Promise<SignupResult | { ok: false; error: string }>
+  redeemCode: (
+    code: string,
+  ) => Promise<{ ok: true; role: UserRole } | { ok: false; error: string }>
+  requestPasswordReset: (email: string) => Promise<{ ok: boolean; error?: string }>
+  updatePassword: (password: string) => Promise<{ ok: boolean; error?: string }>
   logout: () => Promise<void>
   refreshProfile: () => Promise<void>
-  updateProfile: (profile: Profile) => void
+  updateProfile: (profile: Profile) => Promise<{ ok: boolean; error?: string }>
   updateName: (name: string) => void
 }
 
@@ -105,16 +118,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (input: { name: string; email: string; password: string; adminCode?: string }) => {
       const res = await authSignup(input)
       if (res.ok) {
-        // Wait for session to be persisted (Supabase signUp may be async)
-        for (let i = 0; i < 10; i++) {
-          const { data } = await supabase.auth.getSession()
-          if (data.session) break
-          await new Promise((r) => setTimeout(r, 100))
+        // Wait for session persistence unless email confirmation is required.
+        if (!res.needsConfirmation) {
+          for (let i = 0; i < 10; i++) {
+            const { data } = await supabase.auth.getSession()
+            if (data.session) break
+            await new Promise((r) => setTimeout(r, 100))
+          }
         }
         await refresh()
-        return { ok: true }
+        return res
       }
-      return { ok: false, error: res.error }
+      return res
+    },
+    [refresh],
+  )
+
+  const requestPasswordReset = useCallback(
+    (email: string) => authRequestPasswordReset(email),
+    [],
+  )
+
+  const updatePassword = useCallback(
+    async (password: string) => {
+      const res = await authUpdatePassword(password)
+      if (res.ok) await refresh()
+      return res
     },
     [refresh],
   )
@@ -126,12 +155,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(null)
   }, [])
 
-  const updateProfile = useCallback(
-    (p: Profile) => {
-      authSaveProfile(p).then(() => setProfile(p))
+  const redeemCode = useCallback(
+    async (code: string) => {
+      const res = await authRedeemCode(code)
+      if (res.ok) await refresh()
+      return res
     },
-    [],
+    [refresh],
   )
+
+  const updateProfile = useCallback(async (p: Profile) => {
+    const res = await authSaveProfile(p)
+    if (res.ok) setProfile(p)
+    return res
+  }, [])
 
   const updateName = useCallback(
     (name: string) => {
@@ -148,6 +185,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loading,
     login,
     signup,
+    redeemCode,
+    requestPasswordReset,
+    updatePassword,
     logout,
     refreshProfile: refresh,
     updateProfile,

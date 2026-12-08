@@ -35,12 +35,30 @@ export function matchScore(
   let score = 50
   if (fullRide) score += 10 // fully funded opportunities rank higher
 
-  // GPA
+  // GPA. Students outside the US often enter a percentage average (0–100), so
+  // compare it against the 4.0/5.0 requirement scaled to 100 when needed.
   if (eligibility.minGpa != null) {
-    if (profile.gpa != null && profile.gpa >= eligibility.minGpa) score += 12
-    else if (profile.gpa != null) score -= 6
+    if (profile.gpa != null) {
+      const percentageScale = profile.gpa > 5
+      const required = percentageScale && eligibility.minGpa <= 5
+        ? eligibility.minGpa * 20
+        : eligibility.minGpa
+      if (profile.gpa >= required) score += 12
+      else score -= 6
+    }
   } else {
     score += 6
+  }
+
+  // Study level
+  if (eligibility.educationLevels && eligibility.educationLevels.length > 0) {
+    const levels = eligibility.educationLevels.map((l) => l.toLowerCase())
+    const mine = (profile.educationLevel || '').toLowerCase()
+    if (levels.includes('all levels')) score += 5
+    else if (mine && levels.some((l) => l.includes(mine) || mine.includes(l))) score += 7
+    else if (mine) score -= 5
+  } else {
+    score += 4
   }
 
   // Major
@@ -135,13 +153,15 @@ export function matchScore(
     )
 
   if (eligibility.countries && eligibility.countries.length > 0) {
-    if (isGlobal(eligibility.countries) || eligibility.countries.some((c) => AFRICA.test(c))) {
+    const countries = eligibility.countries
+    if (isGlobal(countries) || countries.some((c) => AFRICA.test(c))) {
       score += 9
-    } else if (onlyUsEu(eligibility.countries)) {
+    } else if (onlyUsEu(countries)) {
       score -= 10
     } else if (
-      profile.countryOfOrigin &&
-      eligibility.countries.some((c) => profile.countryOfOrigin.toLowerCase().includes(c.toLowerCase()))
+      [profile.countryOfOrigin, profile.countryOfResidence]
+        .filter(Boolean)
+        .some((mine) => countries.some((c) => mine.toLowerCase().includes(c.toLowerCase())))
     ) {
       score += 6
     } else {

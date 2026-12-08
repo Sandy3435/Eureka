@@ -67,10 +67,18 @@ export interface Profile {
 }
 
 // ---------- Mock fallback (used when Supabase is not configured) ----------
-const USERS_KEY = 'gsp_users'
-const SESSION_KEY = 'gsp_session'
-const PROFILES_KEY = 'gsp_profiles'
-const PROFILE_EXT_KEY = 'gsp_profile_extras'
+const USERS_KEY = 'eureka_users'
+const SESSION_KEY = 'eureka_session'
+const PROFILES_KEY = 'eureka_profiles'
+const PROFILE_EXT_KEY = 'eureka_profile_extras'
+
+/*
+ * Dev-only mock codes. They are empty in a production build, and production
+ * role changes always go through the `redeem_access_code` RPC against hashed
+ * codes in the private database table.
+ */
+const DEMO_ADMIN_CODE = import.meta.env.DEV ? 'EUREKA-ADMIN-2026' : ''
+const DEMO_MENTOR_CODE = import.meta.env.DEV ? 'EUREKA-MENTOR-2026' : ''
 
 type ProfileExtras = Pick<
   Profile,
@@ -156,7 +164,9 @@ function toAuthUser(u: User): AuthUser {
     id: u.id,
     email: u.email ?? '',
     name: (u.user_metadata?.name as string) ?? u.email?.split('@')[0] ?? 'User',
-    role: (u.user_metadata?.role as UserRole) ?? 'student',
+    // Role always comes from profiles.role (loaded by getCurrentUser), never
+    // from user-controlled signup metadata.
+    role: 'student',
     createdAt: u.created_at,
   }
 }
@@ -199,7 +209,9 @@ export async function getProfile(userId: string): Promise<Profile | null> {
   return profiles.find((p) => p.userId === userId) ?? null
 }
 
-export async function saveProfile(profile: Profile): Promise<void> {
+export async function saveProfile(
+  profile: Profile,
+): Promise<{ ok: boolean; error?: string }> {
   if (isSupabaseConfigured) {
     const extras: ProfileExtras = {
       schools: profile.schools ?? [],
@@ -213,9 +225,9 @@ export async function saveProfile(profile: Profile): Promise<void> {
     extMap[profile.userId] = extras
     writeJson(PROFILE_EXT_KEY, extMap)
 
+    // `email` is intentionally not updated: the hardening migration revokes
+    // column-level UPDATE on it (it belongs to auth.users, not the browser).
     const core = {
-      id: profile.userId,
-      email: (await supabase.auth.getUser()).data.user?.email ?? null,
       name: `${profile.firstName} ${profile.lastName}`.trim(),
       first_name: profile.firstName,
       last_name: profile.lastName,
@@ -265,65 +277,114 @@ export async function saveProfile(profile: Profile): Promise<void> {
     }
     if (result.error) {
       console.error('saveProfile error:', result.error.message, result.error.code)
-      return
+      return { ok: false, error: result.error.message }
     }
-    if (result.updated) return
+    if (result.updated) return { ok: true }
 
     // No row yet (e.g. a profile was deleted): fall back to an insert.
-    const { error } = await supabase.from('profiles').insert(full)
-    if (error) console.error('saveProfile insert error:', error.message, error.code)
-    return
+    const { data: authUser } = await supabase.auth.getUser()
+    const insertBase = {
+      id: profile.userId,
+      email: authUser.user?.email ?? null,
+    }
+    let insertResult = await supabase.from('profiles').insert({
+      ...full,
+      ...insertBase,
+    })
+    if (
+      insertResult.error &&
+      /column|schema cache|does not exist/i.test(insertResult.error.message)
+    ) {
+      insertResult = await supabase.from('profiles').insert({
+        ...core,
+        ...insertBase,
+      })
+      if (!insertResult.error) {
+        console.warn('profiles: extended columns missing — run supabase/v1_schema.sql')
+      }
+    }
+    if (insertResult.error) {
+      console.error('saveProfile insert error:', insertResult.error.message, insertResult.error.code)
+      return { ok: false, error: insertResult.error.message }
+    }
+    return { ok: true }
   }
   const profiles = readJson<Profile[]>(PROFILES_KEY, [])
   const idx = profiles.findIndex((p) => p.userId === profile.userId)
   if (idx >= 0) profiles[idx] = profile
   else profiles.push(profile)
   writeJson(PROFILES_KEY, profiles)
+  return { ok: true }
 }
+
+export type SignupResult =
+  | { ok: true; user: AuthUser; needsConfirmation?: boolean; warning?: string }
+  | { ok: false; error: string }
 
 export async function signup(input: {
   name: string
   email: string
   password: string
   adminCode?: string
-}): Promise<{ ok: true; user: AuthUser } | { ok: false; error: string }> {
-  const role: UserRole =
-    input.adminCode === 'EUREKA-ADMIN-2026'
-      ? 'admin'
-      : input.adminCode === 'EUREKA-MENTOR-2026'
-        ? 'mentor'
-        : 'student'
-
+}): Promise<SignupResult> {
+  const code = input.adminCode?.trim() ?? ''
   if (isSupabaseConfigured) {
+    /*
+     * Never put the requested role in user metadata: the auth signup payload is
+     * user-controlled and the old trigger trusted it (privilege escalation). The
+     * account is always created as a student; an access code is redeemed through
+     * the server-side RPC after the session exists.
+     */
     const { data, error } = await supabase.auth.signUp({
       email: input.email.trim(),
       password: input.password,
-      options: {
-        data: { name: input.name.trim(), role },
-      },
+      options: { data: { name: input.name.trim() } },
     })
-    if (error) {
-      const message =
-        role === 'mentor' && /database error|check constraint|profiles_role_check/i.test(error.message)
-          ? 'Mentor accounts need the Version 1 database migration. Run supabase/v1_schema.sql in Supabase, then sign up again.'
-          : error.message
-      return { ok: false, error: message }
-    }
+    if (error) return { ok: false, error: error.message }
     if (!data.user) return { ok: false, error: 'Signup failed.' }
     const user = toAuthUser(data.user)
-    // Ensure profile exists (trigger should have created it, but upsert to be safe)
-    await supabase.from('profiles').upsert({
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      role: user.role,
-      first_name: input.name.split(' ')[0] ?? '',
-      last_name: input.name.split(' ').slice(1).join(' '),
-    })
-    return { ok: true, user }
+    user.role = 'student'
+
+    // The trigger creates the profile (including email and role). Only update
+    // fields the browser may write; never include the protected `email` or
+    // `role` columns, and never touch the primary key.
+    const { error: profileError } = await supabase
+      .from('profiles')
+      .update({
+        name: user.name,
+        first_name: input.name.split(' ')[0] ?? '',
+        last_name: input.name.split(' ').slice(1).join(' '),
+      })
+      .eq('id', user.id)
+    if (profileError) {
+      console.warn('signup profile update:', profileError.message)
+    }
+
+    let warning: string | undefined
+    if (code && data.session) {
+      const redeemed = await redeemCode(code)
+      if (!redeemed.ok) {
+        warning =
+          'Account created, but that access code was not accepted. Redeem a valid code from your profile.'
+      } else {
+        user.role = redeemed.role ?? user.role
+      }
+    }
+    return {
+      ok: true,
+      user,
+      needsConfirmation: !data.session,
+      warning,
+    }
   }
 
   // mock
+  const role: UserRole =
+    DEMO_ADMIN_CODE && code === DEMO_ADMIN_CODE
+      ? 'admin'
+      : DEMO_MENTOR_CODE && code === DEMO_MENTOR_CODE
+        ? 'mentor'
+        : 'student'
   const users = readJson<(AuthUser & { _password?: string })[]>(USERS_KEY, [])
   if (users.some((u) => u.email.toLowerCase() === input.email.toLowerCase())) {
     return { ok: false, error: 'An account with that email already exists.' }
@@ -389,6 +450,38 @@ export async function login(
   return { ok: true, user: rest as AuthUser }
 }
 
+export async function requestPasswordReset(
+  email: string,
+): Promise<{ ok: boolean; error?: string }> {
+  if (!isSupabaseConfigured) {
+    return {
+      ok: false,
+      error: 'Password reset needs Supabase. Local demo accounts do not have email recovery.',
+    }
+  }
+  const clean = email.trim()
+  if (!clean) return { ok: false, error: 'Enter your email first.' }
+  const { error } = await supabase.auth.resetPasswordForEmail(clean, {
+    redirectTo: `${window.location.origin}/reset-password`,
+  })
+  if (error) return { ok: false, error: error.message }
+  return { ok: true }
+}
+
+export async function updatePassword(
+  password: string,
+): Promise<{ ok: boolean; error?: string }> {
+  if (!isSupabaseConfigured) {
+    return { ok: false, error: 'Password reset needs Supabase.' }
+  }
+  if (password.length < 6) {
+    return { ok: false, error: 'Password must be at least 6 characters.' }
+  }
+  const { error } = await supabase.auth.updateUser({ password })
+  if (error) return { ok: false, error: error.message }
+  return { ok: true }
+}
+
 export async function logout(): Promise<void> {
   if (isSupabaseConfigured) {
     await supabase.auth.signOut()
@@ -397,10 +490,62 @@ export async function logout(): Promise<void> {
   localStorage.removeItem(SESSION_KEY)
 }
 
+export async function redeemCode(
+  code: string,
+): Promise<{ ok: true; role: UserRole } | { ok: false; error: string }> {
+  const clean = code.trim()
+  if (!clean) return { ok: false, error: 'Enter an access code.' }
+
+  if (isSupabaseConfigured) {
+    const { data, error } = await supabase.rpc('redeem_access_code', { code: clean })
+    if (error) return { ok: false, error: error.message }
+    const payload = data as
+      | { ok?: boolean; role?: UserRole; error?: string }
+      | null
+    if (!payload?.ok) {
+      return { ok: false, error: payload?.error ?? 'Invalid access code.' }
+    }
+    return { ok: true, role: payload.role ?? 'student' }
+  }
+
+  const role: UserRole | null =
+    DEMO_ADMIN_CODE && clean.toUpperCase() === DEMO_ADMIN_CODE
+      ? 'admin'
+      : DEMO_MENTOR_CODE && clean.toUpperCase() === DEMO_MENTOR_CODE
+        ? 'mentor'
+        : null
+  if (!role) return { ok: false, error: 'Invalid access code.' }
+  const users = readJson<(AuthUser & { _password?: string })[]>(USERS_KEY, [])
+  const id = localStorage.getItem(SESSION_KEY)
+  const idx = users.findIndex((u) => u.id === id)
+  if (idx < 0) return { ok: false, error: 'Sign in first to redeem a code.' }
+  users[idx].role = role
+  writeJson(USERS_KEY, users)
+  return { ok: true, role }
+}
+
 export async function updateUserRole(userId: string, role: UserRole): Promise<{ ok: boolean; error?: string }> {
   if (isSupabaseConfigured) {
-    const { error } = await supabase.from('profiles').update({ role }).eq('id', userId)
-    if (error) return { ok: false, error: error.message }
+    // Role changes go through a SECURITY DEFINER RPC that checks is_admin();
+    // the profiles table no longer grants browser updates to the role column.
+    const { data, error } = await supabase.rpc('admin_set_role', {
+      target_user_id: userId,
+      new_role: role,
+    })
+    if (!error) {
+      const payload = data as { ok?: boolean; error?: string } | null
+      if (payload?.ok === false) {
+        return { ok: false, error: payload.error ?? 'Role update rejected.' }
+      }
+      return { ok: true }
+    }
+    // Backwards compatibility for databases that have not run the hardening
+    // migration yet. Once migrated this direct update is blocked by column grants.
+    const { error: directError } = await supabase
+      .from('profiles')
+      .update({ role })
+      .eq('id', userId)
+    if (directError) return { ok: false, error: directError.message }
     return { ok: true }
   }
   const users = readJson<(AuthUser & { _password?: string })[]>(USERS_KEY, [])

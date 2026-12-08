@@ -4,23 +4,43 @@ import { useAuth } from '../context/AuthContext'
 import Logo from '../components/Logo'
 
 export default function LoginPage() {
-  const { user, login } = useAuth()
+  const { user, login, requestPasswordReset } = useAuth()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [resetBusy, setResetBusy] = useState(false)
 
   if (user) return <Navigate to="/" replace />
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
+    setNotice('')
     setSubmitting(true)
     const res = await login(email, password)
     setSubmitting(false)
     if (res.ok) navigate('/')
     else setError(res.error ?? 'Login failed.')
+  }
+
+  const handleForgot = async () => {
+    setError('')
+    setNotice('')
+    if (!email.trim()) {
+      setError('Enter your email above, then choose “Forgot password?” again.')
+      return
+    }
+    setResetBusy(true)
+    const res = await requestPasswordReset(email)
+    setResetBusy(false)
+    if (!res.ok) {
+      setError(res.error ?? 'Could not send the reset email.')
+      return
+    }
+    setNotice('Check your inbox for a password reset link. It expires after a short time.')
   }
 
   return (
@@ -68,9 +88,25 @@ export default function LoginPage() {
           />
         </div>
 
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={handleForgot}
+            disabled={resetBusy}
+            className="-mt-1 text-[12px] font-medium text-primary-container transition-colors hover:text-primary disabled:opacity-60"
+          >
+            {resetBusy ? 'Sending…' : 'Forgot password?'}
+          </button>
+        </div>
+
         {error && (
           <p className="rounded-md border border-error/15 bg-error-container px-3 py-2 text-[12px] text-on-error-container">
             {error}
+          </p>
+        )}
+        {notice && (
+          <p className="rounded-md border border-secondary/20 bg-secondary-container px-3 py-2 text-[12px] text-on-secondary-container">
+            {notice}
           </p>
         )}
 

@@ -1,9 +1,9 @@
 # Eureka Scraper — Handover & Operations Guide
 
-**Last updated:** 2026-12-02 11:35 UTC
-**Repository:** `Sandy3435/Eureka` · branch `main` · last code change 2026-12-02
+**Last updated:** 2026-12-07 (platform security & consistency review)
+**Repository:** `Sandy3435/Eureka` · branch `main` · last reviewed 2026-12-07
 **Supabase project:** `pvdinipmblqwlihnhlnz`
-**Owner:** GSP / Eureka team
+**Owner:** Eureka team
 **Status:** production scraper, running twice daily; high-confidence opportunities auto-publish, the rest queue as drafts
 
 > This is a living document. Update it in the same PR as any scraper change
@@ -36,12 +36,13 @@ invisible on the public site.
 
 | Item | Value |
 |---|---|
-| Opportunities in DB | **40** (27 published, 13 drafts, 15 fully funded) |
-| Duplicate titles / links | **0 / 0** |
-| `dedup_key` backfill | **40 / 40** rows |
-| `scrape_runs` history | Last: 2026-12-02 00:51 UTC · `timeout` (`time_limit`) · **added 9** · vetted 54 · 862 s |
+| Opportunities in DB | **75** (40 published, 35 drafts, 28 fully funded) |
+| Duplicate titles / links | **0 / 0** (last verified 2026-12-02) |
+| `dedup_key` backfill | 40/40 then; re-run `backfill_dedup.py` after new imports |
+| `scrape_runs` history | Last: 2026-12-07 18:02 UTC · `timeout` (`time_limit`) · **added 0** · vetted 53 · 874 s |
 | Admin sourcing radar | 0 rows (empty) |
-| Tests | **17 passing** (`python -m pytest -q`) |
+| Courses / services / sprints / live sessions | **0 / 0 / 0 / 0** in the DB; courses and services still show the evergreen starter catalogue |
+| Tests | **20 passing** (`python -m pytest -q`) + frontend build/lint in CI |
 | Code size | `scraper/main.py` ~2,900 lines · `scraper/webfetch.py` ~520 lines |
 | Lists | 164 queries · 14 RSS feeds · 40 watched sources · 6 sitemaps |
 | Schedule | 06:00 and 14:00 UTC, `--limit 25`, 900 s wall-clock cap |
@@ -129,7 +130,8 @@ allowance is spread across runs. `LOCAL_FETCH=0` disables direct fetching.
 | `.opencode/skills/scholarship-vetter/SKILL.md` | Vetting rules, date gate, schema, education levels |
 | `.github/workflows/scrape.yml` | Twice-daily run, secrets, log summary |
 | `.github/workflows/tests.yml` | Pytest on push/PR |
-| `supabase/migrations/*` | `dedup_key` + `scrape_runs` migrations |
+| `supabase/migrations/*` | Security hardening, `dedup_key`, `scrape_runs` |
+| `docs/DECISIONS.md` | Architecture/product decision log |
 | `tests/` | Offline unit tests (URLs, titles, schema, extraction, sitemaps) |
 
 ---
@@ -180,12 +182,16 @@ Relevant tables:
 
 Applied migrations:
 
+- `20261207000000_security_hardening.sql` — role protection, hashed access codes,
+  scoped RLS, sprint capacity, notification triggers. **Required for the current
+  app build.**
 - `20261201000000_opportunity_dedup_key.sql` — `dedup_key` column, unique index,
   `pg_trgm` title index, deadline index.
 - `20261201010000_scrape_runs.sql` — run history + admin-only RLS read policy.
 
 Backfill after the dedup migration: `python scraper/backfill_dedup.py`
-(done: 31/31 rows).
+(done: 31/31 at the time; re-run it after new imports so `dedup_key` stays
+complete).
 
 ---
 
@@ -210,7 +216,7 @@ Backfill after the dedup migration: `python scraper/backfill_dedup.py`
 8. **Observability**: `scrape_runs` history, a machine-readable `RUN_STATUS` line,
    optional webhook alerting, GitHub step summary, and an automatic **GitHub issue**
    when a run adds nothing or the AI stack is down.
-9. **Tested core**: 17 offline tests covering canonicalisation, fuzzy duplicates,
+9. **Tested core**: 20 offline tests covering canonicalisation, fuzzy duplicates,
    schema coercion, HTML/PDF helpers, sitemap parsing, robots/block heuristics.
 10. **Sitemap discovery**: recent, funding-looking official pages discovered
     without any quota.
@@ -241,7 +247,7 @@ Backfill after the dedup migration: `python scraper/backfill_dedup.py`
 | 16 | Jina Reader is third-party/fair-use | Throttling or outages | **P1** | Treat as best-effort; fall back to managed; add retry/backoff |
 | 17 | Soft 404s pass the link check | Bad links inserted | **P1** | Compare page title/content; follow final URL; check for “not found” text |
 | 18 | No run lock | Manual + scheduled overlap | **P2** | GitHub concurrency group or a DB advisory lock |
-| 19 | API keys were printed in an earlier session | Key exposure risk | **P0** | **Rotate `GEMINI_API_KEY` and `GROQ_API_KEY`** |
+| 19 | API keys were printed in an earlier session | Key exposure risk | **P0** | **Rotate `GEMINI_API_KEY` and `GROQ_API_KEY`** (still outstanding) |
 | 20 | Sitemap discovery can be noisy | Wasted vet calls | **P2** | Already filtered to recent/funding; tune per-site caps |
 | 21 | No `updated_at` / change detection | Can’t tell if an opportunity changed | **P2** | Add `last_seen_at`, update on re-vet |
 
@@ -321,10 +327,49 @@ missing `dedup_key`/`scrape_runs` table (it logs and continues).
 
 ---
 
+## 11a. 2026-12-07 platform review (security & consistency)
+
+A full product/design/engineering review was run on 2026-12-07. Full findings and
+fixes are in [`docs/AUDIT-2026-12-07.md`](AUDIT-2026-12-07.md). The scraper-facing
+highlights:
+
+- **Critical auth fix:** signup no longer trusts `raw_user_meta_data.role`; new
+  accounts are always students. `profiles.role` is no longer directly writable by
+  authenticated users. Admins promote through `admin_set_role`; users redeem
+  hashed codes through `redeem_access_code`.
+- **Public codes retired:** the old `EUREKA-ADMIN-2026` / `EUREKA-MENTOR-2026`
+  strings (and the GSP aliases) are gone from code and SQL. Codes now live as
+  SHA-256 hashes in `public.access_codes`. Apply
+  `supabase/migrations/20261207000000_security_hardening.sql`.
+- **Draft privacy:** draft opportunities/courses/services are admin-only at the
+  database level (the client already filtered them).
+- **Sprint integrity:** capacity is enforced atomically; aggregate counts come
+  from a security-definer RPC instead of exposing every enrollment row.
+- **Notification integrity:** booking/reply notifications are created by
+  triggers, so a browser cannot write into another user's inbox.
+- **Demo data isolation:** when Supabase is configured, fictional seed
+  opportunities, sprints and live sessions are no longer mixed into production
+  results. Evergreen course/service starter content still merges so those
+  catalogues are never blank.
+- **Deadline accuracy:** countdowns are recomputed from `deadline_date`; expired
+  published rows are hidden even between scraper runs.
+- **SSRF guard:** all scraper fetches (including redirects) reject loopback,
+  private, link-local and metadata targets; page text is marked untrusted in
+  prompts.
+- **Brand cleanup:** `gsp_*` localStorage keys, package name, docs and SQL aliases
+  were migrated to Eureka.
+
+**Still requires an owner action:** rotate exposed Gemini/Groq keys, apply the
+security migration, create at least one hashed admin code before retiring the old
+codes, and update the GitHub repository description/homepage (still `GSP` /
+`gsp-henna.vercel.app`).
+
 ## 12. Change log
 
 | Date | Change |
 |---|---|
+| 2026-12-08 | Vercel SPA rewrites (direct `/login` no longer 404s), password-reset flow, decision log |
+| 2026-12-07 | Security hardening: role escalation, hashed access codes, scoped RLS, sprint capacity, notification triggers, SSRF guard, demo-data isolation, brand cleanup |
 | 2026-12-02 | Auto-publish fully-funded, `match >= 85`, still-open opportunities; weaker rows stay drafts |
 | 2026-12-02 | `RUN_STATUS` line + GitHub issue alert when a run adds 0 or the AI is down |
 | 2026-12-02 | Published 12 high-confidence drafts that were queued but never reviewed |
@@ -336,7 +381,7 @@ missing `dedup_key`/`scrape_runs` table (it logs and continues).
 | 2026-12-01 | Pydantic validation, link health check, country aliases |
 | 2026-12-01 | Hard wall-clock deadlines (fixed 825 s stall), fetch cache, quota-aware failover |
 | 2026-12-01 | Local-first fetching + robots.txt/politeness + dead feed cleanup |
-| 2026-12-01 | 17 offline tests + CI test workflow |
+| 2026-12-01 | 17 offline tests + CI test workflow (now 20 tests + frontend build) |
 
 ---
 

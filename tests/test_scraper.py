@@ -197,3 +197,19 @@ def test_parse_sitemap_index():
     entries, children = main._parse_sitemap(SITEMAP_INDEX)
     assert entries == []
     assert children == ["https://x.org/sitemap-1.xml"]
+
+# ------------------------------------------------------------------ SSRF guard
+def test_safe_url_rejects_private_and_local_targets():
+    assert not webfetch.is_safe_public_url("http://127.0.0.1/")
+    assert not webfetch.is_safe_public_url("http://10.0.0.5/admin")
+    assert not webfetch.is_safe_public_url("http://169.254.169.254/latest/meta-data")
+    assert not webfetch.is_safe_public_url("http://[::1]/")
+    assert not webfetch.is_safe_public_url("http://localhost/")
+    assert not webfetch.is_safe_public_url("file:///etc/passwd")
+    assert not webfetch.is_safe_public_url("javascript:alert(1)")
+    assert not webfetch.is_safe_public_url("https://example.org:6379/")
+
+
+def test_safe_url_accepts_public_http_targets():
+    assert webfetch.is_safe_public_url("https://1.1.1.1/")
+    assert webfetch.is_safe_public_url("http://[2606:4700:4700::1111]/")

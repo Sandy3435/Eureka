@@ -239,7 +239,7 @@ export function FilterChip({
       onClick={onClick}
       className={`shrink-0 rounded-full px-3.5 py-1.5 font-label-xs text-label-xs font-bold transition-all ${
         active
-          ? 'bg-primary-container text-on-primary shadow-sm'
+          ? 'bg-primary-container text-on-primary'
           : 'bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container'
       }`}
     >

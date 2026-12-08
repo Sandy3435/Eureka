@@ -1,17 +1,16 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import {
-  getInfoSessions,
-  getPublishedSprints,
+  getPublishedSessions,
+  getSprints,
   joinSprint,
   leaveSprint,
 } from '../lib/platformStore'
-import type { LiveSession, Sprint } from '../data/mockData'
+import type { SprintWithEnrollment } from '../lib/platformStore'
+import type { LiveSession } from '../data/mockData'
 import { ProgressBar } from '../components/ui'
 
 type SprintTab = 'active' | 'browse'
-
-type SprintWithEnrollment = Sprint & { enrolledUsers: string[] }
 
 export default function SprintsPage() {
   const { user } = useAuth()
@@ -21,8 +20,11 @@ export default function SprintsPage() {
   const [error, setError] = useState('')
 
   const reload = () => {
-    setSprints(getPublishedSprints())
-    setSessions(getInfoSessions())
+    // Keep unfinished/unpublished sprints visible in "My sprints", but only
+    // published ones are browsable.
+    setSprints(getSprints())
+    const today = new Date().toISOString().slice(0, 10)
+    setSessions(getPublishedSessions().filter((s) => !s.date || s.date >= today))
   }
 
   useEffect(() => {
@@ -32,9 +34,10 @@ export default function SprintsPage() {
   if (!user) return null
 
   const joined = sprints.filter((s) => s.enrolledUsers.includes(user.id))
+  const browse = sprints.filter((s) => s.published !== false)
 
-  const enroll = (id: string) => {
-    const res = joinSprint(user.id, id)
+  const enroll = async (id: string) => {
+    const res = await joinSprint(user.id, id)
     if (!res.ok) {
       setError(res.error ?? 'Unable to join this sprint.')
       return
@@ -44,8 +47,8 @@ export default function SprintsPage() {
     setTab('active')
   }
 
-  const leave = (id: string) => {
-    leaveSprint(user.id, id)
+  const leave = async (id: string) => {
+    await leaveSprint(user.id, id)
     reload()
   }
 
@@ -126,7 +129,7 @@ export default function SprintsPage() {
 
       {tab === 'browse' && (
         <>
-          {sprints.length === 0 ? (
+          {browse.length === 0 ? (
             <div className="border border-line bg-surface-container-lowest p-6">
               <p className="text-[13px] text-on-surface-variant">
                 No sprints are open right now. Check back soon.
@@ -134,11 +137,11 @@ export default function SprintsPage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
-              {sprints.map((sprint) => {
+              {browse.map((sprint) => {
                 const isJoined = sprint.enrolledUsers.includes(user.id)
                 const hasCapacity = (sprint.capacity ?? 0) > 0
                 const remaining = hasCapacity
-                  ? Math.max(0, (sprint.capacity ?? 0) - sprint.enrolledUsers.length)
+                  ? Math.max(0, (sprint.capacity ?? 0) - sprint.enrolledCount)
                   : null
                 return (
                   <SprintDetail
@@ -177,10 +180,10 @@ function SprintDetail({
 }) {
   const hasCapacity = (sprint.capacity ?? 0) > 0
   const remaining = hasCapacity
-    ? Math.max(0, (sprint.capacity ?? 0) - sprint.enrolledUsers.length)
+    ? Math.max(0, (sprint.capacity ?? 0) - sprint.enrolledCount)
     : null
   const pct = hasCapacity
-    ? Math.min(100, (sprint.enrolledUsers.length / (sprint.capacity ?? 1)) * 100)
+    ? Math.min(100, (sprint.enrolledCount / (sprint.capacity ?? 1)) * 100)
     : 0
   const sprintSessions = sessions.filter((s) => (sprint.liveSessionIds ?? []).includes(s.id))
   const badgeTone =
@@ -211,7 +214,7 @@ function SprintDetail({
         {hasCapacity && (
           <div className="mt-1 flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-3 text-[11px] text-on-surface-variant">
-              <span>{sprint.enrolledUsers.length} enrolled</span>
+              <span>{sprint.enrolledCount} enrolled</span>
               <span
                 className={`tabular-nums ${
                   remaining !== null && remaining <= 5
@@ -303,7 +306,7 @@ function SprintDetail({
       >
         {!hasCapacity && (
           <span className="text-[11px] text-on-surface-variant">
-            {sprint.enrolledUsers.length} enrolled
+            {sprint.enrolledCount} enrolled
           </span>
         )}
 

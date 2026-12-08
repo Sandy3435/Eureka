@@ -13,13 +13,14 @@ import {
   services as seedServices,
 } from '../data/mockData'
 import type { Course, Opportunity, Service } from '../data/mockData'
+import { daysUntil, isExpired } from './format'
 
-const OPPS_KEY = 'gsp_opps'
-const COURSES_KEY = 'gsp_courses'
-const SERVICES_KEY = 'gsp_services'
-const INFO_SESSIONS_KEY = 'gsp_info_sessions'
-const HIDDEN_KEY = 'gsp_hidden_content'
-const ID_MAP_KEY = 'gsp_id_map'
+const OPPS_KEY = 'eureka_opps'
+const COURSES_KEY = 'eureka_courses'
+const SERVICES_KEY = 'eureka_services'
+const INFO_SESSIONS_KEY = 'eureka_info_sessions'
+const HIDDEN_KEY = 'eureka_hidden_content'
+const ID_MAP_KEY = 'eureka_id_map'
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -106,16 +107,6 @@ function mergeSeeds<T extends { id: string }>(kind: string, rows: T[], seeds: T[
   ]
 }
 
-/*
- * Local records win over the server copy. This keeps extended fields (documents,
- * lesson lists, mentor assignments...) visible even when a database has not yet
- * been migrated with supabase/v1_schema.sql.
- */
-function overlay<T extends { id: string }>(rows: T[], local: T[]): T[] {
-  const byId = new Map(local.map((r) => [r.id, r]))
-  return rows.map((r) => (byId.has(r.id) ? { ...r, ...byId.get(r.id) } : r))
-}
-
 type Row = Record<string, unknown>
 
 async function upsertRow(table: string, full: Row, core: Row): Promise<void> {
@@ -149,6 +140,7 @@ function mapOpportunity(r: Record<string, unknown>): Opportunity {
     awardIcon: (r.award_icon as string) ?? 'workspace_premium',
     summary: (r.summary as string) ?? '',
     deadline: (r.deadline as string) ?? '',
+    deadlineDate: (r.deadline_date as string) ?? undefined,
     daysLeft: (r.days_left as number) ?? 30,
     fullRide: (r.full_ride as boolean) ?? false,
     flyIn: (r.fly_in as boolean) ?? false,
@@ -162,28 +154,43 @@ function mapOpportunity(r: Record<string, unknown>): Opportunity {
   }
 }
 
+/** Keep the displayed countdown accurate even when the stored value is stale. */
+function normalizeOpportunity(opp: Opportunity): Opportunity {
+  const computed = daysUntil(opp.deadlineDate)
+  return computed === null ? opp : { ...opp, daysLeft: Math.max(computed, 0) }
+}
+
 export async function getOpportunities(): Promise<Opportunity[]> {
   if (isSupabaseConfigured) {
     const { data, error } = await supabase
       .from('opportunities')
       .select('*')
       .order('created_at', { ascending: false })
-    const local = readLocal<Opportunity>(OPPS_KEY, [])
-    if (error || !data) return readLocal(OPPS_KEY, seedOpportunities)
-    return mergeSeeds(
-      'opps',
-      overlay(
-        data.map((r) => mapOpportunity(r as Record<string, unknown>)),
-        local,
-      ),
-      seedOpportunities,
-    )
+    if (error || !data) {
+      // Offline/DB error: use the last known server copy, never demo seeds.
+      return readLocal(OPPS_KEY, []).map(normalizeOpportunity)
+    }
+    // Supabase is the source of truth. Demo seed rows must never be mixed into
+    // production content (they carry fictional deadlines and old programmes),
+    // and stale browser copies must never override a newer server row. Cache the
+    // server result only as an offline fallback for the next load.
+    const rows = data
+      .map((r) => mapOpportunity(r as Record<string, unknown>))
+      .map(normalizeOpportunity)
+    writeLocal(OPPS_KEY, rows)
+    return rows
   }
-  return mergeSeeds('opps', readLocal(OPPS_KEY, []), seedOpportunities)
+  return mergeSeeds('opps', readLocal(OPPS_KEY, []), seedOpportunities).map(
+    normalizeOpportunity,
+  )
 }
 
 export async function getPublishedOpportunities(): Promise<Opportunity[]> {
-  return (await getOpportunities()).filter((o) => o.published !== false)
+  // Hide rows that are flagged published but whose deadline has passed. The
+  // scraper also unpublishes these twice a day; this covers the gap.
+  return (await getOpportunities()).filter(
+    (o) => o.published !== false && !isExpired(o.deadlineDate),
+  )
 }
 
 export async function saveOpportunity(opp: Opportunity): Promise<void> {
@@ -200,7 +207,7 @@ export async function saveOpportunity(opp: Opportunity): Promise<void> {
       award_icon: opp.awardIcon,
       summary: opp.summary,
       deadline: opp.deadline,
-      days_left: opp.daysLeft,
+      days_left: Math.max(0, daysUntil(opp.deadlineDate) ?? opp.daysLeft),
       full_ride: opp.fullRide ?? false,
       fly_in: opp.flyIn ?? false,
       no_essay: opp.noEssay ?? false,
@@ -216,6 +223,9 @@ export async function saveOpportunity(opp: Opportunity): Promise<void> {
         instructions: opp.instructions ?? '',
         application_link: opp.applicationLink ?? '',
         published: opp.published ?? true,
+        // Keep the machine-readable deadline in sync with admin edits. It lives
+        // in the extended schema, so it is not part of the fallback `core` row.
+        deadline_date: opp.deadlineDate || null,
       },
       core,
     )
@@ -271,16 +281,13 @@ export async function getCourses(): Promise<Course[]> {
       .from('courses')
       .select('*')
       .order('created_at', { ascending: false })
-    const local = readLocal<Course>(COURSES_KEY, [])
     if (error || !data) return readLocal(COURSES_KEY, seedCourses)
-    return mergeSeeds(
-      'courses',
-      overlay(
-        data.map((r) => mapCourse(r as Record<string, unknown>)),
-        local,
-      ),
-      seedCourses,
-    )
+    const rows = data.map((r) => mapCourse(r as Record<string, unknown>))
+    writeLocal(COURSES_KEY, rows)
+    // Courses are evergreen starter content: keep the seeded catalogue visible
+    // alongside any admin-created courses. The id map prevents an edited seed
+    // from appearing twice.
+    return mergeSeeds('courses', rows, seedCourses)
   }
   return mergeSeeds('courses', readLocal(COURSES_KEY, []), seedCourses)
 }
@@ -369,16 +376,10 @@ export async function getServices(): Promise<Service[]> {
       .from('services')
       .select('*')
       .order('created_at', { ascending: false })
-    const local = readLocal<Service>(SERVICES_KEY, [])
     if (error || !data) return readLocal(SERVICES_KEY, seedServices)
-    return mergeSeeds(
-      'services',
-      overlay(
-        data.map((r) => mapService(r as Record<string, unknown>)),
-        local,
-      ),
-      seedServices,
-    )
+    const rows = data.map((r) => mapService(r as Record<string, unknown>))
+    writeLocal(SERVICES_KEY, rows)
+    return mergeSeeds('services', rows, seedServices)
   }
   return mergeSeeds('services', readLocal(SERVICES_KEY, []), seedServices)
 }
@@ -494,6 +495,10 @@ export async function getOpportunityInfoSessions(
         opportunityId,
       }))
     }
+  }
+  if (isSupabaseConfigured && dbId) {
+    // Server is authoritative for database-backed opportunities.
+    return server.sort((a, b) => a.sessionDate.localeCompare(b.sessionDate))
   }
   const local = readLocal<OpportunityInfoSession>(INFO_SESSIONS_KEY, []).filter(
     (s) => s.opportunityId === opportunityId,

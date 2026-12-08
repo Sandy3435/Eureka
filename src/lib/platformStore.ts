@@ -35,6 +35,12 @@ function read<T>(key: string, fallback: T): T {
 function write(key: string, value: unknown): void {
   localStorage.setItem(key, JSON.stringify(value))
 }
+function newId(prefix: string): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+    return `${prefix}_${crypto.randomUUID()}`
+  }
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+}
 
 // ---------- write-through helpers ----------
 const warned = new Set<string>()
@@ -79,7 +85,7 @@ function syncUpsert(label: string, table: string, row: Row, fallback?: Row): voi
 }
 
 // Records hidden locally (e.g. deleting a seeded item that has no server row).
-const HIDDEN_KEY = 'gsp_platform_hidden'
+const HIDDEN_KEY = 'eureka_platform_hidden'
 function hiddenIds(): Record<string, string[]> {
   return read<Record<string, string[]>>(HIDDEN_KEY, {})
 }
@@ -91,16 +97,6 @@ function hide(kind: string, id: string): void {
 }
 function isHidden(kind: string, id: string): boolean {
   return (hiddenIds()[kind] ?? []).includes(id)
-}
-
-function mergeRows<T extends { id: string }>(server: T[], local: T[]): T[] {
-  const localById = new Map(local.map((r) => [r.id, r]))
-  const serverIds = new Set(server.map((r) => r.id))
-  const merged = server.map((r) => {
-    const l = localById.get(r.id)
-    return l ? { ...l, ...r } : r
-  })
-  return [...merged, ...local.filter((r) => !serverIds.has(r.id))]
 }
 
 function withoutData(row: Row): Row {
@@ -264,11 +260,12 @@ export async function hydratePlatformStore(userId: string): Promise<void> {
 
   inflight = (async () => {
     try {
-      const [sessions, sprints, enroll, posts, replies, rsvps, tracks, bookings, notifs, saved, progress] =
+      const [sessions, sprints, enroll, enrollCounts, posts, replies, rsvps, tracks, bookings, notifs, saved, progress] =
         await Promise.all([
           supabase.from('live_sessions').select('*'),
           supabase.from('sprints').select('*'),
           supabase.from('sprint_enrollments').select('*'),
+          supabase.rpc('sprint_enrollment_counts'),
           supabase.from('posts').select('*').order('created_at', { ascending: false }),
           supabase.from('post_replies').select('*').order('created_at', { ascending: true }),
           supabase.from('session_rsvps').select('*'),
@@ -282,6 +279,7 @@ export async function hydratePlatformStore(userId: string): Promise<void> {
       const sessionRows = rows(sessions, 'live_sessions')
       const sprintRows = rows(sprints, 'sprints')
       const enrollRows = rows(enroll, 'sprint_enrollments')
+      const countRows = rows(enrollCounts, 'sprint_enrollment_counts')
       const postRows = rows(posts, 'posts')
       const replyRows = rows(replies, 'post_replies')
       const rsvpRows = rows(rsvps, 'session_rsvps')
@@ -295,30 +293,24 @@ export async function hydratePlatformStore(userId: string): Promise<void> {
         const mapped = sessionRows
           .map(mapSession)
           .filter((s) => !isHidden('sessions', s.id))
-        write(
-          SESSIONS_KEY,
-          mergeRows(
-            mapped,
-            read<LiveSession[]>(SESSIONS_KEY, []).filter((s) => !isHidden('sessions', s.id)),
-          ),
-        )
+        // Server is authoritative whenever Supabase is configured. Mixing in a
+        // previous local/demo session produces ghost rows.
+        write(SESSIONS_KEY, mapped)
       }
 
       if (!sprints.error) {
         const mapped = sprintRows
           .map(mapSprint)
           .filter((s) => !isHidden('sprints', s.id))
-        write(
-          SPRINTS_KEY,
-          mergeRows(
-            mapped,
-            read<Sprint[]>(SPRINTS_KEY, []).filter((s) => !isHidden('sprints', s.id)),
-          ),
-        )
+        write(SPRINTS_KEY, mapped)
       }
 
       if (!enroll.error) {
-        const map = read<Record<string, string[]>>(ENROLLED_KEY, {})
+        // Rebuild from the server. A student now only receives their own rows
+        // (counts come from the RPC above); mentors/admins receive the rows they
+        // are allowed to see. This also drops stale ids from the pre-migration
+        // "read all" policy.
+        const map: Record<string, string[]> = {}
         for (const r of enrollRows) {
           const sid = r.sprint_id as string
           const uid = r.user_id as string
@@ -327,19 +319,21 @@ export async function hydratePlatformStore(userId: string): Promise<void> {
         write(ENROLLED_KEY, map)
       }
 
+      if (!enrollCounts.error) {
+        const counts: Record<string, number> = {}
+        for (const r of countRows) {
+          counts[r.sprint_id as string] = Number(r.enrolled ?? 0)
+        }
+        write(ENROLLED_COUNTS_KEY, counts)
+      }
+
       if (!posts.error) {
         const mapped = postRows.filter((p) => !isHidden('posts', p.id as string)).map(mapPost)
-        write(
-          POSTS_KEY,
-          mergeRows(
-            mapped,
-            read<Post[]>(POSTS_KEY, []).filter((p) => !isHidden('posts', p.id)),
-          ),
-        )
+        write(POSTS_KEY, mapped)
       }
 
       if (!replies.error) {
-        write(REPLIES_KEY, mergeRows(replyRows.map(mapReply), read<PostReply[]>(REPLIES_KEY, [])))
+        write(REPLIES_KEY, replyRows.map(mapReply))
       }
 
       if (!rsvps.error) {
@@ -347,7 +341,7 @@ export async function hydratePlatformStore(userId: string): Promise<void> {
         const mine = rsvpRows
           .filter((r) => r.user_id === userId)
           .map((r) => r.session_id as string)
-        map[userId] = [...new Set([...(map[userId] ?? []), ...mine])]
+        map[userId] = [...new Set(mine)]
         write(RSVP_KEY, map)
       }
 
@@ -358,21 +352,17 @@ export async function hydratePlatformStore(userId: string): Promise<void> {
       }
 
       if (!bookings.error) {
-        write(
-          BOOKINGS_KEY,
-          mergeRows(bookingRows.map(mapBooking), read<Booking[]>(BOOKINGS_KEY, [])),
-        )
+        write(BOOKINGS_KEY, bookingRows.map(mapBooking))
       }
 
       if (!notifs.error) {
-        const merged = mergeRows(
-          notifRows.map(mapNotification),
-          read<AppNotification[]>(NOTIFS_KEY, []),
-        )
         write(
           NOTIFS_KEY,
-          merged.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+          notifRows
+            .map(mapNotification)
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
         )
+        notifyNotificationChange()
       }
 
       if (!saved.error) {
@@ -380,7 +370,7 @@ export async function hydratePlatformStore(userId: string): Promise<void> {
         const mine = savedRows
           .filter((r) => r.user_id === userId)
           .map((r) => r.opportunity_id as string)
-        map[userId] = [...new Set([...(map[userId] ?? []), ...mine])]
+        map[userId] = [...new Set(mine)]
         write(SAVED_KEY, map)
       }
 
@@ -389,7 +379,7 @@ export async function hydratePlatformStore(userId: string): Promise<void> {
         const mine = progressRows
           .filter((r) => r.user_id === userId)
           .map((r) => r.lesson_id as string)
-        map[userId] = [...new Set([...(map[userId] ?? []), ...mine])]
+        map[userId] = [...new Set(mine)]
         write(PROGRESS_KEY, map)
       }
 
@@ -411,11 +401,17 @@ export function resetPlatformHydration(): void {
 }
 
 // ---------- Info / live sessions ----------
-const SESSIONS_KEY = 'gsp_sessions'
+const SESSIONS_KEY = 'eureka_sessions'
 
 export function getInfoSessions(): LiveSession[] {
   try {
     const parsed = read<LiveSession[]>(SESSIONS_KEY, [])
+    if (isSupabaseConfigured) {
+      // Supabase is the source of truth in production: never mix in demo rows.
+      return parsed
+        .filter((s) => !isHidden('sessions', s.id))
+        .map((s) => ({ ...s, published: s.published ?? true }))
+    }
     const ids = new Set(parsed.map((s) => s.id))
     const merged = [...parsed]
     for (const s of seedSessions) if (!ids.has(s.id)) merged.push(s)
@@ -423,6 +419,7 @@ export function getInfoSessions(): LiveSession[] {
       .filter((s) => !isHidden('sessions', s.id))
       .map((s) => ({ ...s, published: s.published ?? true }))
   } catch {
+    if (isSupabaseConfigured) return []
     return seedSessions
       .filter((s) => !isHidden('sessions', s.id))
       .map((s) => ({ ...s, published: true }))
@@ -449,7 +446,7 @@ export function deleteInfoSession(id: string): void {
   sync('delete session', () => supabase.from('live_sessions').delete().eq('id', id))
 }
 
-const RSVP_KEY = 'gsp_session_rsvps'
+const RSVP_KEY = 'eureka_session_rsvps'
 export function getSessionRsvps(userId: string): string[] {
   return read<Record<string, string[]>>(RSVP_KEY, {})[userId] ?? []
 }
@@ -481,39 +478,58 @@ export function toggleSessionRsvp(userId: string, sessionId: string): boolean {
 }
 
 // ---------- Sprints ----------
-const SPRINTS_KEY = 'gsp_sprints'
-const ENROLLED_KEY = 'gsp_enrolled'
+const SPRINTS_KEY = 'eureka_sprints'
+const ENROLLED_KEY = 'eureka_enrolled'
+const ENROLLED_COUNTS_KEY = 'eureka_enrolled_counts'
 
 function capacityFromSpots(spots?: string): number {
   const match = spots?.match(/(\d+)\s*(spots|students|remaining)/i)
   return match ? Number(match[1]) : 50
 }
 
-export function getSprints(): (Sprint & { enrolledUsers: string[] })[] {
-  const base = read<Sprint[]>(SPRINTS_KEY, [])
-  const ids = new Set(base.map((s) => s.id))
-  const merged = [...base]
-  for (const s of seedSprints) if (!ids.has(s.id)) merged.push(s)
-  const enrolledMap = read<Record<string, string[]>>(ENROLLED_KEY, {})
-  return merged
-    .filter((s) => !isHidden('sprints', s.id))
-    .map((s) => ({
-      ...s,
-      published: s.published ?? true,
-      capacity: s.capacity ?? capacityFromSpots(s.spots),
-      objectives: s.objectives ?? [],
-      milestones: s.milestones ?? [],
-      mentorIds: s.mentorIds ?? [],
-      mentorNames: s.mentorNames ?? [],
-      liveSessionIds: s.liveSessionIds ?? [],
-      enrolledUsers: enrolledMap[s.id] ?? [],
-    }))
+export type SprintWithEnrollment = Sprint & {
+  enrolledUsers: string[]
+  /** Authoritative aggregate count (does not leak the other students' ids). */
+  enrolledCount: number
 }
-export function getPublishedSprints(): ReturnType<typeof getSprints> {
+
+function enrolledCountFor(sprintId: string, fallback: number): number {
+  const counts = read<Record<string, number>>(ENROLLED_COUNTS_KEY, {})
+  return counts[sprintId] ?? fallback
+}
+
+export function getSprints(): SprintWithEnrollment[] {
+  const base = read<Sprint[]>(SPRINTS_KEY, [])
+  let rows = base
+  if (!isSupabaseConfigured) {
+    const ids = new Set(base.map((s) => s.id))
+    rows = [...base]
+    for (const s of seedSprints) if (!ids.has(s.id)) rows.push(s)
+  }
+  const enrolledMap = read<Record<string, string[]>>(ENROLLED_KEY, {})
+  return rows
+    .filter((s) => !isHidden('sprints', s.id))
+    .map((s) => {
+      const enrolledUsers = enrolledMap[s.id] ?? []
+      return {
+        ...s,
+        published: s.published ?? true,
+        capacity: s.capacity ?? capacityFromSpots(s.spots),
+        objectives: s.objectives ?? [],
+        milestones: s.milestones ?? [],
+        mentorIds: s.mentorIds ?? [],
+        mentorNames: s.mentorNames ?? [],
+        liveSessionIds: s.liveSessionIds ?? [],
+        enrolledUsers,
+        enrolledCount: enrolledCountFor(s.id, enrolledUsers.length),
+      }
+    })
+}
+export function getPublishedSprints(): SprintWithEnrollment[] {
   return getSprints().filter((s) => s.published !== false)
 }
 export function saveSprint(s: Sprint): void {
-  const list = getSprints().map(({ enrolledUsers: _e, ...rest }) => rest)
+  const list = getSprints().map(({ enrolledUsers: _e, enrolledCount: _c, ...rest }) => rest)
   const idx = list.findIndex((x) => x.id === s.id)
   if (idx >= 0) list[idx] = s
   else list.unshift(s)
@@ -524,64 +540,86 @@ export function saveSprint(s: Sprint): void {
 export function deleteSprint(id: string): void {
   const list = getSprints()
     .filter((s) => s.id !== id)
-    .map(({ enrolledUsers: _e, ...rest }) => rest)
+    .map(({ enrolledUsers: _e, enrolledCount: _c, ...rest }) => rest)
   write(SPRINTS_KEY, list)
   hide('sprints', id)
 
   const map = read<Record<string, string[]>>(ENROLLED_KEY, {})
   delete map[id]
   write(ENROLLED_KEY, map)
+  const counts = read<Record<string, number>>(ENROLLED_COUNTS_KEY, {})
+  delete counts[id]
+  write(ENROLLED_COUNTS_KEY, counts)
 
   sync('delete sprint', () => supabase.from('sprints').delete().eq('id', id))
 }
-export function joinSprint(
+
+function bumpEnrolledCount(sprintId: string, delta: number): void {
+  const counts = read<Record<string, number>>(ENROLLED_COUNTS_KEY, {})
+  const current = counts[sprintId]
+  if (typeof current === 'number') {
+    counts[sprintId] = Math.max(0, current + delta)
+    write(ENROLLED_COUNTS_KEY, counts)
+  }
+}
+
+export async function joinSprint(
   userId: string,
   sprintId: string,
-): { ok: boolean; error?: string } {
+): Promise<{ ok: boolean; error?: string }> {
   const sprint = getSprints().find((s) => s.id === sprintId)
   if (!sprint) return { ok: false, error: 'Sprint not found.' }
   if (sprint.published === false) return { ok: false, error: 'This sprint is not open.' }
   const map = read<Record<string, string[]>>(ENROLLED_KEY, {})
   const list = map[sprintId] ?? []
   if (list.includes(userId)) return { ok: true }
-  if (sprint.capacity && list.length >= sprint.capacity) {
+  if (sprint.capacity && sprint.enrolledCount >= sprint.capacity) {
     return { ok: false, error: 'This sprint is full.' }
   }
+
+  if (isSupabaseConfigured) {
+    const { error } = await supabase
+      .from('sprint_enrollments')
+      .upsert({ user_id: userId, sprint_id: sprintId }, { onConflict: 'user_id,sprint_id' })
+    if (error) return { ok: false, error: error.message }
+  }
+
   map[sprintId] = [...list, userId]
   write(ENROLLED_KEY, map)
-  sync('enroll', () =>
-    supabase
-      .from('sprint_enrollments')
-      .upsert({ user_id: userId, sprint_id: sprintId }, { onConflict: 'user_id,sprint_id' }),
-  )
+  bumpEnrolledCount(sprintId, 1)
   return { ok: true }
 }
-export function leaveSprint(userId: string, sprintId: string): void {
+
+export async function leaveSprint(userId: string, sprintId: string): Promise<void> {
   const map = read<Record<string, string[]>>(ENROLLED_KEY, {})
+  const wasEnrolled = (map[sprintId] ?? []).includes(userId)
   if (map[sprintId]) map[sprintId] = map[sprintId].filter((u) => u !== userId)
   write(ENROLLED_KEY, map)
-  sync('unenroll', () =>
-    supabase
+  if (wasEnrolled) bumpEnrolledCount(sprintId, -1)
+  if (isSupabaseConfigured) {
+    await supabase
       .from('sprint_enrollments')
       .delete()
       .eq('user_id', userId)
-      .eq('sprint_id', sprintId),
-  )
+      .eq('sprint_id', sprintId)
+  }
 }
-export function getUserSprints(userId: string): (Sprint & { enrolledUsers: string[] })[] {
+export function getUserSprints(userId: string): SprintWithEnrollment[] {
   return getSprints().filter((s) => s.enrolledUsers.includes(userId))
 }
 
 // ---------- Community ----------
-const POSTS_KEY = 'gsp_posts'
-const REPLIES_KEY = 'gsp_replies'
+const POSTS_KEY = 'eureka_posts'
+const REPLIES_KEY = 'eureka_replies'
 
 export function getPosts(): Post[] {
   try {
     const parsed = read<Post[]>(POSTS_KEY, [])
-    const ids = new Set(parsed.map((p) => p.id))
     const merged = [...parsed]
-    for (const p of seedPosts) if (!ids.has(p.id)) merged.push(p)
+    if (!isSupabaseConfigured) {
+      const ids = new Set(parsed.map((p) => p.id))
+      for (const p of seedPosts) if (!ids.has(p.id)) merged.push(p)
+    }
     return merged
       .filter((p) => !isHidden('posts', p.id))
       .map((p) => ({
@@ -591,7 +629,7 @@ export function getPosts(): Post[] {
         authorRole: p.authorRole ?? (p.badge?.toLowerCase().includes('mentor') ? 'mentor' : 'student'),
       }))
   } catch {
-    return seedPosts
+    return isSupabaseConfigured ? [] : seedPosts
   }
 }
 export function getPost(id: string): Post | null {
@@ -640,7 +678,7 @@ export function addReply(input: {
   body: string
 }): PostReply {
   const reply: PostReply = {
-    id: 'reply_' + Date.now() + Math.random().toString(36).slice(2, 6),
+    id: newId('reply'),
     postId: input.postId,
     authorId: input.authorId,
     authorName: input.authorName,
@@ -655,13 +693,15 @@ export function addReply(input: {
   const post = getPost(input.postId)
   if (post) {
     setPostReplyCount(input.postId, getReplies(input.postId).length)
-    if (post.authorId && post.authorId !== input.authorId) {
+    // Server-side triggers create cross-user notifications so a browser cannot
+    // spam arbitrary users. Local demo mode keeps the old behaviour.
+    if (!isSupabaseConfigured && post.authorId && post.authorId !== input.authorId) {
       addNotification({
         userId: post.authorId,
         type: 'community',
         title: 'New reply to your question',
         body: `${input.authorName} replied to “${post.title}”`,
-        link: `/community/${post.id}`,
+        link: '/notifications',
       })
     }
   }
@@ -677,7 +717,7 @@ export function deleteReply(id: string, postId: string): void {
 }
 
 // ---------- Saved opportunities ----------
-const SAVED_KEY = 'gsp_saved_opps'
+const SAVED_KEY = 'eureka_saved_opps'
 
 function readSavedMap(): Record<string, string[]> {
   return read<Record<string, string[]>>(SAVED_KEY, {})
@@ -710,7 +750,7 @@ export function unsaveOpportunityForUser(userId: string, oppId: string): void {
 }
 
 // ---------- Lesson progress ----------
-const PROGRESS_KEY = 'gsp_lesson_progress'
+const PROGRESS_KEY = 'eureka_lesson_progress'
 export function getCompletedLessons(userId: string): string[] {
   return read<Record<string, string[]>>(PROGRESS_KEY, {})[userId] ?? []
 }
@@ -777,7 +817,14 @@ function notificationRow(n: AppNotification): Row {
   }
 }
 
-const NOTIFS_KEY = 'gsp_notifs'
+const NOTIFS_KEY = 'eureka_notifs'
+export const NOTIFICATIONS_EVENT = 'eureka:notifications-changed'
+
+function notifyNotificationChange(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(NOTIFICATIONS_EVENT))
+  }
+}
 
 export function getNotifications(userId: string): AppNotification[] {
   return read<AppNotification[]>(NOTIFS_KEY, [])
@@ -788,12 +835,13 @@ export function addNotification(n: Omit<AppNotification, 'id' | 'createdAt' | 'r
   const all = read<AppNotification[]>(NOTIFS_KEY, [])
   const notification: AppNotification = {
     ...n,
-    id: 'notif_' + Date.now() + Math.random().toString(36).slice(2, 5),
+    id: newId('notif'),
     read: false,
     createdAt: new Date().toISOString(),
   }
   all.unshift(notification)
   write(NOTIFS_KEY, all)
+  notifyNotificationChange()
   sync('add notification', () => supabase.from('notifications').upsert(notificationRow(notification)))
 }
 export function markNotificationRead(id: string): void {
@@ -801,22 +849,26 @@ export function markNotificationRead(id: string): void {
   const idx = all.findIndex((n) => n.id === id)
   if (idx >= 0) all[idx].read = true
   write(NOTIFS_KEY, all)
+  notifyNotificationChange()
   sync('read notification', () => supabase.from('notifications').update({ read: true }).eq('id', id))
 }
 export function markAllNotificationsRead(userId: string): void {
   const all = read<AppNotification[]>(NOTIFS_KEY, [])
   for (const n of all) if (n.userId === userId) n.read = true
   write(NOTIFS_KEY, all)
+  notifyNotificationChange()
   sync('read all notifications', () =>
     supabase.from('notifications').update({ read: true }).eq('user_id', userId),
   )
 }
 export function getUnreadCount(userId: string): number {
-  return getNotifications(userId).filter((n) => !n.read).length
+  // Community notifications are not surfaced after the Community section was
+  // removed; do not let them create a permanent unread dot.
+  return getNotifications(userId).filter((n) => !n.read && n.type !== 'community').length
 }
 
 // ---------- Mentor specialisations ----------
-const TRACKS_KEY = 'gsp_mentor_tracks'
+const TRACKS_KEY = 'eureka_mentor_tracks'
 export function getMentorTracks(userId: string): string[] {
   return read<Record<string, string[]>>(TRACKS_KEY, {})[userId] ?? []
 }
@@ -901,7 +953,7 @@ function bookingPatchRow(patch: Partial<Booking>): Row {
   return row
 }
 
-const BOOKINGS_KEY = 'gsp_bookings'
+const BOOKINGS_KEY = 'eureka_bookings'
 
 export function getBookings(): Booking[] {
   return read<Booking[]>(BOOKINGS_KEY, []).sort((a, b) =>
@@ -914,32 +966,63 @@ export function getStudentBookings(studentId: string): Booking[] {
 export function getMentorBookings(mentorId: string): Booking[] {
   return getBookings().filter((b) => b.mentorId === mentorId)
 }
-export function createBooking(input: Omit<Booking, 'id' | 'createdAt' | 'status'>): Booking {
+export async function createBooking(
+  input: Omit<Booking, 'id' | 'createdAt' | 'status'>,
+): Promise<{ ok: boolean; error?: string; booking?: Booking }> {
+  if (!input.date || !input.time) {
+    return { ok: false, error: 'Choose a preferred date and time.' }
+  }
+  const today = new Date().toISOString().slice(0, 10)
+  if (input.date < today) {
+    return { ok: false, error: 'Choose today or a future date.' }
+  }
+  const duplicate = getBookings().some(
+    (b) =>
+      b.studentId === input.studentId &&
+      b.serviceId === input.serviceId &&
+      b.date === input.date &&
+      b.time === input.time &&
+      b.status !== 'cancelled',
+  )
+  if (duplicate) {
+    return { ok: false, error: 'You already requested this service for that time.' }
+  }
+
   const booking: Booking = {
     ...input,
-    id: 'booking_' + Date.now(),
+    id: newId('booking'),
     status: 'requested',
     createdAt: new Date().toISOString(),
   }
-  write(BOOKINGS_KEY, [...getBookings(), booking])
-  sync('create booking', () => supabase.from('service_bookings').upsert(bookingRow(booking)))
-  addNotification({
-    userId: input.studentId,
-    type: 'booking',
-    title: 'Service request submitted',
-    body: `${input.serviceTitle} — ${input.date} at ${input.time}`,
-    link: '/services',
-  })
-  if (input.mentorId) {
-    addNotification({
-      userId: input.mentorId,
-      type: 'booking',
-      title: 'New service request',
-      body: `${input.studentName} requested ${input.serviceTitle}`,
-      link: '/mentor',
-    })
+
+  if (isSupabaseConfigured) {
+    const { error } = await supabase.from('service_bookings').upsert(bookingRow(booking))
+    if (error) return { ok: false, error: error.message }
   }
-  return booking
+
+  write(BOOKINGS_KEY, [...getBookings(), booking])
+
+  // In Supabase mode the database trigger creates notifications for the student
+  // and mentor, so the browser never writes to another user's inbox.
+  if (!isSupabaseConfigured) {
+    addNotification({
+      userId: input.studentId,
+      type: 'booking',
+      title: 'Service request submitted',
+      body: `${input.serviceTitle} — ${input.date} at ${input.time}`,
+      link: '/services',
+    })
+    if (input.mentorId) {
+      addNotification({
+        userId: input.mentorId,
+        type: 'booking',
+        title: 'New service request',
+        body: `${input.studentName} requested ${input.serviceTitle}`,
+        link: '/mentor',
+      })
+    }
+  }
+  return { ok: true, booking }
 }
 export function updateBooking(id: string, patch: Partial<Booking>): void {
   write(

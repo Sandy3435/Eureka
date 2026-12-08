@@ -6,15 +6,15 @@ import {
   getMentorTracks,
   getSprints,
 } from '../lib/platformStore'
-import type { Booking } from '../lib/platformStore'
-import type { Service, Sprint } from '../data/mockData'
+import type { Booking, SprintWithEnrollment } from '../lib/platformStore'
+import type { Service } from '../data/mockData'
 
 type Tab = 'overview' | 'sprints' | 'services'
 
 export default function MentorPage() {
   const { user } = useAuth()
   const [tab, setTab] = useState<Tab>('overview')
-  const [sprints, setSprints] = useState<(Sprint & { enrolledUsers: string[] })[]>([])
+  const [sprints, setSprints] = useState<SprintWithEnrollment[]>([])
   const [services, setServices] = useState<Service[]>([])
   const [bookings, setBookings] = useState<Booking[]>([])
   const [tracks, setTracks] = useState<string[]>([])
@@ -46,12 +46,12 @@ export default function MentorPage() {
             Welcome back, {user.name}.
           </p>
         </div>
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary-container text-on-secondary-container">
+        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary-container text-on-secondary-container">
           <span className="material-symbols-outlined text-[22px]">school</span>
         </div>
       </div>
 
-      <div className="no-scrollbar flex flex-wrap items-center gap-1 overflow-x-auto rounded-xl bg-surface-container p-1">
+      <div className="no-scrollbar flex flex-wrap items-center gap-1 overflow-x-auto rounded-lg border border-line bg-surface-container p-1">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -59,7 +59,7 @@ export default function MentorPage() {
             onClick={() => setTab(t.id)}
             className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 font-label-sm text-label-sm transition-all ${
               tab === t.id
-                ? 'bg-surface-container-lowest font-bold text-primary shadow-sm'
+                ? 'bg-surface-container-lowest font-bold text-primary'
                 : 'text-on-surface-variant hover:text-primary'
             }`}
           >
@@ -106,7 +106,7 @@ export default function MentorPage() {
               </p>
             ) : (
               bookings.slice(0, 3).map((b) => (
-                <div key={b.id} className="flex items-center justify-between gap-2 rounded-xl bg-surface-container-low p-3">
+                <div key={b.id} className="flex items-center justify-between gap-2 rounded-md border border-line bg-surface-container-low p-3">
                   <div className="min-w-0">
                     <p className="truncate font-label-sm text-label-sm font-bold text-on-surface">
                       {b.studentName} • {b.serviceTitle}
@@ -127,11 +127,11 @@ export default function MentorPage() {
         <div className="grid grid-cols-1 gap-space-md md:grid-cols-2">
           {sprints.length === 0 && <Empty icon="groups" text="No sprints assigned to you yet." />}
           {sprints.map((sprint) => (
-            <div key={sprint.id} className="flex flex-col gap-2 rounded-2xl bg-surface-container-lowest p-space-md shadow-sm">
+            <div key={sprint.id} className="flex flex-col gap-2 rounded-lg border border-line bg-surface-container-lowest p-space-md">
               <div className="flex items-start justify-between gap-2">
                 <h2 className="font-label-md text-label-md font-bold text-primary">{sprint.title}</h2>
                 <span className="shrink-0 rounded-full bg-secondary-container px-2 py-0.5 font-label-xs text-label-xs font-bold text-on-secondary-container">
-                  {sprint.enrolledUsers.length} students
+                  {sprint.enrolledCount} students
                 </span>
               </div>
               <p className="font-body-sm text-body-sm text-on-surface-variant">{sprint.description}</p>
@@ -169,7 +169,7 @@ export default function MentorPage() {
               </p>
             ) : (
               services.map((s) => (
-                <div key={s.id} className="rounded-xl bg-surface-container-low p-3">
+                <div key={s.id} className="rounded-md border border-line bg-surface-container-low p-3">
                   <p className="font-label-sm text-label-sm font-bold text-on-surface">{s.title}</p>
                   <p className="font-label-xs text-label-xs text-on-surface-variant">{s.price} {s.priceUnit}</p>
                 </div>
@@ -183,7 +183,7 @@ export default function MentorPage() {
               </p>
             ) : (
               bookings.map((b) => (
-                <div key={b.id} className="flex flex-col gap-1 rounded-xl bg-surface-container-low p-3">
+                <div key={b.id} className="flex flex-col gap-1 rounded-md border border-line bg-surface-container-low p-3">
                   <div className="flex items-center justify-between gap-2">
                     <p className="font-label-sm text-label-sm font-bold text-on-surface">{b.studentName}</p>
                     <StatusBadge status={b.status} />
@@ -207,7 +207,7 @@ export default function MentorPage() {
 
 function Stat({ label, value, icon }: { label: string; value: number; icon: string }) {
   return (
-    <div className="flex flex-col items-center gap-1 rounded-xl bg-surface-container-lowest p-3 shadow-sm">
+    <div className="flex flex-col items-center gap-1 rounded-lg border border-line bg-surface-container-lowest p-3">
       <span className="material-symbols-outlined text-[20px] text-primary-container">{icon}</span>
       <span className="text-headline-sm font-bold text-primary">{value}</span>
       <span className="font-label-xs text-label-xs text-on-surface-variant">{label}</span>
@@ -217,7 +217,7 @@ function Stat({ label, value, icon }: { label: string; value: number; icon: stri
 
 function Card({ title, icon, children }: { title: string; icon: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-2 rounded-2xl bg-surface-container-lowest p-space-md shadow-sm">
+    <section className="flex flex-col gap-2 rounded-lg border border-line bg-surface-container-lowest p-space-md">
       <div className="flex items-center gap-2">
         <span className="material-symbols-outlined text-[19px] text-primary-container">{icon}</span>
         <h2 className="font-label-md text-label-md font-bold text-primary">{title}</h2>
@@ -243,7 +243,7 @@ function StatusBadge({ status }: { status: Booking['status'] }) {
 
 function Empty({ icon, text }: { icon: string; text: string }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-xl bg-surface-container-low p-space-lg text-center">
+    <div className="flex flex-col items-center gap-2 rounded-lg border border-line bg-surface-container-low p-space-lg text-center">
       <span className="material-symbols-outlined text-[32px] text-outline">{icon}</span>
       <p className="font-body-sm text-body-sm text-on-surface-variant">{text}</p>
     </div>

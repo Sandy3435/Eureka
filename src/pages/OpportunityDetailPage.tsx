@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { getPublishedOpportunities } from '../lib/store'
 import { matchScore } from '../lib/matching'
+import { safeExternalUrl } from '../lib/format'
 import {
   getSavedOpportunityIds,
   saveOpportunityForUser,
@@ -23,9 +24,12 @@ export default function OpportunityDetailPage() {
   const { user, profile } = useAuth()
   const [opps, setOpps] = useState<Opportunity[]>([])
   const [saved, setSaved] = useState(false)
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    getPublishedOpportunities().then(setOpps)
+    getPublishedOpportunities()
+      .then(setOpps)
+      .finally(() => setLoading(false))
   }, [])
 
   useEffect(() => {
@@ -38,6 +42,16 @@ export default function OpportunityDetailPage() {
     () => (opp ? matchScore(profile, opp.eligibility, opp.fullRide) : 0),
     [opp, profile],
   )
+
+  if (loading) {
+    return (
+      <div className="flex h-40 items-center justify-center">
+        <span className="material-symbols-outlined animate-spin text-[28px] text-primary" aria-label="Loading">
+          progress_activity
+        </span>
+      </div>
+    )
+  }
 
   if (!opp) {
     return (
@@ -227,9 +241,9 @@ export default function OpportunityDetailPage() {
             </div>
           </dl>
 
-          {opp.applicationLink && (
+          {safeExternalUrl(opp.applicationLink) && (
             <a
-              href={opp.applicationLink}
+              href={safeExternalUrl(opp.applicationLink)}
               target="_blank"
               rel="noreferrer"
               className="mt-6 flex h-10 w-full items-center justify-center gap-1.5 rounded-md bg-primary-container text-[13px] font-semibold text-white transition-opacity hover:opacity-95"

@@ -85,7 +85,7 @@ function emptyActivity(): Activity {
 }
 
 export default function ProfilePage() {
-  const { user, profile, updateProfile, logout } = useAuth()
+  const { user, profile, updateProfile, redeemCode, logout } = useAuth()
 
   const initialField = profile?.intendedMajor ?? ''
   const initialKnown = FIELDS.includes(initialField) && initialField !== 'Other'
@@ -111,6 +111,9 @@ export default function ProfilePage() {
   const [saveError, setSaveError] = useState('')
   const [opps, setOpps] = useState<Opportunity[]>([])
   const [reportMsg, setReportMsg] = useState('')
+  const [accessCode, setAccessCode] = useState('')
+  const [codeMsg, setCodeMsg] = useState('')
+  const [codeBusy, setCodeBusy] = useState(false)
 
   useEffect(() => {
     if (!profile) return
@@ -216,7 +219,7 @@ export default function ProfilePage() {
     setReportMsg(`Imported ${accepted.length} ${accepted.length === 1 ? 'activity' : 'activities'}. Remember to save.`)
   }
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setSaveError('')
     if (!bio.trim()) {
       setSaveError('Add a short bio before saving.')
@@ -226,10 +229,42 @@ export default function ProfilePage() {
       setSaveError('Type your field of interest before saving.')
       return
     }
+    if (gpa) {
+      const value = Number(gpa)
+      if (!Number.isFinite(value) || value < 0 || value > 100) {
+        setSaveError('Enter a GPA (0–5) or percentage average (0–100), or leave it blank.')
+        return
+      }
+    }
+    if (graduationYear) {
+      const year = Number(graduationYear)
+      if (!Number.isInteger(year) || year < 1950 || year > 2100) {
+        setSaveError('Enter a valid graduation year (1950–2100).')
+        return
+      }
+    }
     if (!draftProfile) return
-    updateProfile(draftProfile)
+    const res = await updateProfile(draftProfile)
+    if (!res.ok) {
+      setSaveError(res.error ?? 'Could not save your profile. Please try again.')
+      return
+    }
     setSaved(true)
     window.setTimeout(() => setSaved(false), 2000)
+  }
+
+  const handleRedeem = async () => {
+    if (!accessCode.trim() || codeBusy) return
+    setCodeBusy(true)
+    setCodeMsg('')
+    const res = await redeemCode(accessCode)
+    setCodeBusy(false)
+    if (!res.ok) {
+      setCodeMsg(res.error)
+      return
+    }
+    setAccessCode('')
+    setCodeMsg(`Access granted: ${res.role}. Your navigation has been updated.`)
   }
 
   const matched = draftProfile
@@ -383,7 +418,7 @@ export default function ProfilePage() {
           </div>
         )}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="Grade average / GPA (optional)" value={gpa} onChange={setGpa} type="number" step="0.01" />
+          <Field label="GPA (0–5) or average % (optional)" value={gpa} onChange={setGpa} type="number" step="0.01" />
           <Field label="City / location" value={location} onChange={setLocation} placeholder="Nairobi, Kenya" />
         </div>
         <div className="flex flex-wrap gap-2">
@@ -529,6 +564,48 @@ export default function ProfilePage() {
           <Field label="Nationality" value={nationality} onChange={setNationality} placeholder="Nigerian" />
         </div>
       </section>
+
+      {/* Access code — mentor/admin accounts are issued a private code. */}
+      {user.role === 'student' && (
+        <section className="flex flex-col gap-3 border-t border-line pt-6">
+          <h2 className="text-[18px] font-bold tracking-[-0.01em] text-on-surface">
+            Have an access code?
+          </h2>
+          <p className="text-[12px] leading-5 text-on-surface-variant">
+            Mentor and administrator codes are issued privately by the Eureka team. Enter
+            yours to unlock the matching dashboard.
+          </p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              value={accessCode}
+              onChange={(e) => setAccessCode(e.target.value)}
+              placeholder="Access code"
+              autoComplete="off"
+              className={FIELD_CLASS}
+            />
+            <button
+              type="button"
+              onClick={handleRedeem}
+              disabled={codeBusy || !accessCode.trim()}
+              className="flex h-10 shrink-0 items-center justify-center rounded-md border border-line bg-white px-4 text-[12px] font-semibold text-on-surface transition-colors hover:border-outline-variant disabled:opacity-50"
+            >
+              {codeBusy ? 'Checking…' : 'Redeem'}
+            </button>
+          </div>
+        </section>
+      )}
+
+      {codeMsg && (
+        <p
+          className={`border px-3 py-2 text-[12px] ${
+            codeMsg.startsWith('Access granted')
+              ? 'border-secondary/20 bg-secondary-container text-on-secondary-container'
+              : 'border-error/15 bg-error-container text-on-error-container'
+          }`}
+        >
+          {codeMsg}
+        </p>
+      )}
 
       {/* Save */}
       {saveError && (

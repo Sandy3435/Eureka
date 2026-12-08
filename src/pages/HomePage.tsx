@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { getPublishedOpportunities, getOpportunityInfoSessions } from '../lib/store'
 import type { OpportunityInfoSession } from '../lib/store'
 import {
-  getInfoSessions,
+  getPublishedSessions,
   getPublishedSprints,
   getUserSprints,
   getSavedOpportunityIds,
@@ -12,8 +12,9 @@ import {
   getSessionRsvps,
 } from '../lib/platformStore'
 import { matchScore } from '../lib/matching'
-import { shortDeadline } from '../lib/format'
+import { safeExternalUrl, shortDeadline } from '../lib/format'
 import type { Opportunity, LiveSession, Sprint } from '../data/mockData'
+import type { SprintWithEnrollment } from '../lib/platformStore'
 import { MatchBadge, SectionHeader, SeeAllLink } from '../components/ui'
 
 function greeting(): string {
@@ -36,7 +37,7 @@ export default function HomePage() {
   const [attending, setAttending] = useState<string[]>([])
   const [sessions, setSessions] = useState<LiveSession[]>([])
   const [opps, setOpps] = useState<Opportunity[]>([])
-  const [joinedSprints, setJoinedSprints] = useState<(Sprint & { enrolledUsers: string[] })[]>([])
+  const [joinedSprints, setJoinedSprints] = useState<SprintWithEnrollment[]>([])
   const [linkedSessions, setLinkedSessions] = useState<
     { session: OpportunityInfoSession; opp: Opportunity }[]
   >([])
@@ -66,7 +67,13 @@ export default function HomePage() {
   }
 
   useEffect(() => {
-    setSessions(getInfoSessions().filter((s) => s.published !== false && s.audience !== 'mentors'))
+    const today = new Date().toISOString().slice(0, 10)
+    setSessions(
+      getPublishedSessions()
+        .filter((s) => s.audience !== 'mentors')
+        .filter((s) => !s.date || s.date >= today)
+        .sort((a, b) => (a.date || '').localeCompare(b.date || '')),
+    )
     getPublishedOpportunities().then(setOpps)
     if (user) {
       setJoinedSprints(getUserSprints(user.id))
@@ -131,8 +138,8 @@ export default function HomePage() {
             </div>
             <div className="flex items-center justify-between gap-4 sm:flex-col sm:items-end">
               <p className="text-[12px] text-white/60">
-                {activeSprint.enrolledUsers.length}{' '}
-                {activeSprint.enrolledUsers.length === 1 ? 'student' : 'students'}
+                {activeSprint.enrolledCount}{' '}
+                {activeSprint.enrolledCount === 1 ? 'student' : 'students'}
               </p>
               <button
                 type="button"
@@ -293,9 +300,9 @@ export default function HomePage() {
                           <span className="material-symbols-outlined text-[13px]" aria-hidden="true">group</span>
                           {session.attendees} attending
                         </span>
-                        {session.meetingLink ? (
+                        {safeExternalUrl(session.meetingLink) ? (
                           <a
-                            href={session.meetingLink}
+                            href={safeExternalUrl(session.meetingLink)}
                             target="_blank"
                             rel="noreferrer"
                             className="flex h-8 items-center gap-1 rounded-md bg-primary-container px-3 text-[12px] font-medium text-white transition-opacity hover:opacity-90"
@@ -410,9 +417,9 @@ export default function HomePage() {
                     </p>
                   )}
                 </div>
-                {session.registrationLink && (
+                {safeExternalUrl(session.registrationLink) && (
                   <a
-                    href={session.registrationLink}
+                    href={safeExternalUrl(session.registrationLink)}
                     target="_blank"
                     rel="noreferrer"
                     className="shrink-0 text-[12px] font-medium text-primary-container hover:text-primary"

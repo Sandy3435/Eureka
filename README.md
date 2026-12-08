@@ -1,6 +1,6 @@
 # Eureka
 
-A mobile-first college-admissions platform for students, mentors, and administrators. Eureka helps students discover and track scholarships, fly-in programs, and summer research opportunities, complete structured learning pathways, join accountability sprints, book mentor services, and ask questions in a community forum.
+A mobile-first college-admissions platform for students, mentors, and administrators. Eureka helps students discover and track scholarships, fly-in programs, and summer research opportunities, complete structured learning pathways, join accountability sprints, book mentor services, and keep up with live info sessions.
 
 ## Stack
 
@@ -13,7 +13,7 @@ A mobile-first college-admissions platform for students, mentors, and administra
 
 - Primary: Eureka blue `#5170FF`, with black and white neutrals.
 - Font: Poppins.
-- Logo: a lightbulb mark + "Eureka" wordmark (`src/components/Logo.tsx`, `public/favicon.svg`).
+- Logo: a lightbulb mark + "Eureka" wordmark (`src/components/Logo.tsx`, `public/eureka-logo.png`).
 
 ## Getting started
 
@@ -36,31 +36,52 @@ If these are absent the app runs in mock mode using `localStorage`.
 Run these in the Supabase SQL editor, in order:
 
 1. `supabase/schema.sql` — base tables and RLS.
-2. `supabase/fix_rls.sql` — profiles policies, signup backfill, access-code RPCs.
+2. `supabase/fix_rls.sql` — profiles policies, signup backfill, access-code plumbing.
 3. `supabase/v1_schema.sql` — Version 1.0 columns, platform tables, and policies.
+4. `supabase/migrations/20261207000000_security_hardening.sql` — role protection, hashed access codes, scoped RLS, sprint capacity, notification triggers.
 
-All three are idempotent (safe to re-run).
+The first three are idempotent. The security migration is also idempotent and is **required**: it closes the old self-admin path and replaces plaintext access codes.
+
+Then apply the scraper migrations if you run the scraper:
+
+```bash
+# supabase/migrations/20261201000000_opportunity_dedup_key.sql
+# supabase/migrations/20261201010000_scrape_runs.sql
+python scraper/backfill_dedup.py
+```
 
 ## Roles & access codes
 
 | Role | How to obtain |
 | --- | --- |
 | Student | Default on sign-up |
-| Mentor | Sign up / redeem with `EUREKA-MENTOR-2026` |
-| Admin | Sign up / redeem with `EUREKA-ADMIN-2026` |
+| Mentor | Promoted by an admin, or redeems a privately issued mentor code |
+| Admin | Promoted by an admin, or redeems a privately issued admin code |
 
-Role is the source of truth on `profiles.role` and drives navigation and route guards.
+Access codes are **never committed to the repository or printed in the app**. They are stored as SHA-256 hashes in `public.access_codes`; create one privately in the Supabase SQL editor using the snippet in the security migration, share the plaintext once, and let the user redeem it on their profile. Role is the source of truth on `profiles.role` and drives navigation, route guards, and database RLS.
+
+The old `EUREKA-ADMIN-2026` / `EUREKA-MENTOR-2026` codes have been retired. After applying the security migration, only hashed codes in `access_codes` work.
 
 ## Feature map
 
-- **Profile** — Common App-style academic institutions (up to 4), activities (up to 15, CSV import supported), background flags, interests, and a required bio.
-- **Opportunities** — browse, filter, match score, save, and detailed eligibility/document guidance.
-- **Courses** — browsable pathways with modules, lessons, and downloadable resources.
-- **Community** — Reddit-style threads with tags, replies, polls, and mentor/admin badges.
-- **Sprints** — administrator-created cohorts with capacity, milestones, mentors, and live sessions.
-- **Services** — mentor service catalogue with booking requests and a booking calendar.
+- **Profile** — Common App-style academic institutions (up to 4), activities (up to 15, CSV import supported), background flags, interests, and a required bio. Students can redeem a private mentor/admin code from here.
+- **Opportunities** — browse, search, filter, match score, save, and detailed eligibility/document guidance. Expired rows are hidden from the public catalogue; countdowns are computed from the machine-readable deadline.
+- **Resource Hub** — courses with modules, lessons, downloadable resources, and a standalone resource library with previews.
+- **Sprints** — administrator-created cohorts with capacity, milestones, mentors, and live sessions. Capacity is enforced atomically in the database.
+- **Services** — mentor service catalogue with booking requests and a booking calendar. Booking validation and cross-user notifications happen server-side.
 - **Mentor dashboard** — assigned sprints, bookings, and specialisation tracks.
-- **Admin dashboard** — full CRUD for opportunities, courses, sprints, live sessions, mentors, services, bookings, and students.
+- **Admin dashboard** — CRUD for opportunities, sourcing URLs, courses, sprints, live sessions, mentors, services, bookings, and students.
+- **Notifications** — opportunity, sprint, booking, and system updates with internal-link navigation.
+
+## Security notes
+
+- Signup always creates a **student**; the role cannot be chosen from browser metadata.
+- `profiles.role` is not directly updatable by authenticated users. Promotions go through `admin_set_role` (admin-only) or `redeem_access_code` (hashed code).
+- Draft opportunities, courses, and services are readable only by admins. Public pages see published rows only.
+- Mentors no longer have blanket read access to every student profile.
+- Sprint enrollment is capacity-locked; booking/reply notifications are written by database triggers, not by other users' browsers.
+- Only `http(s)` links from the database are rendered as clickable links.
+- The scraper refuses private/loopback/link-local URLs and validates every redirect (SSRF guard), and treats fetched page text as untrusted data in AI prompts.
 
 ## Scripts
 
@@ -70,3 +91,10 @@ npm run build    # typecheck + production build
 npm run lint     # oxlint
 npm run preview  # preview the production build
 ```
+
+## Repository notes
+
+- Scraper operations live in [`docs/HANDOVER.md`](docs/HANDOVER.md).
+- Design rules live in [`docs/DESIGN.md`](docs/DESIGN.md).
+- The 2026-12-07 platform review and fix log lives in [`docs/AUDIT-2026-12-07.md`](docs/AUDIT-2026-12-07.md).
+- Architecture/product decisions are tracked in [`docs/DECISIONS.md`](docs/DECISIONS.md).

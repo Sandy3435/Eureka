@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import {
   getNotifications,
@@ -27,6 +28,7 @@ const typeTones: Record<AppNotification['type'], string> = {
 
 export default function NotificationsPage() {
   const { user } = useAuth()
+  const navigate = useNavigate()
   const [notifs, setNotifs] = useState<AppNotification[]>([])
 
   const load = (userId: string) =>
@@ -52,6 +54,8 @@ export default function NotificationsPage() {
   const handleClick = (n: AppNotification) => {
     markNotificationRead(n.id)
     load(user.id)
+    // Only internal routes are allowed; never navigate to a stored absolute URL.
+    if (n.link?.startsWith('/') && !n.link.startsWith('//')) navigate(n.link)
   }
 
   return (

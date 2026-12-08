@@ -1,8 +1,20 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { getUnreadCount } from '../lib/platformStore'
+import { getUnreadCount, NOTIFICATIONS_EVENT } from '../lib/platformStore'
 import Logo from './Logo'
+
+function useUnreadCount(): number {
+  const { user } = useAuth()
+  const [count, setCount] = useState(() => (user ? getUnreadCount(user.id) : 0))
+  useEffect(() => {
+    const update = () => setCount(user ? getUnreadCount(user.id) : 0)
+    update()
+    window.addEventListener(NOTIFICATIONS_EVENT, update)
+    return () => window.removeEventListener(NOTIFICATIONS_EVENT, update)
+  }, [user])
+  return count
+}
 
 interface SidebarProps {
   open: boolean
@@ -75,7 +87,7 @@ function DesktopRail({ navItems }: { navItems: NavItem[] }) {
   const { user } = useAuth()
   const [expanded, setExpanded] = useState(false)
   const initial = (user?.name ?? 'E').slice(0, 1).toUpperCase()
-  const unread = user ? getUnreadCount(user.id) : 0
+  const unread = useUnreadCount()
 
   return (
     <aside
@@ -92,7 +104,7 @@ function DesktopRail({ navItems }: { navItems: NavItem[] }) {
       {/* Main navigation rail */}
       <nav
         aria-label="Main"
-        className={`flex shrink-0 flex-col gap-1.5 overflow-hidden rounded-xl border border-line bg-surface-container-lowest p-2.5 shadow-sm transition-[width] duration-150 ease-out ${
+        className={`flex shrink-0 flex-col gap-1.5 overflow-hidden rounded-xl border border-line bg-surface-container-lowest p-2.5 transition-[width] duration-150 ease-out ${
           expanded ? 'w-[240px]' : 'w-[72px]'
         }`}
       >
@@ -144,7 +156,7 @@ function DesktopRail({ navItems }: { navItems: NavItem[] }) {
         onClick={() => setExpanded(false)}
         aria-label="Open profile"
         title="Profile"
-        className="mt-7 flex h-11 w-[72px] shrink-0 items-center justify-center rounded-xl border border-line bg-surface-container-lowest shadow-sm transition-colors hover:border-outline-variant hover:bg-surface-container-low"
+        className="mt-7 flex h-11 w-[72px] shrink-0 items-center justify-center rounded-xl border border-line bg-surface-container-lowest transition-colors hover:border-outline-variant hover:bg-surface-container-low"
       >
         <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary-fixed text-[11px] font-medium text-on-primary-fixed-variant">
           {initial}
@@ -170,7 +182,7 @@ function SidebarContent({
   showClose?: boolean
 }) {
   const { user, logout } = useAuth()
-  const unread = user ? getUnreadCount(user.id) : 0
+  const unread = useUnreadCount()
 
   return (
     <>

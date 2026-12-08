@@ -56,20 +56,30 @@ alter table public.services
 
 -- ------------------------------------------------------------------ RLS -----
 create or replace function public.is_admin()
-returns boolean as $$
+returns boolean
+language sql
+security definer
+stable
+set search_path = public, pg_temp
+as $$
   select exists (
     select 1 from public.profiles
     where id = auth.uid() and role = 'admin'
   );
-$$ language sql security definer stable;
+$$;
 
 create or replace function public.is_mentor()
-returns boolean as $$
+returns boolean
+language sql
+security definer
+stable
+set search_path = public, pg_temp
+as $$
   select exists (
     select 1 from public.profiles
     where id = auth.uid() and role in ('mentor', 'admin')
   );
-$$ language sql security definer stable;
+$$;
 
 drop policy if exists "profiles update admin" on public.profiles;
 create policy "profiles update admin" on public.profiles
@@ -84,32 +94,22 @@ create policy "profiles read all mentor" on public.profiles
 -- ------------------------------------------------------- access code RPC ----
 -- Grants admin or mentor access from inside the app. Security definer so it
 -- works even while the caller's own role is still "student".
+-- Placeholder: replaced by the hashed-code implementation in
+-- supabase/migrations/20261207000000_security_hardening.sql. Keeping codes out
+-- of the repository means this function must not accept plaintext literals.
 create or replace function public.redeem_access_code(code text)
-returns json as $$
-declare
-  uid uuid := auth.uid();
-  next_role text;
+returns json
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
 begin
-  if uid is null then
-    return json_build_object('ok', false, 'error', 'Not authenticated');
-  end if;
-
-  next_role := case upper(trim(code))
-    when 'EUREKA-ADMIN-2026' then 'admin'
-    when 'EUREKA-MENTOR-2026' then 'mentor'
-    when 'GSP-ADMIN-2026' then 'admin'
-    when 'GSP-MENTOR-2026' then 'mentor'
-    else null
-  end;
-
-  if next_role is null then
-    return json_build_object('ok', false, 'error', 'Invalid access code');
-  end if;
-
-  update public.profiles set role = next_role where id = uid;
-  return json_build_object('ok', true, 'role', next_role);
+  return json_build_object(
+    'ok', false,
+    'error', 'Access codes are disabled until the security_hardening migration is applied.'
+  );
 end;
-$$ language plpgsql security definer;
+$$;
 
 -- Backwards-compatible alias for the earlier admin-only function.
 create or replace function public.redeem_admin_code(code text)

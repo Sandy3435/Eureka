@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import type { LibraryResource } from '../data/resources'
 
 export default function ResourcePreview({
@@ -8,7 +8,6 @@ export default function ResourcePreview({
   resource: LibraryResource
   onClose: () => void
 }) {
-  const [notice, setNotice] = useState('')
   const paid = typeof resource.price === 'number'
 
   useEffect(() => {
@@ -112,25 +111,16 @@ export default function ResourcePreview({
             </p>
 
             {paid ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setNotice('Checkout is not enabled in this version yet. Keep this preview for now.')
-                  }
-                  className="flex h-10 w-full items-center justify-center gap-1.5 rounded-md bg-primary-container text-[12px] font-semibold text-white transition-opacity hover:opacity-95"
-                >
-                  Pay ${resource.price} to access
-                  <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-                    arrow_forward
-                  </span>
-                </button>
-                {notice && (
-                  <p className="border border-line bg-white px-3 py-2 text-[11px] leading-5 text-on-surface-variant">
-                    {notice}
-                  </p>
-                )}
-              </>
+              <button
+                type="button"
+                disabled
+                className="flex h-10 w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-md bg-surface-container-high text-[12px] font-semibold text-on-surface-variant"
+              >
+                Checkout coming soon
+                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                  schedule
+                </span>
+              </button>
             ) : (
               <a
                 href={resource.file}

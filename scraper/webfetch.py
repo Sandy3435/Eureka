@@ -13,7 +13,9 @@ This module also implements basic crawling etiquette:
 
 from __future__ import annotations
 
+import ipaddress
 import re
+import socket
 import time
 import urllib.robotparser
 from urllib.parse import urljoin, urlparse
@@ -64,6 +66,67 @@ def origin_of(url: str) -> str:
     return f"{p.scheme.lower()}://{p.netloc.lower()}"
 
 
+_BLOCKED_HOST_SUFFIXES = (
+    ".local", ".localhost", ".internal", ".home", ".lan", ".arpa",
+)
+_BLOCKED_HOSTS = {
+    "localhost", "metadata", "metadata.google.internal",
+    "169.254.169.254", "100.100.100.200",
+}
+
+
+def is_safe_public_url(url: str) -> bool:
+    """Reject non-HTTP(S) and private/internal targets before fetching.
+
+    The scraper follows links from untrusted pages, so without this check a page
+    could point it at localhost, a private RFC1918 host or a cloud metadata
+    endpoint (SSRF). DNS is resolved here and on every redirect; literal IPs are
+    checked directly.
+    """
+    try:
+        p = urlparse(url)
+    except Exception:  # noqa: BLE001
+        return False
+    if p.scheme not in ("http", "https") or not p.hostname:
+        return False
+    try:
+        port = p.port
+    except ValueError:
+        return False
+    # Scholarships never need odd ports; restricting them also blocks internal
+    # services such as Redis/Postgres that may listen on a public hostname.
+    if port not in (None, 80, 443):
+        return False
+
+    host = p.hostname.strip("[]").lower().rstrip(".")
+    if not host or host in _BLOCKED_HOSTS or host.endswith(_BLOCKED_HOST_SUFFIXES):
+        return False
+
+    try:
+        addrs = socket.getaddrinfo(host, port or (443 if p.scheme == "https" else 80),
+                                   type=socket.SOCK_STREAM)
+    except OSError:
+        return False
+    for info in addrs:
+        raw_ip = str(info[4][0]).split("%", 1)[0]
+        try:
+            ip = ipaddress.ip_address(raw_ip)
+        except ValueError:
+            return False
+        if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+            ip = ip.ipv4_mapped
+        if (
+            ip.is_private
+            or ip.is_loopback
+            or ip.is_link_local
+            or ip.is_reserved
+            or ip.is_multicast
+            or ip.is_unspecified
+        ):
+            return False
+    return True
+
+
 def _get(
     url: str,
     headers: dict,
@@ -77,6 +140,8 @@ def _get(
     """
     current = url
     for _ in range(max_redirects + 1):
+        if not is_safe_public_url(current):
+            raise ValueError(f"refusing non-public URL: {current[:120]}")
         r = requests.get(
             current,
             headers=headers,
@@ -98,7 +163,7 @@ def _get(
 def robots_allowed(url: str, ua: str = DEFAULT_UA, timeout: float = ROBOTS_TIMEOUT) -> bool:
     """True when robots.txt permits fetching `url`. Fails open on network errors."""
     p = urlparse(url)
-    if p.scheme not in ("http", "https"):
+    if p.scheme not in ("http", "https") or not is_safe_public_url(url):
         return False
     origin = origin_of(url)
     rp = _robots.get(origin)
@@ -287,6 +352,9 @@ def jina_read(
     local fetch fails or returns too little text, so it costs no TinyFish quota.
     """
     result = {"url": url, "title": "", "text": "", "links": [], "error": None}
+    if not is_safe_public_url(url):
+        result["error"] = "unsafe URL"
+        return result
     target = JINA_READER + url
     try:
         polite_wait(target)
@@ -371,6 +439,9 @@ def local_fetch(
     cached = _page_cache.get(url)
     if cached is not None:
         return cached
+    if not is_safe_public_url(url):
+        result["error"] = "unsafe URL"
+        return result
     if not robots_allowed(url, ua):
         result["error"] = "robots_disallowed"
         return result
@@ -451,6 +522,8 @@ def fetch_raw(
     max_bytes: int = 3_000_000,
 ) -> tuple[bytes, int | None, str | None]:
     """Fetch raw bytes (XML sitemaps etc.). Returns (data, status, error)."""
+    if not is_safe_public_url(url):
+        return b"", None, "unsafe URL"
     if not robots_allowed(url, ua):
         return b"", None, "robots_disallowed"
     polite_wait(url)
@@ -477,6 +550,8 @@ def check_url(url: str, ua: str = DEFAULT_UA, timeout: tuple[float, float] = (8,
     Returns False only for clear 'gone' responses (404/410) so slightly protected
     pages (401/403/429) are still treated as valid.
     """
+    if not is_safe_public_url(url):
+        return False
     if not robots_allowed(url, ua):
         return True  # do not judge a link by robots rules
     polite_wait(url)

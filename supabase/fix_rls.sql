@@ -32,7 +32,7 @@ create policy "profiles read all admin" on public.profiles
   for select using (public.is_admin());
 
 create policy "profiles insert own" on public.profiles
-  for insert with check (auth.uid() = id);
+  for insert with check (auth.uid() = id and role = 'student');
 
 create policy "profiles update own" on public.profiles
   for update using (auth.uid() = id) with check (auth.uid() = id);
@@ -43,19 +43,24 @@ create policy "profiles update admin" on public.profiles
 
 -- 3. Recreate trigger
 create or replace function public.handle_new_user()
-returns trigger as $$
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
 begin
+  -- Never trust raw_user_meta_data->>'role': it is user-controlled.
   insert into public.profiles (id, email, name, role)
   values (
     new.id,
     new.email,
     coalesce(new.raw_user_meta_data->>'name', ''),
-    coalesce(new.raw_user_meta_data->>'role', 'student')
+    'student'
   )
   on conflict (id) do nothing;
   return new;
 end;
-$$ language plpgsql security definer;
+$$;
 
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
@@ -64,37 +69,37 @@ create trigger on_auth_user_created
 
 -- 4. Backfill profiles for existing users
 insert into public.profiles (id, email, name, role)
-select id, email, coalesce(raw_user_meta_data->>'name', email), coalesce(raw_user_meta_data->>'role', 'student')
+select id, email, coalesce(raw_user_meta_data->>'name', email), 'student'
 from auth.users
 where id not in (select id from public.profiles)
 on conflict (id) do nothing;
 
--- 5. Access code redemption (admin or mentor). Security definer bypasses RLS.
+-- 5. Access code redemption (admin or mentor).
+-- Codes are intentionally NOT stored in this repository. The hashed-code
+-- implementation lives in
+-- supabase/migrations/20261207000000_security_hardening.sql.
 create or replace function public.redeem_access_code(code text)
-returns json as $$
-declare
-  uid uuid := auth.uid();
-  next_role text;
+returns json
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
 begin
-  if uid is null then
-    return json_build_object('ok', false, 'error', 'Not authenticated');
-  end if;
-  if code = 'EUREKA-ADMIN-2026' or code = 'GSP-ADMIN-2026' then
-    next_role := 'admin';
-  elsif code = 'EUREKA-MENTOR-2026' or code = 'GSP-MENTOR-2026' then
-    next_role := 'mentor';
-  else
-    return json_build_object('ok', false, 'error', 'Invalid access code');
-  end if;
-  update public.profiles set role = next_role where id = uid;
-  return json_build_object('ok', true, 'role', next_role);
+  return json_build_object(
+    'ok', false,
+    'error', 'Access codes are disabled until the security_hardening migration is applied.'
+  );
 end;
-$$ language plpgsql security definer;
+$$;
 
 create or replace function public.redeem_admin_code(code text)
-returns json as $$
+returns json
+language sql
+security definer
+set search_path = public, pg_temp
+as $$
   select public.redeem_access_code(code);
-$$ language sql security definer;
+$$;
 
 -- 6. Promote yourself via SQL (REPLACE EMAIL)
 -- update public.profiles set role = 'admin' where email = 'your@email.com';

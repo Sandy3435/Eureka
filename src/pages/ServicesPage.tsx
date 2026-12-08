@@ -50,8 +50,9 @@ export default function ServicesPage() {
         <div>
           <h1 className="text-[30px] font-bold leading-9 tracking-[-0.03em] text-on-surface">Services</h1>
           <p className="mt-1.5 max-w-[62ch] text-[13px] leading-6 text-on-surface-variant">
-            Work directly with a mentor on one specific part of your application. Every service
-            is included in this version — no payment is collected.
+            Work directly with a mentor on one specific part of your application. Request a
+            service here; any fee is arranged directly with your mentor. Eureka does not
+            collect payment in this version.
           </p>
         </div>
 
@@ -247,14 +248,17 @@ function BookingModal({
   const [time, setTime] = useState('')
   const [notes, setNotes] = useState('')
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
 
-  const submit = () => {
-    if (!user) return
+  const submit = async () => {
+    if (!user || busy) return
     if (!date || !time) {
       setError('Choose a preferred date and time.')
       return
     }
-    createBooking({
+    setBusy(true)
+    setError('')
+    const res = await createBooking({
       serviceId: service.id,
       serviceTitle: service.title,
       studentId: user.id,
@@ -265,6 +269,11 @@ function BookingModal({
       time,
       notes: notes.trim(),
     })
+    setBusy(false)
+    if (!res.ok) {
+      setError(res.error ?? 'Could not submit your request. Please try again.')
+      return
+    }
     onBooked()
   }
 
@@ -303,6 +312,7 @@ function BookingModal({
             <label className="text-[12px] font-medium text-on-surface">Preferred date</label>
             <input
               type="date"
+              min={new Date().toISOString().slice(0, 10)}
               value={date}
               onChange={(e) => setDate(e.target.value)}
               className={FIELD_CLASS}
@@ -335,9 +345,10 @@ function BookingModal({
         <button
           type="button"
           onClick={submit}
-          className="flex h-10 w-full items-center justify-center gap-1.5 rounded-md bg-primary-container text-[13px] font-semibold text-white transition-opacity hover:opacity-95"
+          disabled={busy}
+          className="flex h-10 w-full items-center justify-center gap-1.5 rounded-md bg-primary-container text-[13px] font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-60"
         >
-          Submit request
+          {busy ? 'Submitting…' : 'Submit request'}
           <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
         </button>
       </div>

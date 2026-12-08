@@ -15,6 +15,7 @@ export default function SignupPage() {
   const [confirm, setConfirm] = useState('')
   const [adminCode, setAdminCode] = useState('')
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   if (user) return <Navigate to="/" replace />
@@ -22,6 +23,7 @@ export default function SignupPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
+    setNotice('')
     if (password !== confirm) {
       setError('Passwords do not match.')
       return
@@ -29,8 +31,19 @@ export default function SignupPage() {
     setSubmitting(true)
     const res = await signup({ name, email, password, adminCode })
     setSubmitting(false)
-    if (res.ok) navigate('/')
-    else setError(res.error ?? 'Signup failed.')
+    if (!res.ok) {
+      setError(res.error ?? 'Signup failed.')
+      return
+    }
+    if (res.needsConfirmation) {
+      setNotice('Account created. Check your email to confirm it, then sign in.')
+      return
+    }
+    if (res.warning) {
+      // The account exists and is signed in; surface the warning briefly.
+      window.alert(res.warning)
+    }
+    navigate('/')
   }
 
   return (
@@ -137,6 +150,11 @@ export default function SignupPage() {
         {error && (
           <p className="rounded-md border border-error/15 bg-error-container px-3 py-2 text-[12px] text-on-error-container">
             {error}
+          </p>
+        )}
+        {notice && (
+          <p className="rounded-md border border-secondary/20 bg-secondary-container px-3 py-2 text-[12px] text-on-secondary-container">
+            {notice}
           </p>
         )}
 

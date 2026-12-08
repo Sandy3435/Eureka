@@ -135,12 +135,12 @@ export default function AdminPage() {
             Version 1.0 platform management.
           </p>
         </div>
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-container text-on-primary">
+        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-container text-on-primary">
           <span className="material-symbols-outlined text-[22px]">admin_panel_settings</span>
         </div>
       </div>
 
-      <div className="no-scrollbar flex flex-wrap items-center gap-1 overflow-x-auto rounded-xl bg-surface-container p-1 md:overflow-visible">
+      <div className="no-scrollbar flex flex-wrap items-center gap-1 overflow-x-auto rounded-lg border border-line bg-surface-container p-1 md:overflow-visible">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -148,7 +148,7 @@ export default function AdminPage() {
             onClick={() => setTab(t.id)}
             className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 font-label-sm text-label-sm transition-all ${
               tab === t.id
-                ? 'bg-surface-container-lowest font-bold text-primary shadow-sm'
+                ? 'bg-surface-container-lowest font-bold text-primary'
                 : 'text-on-surface-variant hover:text-primary'
             }`}
           >
@@ -243,9 +243,9 @@ function Overview({
             key={s.label}
             type="button"
             onClick={() => onJump(s.tab)}
-            className="flex flex-col gap-2 rounded-2xl bg-surface-container-lowest p-space-md text-left shadow-sm transition-transform active:scale-[0.98]"
+            className="flex flex-col gap-2 rounded-lg border border-line bg-surface-container-lowest p-space-md text-left transition-colors hover:border-outline-variant"
           >
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface-container text-primary">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-surface-container text-primary">
               <span className="material-symbols-outlined text-[22px]">{s.icon}</span>
             </div>
             <div>
@@ -255,7 +255,7 @@ function Overview({
           </button>
         ))}
       </div>
-      <div className="rounded-2xl bg-surface-container-lowest p-space-md shadow-sm">
+      <div className="rounded-lg border border-line bg-surface-container-lowest p-space-md">
         <p className="font-label-sm text-label-sm font-bold text-primary">Version 1.0 scope</p>
         <p className="mt-1 font-body-sm text-body-sm text-on-surface-variant">
           Payments, membership tiers, mentor commissions, student-created sprints, and
@@ -356,6 +356,17 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!draft || !draft.title.trim()) return
+    if (draft.deadlineDate) {
+      const parsed = new Date(`${draft.deadlineDate}T00:00:00Z`)
+      if (
+        !/^\d{4}-\d{2}-\d{2}$/.test(draft.deadlineDate) ||
+        Number.isNaN(parsed.getTime()) ||
+        parsed.toISOString().slice(0, 10) !== draft.deadlineDate
+      ) {
+        window.alert('Use YYYY-MM-DD for the machine-readable deadline, or leave it blank.')
+        return
+      }
+    }
     const eligibility: Opportunity['eligibility'] = {}
     if (minGpa) eligibility.minGpa = Number(minGpa)
     if (majors.trim()) eligibility.majors = splitList(majors)
@@ -413,7 +424,7 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
       </div>
 
       {draft && (
-        <form onSubmit={save} className="flex flex-col gap-space-md rounded-2xl bg-surface-container-lowest p-space-lg shadow-sm">
+        <form onSubmit={save} className="flex flex-col gap-space-md rounded-lg border border-line bg-surface-container-lowest p-space-lg">
           <div className="flex items-center justify-between">
             <h3 className="font-label-md text-label-md font-bold text-primary">
               {opps.some((o) => o.id === draft.id) ? 'Edit opportunity' : 'New opportunity'}
@@ -427,7 +438,13 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
             <div className="grid grid-cols-2 gap-2">
               <AdminField label="Category" value={draft.category ?? ''} onChange={(v) => patch({ category: v })} placeholder="Scholarship" />
               <AdminField label="Award value" value={draft.award} onChange={(v) => patch({ award: v })} placeholder="$20,000 award" />
-              <AdminField label="Deadline" value={draft.deadline} onChange={(v) => patch({ deadline: v })} placeholder="Oct 15" />
+              <AdminField label="Deadline" value={draft.deadline} onChange={(v) => patch({ deadline: v })} placeholder="Jan 15, 2027" />
+              <AdminField
+                label="Deadline date (YYYY-MM-DD)"
+                value={draft.deadlineDate ?? ''}
+                onChange={(v) => patch({ deadlineDate: v.trim() || undefined })}
+                placeholder="2027-01-15"
+              />
               <AdminField label="Days left" value={String(draft.daysLeft)} onChange={(v) => patch({ daysLeft: Number(v) || 0 })} type="number" />
             </div>
             <AdminField label="Summary" value={draft.summary} onChange={(v) => patch({ summary: v })} textarea />
@@ -438,7 +455,7 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
             <Toggle label="Published to students" checked={draft.published !== false} onChange={(v) => patch({ published: v })} size="sm" />
           </div>
 
-          <div className="rounded-xl bg-surface-container-low p-space-md">
+          <div className="rounded-md border border-line bg-surface-container-low p-space-md">
             <p className="mb-2 font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
               Matching & eligibility
             </p>
@@ -458,7 +475,7 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
             </div>
           </div>
 
-          <div className="rounded-xl bg-surface-container-low p-space-md">
+          <div className="rounded-md border border-line bg-surface-container-low p-space-md">
             <div className="flex items-center justify-between">
               <p className="font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
                 Linked info sessions ({infoSessions.length})
@@ -502,7 +519,7 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
             ))}
           </div>
 
-          <button type="submit" className="flex h-11 items-center justify-center gap-2 rounded-xl bg-primary-container font-label-md text-label-md font-bold text-on-primary">
+          <button type="submit" className="flex h-10 items-center justify-center gap-2 rounded-md bg-primary-container font-label-md text-label-md font-bold text-on-primary">
             <span className="material-symbols-outlined text-[18px]">publish</span>
             {draft.published !== false ? 'Save & publish' : 'Save draft'}
           </button>
@@ -511,7 +528,7 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
 
       <div className="flex flex-col gap-2">
         {opps.map((opp) => (
-          <div key={opp.id} className="flex items-start justify-between gap-2 rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+          <div key={opp.id} className="flex items-start justify-between gap-2 rounded-lg border border-line bg-surface-container-lowest p-space-md">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <p className="truncate font-label-md text-label-md font-bold text-on-surface">{opp.title}</p>
@@ -572,7 +589,7 @@ function SourcingAdmin({
     <div className="flex flex-col gap-space-md">
       <SectionHeader icon="travel_explore" title={`Sourcing (${items.length})`} />
 
-      <div className="flex flex-col gap-space-sm rounded-2xl bg-surface-container-lowest p-space-lg shadow-sm">
+      <div className="flex flex-col gap-space-sm rounded-lg border border-line bg-surface-container-lowest p-space-lg">
         <p className="font-body-sm text-body-sm text-on-surface-variant">
           Paste opportunity URLs you find online (one per line). The scraper vets each
           one, adds it if applications are open, or keeps it on its radar and re-checks
@@ -583,13 +600,13 @@ function SourcingAdmin({
           onChange={(e) => setUrls(e.target.value)}
           rows={4}
           placeholder={'https://example.org/scholarship\nhttps://example.org/fellowship'}
-          className="w-full resize-none rounded-xl bg-surface-container-low p-3 font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/40"
+          className="w-full resize-none rounded-md border border-line bg-surface-container-low p-3 font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/40"
         />
         <button
           type="button"
           onClick={submit}
           disabled={busy || !urls.trim()}
-          className="flex h-10 items-center justify-center gap-2 rounded-xl bg-primary-container font-label-sm text-label-sm font-bold text-on-primary disabled:opacity-50"
+          className="flex h-10 items-center justify-center gap-2 rounded-md bg-primary-container font-label-sm text-label-sm font-bold text-on-primary disabled:opacity-50"
         >
           <span className="material-symbols-outlined text-[18px]">add_link</span>
           {busy ? 'Adding…' : 'Add to sourcing'}
@@ -598,7 +615,7 @@ function SourcingAdmin({
 
       <div className="flex flex-col gap-2">
         {items.map((s) => (
-          <div key={s.id} className="flex items-start justify-between gap-2 rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+          <div key={s.id} className="flex items-start justify-between gap-2 rounded-lg border border-line bg-surface-container-lowest p-space-md">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <p className="truncate font-label-md text-label-md font-bold text-on-surface">{s.title || s.url}</p>
@@ -710,7 +727,7 @@ function CoursesAdmin({ courses, onChange }: { courses: Course[]; onChange: () =
       </div>
 
       {draft && (
-        <form onSubmit={save} className="flex flex-col gap-space-md rounded-2xl bg-surface-container-lowest p-space-lg shadow-sm">
+        <form onSubmit={save} className="flex flex-col gap-space-md rounded-lg border border-line bg-surface-container-lowest p-space-lg">
           <div className="flex items-center justify-between">
             <h3 className="font-label-md text-label-md font-bold text-primary">
               {courses.some((c) => c.id === draft.id) ? 'Edit course' : 'New course'}
@@ -738,7 +755,7 @@ function CoursesAdmin({ courses, onChange }: { courses: Course[]; onChange: () =
           </div>
           <Toggle label="Published to students" checked={draft.published !== false} onChange={(v) => patch({ published: v })} size="sm" />
 
-          <div className="rounded-xl bg-surface-container-low p-space-md">
+          <div className="rounded-md border border-line bg-surface-container-low p-space-md">
             <p className="mb-2 font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
               Modules & lessons ({draft.lessons?.length ?? 0})
             </p>
@@ -772,7 +789,7 @@ function CoursesAdmin({ courses, onChange }: { courses: Course[]; onChange: () =
             </button>
           </div>
 
-          <div className="rounded-xl bg-surface-container-low p-space-md">
+          <div className="rounded-md border border-line bg-surface-container-low p-space-md">
             <p className="mb-2 font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
               Downloadable resources
             </p>
@@ -794,7 +811,7 @@ function CoursesAdmin({ courses, onChange }: { courses: Course[]; onChange: () =
             </button>
           </div>
 
-          <button type="submit" className="flex h-11 items-center justify-center gap-2 rounded-xl bg-primary-container font-label-md text-label-md font-bold text-on-primary">
+          <button type="submit" className="flex h-10 items-center justify-center gap-2 rounded-md bg-primary-container font-label-md text-label-md font-bold text-on-primary">
             <span className="material-symbols-outlined text-[18px]">publish</span>
             Save course
           </button>
@@ -803,7 +820,7 @@ function CoursesAdmin({ courses, onChange }: { courses: Course[]; onChange: () =
 
       <div className="flex flex-col gap-2">
         {courses.map((c) => (
-          <div key={c.id} className="flex items-start justify-between gap-2 rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+          <div key={c.id} className="flex items-start justify-between gap-2 rounded-lg border border-line bg-surface-container-lowest p-space-md">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <p className="truncate font-label-md text-label-md font-bold text-on-surface">{c.title}</p>
@@ -901,7 +918,7 @@ function SprintsAdmin({
         const [title, date] = line.split('|').map((x) => x.trim())
         return { id: `ms_${index}_${Date.now()}`, title: title || `Milestone ${index + 1}`, date: date || 'TBD' }
       })
-    const enrolled = sprints.find((s) => s.id === draft.id)?.enrolledUsers.length ?? 0
+    const enrolled = sprints.find((s) => s.id === draft.id)?.enrolledCount ?? 0
     const capacity = draft.capacity ?? 50
     await saveSprint({
       ...draft,
@@ -926,7 +943,7 @@ function SprintsAdmin({
       </div>
 
       {draft && (
-        <form onSubmit={save} className="flex flex-col gap-space-md rounded-2xl bg-surface-container-lowest p-space-lg shadow-sm">
+        <form onSubmit={save} className="flex flex-col gap-space-md rounded-lg border border-line bg-surface-container-lowest p-space-lg">
           <div className="flex items-center justify-between">
             <h3 className="font-label-md text-label-md font-bold text-primary">
               {sprints.some((s) => s.id === draft.id) ? 'Edit sprint' : 'New sprint'}
@@ -949,7 +966,7 @@ function SprintsAdmin({
           <AdminField label="Milestones (Title | Date, one per line)" value={milestones} onChange={setMilestones} textarea placeholder={'Draft outline | Oct 2\nPeer review | Oct 4'} />
           <Toggle label="Published to students" checked={draft.published !== false} onChange={(v) => patch({ published: v })} size="sm" />
 
-          <div className="rounded-xl bg-surface-container-low p-space-md">
+          <div className="rounded-md border border-line bg-surface-container-low p-space-md">
             <p className="mb-2 font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">Assign mentors</p>
             {mentors.length === 0 && <p className="font-label-xs text-label-xs text-on-surface-variant">No mentors yet. Promote a user in the Mentors tab.</p>}
             <div className="flex flex-col gap-1">
@@ -959,7 +976,7 @@ function SprintsAdmin({
             </div>
           </div>
 
-          <div className="rounded-xl bg-surface-container-low p-space-md">
+          <div className="rounded-md border border-line bg-surface-container-low p-space-md">
             <p className="mb-2 font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">Scheduled live sessions</p>
             {sessions.length === 0 && <p className="font-label-xs text-label-xs text-on-surface-variant">Create live sessions first.</p>}
             <div className="flex flex-col gap-1">
@@ -969,7 +986,7 @@ function SprintsAdmin({
             </div>
           </div>
 
-          <button type="submit" className="flex h-11 items-center justify-center gap-2 rounded-xl bg-primary-container font-label-md text-label-md font-bold text-on-primary">
+          <button type="submit" className="flex h-10 items-center justify-center gap-2 rounded-md bg-primary-container font-label-md text-label-md font-bold text-on-primary">
             <span className="material-symbols-outlined text-[18px]">publish</span>
             Save sprint
           </button>
@@ -981,7 +998,7 @@ function SprintsAdmin({
           const enrolledNames = s.enrolledUsers
             .map((id) => users.find((u) => u.id === id)?.name ?? id.slice(0, 8))
           return (
-            <div key={s.id} className="flex flex-col gap-2 rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+            <div key={s.id} className="flex flex-col gap-2 rounded-lg border border-line bg-surface-container-lowest p-space-md">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -993,7 +1010,7 @@ function SprintsAdmin({
                     </span>
                   </div>
                   <p className="truncate font-label-xs text-label-xs text-on-surface-variant">
-                    {s.meta} • {s.enrolledUsers.length}/{s.capacity} enrolled
+                    {s.meta} • {s.enrolledCount}/{s.capacity} enrolled
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
@@ -1081,7 +1098,7 @@ function SessionsAdmin({
       </div>
 
       {draft && (
-        <form onSubmit={save} className="flex flex-col gap-space-md rounded-2xl bg-surface-container-lowest p-space-lg shadow-sm">
+        <form onSubmit={save} className="flex flex-col gap-space-md rounded-lg border border-line bg-surface-container-lowest p-space-lg">
           <div className="flex items-center justify-between">
             <h3 className="font-label-md text-label-md font-bold text-primary">
               {sessions.some((s) => s.id === draft.id) ? 'Edit live session' : 'New live session'}
@@ -1128,7 +1145,7 @@ function SessionsAdmin({
             ]}
           />
           <Toggle label="Published to dashboards" checked={draft.published !== false} onChange={(v) => patch({ published: v })} size="sm" />
-          <button type="submit" className="flex h-11 items-center justify-center gap-2 rounded-xl bg-primary-container font-label-md text-label-md font-bold text-on-primary">
+          <button type="submit" className="flex h-10 items-center justify-center gap-2 rounded-md bg-primary-container font-label-md text-label-md font-bold text-on-primary">
             <span className="material-symbols-outlined text-[18px]">publish</span>
             Save session
           </button>
@@ -1137,7 +1154,7 @@ function SessionsAdmin({
 
       <div className="flex flex-col gap-2">
         {sessions.map((s) => (
-          <div key={s.id} className="flex items-start justify-between gap-2 rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+          <div key={s.id} className="flex items-start justify-between gap-2 rounded-lg border border-line bg-surface-container-lowest p-space-md">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <p className="truncate font-label-md text-label-md font-bold text-on-surface">{s.title}</p>
@@ -1205,7 +1222,7 @@ function MentorsAdmin({
     <div className="flex flex-col gap-space-md">
       <SectionHeader icon="supervisor_account" title={`Mentors (${mentors.length})`} />
 
-      <div className="flex flex-col gap-2 rounded-2xl bg-surface-container-lowest p-space-md shadow-sm">
+      <div className="flex flex-col gap-2 rounded-lg border border-line bg-surface-container-lowest p-space-md">
         <p className="font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
           Promote an existing user to mentor
         </p>
@@ -1220,7 +1237,8 @@ function MentorsAdmin({
           Grant mentor access
         </button>
         <p className="font-label-xs text-label-xs text-on-surface-variant">
-          New mentors can also sign up with the code <span className="font-bold text-primary">EUREKA-MENTOR-2026</span>.
+          Mentor and admin access codes are managed privately in the database and are never
+          printed in the app or repository.
         </p>
       </div>
 
@@ -1228,7 +1246,7 @@ function MentorsAdmin({
         const assignedSprints = sprints.filter((s) => (s.mentorIds ?? []).includes(m.id))
         const assignedServices = services.filter((s) => s.mentorId === m.id)
         return (
-          <div key={m.id} className="flex flex-col gap-2 rounded-2xl bg-surface-container-lowest p-space-md shadow-sm">
+          <div key={m.id} className="flex flex-col gap-2 rounded-lg border border-line bg-surface-container-lowest p-space-md">
             <div className="flex items-center gap-2">
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary-container">
                 <span className="material-symbols-outlined text-[18px] text-on-secondary-container">school</span>
@@ -1322,7 +1340,7 @@ function ServicesAdmin({
       </div>
 
       {draft && (
-        <form onSubmit={save} className="flex flex-col gap-space-md rounded-2xl bg-surface-container-lowest p-space-lg shadow-sm">
+        <form onSubmit={save} className="flex flex-col gap-space-md rounded-lg border border-line bg-surface-container-lowest p-space-lg">
           <div className="flex items-center justify-between">
             <h3 className="font-label-md text-label-md font-bold text-primary">
               {services.some((s) => s.id === draft.id) ? 'Edit service' : 'New service'}
@@ -1356,7 +1374,7 @@ function ServicesAdmin({
             options={[{ value: '', label: 'Unassigned' }, ...mentors.map((m) => ({ value: m.id, label: m.name }))]}
           />
           <Toggle label="Published to students" checked={draft.published !== false} onChange={(v) => patch({ published: v })} size="sm" />
-          <button type="submit" className="flex h-11 items-center justify-center gap-2 rounded-xl bg-primary-container font-label-md text-label-md font-bold text-on-primary">
+          <button type="submit" className="flex h-10 items-center justify-center gap-2 rounded-md bg-primary-container font-label-md text-label-md font-bold text-on-primary">
             <span className="material-symbols-outlined text-[18px]">publish</span>
             Save service
           </button>
@@ -1365,7 +1383,7 @@ function ServicesAdmin({
 
       <div className="flex flex-col gap-2">
         {services.map((s) => (
-          <div key={s.id} className="flex items-start justify-between gap-2 rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+          <div key={s.id} className="flex items-start justify-between gap-2 rounded-lg border border-line bg-surface-container-lowest p-space-md">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <p className="truncate font-label-md text-label-md font-bold text-on-surface">{s.title}</p>
@@ -1407,7 +1425,7 @@ function BookingsAdmin({
       <SectionHeader icon="calendar_month" title={`Service bookings (${bookings.length})`} />
       {bookings.length === 0 && <Empty text="No service requests yet. Students can request services from the Services page." />}
       {bookings.map((booking) => (
-        <div key={booking.id} className="flex flex-col gap-2 rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+        <div key={booking.id} className="flex flex-col gap-2 rounded-lg border border-line bg-surface-container-lowest p-space-md">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <p className="truncate font-label-md text-label-md font-bold text-on-surface">{booking.serviceTitle}</p>
@@ -1474,9 +1492,10 @@ function StudentsAdmin({ students }: { students: AuthUser[] }) {
   useEffect(() => {
     let cancelled = false
     ;(async () => {
-      const map: Record<string, Profile | null> = {}
-      for (const s of students) map[s.id] = await getProfile(s.id)
-      if (!cancelled) setProfiles(map)
+      const entries = await Promise.all(
+        students.map(async (s) => [s.id, await getProfile(s.id)] as const),
+      )
+      if (!cancelled) setProfiles(Object.fromEntries(entries))
     })()
     return () => { cancelled = true }
   }, [students])
@@ -1492,7 +1511,7 @@ function StudentsAdmin({ students }: { students: AuthUser[] }) {
         const joined = sprints.filter((sp) => sp.enrolledUsers.includes(s.id))
         const open = expanded === s.id
         return (
-          <div key={s.id} className="flex flex-col gap-2 rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+          <div key={s.id} className="flex flex-col gap-2 rounded-lg border border-line bg-surface-container-lowest p-space-md">
             <button type="button" onClick={() => setExpanded(open ? null : s.id)} className="flex items-center gap-3 text-left">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-container">
                 <span className="material-symbols-outlined text-[18px] text-on-primary" style={{ fontVariationSettings: "'FILL' 1" }}>person</span>
@@ -1561,7 +1580,7 @@ function AdminField({
           onChange={(e) => onChange(e.target.value)}
           rows={3}
           placeholder={placeholder}
-          className="w-full resize-none rounded-xl bg-surface-container-low p-3 font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/40"
+          className="w-full resize-none rounded-md border border-line bg-surface-container-low p-3 font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/40"
         />
       ) : (
         <input
@@ -1571,7 +1590,7 @@ function AdminField({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className="h-11 w-full rounded-xl bg-surface-container-low px-3 font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/40"
+          className="h-11 w-full rounded-md border border-line bg-white px-3 font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/40"
         />
       )}
     </div>
@@ -1595,7 +1614,7 @@ function SelectField({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-11 w-full rounded-xl bg-surface-container-low px-3 font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/40"
+        className="h-11 w-full rounded-md border border-line bg-white px-3 font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/40"
       >
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
@@ -1630,7 +1649,7 @@ function IconButton({
 
 function Empty({ text }: { text: string }) {
   return (
-    <div className="rounded-xl bg-surface-container-low p-space-md text-center">
+    <div className="rounded-md border border-line bg-surface-container-low p-space-md text-center">
       <p className="font-body-sm text-body-sm text-on-surface-variant">{text}</p>
     </div>
   )

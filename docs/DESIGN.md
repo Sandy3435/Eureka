@@ -4,7 +4,7 @@
 Schoolhouse's restraint, not its brand. Eureka blue is the interface accent; the one deep
 navy band is reserved for the Home active sprint.
 
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-07
 
 ---
 
@@ -114,12 +114,13 @@ Page titles and card titles are bold (700); body copy stays 400. Do not use 800.
   Resources tab is a standalone grid of downloads (resume templates, past essays, guides),
   each marked Free or paid. No category rail, no decorative icon block. Selecting a resource
   opens a preview: free resources download from the preview, paid resources show the price
-  and a “Pay to access” action.
+  and a disabled “Checkout coming soon” action until payments ship.
 - **Sprints:** title, one line, two underlined tabs (My sprints / Browse). Cards use a white
   surface, hairline sections for objectives, milestones, mentors and sessions, a solid
   progress line, and a bold “spots left” figure.
 - **Services:** title, one line, search, text filters. Every service card follows one
   pattern: category, price, title, short description, benefits list, mentor line, text CTA.
+  Fees are arranged with the mentor; the platform collects no payment in this version.
 - **Notifications:** 30px title with an unread count pill, one list inside a bordered container.
   Unread rows use the blue tint and a bold title; icons are tinted by notification type.
 - **Detail:** back/save bar, 32px/700 title, 14px summary, two-column body + deadline rail,
@@ -161,9 +162,12 @@ Page titles and card titles are bold (700); body copy stays 400. Do not use 800.
 
 **Migrated:** tokens, shell (floating rail, static logo, profile account tile, mobile-only
 header), login, signup, home, opportunities, opportunity detail, profile, Resource Hub,
-course detail, sprints, services, notifications.
+course detail, sprints, services, notifications, admin dashboard, mentor dashboard.
 
 **Removed:** the Community section (nav, routes, pages, mentor questions tab) and
 community notifications.
 
-**Next:** admin and mentor surfaces.
+**Design pass (2026-12-07):** admin and mentor moved from rounded/shadowed cards to the
+hairline card system (8–12px radii, no card shadows, 40px inputs, text filters). The
+remaining work is visual QA and splitting the ~520 kB vendor chunk (React Router +
+Supabase) from the app shell.

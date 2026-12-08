@@ -7,6 +7,7 @@ import {
   toggleLessonComplete,
 } from '../lib/platformStore'
 import type { Course, CourseLesson } from '../data/mockData'
+import { safeExternalUrl } from '../lib/format'
 
 function lessonsFor(course: Course): CourseLesson[] {
   if (course.lessons && course.lessons.length > 0) return course.lessons
@@ -28,9 +29,12 @@ export default function CourseDetailPage() {
   const [courses, setCourses] = useState<Course[]>([])
   const [completed, setCompleted] = useState<string[]>([])
   const [openLesson, setOpenLesson] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    getPublishedCourses().then(setCourses)
+    getPublishedCourses()
+      .then(setCourses)
+      .finally(() => setLoading(false))
   }, [])
   useEffect(() => {
     if (user) setCompleted(getCompletedLessons(user.id))
@@ -45,6 +49,16 @@ export default function CourseDetailPage() {
     }
     return [...map.entries()]
   }, [lessons])
+
+  if (loading) {
+    return (
+      <div className="flex h-40 items-center justify-center">
+        <span className="material-symbols-outlined animate-spin text-[28px] text-primary" aria-label="Loading">
+          progress_activity
+        </span>
+      </div>
+    )
+  }
 
   if (!course) {
     return (
@@ -90,7 +104,7 @@ export default function CourseDetailPage() {
         </span>
         <div className="relative z-10 flex flex-col gap-4">
           <p className="text-[11px] font-semibold text-white/75">
-            {course.modules} modules · {course.free ? 'Free access' : course.price ?? 'Paid'}
+            {groups.length} modules · {course.free ? 'Free access' : course.price ?? 'Paid'}
           </p>
           <h1 className="max-w-[24ch] text-[30px] font-bold leading-9 tracking-[-0.03em] text-white text-balance">
             {course.title}
@@ -172,8 +186,8 @@ export default function CourseDetailPage() {
                           </p>
                           {lesson.resourceLabel && (
                             <a
-                              href={lesson.resourceUrl || '#'}
-                              target={lesson.resourceUrl && lesson.resourceUrl !== '#' ? '_blank' : undefined}
+                              href={safeExternalUrl(lesson.resourceUrl) ?? '#'}
+                              target={safeExternalUrl(lesson.resourceUrl) ? '_blank' : undefined}
                               rel="noreferrer"
                               className="flex w-max items-center gap-1 text-[11px] font-semibold text-primary-container hover:text-primary"
                             >
@@ -215,8 +229,8 @@ export default function CourseDetailPage() {
             {course.resources?.map((resource) => (
               <a
                 key={resource.label}
-                href={resource.url || '#'}
-                target={resource.url && resource.url !== '#' ? '_blank' : undefined}
+                href={safeExternalUrl(resource.url) ?? '#'}
+                target={safeExternalUrl(resource.url) ? '_blank' : undefined}
                 rel="noreferrer"
                 className="group flex items-center gap-3 border-b border-line py-3 last:border-0"
               >

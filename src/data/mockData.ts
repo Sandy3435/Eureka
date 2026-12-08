@@ -516,6 +516,8 @@ export interface Opportunity {
   awardIcon: string
   summary: string
   deadline: string
+  /** ISO YYYY-MM-DD when known; null/undefined for rolling deadlines. */
+  deadlineDate?: string
   daysLeft: number
   fullRide?: boolean
   flyIn?: boolean

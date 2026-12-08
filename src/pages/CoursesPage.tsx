@@ -13,9 +13,25 @@ import ResourcePreview from '../components/ResourcePreview'
 
 type HubTab = 'courses' | 'resources'
 
+function moduleCountFor(course: Course): number {
+  if (course.lessons && course.lessons.length > 0) {
+    return new Set(course.lessons.map((lesson) => lesson.moduleTitle)).size
+  }
+  return course.topics.length || 4
+}
+
+function lessonIdsFor(course: Course): string[] {
+  if (course.lessons && course.lessons.length > 0) return course.lessons.map((l) => l.id)
+  const topics = course.topics.length
+    ? course.topics
+    : ['Orientation', 'Core concepts', 'Applied practice', 'Capstone']
+  return topics.map((_, index) => `${course.id}-lesson-${index}`)
+}
+
 function progressFor(course: Course, completed: string[]) {
-  const total = course.lessons?.length ?? course.modules
-  const done = (course.lessons ?? []).filter((lesson) => completed.includes(lesson.id)).length
+  const ids = lessonIdsFor(course)
+  const total = ids.length
+  const done = ids.filter((id) => completed.includes(id)).length
   return {
     done,
     total,
@@ -71,7 +87,15 @@ export default function CoursesPage() {
     return progress.started && progress.done < progress.total
   })
   const heroProgress = inProgress ? progressFor(inProgress, completed) : null
-  const nextLesson = inProgress?.lessons?.find((lesson) => !completed.includes(lesson.id))
+  const nextLessonTitle = (() => {
+    if (!inProgress) return ''
+    const explicit = inProgress.lessons?.find((lesson) => !completed.includes(lesson.id))
+    if (explicit) return explicit.title
+    const topics = inProgress.topics.length
+      ? inProgress.topics
+      : ['Orientation', 'Core concepts', 'Applied practice', 'Capstone']
+    return topics[heroProgress?.done ?? 0] ?? ''
+  })()
 
   return (
     <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-8 pb-10">
@@ -138,7 +162,7 @@ export default function CoursesPage() {
                 </h2>
                 <p className="mt-1 text-[12px] leading-5 text-on-surface-variant">
                   {heroProgress.done} of {heroProgress.total} lessons complete
-                  {nextLesson ? ` · Next: ${nextLesson.title}` : ''}
+                  {nextLessonTitle ? ` · Next: ${nextLessonTitle}` : ''}
                 </p>
                 <div className="mt-3 max-w-sm">
                   <ProgressBar value={heroProgress.pct} />
@@ -184,7 +208,7 @@ export default function CoursesPage() {
                   return (
                     <article
                       key={course.id}
-                      className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface-container-lowest transition-shadow hover:shadow-sm"
+                      className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface-container-lowest transition-colors hover:border-outline-variant"
                     >
                       <div className={`relative h-36 overflow-hidden bg-gradient-to-br ${course.gradient}`}>
                         <div className="absolute inset-0 flex items-center justify-center">
@@ -197,7 +221,7 @@ export default function CoursesPage() {
                           </span>
                         </div>
                         <span className="absolute left-4 top-4 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-bold text-on-primary-fixed-variant">
-                          {course.modules} modules
+                          {moduleCountFor(course)} modules
                         </span>
                         <span className="absolute right-4 top-4 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-bold text-on-primary-fixed-variant">
                           {course.free ? '100% Free' : course.price ?? 'Paid'}
@@ -272,7 +296,8 @@ export default function CoursesPage() {
               <h2 className="text-[20px] font-bold tracking-[-0.02em] text-on-surface">Resource library</h2>
               <p className="mt-1 max-w-[62ch] text-[12px] leading-5 text-on-surface-variant">
                 Standalone downloads — resume templates, past essays and guides. Preview any
-                resource first; free files download immediately, paid files unlock after purchase.
+                resource first; free files download immediately. Paid packs are preview-only
+                until checkout is enabled.
               </p>
             </div>
             <span className="shrink-0 text-[11px] text-on-surface-variant tabular-nums">

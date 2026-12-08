@@ -1,7 +1,8 @@
 # Eureka scraper
 
 Discovers, vets and inserts scholarship/fellowship/internship opportunities into
-Supabase as **drafts** for admin review.
+Supabase. High-confidence, fully-funded, still-open opportunities are
+auto-published; everything else is saved as a draft for admin review.
 
 > Operations, architecture, pitfalls and the runbook live in
 > [`docs/HANDOVER.md`](../docs/HANDOVER.md). Update it with any scraper change.
@@ -14,7 +15,7 @@ python scraper/main.py --limit 5 --max-seconds 420
 ## Pipeline
 
 ```
-discovery ──► fetch ──► vet ──► validate ──► dedup ──► insert (published=false)
+discovery ──► fetch ──► vet ──► validate ──► dedup ──► insert (auto-publish or draft)
 ```
 
 1. **Discovery**
@@ -37,8 +38,9 @@ discovery ──► fetch ──► vet ──► validate ──► dedup ─�
    liveness check, country/education normalisation.
 5. **Dedup** — canonical URL key (`dedup_key`) + fuzzy title matching, checked in
    memory and against the database.
-6. **Insert** — always `published = false`; `match` stores the priority score
-   (fully-funded + Global/African highest).
+6. **Insert** — auto-publish when fully funded, `match >= AUTO_PUBLISH_MIN_MATCH`
+   (default 85) and still open; otherwise `published = false` for admin review.
+   `match` stores the priority score (fully-funded + Global/African highest).
 7. **Report** — one `scrape_runs` row per run; optional webhook alert when a run
    adds nothing, times out, or the AI is unavailable.
 
@@ -80,10 +82,12 @@ ALERT_WEBHOOK_URL=     # optional Slack/Discord webhook for empty/timeout runs
 
 ## Database setup
 
-Apply both migrations in the Supabase SQL editor, then backfill existing rows:
+Apply the scraper migrations in the Supabase SQL editor, then backfill existing rows.
+The platform security migration should already be applied (see the root README):
 
 ```bash
 # in Supabase SQL editor
+#   supabase/migrations/20261207000000_security_hardening.sql
 #   supabase/migrations/20261201000000_opportunity_dedup_key.sql
 #   supabase/migrations/20261201010000_scrape_runs.sql
 
@@ -107,4 +111,12 @@ push (`.github/workflows/tests.yml`).
 ## Scheduling
 
 `.github/workflows/scrape.yml` runs twice daily (06:00 and 14:00 UTC) with
-`--limit 25` and a 15-minute wall-clock cap.
+`--limit 25` and a 900-second (15-minute) wall-clock cap inside a 30-minute job.
+
+## Fetch safety
+
+The scraper follows links from untrusted pages, so every fetch is checked before
+it leaves the runner: only `http(s)`, only ports 80/443, and only public IPs.
+Loopback, RFC1918, link-local, cloud metadata hosts and private hostnames are
+rejected, including after redirects. Fetched page text is delimited and marked as
+untrusted in every AI prompt to reduce prompt-injection risk.
