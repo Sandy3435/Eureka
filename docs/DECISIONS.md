@@ -108,3 +108,13 @@ demo data survives.
 radii, 40px inputs and no card shadows as the student surfaces.
 
 **Why:** the product should feel like one application, not two design systems.
+
+## D-012 — A production build must not silently become a demo
+
+**Decision:** if `import.meta.env.PROD` is true and Supabase variables are
+missing, the app renders a configuration screen instead of the login form.
+`VITE_ALLOW_MOCK_MODE=true` is an explicit opt-in for an offline demo.
+
+**Why:** a new Vercel project was deployed without env vars and showed “No
+account found with that email” for every real Supabase account. Misconfiguration
+must look like misconfiguration, not like a password problem.

@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext'
 import Header from './components/Header'
 import Sidebar from './components/Sidebar'
 import ProtectedRoute from './components/ProtectedRoute'
+import { isProductionMisconfigured } from './lib/supabase'
 
 // Route-level code splitting keeps the first paint small and lets the admin /
 // mentor dashboards load only when they are opened.
@@ -124,7 +125,54 @@ function AppShell() {
   )
 }
 
+function ConfigurationScreen() {
+  return (
+    <div className="flex min-h-dvh items-center justify-center bg-surface px-4 py-10">
+      <div className="w-full max-w-[520px] border border-line bg-surface-container-lowest p-6 sm:p-8">
+        <div className="flex items-center gap-2.5">
+          <img src="/eureka-logo.png" alt="" className="h-8 w-8 object-contain" />
+          <span className="text-lg font-semibold tracking-tight text-primary">Eureka</span>
+        </div>
+        <h1 className="mt-6 text-[24px] font-bold leading-8 tracking-[-0.02em] text-on-surface">
+          This deployment is missing its Supabase configuration
+        </h1>
+        <p className="mt-3 text-[13px] leading-6 text-on-surface-variant">
+          The app was built without <code className="font-mono">VITE_SUPABASE_URL</code> and{' '}
+          <code className="font-mono">VITE_SUPABASE_ANON_KEY</code>, so it cannot sign
+          anyone in. Real accounts live in Supabase; the local demo fallback has no
+          knowledge of them.
+        </p>
+        <div className="mt-5 border border-line bg-surface-container-low p-4">
+          <p className="text-[12px] font-semibold text-on-surface">Fix on Vercel</p>
+          <ol className="mt-2 list-decimal space-y-1 pl-4 text-[12px] leading-5 text-on-surface-variant">
+            <li>Open the Vercel project for this URL.</li>
+            <li>Go to Settings → Environment Variables.</li>
+            <li>
+              Add <code className="font-mono">VITE_SUPABASE_URL</code> and{' '}
+              <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> for Production
+              and Preview.
+            </li>
+            <li>Save, then redeploy. Vite bakes these values in at build time.</li>
+          </ol>
+        </div>
+        <p className="mt-4 text-[11px] leading-5 text-on-surface-variant">
+          For an intentional offline demo only, set{' '}
+          <code className="font-mono">VITE_ALLOW_MOCK_MODE=true</code>. Never use that
+          for real accounts.
+        </p>
+        <a
+          href="/login"
+          className="mt-5 flex h-10 w-full items-center justify-center rounded-md bg-primary-container text-[13px] font-medium text-white transition-opacity hover:opacity-95"
+        >
+          Reload after setting the variables
+        </a>
+      </div>
+    </div>
+  )
+}
+
 export default function App() {
+  if (isProductionMisconfigured) return <ConfigurationScreen />
   return (
     <BrowserRouter>
       <AuthProvider>

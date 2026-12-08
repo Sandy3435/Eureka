@@ -29,7 +29,23 @@ VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_ANON_KEY=your-anon-key
 ```
 
-If these are absent the app runs in mock mode using `localStorage`.
+If these are absent locally the app runs in mock mode using `localStorage`.
+
+### Deploying to Vercel
+
+Set **both** variables in the Vercel project (Settings → Environment Variables,
+Production **and** Preview):
+
+```env
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your-anon-key
+```
+
+Vite bakes them in at build time, so **redeploy after changing them**. A
+production build with no Supabase now shows a clear setup screen instead of
+starting a demo. That old silent fallback was why a real login could report “No
+account found with that email.” For an intentional offline demo only, set
+`VITE_ALLOW_MOCK_MODE=true`.
 
 ## Database setup
 

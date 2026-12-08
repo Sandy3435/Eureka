@@ -5,12 +5,24 @@ const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() as string | undef
 
 export const isSupabaseConfigured = Boolean(url && anonKey)
 
+/*
+ * Production builds must talk to Supabase. The old fallback silently started a
+ * localStorage demo, so a missing Vercel env var looked like "No account found
+ * with that email" for every real user. Allow an explicit demo flag if needed.
+ */
+const allowMockMode = import.meta.env.VITE_ALLOW_MOCK_MODE === 'true'
+export const isProductionMisconfigured =
+  import.meta.env.PROD && !isSupabaseConfigured && !allowMockMode
+
 if (!isSupabaseConfigured) {
-  console.warn(
+  const message =
     '[Eureka] Supabase is NOT configured. Set VITE_SUPABASE_URL and ' +
-      'VITE_SUPABASE_ANON_KEY (in .env locally, or in your host like Vercel). ' +
-      'Running in offline/mock mode.',
-  )
+    'VITE_SUPABASE_ANON_KEY (in .env locally, or in your host like Vercel). ' +
+    (isProductionMisconfigured
+      ? 'Production build blocked until it is configured.'
+      : 'Running in offline/mock mode.')
+  if (isProductionMisconfigured) console.error(message)
+  else console.warn(message)
 }
 
 export const supabase = createClient(

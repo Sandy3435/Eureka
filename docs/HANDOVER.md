@@ -368,7 +368,7 @@ codes, and update the GitHub repository description/homepage (still `GSP` /
 
 | Date | Change |
 |---|---|
-| 2026-12-08 | Vercel SPA rewrites (direct `/login` no longer 404s), password-reset flow, decision log |
+| 2026-12-08 | Vercel SPA rewrites, password-reset flow, production config guard (missing Supabase env vars now show a setup screen), decision log |
 | 2026-12-07 | Security hardening: role escalation, hashed access codes, scoped RLS, sprint capacity, notification triggers, SSRF guard, demo-data isolation, brand cleanup |
 | 2026-12-02 | Auto-publish fully-funded, `match >= 85`, still-open opportunities; weaker rows stay drafts |
 | 2026-12-02 | `RUN_STATUS` line + GitHub issue alert when a run adds 0 or the AI is down |
