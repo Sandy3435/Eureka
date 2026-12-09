@@ -158,7 +158,7 @@ function LandingNav() {
 const heroPhotos = [
   {
     src: '/landing/students-collaborating.webp',
-    className: 'left-[2%] top-[6%] h-[40%] w-[56%]',
+    className: 'left-[1%] top-[1%] h-[26%] w-[40%]',
     focus: 'object-center',
     z: 10,
     delay: -0.4,
@@ -166,7 +166,7 @@ const heroPhotos = [
   },
   {
     src: '/landing/students-planning.webp',
-    className: 'left-[17%] top-[33%] h-[37%] w-[44%]',
+    className: 'left-[6%] top-[29%] h-[46%] w-[55%]',
     focus: 'object-[55%_50%]',
     z: 30,
     delay: -2.3,
@@ -174,7 +174,7 @@ const heroPhotos = [
   },
   {
     src: '/landing/student-portrait.webp',
-    className: 'left-[64%] top-[7%] h-[26%] w-[26%]',
+    className: 'left-[68%] top-[3%] h-[25%] w-[25%]',
     focus: 'object-center',
     z: 40,
     delay: -3.8,
@@ -182,7 +182,7 @@ const heroPhotos = [
   },
   {
     src: '/landing/students-classroom.webp',
-    className: 'left-[50%] top-[44%] h-[35%] w-[48%]',
+    className: 'left-[63%] top-[51%] h-[29%] w-[35%]',
     focus: 'object-center',
     z: 20,
     delay: -1.4,
@@ -199,30 +199,31 @@ type HeroPixel = {
 }
 
 const heroPixels: HeroPixel[] = [
-  // Logo cluster: a solid block with a white frame cut into it.
-  { left: 46.5, top: 26, size: 12, kind: 'solid', z: 25 },
-  { left: 51.5, top: 31, size: 6, kind: 'frame', z: 35 },
+  // Logo cluster, sitting in the breathing room above the large tile.
+  { left: 50, top: 18.5, size: 10, kind: 'solid', z: 25 },
+  { left: 52.5, top: 21, size: 5, kind: 'frame', z: 35 },
 
-  // Trail rising to the small portrait.
-  { left: 59, top: 18, size: 5, kind: 'solid', z: 25 },
-  { left: 56, top: 9, size: 5.5, kind: 'outline', z: 25 },
-  { left: 64, top: 25, size: 3.5, kind: 'outline', z: 25 },
-  { left: 68, top: 34, size: 2.5, kind: 'solid', z: 25 },
-  { left: 73, top: 38, size: 6, kind: 'outline', z: 25 },
-  { left: 82, top: 41, size: 2, kind: 'solid', z: 35 },
+  // Trail rising toward the portrait.
+  { left: 60, top: 11, size: 4, kind: 'solid', z: 35 },
+  { left: 54, top: 3, size: 5, kind: 'outline', z: 35 },
+  { left: 63, top: 23, size: 3, kind: 'outline', z: 35 },
 
-  // Trail falling to the lower left.
-  { left: 39, top: 71, size: 5, kind: 'outline', z: 35 },
-  { left: 31, top: 76, size: 3, kind: 'solid', z: 35 },
-  { left: 9, top: 55, size: 2.5, kind: 'outline', z: 35 },
-  { left: 6.5, top: 61, size: 3.5, kind: 'solid', z: 35 },
-  { left: 46, top: 83, size: 2.5, kind: 'solid', z: 35 },
-  { left: 52, top: 87, size: 4, kind: 'outline', z: 35 },
+  // Pixels between the portrait and the classroom tile.
+  { left: 73, top: 35, size: 6, kind: 'outline', z: 35 },
+  { left: 83, top: 42, size: 2.5, kind: 'solid', z: 35 },
+  { left: 88, top: 32, size: 2, kind: 'solid', z: 35 },
 
-  // Edges.
-  { left: 90, top: 60, size: 4, kind: 'outline', z: 35 },
-  { left: 88, top: 84, size: 4.5, kind: 'outline', z: 35 },
-  { left: 68, top: 90, size: 2.5, kind: 'solid', z: 35 },
+  // Left margin.
+  { left: 2, top: 48, size: 3, kind: 'outline', z: 35 },
+
+  // Trail falling below the large tile.
+  { left: 14, top: 84, size: 5, kind: 'outline', z: 35 },
+  { left: 8, top: 90, size: 3, kind: 'solid', z: 35 },
+  { left: 30, top: 88, size: 2.5, kind: 'solid', z: 35 },
+
+  // Bottom right.
+  { left: 71, top: 91, size: 2.5, kind: 'solid', z: 35 },
+  { left: 82, top: 86, size: 4, kind: 'outline', z: 35 },
 ]
 
 const pixelStyles: Record<HeroPixel['kind'], string> = {
