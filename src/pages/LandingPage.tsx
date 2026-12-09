@@ -24,15 +24,21 @@ function PrimaryCta({
   to,
   children,
   className = '',
+  gradient = false,
 }: {
   to: string
   children: React.ReactNode
   className?: string
+  gradient?: boolean
 }) {
   return (
     <Link
       to={to}
-      className={`group/cta inline-flex h-12 items-center gap-2 rounded-full bg-[#14161c] px-6 text-[13px] font-semibold text-white shadow-[0_14px_30px_-14px_rgba(20,22,28,0.65)] transition-transform duration-200 hover:-translate-y-0.5 ${className}`}
+      className={`group/cta inline-flex h-12 items-center gap-2 rounded-full px-6 text-[13px] font-semibold text-white shadow-[0_14px_30px_-14px_rgba(20,22,28,0.65)] transition-transform duration-200 hover:-translate-y-0.5 ${
+        gradient
+          ? 'bg-gradient-to-r from-[#3b5af0] via-[#5460f2] to-[#8b5cf6]'
+          : 'bg-[#14161c]'
+      } ${className}`}
     >
       {children}
       <Arrow />
@@ -162,27 +168,9 @@ function AccentPair() {
 }
 
 const heroPanels = [
-  {
-    img: '/landing/students-collaborating.webp',
-    category: 'Scholarship',
-    tag: 'Fully funded',
-    title: 'Gates Scholarship',
-    meta: '$50,000+ · United States',
-  },
-  {
-    img: '/landing/students-planning.webp',
-    category: 'Fellowship',
-    tag: 'Travel covered',
-    title: 'Amherst A2A Fly-In',
-    meta: 'Travel + fee waiver',
-  },
-  {
-    img: '/landing/students-classroom.webp',
-    category: 'Live session',
-    tag: '6:30 PM',
-    title: 'Essays that stand out',
-    meta: 'With Eureka mentors',
-  },
+  '/landing/students-collaborating.webp',
+  '/landing/students-planning.webp',
+  '/landing/students-classroom.webp',
 ]
 
 function HeroCards() {
@@ -194,35 +182,17 @@ function HeroCards() {
       />
 
       <div className="relative flex flex-col gap-3.5">
-        {heroPanels.map((panel) => (
-          <div key={panel.title} className="relative">
+        {heroPanels.map((img) => (
+          <div key={img} className="relative">
             <AccentPair />
             <article className="relative h-[152px] overflow-hidden rounded-[22px] shadow-[0_26px_50px_-30px_rgba(20,22,28,0.5)] [transform:skewX(-6deg)] sm:h-[164px]">
               <img
-                src={panel.img}
+                src={img}
                 alt=""
                 className="absolute inset-0 h-full w-full scale-105 object-cover"
                 loading="lazy"
               />
               <div className="absolute inset-0 bg-gradient-to-tr from-[#1b2a78]/50 via-[#3b5af0]/18 to-[#8b5cf6]/8 mix-blend-multiply" />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-black/0 to-transparent" />
-
-              <div className="absolute inset-0 flex flex-col justify-between p-6 [transform:skewX(6deg)]">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/80">
-                    {panel.category}
-                  </span>
-                  <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
-                    {panel.tag}
-                  </span>
-                </div>
-                <div>
-                  <h3 className="text-[19px] font-bold leading-6 tracking-[-0.02em] text-white">
-                    {panel.title}
-                  </h3>
-                  <p className="mt-0.5 text-[11.5px] text-white/80">{panel.meta}</p>
-                </div>
-              </div>
             </article>
           </div>
         ))}
@@ -236,12 +206,10 @@ function Hero() {
     <section className="relative overflow-hidden">
       <div className="relative mx-auto grid w-full max-w-[1400px] items-center gap-14 px-5 pb-20 pt-12 sm:px-6 sm:pt-14 min-[960px]:grid-cols-[1.14fr_0.86fr] min-[960px]:gap-10 min-[960px]:px-6 min-[960px]:pb-24 min-[960px]:pt-16 lg:gap-14 lg:px-10 lg:pb-28 lg:pt-20">
         <div className="@container">
-          <Eyebrow>Scholarships · Fellowships · Internships</Eyebrow>
-
-          <h1 className="mt-5 text-[clamp(34px,7.3cqw,54px)] font-bold leading-[1.06] tracking-[-0.04em] text-[#14161c] text-balance max-[359px]:text-[29px]">
+          <h1 className="text-[clamp(34px,9.6cqw,70px)] font-bold leading-[1.06] tracking-[-0.04em] text-[#14161c] text-balance max-[359px]:text-[29px]">
             The clearest path to{' '}
             <span className="inline-block bg-gradient-to-r from-[#3b5af0] via-[#5460f2] to-[#8b5cf6] bg-clip-text pb-1 text-transparent">
-              fully-funded opportunities.
+              global opportunities.
             </span>
           </h1>
 
@@ -251,13 +219,14 @@ function Hero() {
           </div>
 
           <p className="mt-7 max-w-[48ch] text-[15.5px] leading-7 text-[#565b66] text-pretty sm:text-[16.5px]">
-            Eureka finds scholarships, fellowships, internships and conferences for
-            students, vets every listing and tracks the deadlines — so you spend less
-            time searching and more time applying.
+            Eureka enables young people to identify high-value opportunities, develop
+            the skills to pursue them, and turn ambition into meaningful experiences.
           </p>
 
           <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-3">
-            <PrimaryCta to="/signup">Find your opportunity</PrimaryCta>
+            <PrimaryCta to="/signup" gradient>
+              Find your opportunity
+            </PrimaryCta>
             <a
               href="#how-it-works"
               className="text-[13px] font-medium text-[#4d525d] underline decoration-black/15 underline-offset-4 transition-colors hover:text-[#14161c]"
