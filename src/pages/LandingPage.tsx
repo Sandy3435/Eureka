@@ -194,19 +194,21 @@ type HeroPixel = {
   left: number
   top: number
   size: number
-  kind: 'solid' | 'outline' | 'frame'
+  kind: 'solid' | 'outline' | 'cutout'
   z: number
 }
 
 const heroPixels: HeroPixel[] = [
-  // Logo cluster, sitting in the breathing room above the large tile.
-  { left: 50, top: 18.5, size: 10, kind: 'solid', z: 25 },
-  { left: 52.5, top: 21, size: 5, kind: 'frame', z: 35 },
+  // The Eureka mark, rebuilt at the centre: two offset blue tiles with a
+  // white cut-out exactly where they overlap.
+  { left: 50, top: 12, size: 10, kind: 'solid', z: 24 },
+  { left: 55, top: 17, size: 10, kind: 'solid', z: 25 },
+  { left: 55, top: 17, size: 5, kind: 'cutout', z: 26 },
 
   // Trail rising toward the portrait.
-  { left: 60, top: 11, size: 4, kind: 'solid', z: 35 },
-  { left: 54, top: 3, size: 5, kind: 'outline', z: 35 },
-  { left: 63, top: 23, size: 3, kind: 'outline', z: 35 },
+  { left: 60, top: 7, size: 4, kind: 'solid', z: 35 },
+  { left: 54, top: 2.5, size: 5, kind: 'outline', z: 35 },
+  { left: 63, top: 31, size: 3, kind: 'outline', z: 35 },
 
   // Pixels between the portrait and the classroom tile.
   { left: 73, top: 35, size: 6, kind: 'outline', z: 35 },
@@ -229,7 +231,7 @@ const heroPixels: HeroPixel[] = [
 const pixelStyles: Record<HeroPixel['kind'], string> = {
   solid: 'bg-[#3b5af0]',
   outline: 'border-[1.5px] border-[#3b5af0]',
-  frame: 'border-[2.5px] border-white',
+  cutout: 'bg-white',
 }
 
 function HeroCollage() {
