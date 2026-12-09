@@ -161,24 +161,32 @@ const heroPhotos = [
     className: 'left-[2%] top-[6%] h-[40%] w-[56%]',
     focus: 'object-center',
     z: 10,
+    delay: -0.4,
+    duration: 7.5,
   },
   {
     src: '/landing/students-planning.webp',
     className: 'left-[17%] top-[33%] h-[37%] w-[44%]',
     focus: 'object-[55%_50%]',
     z: 30,
+    delay: -2.3,
+    duration: 8.5,
   },
   {
     src: '/landing/student-portrait.webp',
     className: 'left-[64%] top-[7%] h-[26%] w-[26%]',
     focus: 'object-center',
     z: 40,
+    delay: -3.8,
+    duration: 6.8,
   },
   {
     src: '/landing/students-classroom.webp',
     className: 'left-[50%] top-[44%] h-[35%] w-[48%]',
     focus: 'object-center',
     z: 20,
+    delay: -1.4,
+    duration: 8,
   },
 ]
 
@@ -229,13 +237,16 @@ function HeroCollage() {
       {heroPhotos.map((photo) => (
         <figure
           key={photo.src}
-          className={`absolute overflow-hidden rounded-[4px] shadow-[0_28px_60px_-32px_rgba(20,22,28,0.45)] ring-1 ring-black/[0.04] ${photo.className}`}
-          style={{ zIndex: photo.z }}
+          className={`hero-float absolute overflow-hidden rounded-[4px] shadow-[0_28px_60px_-32px_rgba(20,22,28,0.45)] ring-1 ring-black/[0.04] ${photo.className}`}
+          style={{
+            zIndex: photo.z,
+            animationDelay: `${photo.delay}s`,
+            animationDuration: `${photo.duration}s`,
+          }}
         >
           <img
             src={photo.src}
             alt=""
-            loading="lazy"
             className={`h-full w-full object-cover ${photo.focus}`}
           />
           <div
