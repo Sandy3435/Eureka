@@ -201,7 +201,7 @@ export default function CoursesPage() {
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
                 {visibleCourses.map((course) => {
                   const progress = progressFor(course, completed)
                   const finished = progress.started && progress.done >= progress.total
@@ -320,7 +320,7 @@ export default function CoursesPage() {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               {visibleResources.map((resource) => {
                 const paid = typeof resource.price === 'number'
                 return (

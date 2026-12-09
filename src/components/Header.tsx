@@ -7,7 +7,7 @@ interface HeaderProps {
 export default function Header({ onOpenSidebar }: HeaderProps) {
   return (
     <header className="fixed inset-x-0 top-0 z-40 border-b border-line bg-surface/90 pt-safe backdrop-blur-xl md:hidden">
-      <div className="mx-auto flex h-14 max-w-[430px] items-center gap-3 px-4">
+      <div className="mx-auto flex h-14 max-w-[1120px] items-center gap-3 px-4 md:px-8">
         <button
           type="button"
           aria-label="Open navigation menu"

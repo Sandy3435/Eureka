@@ -118,3 +118,43 @@ missing, the app renders a configuration screen instead of the login form.
 **Why:** a new Vercel project was deployed without env vars and showed “No
 account found with that email” for every real Supabase account. Misconfiguration
 must look like misconfiguration, not like a password problem.
+
+## D-013 — Navigation is a persistent grouped sidebar
+
+**Decision:** desktop and tablet (≥768px) use one always-expanded 264px sidebar
+with a brand row, a top destination, an “Explore” group and a footer
+(notifications, account, sign out). It never expands or collapses on hover.
+Phones (<768px) keep the drawer, which uses the same structure with 44px rows, a
+focus trap, scroll lock and Escape to close. Home, detail and catalogue grids
+move to `lg`, and the detail rail and Home two-column agenda start at `xl`, so
+the wider sidebar never squeezes them.
+
+**Why:** the hover-expanding rail animated its width while `justify` switched
+instantly, so icons snapped to the centre and labels clipped on every hover and
+click — the glitch users reported. A permanent panel removes the moving target
+and gives the app a stable navigation hierarchy. Search lives on the catalogue
+page, not in the nav.
+
+## D-014 — Empty env vars count as missing
+
+**Decision:** Supabase URL/key fall back unless the value is truthy
+(`url || placeholder`). An env var that exists but is empty is treated as
+unconfigured.
+
+**Why:** `??` treats `VITE_SUPABASE_URL=""` as present and `createClient`
+throws, blanking the whole app. Vercel projects often define keys with empty
+values; that must behave like a missing configuration screen, not a crash.
+
+## D-015 — A public landing sits in front of login
+
+**Decision:** signed-out visitors get a marketing page at `/`; the app shell and
+its routes only render for authenticated users. `/login`, `/signup` and
+`/reset-password` are public; any other guest URL falls back to `/`. The landing
+uses a clear white base, a three-panel photographic hero, one pastel gradient
+statement band with tilted photo tiles, and a single dark closing CTA. Photography
+is licensed stock (credits in `public/landing/CREDITS.md`).
+
+**Why:** the product previously opened on a login form, with no explanation of
+what Eureka is. The landing explains the offer before asking for an account, and
+the white base plus one colour band keeps the marketing surface distinct from the
+quieter in-app system without inventing a second design language.

@@ -80,6 +80,7 @@ The old `EUREKA-ADMIN-2026` / `EUREKA-MENTOR-2026` codes have been retired. Afte
 
 ## Feature map
 
+- **Public landing** — signed-out visitors get a marketing page at `/` (white base, photographic hero, pastel statement band, live catalogue preview, FAQ) with clear routes into sign-up and sign-in.
 - **Profile** — Common App-style academic institutions (up to 4), activities (up to 15, CSV import supported), background flags, interests, and a required bio. Students can redeem a private mentor/admin code from here.
 - **Opportunities** — browse, search, filter, match score, save, and detailed eligibility/document guidance. Expired rows are hidden from the public catalogue; countdowns are computed from the machine-readable deadline.
 - **Resource Hub** — courses with modules, lessons, downloadable resources, and a standalone resource library with previews.

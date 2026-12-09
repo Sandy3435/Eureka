@@ -26,8 +26,10 @@ if (!isSupabaseConfigured) {
 }
 
 export const supabase = createClient(
-  url ?? 'https://placeholder.supabase.co',
-  anonKey ?? 'placeholder-anon-key',
+  // `||` rather than `??`: an env var that exists but is empty (a common
+  // Vercel misconfiguration) must fall back instead of crashing createClient.
+  url || 'https://placeholder.supabase.co',
+  anonKey || 'placeholder-anon-key',
   {
     auth: {
       persistSession: true,

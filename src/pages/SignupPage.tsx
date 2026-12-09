@@ -49,7 +49,9 @@ export default function SignupPage() {
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-5rem)] w-full max-w-[400px] flex-col justify-center pb-16">
       <div className="mb-8">
-        <Logo size="md" withWordmark />
+        <Link to="/" aria-label="Eureka home" className="w-fit">
+          <Logo size="md" withWordmark />
+        </Link>
         <h1 className="mt-7 text-[28px] font-bold tracking-[-0.03em] text-on-surface">
           Create your account
         </h1>

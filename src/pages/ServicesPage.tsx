@@ -158,7 +158,7 @@ export default function ServicesPage() {
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {visible.map((svc) => (
               <article
                 key={svc.id}

@@ -9,6 +9,7 @@ import { isProductionMisconfigured } from './lib/supabase'
 // Route-level code splitting keeps the first paint small and lets the admin /
 // mentor dashboards load only when they are opened.
 const HomePage = lazy(() => import('./pages/HomePage'))
+const LandingPage = lazy(() => import('./pages/LandingPage'))
 const ServicesPage = lazy(() => import('./pages/ServicesPage'))
 const SprintsPage = lazy(() => import('./pages/SprintsPage'))
 const CoursesPage = lazy(() => import('./pages/CoursesPage'))
@@ -33,6 +34,16 @@ function LoadingScreen() {
   )
 }
 
+function FullPageLoading() {
+  return (
+    <div className="flex min-h-dvh items-center justify-center bg-surface">
+      <span className="material-symbols-outlined animate-spin text-[28px] text-primary">
+        progress_activity
+      </span>
+    </div>
+  )
+}
+
 /** Auth pages only render once the session has been checked. */
 function GuestRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
@@ -40,12 +51,60 @@ function GuestRoute({ children }: { children: React.ReactNode }) {
   return user ? <Navigate to="/" replace /> : <>{children}</>
 }
 
+/** Marketing site + auth pages for signed-out visitors. */
+function AuthFrame({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="min-h-dvh bg-white px-4 pb-12 pt-8 md:px-8">
+      <div className="mx-auto w-full max-w-[1120px]">{children}</div>
+    </div>
+  )
+}
+
+function PublicRoutes() {
+  return (
+    <Suspense fallback={<FullPageLoading />}>
+      <Routes>
+        <Route path="/" element={<LandingPage />} />
+        <Route
+          path="/login"
+          element={
+            <AuthFrame>
+              <GuestRoute>
+                <LoginPage />
+              </GuestRoute>
+            </AuthFrame>
+          }
+        />
+        <Route
+          path="/signup"
+          element={
+            <AuthFrame>
+              <GuestRoute>
+                <SignupPage />
+              </GuestRoute>
+            </AuthFrame>
+          }
+        />
+        <Route
+          path="/reset-password"
+          element={
+            <AuthFrame>
+              <ResetPasswordPage />
+            </AuthFrame>
+          }
+        />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Suspense>
+  )
+}
+
 function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const { user } = useAuth()
 
   return (
-    <div className={`min-h-dvh bg-surface text-on-surface ${user ? 'md:pl-[88px]' : ''}`}>
+    <div className={`min-h-dvh bg-surface text-on-surface ${user ? 'md:pl-[276px]' : ''}`}>
       {user && <Header onOpenSidebar={() => setSidebarOpen(true)} />}
       {user && <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />}
 
@@ -53,23 +112,6 @@ function AppShell() {
         <div className="mx-auto w-full max-w-[430px] md:max-w-[1120px]">
           <Suspense fallback={<LoadingScreen />}>
             <Routes>
-              {/* Public auth routes */}
-              <Route
-                path="/login"
-                element={
-                  <GuestRoute>
-                    <LoginPage />
-                  </GuestRoute>
-                }
-              />
-              <Route
-                path="/signup"
-                element={
-                  <GuestRoute>
-                    <SignupPage />
-                  </GuestRoute>
-                }
-              />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
 
               {/* Account routes */}
@@ -171,12 +213,18 @@ function ConfigurationScreen() {
   )
 }
 
+function Root() {
+  const { user, loading } = useAuth()
+  if (loading) return <FullPageLoading />
+  return user ? <AppShell /> : <PublicRoutes />
+}
+
 export default function App() {
   if (isProductionMisconfigured) return <ConfigurationScreen />
   return (
     <BrowserRouter>
       <AuthProvider>
-        <AppShell />
+        <Root />
       </AuthProvider>
     </BrowserRouter>
   )

@@ -112,7 +112,7 @@ export default function SprintsPage() {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
               {joined.map((sprint) => (
                 <SprintDetail
                   key={sprint.id}
@@ -136,7 +136,7 @@ export default function SprintsPage() {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
               {browse.map((sprint) => {
                 const isJoined = sprint.enrolledUsers.includes(user.id)
                 const hasCapacity = (sprint.capacity ?? 0) > 0

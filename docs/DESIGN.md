@@ -4,7 +4,7 @@
 Schoolhouse's restraint, not its brand. Eureka blue is the interface accent; the one deep
 navy band is reserved for the Home active sprint.
 
-**Last updated:** 2026-12-07
+**Last updated:** 2026-12-08
 
 ---
 
@@ -64,23 +64,30 @@ Page titles and card titles are bold (700); body copy stays 400. Do not use 800.
 
 - Radii: controls 6px, cards 8–12px, course tiles 16px, overlays 12–16px.
 - Spacing: 4/8/12/16/20/24/32/48/64. Section gaps 40–48px; card padding 20px.
-- Shell: sidebar 248px, mobile header 56px, content max 1120px, page padding 32px desktop.
+- Shell: sidebar 264px (12px inset), mobile header 56px, content max 1120px, page padding
+  32px desktop.
 - Depth: borders only. Shadow only on menus/popovers (`--shadow-md`).
 
 ---
 
 ## Components
 
-- **Sidebar (desktop):** three separate floating surfaces, left inset 16px.
-  1. **Logo** on the page above the rail, centred, static — no wordmark on hover.
-  2. **Navigation rail** (72px → 240px on hover/focus) with 19px outline icons and
-     13px/500 labels. Active = `#eef2ff` + action-blue text. Choosing a destination
-     closes the rail immediately.
-  3. **Account tile** 16px below the rail: a 44px surface holding the avatar only. It is
-     a link to the profile, never expands with the rail, and carries no name or sign-out.
-  The rail expands quickly (150ms) over content and collapses on leave. Mobile uses a drawer.
-- **Header:** mobile only (56px) with the menu control. Desktop has no top bar; notifications
-  and sign-out live in the sidebar / profile. The profile page carries a small sign-out action.
+- **Sidebar (desktop/tablet, ≥768px):** one persistent floating surface, 264px wide, inset
+  12px from the top, left and bottom edges. White, hairline border, 16px radius, whisper
+  shadow. It does not collapse or expand on hover — nothing moves under the pointer.
+  1. **Brand row:** logo + wordmark (links home), with a small admin/mentor chip when the
+     role is elevated. A hairline under the row separates it from navigation.
+  2. **Navigation:** grouped by intent. A top item (Home, or the role dashboard), then an
+     "Explore" group labelled 11px/500 muted. Rows are 40px, 8px radius, 13px/500, 19px
+     icons; active = `#eef2ff` + action-blue text + filled icon. A hairline separates the
+     groups from the footer.
+  3. **Footer:** Notifications with its unread dot, the account row (avatar, name, role)
+     linking to the profile, and a sign-out icon action.
+     Phones (<768px) use the same content in a 286px drawer with 44px rows, a focus trap,
+     scroll lock and Escape to close.
+- **Header:** phones only (<768px), 56px tall, with the menu control. Desktop and tablet
+  have no top bar; notifications and sign-out live in the sidebar. The profile page carries
+  a small sign-out action.
 - **Page header:** 30px/700 title, one 13px muted line, then content. No hero card.
 - **Primary button:** 40px high, 6px radius, action blue, white 13px/600 text.
   Secondary: white, 1px hairline, ink text. Text link: 12px/600 action blue.
@@ -128,6 +135,28 @@ Page titles and card titles are bold (700); body copy stays 400. Do not use 800.
 
 ---
 
+## Public landing (marketing, signed out)
+
+The landing is the only surface outside the app shell and is deliberately bolder than
+the product. Signed-out visitors see it at `/`; the shell takes over once a session
+exists. Auth pages share the same white base.
+
+- **Base:** clear white (`#ffffff`), ink `#14161c`, body `#5d626d`. No cream or tinted
+  page background.
+- **One colour moment:** a full-bleed pastel band — mint → sky → lavender → blush at
+  100° — carrying a centred statement, a hand-drawn gradient underline, four white-framed
+  photo tiles tilted at ±3–6°, and two small doodles (sparkle, spiral). No other section
+  uses a gradient.
+- **Photography:** a skewed three-panel hero stack with short captions, unified by a
+  blue/violet multiply wash and a dark bottom scrim. Photos are licensed and credited in
+  `public/landing/CREDITS.md`.
+- **Section rhythm:** white → white → white → pastel band → white → pale-blue catalogue →
+  white → dark CTA → white footer. The dark CTA is the only dark surface.
+- **Type:** Poppins throughout; display 700 with tight tracking; one gradient phrase in
+  the hero, never more.
+
+---
+
 ## Do / don’t
 
 | Do | Don’t |
@@ -160,9 +189,10 @@ Page titles and card titles are bold (700); body copy stays 400. Do not use 800.
 
 ## Status
 
-**Migrated:** tokens, shell (floating rail, static logo, profile account tile, mobile-only
-header), login, signup, home, opportunities, opportunity detail, profile, Resource Hub,
-course detail, sprints, services, notifications, admin dashboard, mentor dashboard.
+**Migrated:** tokens, shell (persistent grouped sidebar, mobile drawer, profile account
+row, mobile-only header), public landing, login, signup, home, opportunities,
+opportunity detail, profile, Resource Hub, course detail, sprints, services,
+notifications, admin dashboard, mentor dashboard.
 
 **Removed:** the Community section (nav, routes, pages, mentor questions tab) and
 community notifications.

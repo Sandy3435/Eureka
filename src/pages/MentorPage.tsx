@@ -124,7 +124,7 @@ export default function MentorPage() {
       )}
 
       {tab === 'sprints' && (
-        <div className="grid grid-cols-1 gap-space-md md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-space-md lg:grid-cols-2">
           {sprints.length === 0 && <Empty icon="groups" text="No sprints assigned to you yet." />}
           {sprints.map((sprint) => (
             <div key={sprint.id} className="flex flex-col gap-2 rounded-lg border border-line bg-surface-container-lowest p-space-md">

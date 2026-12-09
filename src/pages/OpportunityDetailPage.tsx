@@ -147,7 +147,7 @@ export default function OpportunityDetailPage() {
         </p>
       </header>
 
-      <div className="mt-10 grid gap-12 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="mt-10 grid gap-12 xl:grid-cols-[minmax(0,1fr)_300px]">
         {/* Main content */}
         <div className="flex flex-col gap-10">
           <Section title="Eligibility">
@@ -205,7 +205,7 @@ export default function OpportunityDetailPage() {
         </div>
 
         {/* Deadline rail */}
-        <aside className="h-max border-t border-line pt-5 lg:sticky lg:top-24">
+        <aside className="h-max border-t border-line pt-5 xl:sticky xl:top-24">
           <div className="flex items-start justify-between gap-4">
             <div>
               <p className="text-[11px] text-on-surface-variant">Deadline</p>

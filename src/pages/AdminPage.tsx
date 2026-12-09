@@ -237,7 +237,7 @@ function Overview({
   ]
   return (
     <div className="flex flex-col gap-space-md">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-7">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-7">
         {stats.map((s) => (
           <button
             key={s.label}

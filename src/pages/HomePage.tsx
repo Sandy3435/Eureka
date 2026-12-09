@@ -166,7 +166,7 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => navigate(`/opportunities/${featured.opp.id}`)}
-              className="group grid grid-cols-1 gap-5 border border-line bg-surface-container-lowest p-5 text-left transition-colors hover:border-outline-variant sm:grid-cols-[1fr_auto] sm:items-start sm:p-6"
+              className="group grid grid-cols-1 gap-5 border border-line bg-surface-container-lowest p-5 text-left transition-colors hover:border-outline-variant lg:grid-cols-[1fr_auto] lg:items-start lg:p-6"
             >
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -207,7 +207,7 @@ export default function HomePage() {
             </button>
 
             {rest.length > 0 && (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 lg:grid-cols-2">
                 {rest.map(({ opp, score }) => (
                   <button
                     key={opp.id}
@@ -257,7 +257,7 @@ export default function HomePage() {
       </section>
 
       {/* Agenda + cohorts — a different composition from the cards above */}
-      <div className="grid gap-10 lg:grid-cols-[1.45fr_0.75fr] lg:gap-12">
+      <div className="grid gap-10 xl:grid-cols-[1.45fr_0.75fr] xl:gap-12">
         {/* Live sessions timeline */}
         <section className="flex flex-col gap-5">
           <SectionHeader

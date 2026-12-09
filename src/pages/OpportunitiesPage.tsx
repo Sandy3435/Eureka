@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { getPublishedOpportunities } from '../lib/store'
 import { matchScore } from '../lib/matching'
@@ -20,8 +20,13 @@ const filters: { id: FilterId; label: string }[] = [
 
 export default function OpportunitiesPage() {
   const { user, profile } = useAuth()
+  const [searchParams, setSearchParams] = useSearchParams()
+  // The URL is the source of truth so the sidebar search and deep links work.
+  const query = searchParams.get('q') ?? ''
+  const updateQuery = (value: string) => {
+    setSearchParams(value.trim() ? { q: value } : {}, { replace: true })
+  }
   const [filter, setFilter] = useState<FilterId>('all')
-  const [query, setQuery] = useState('')
   const [opps, setOpps] = useState<Opportunity[]>([])
   const [savedIds, setSavedIds] = useState<string[]>([])
 
@@ -84,7 +89,7 @@ export default function OpportunitiesPage() {
         <input
           type="search"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => updateQuery(e.target.value)}
           placeholder="Search by programme, country or subject"
           className="h-10 w-full rounded-md border border-line bg-surface-container-lowest pl-10 pr-4 text-[13px] text-on-surface transition-colors placeholder:text-on-surface-variant/60 focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-fixed"
         />
@@ -126,14 +131,14 @@ export default function OpportunitiesPage() {
           </p>
           <button
             type="button"
-            onClick={() => { setFilter('all'); setQuery('') }}
+            onClick={() => { setFilter('all'); updateQuery('') }}
             className="mt-3 text-[12px] font-medium text-primary-container hover:text-primary"
           >
             Reset filters
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {visible.map(({ opp, score }) => {
             const saved = savedIds.includes(opp.id)
             const meta = opp.eligibility?.educationLevels?.join(' / ') ?? ''

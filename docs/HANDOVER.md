@@ -1,6 +1,6 @@
 # Eureka Scraper — Handover & Operations Guide
 
-**Last updated:** 2026-12-07 (platform security & consistency review)
+**Last updated:** 2026-12-09 (public landing and navigation)
 **Repository:** `Sandy3435/Eureka` · branch `main` · last reviewed 2026-12-07
 **Supabase project:** `pvdinipmblqwlihnhlnz`
 **Owner:** Eureka team
@@ -368,6 +368,8 @@ codes, and update the GitHub repository description/homepage (still `GSP` /
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | Public landing page at `/` for signed-out visitors: white base, photographic hero, pastel statement band with tilted photo tiles, live catalogue preview, FAQ and dark CTA; public/auth routing split; photography credits added |
+| 2026-12-08 | Persistent grouped sidebar replaces the hover-expanding rail; catalogue search is URL-backed (`?q=`) and lives on the page, not the nav; drawer gains focus trap, scroll lock and Escape; detail/Home splits move to `xl`; empty Supabase env vars no longer crash `createClient` |
 | 2026-12-08 | Vercel SPA rewrites, password-reset flow, production config guard (missing Supabase env vars now show a setup screen), decision log |
 | 2026-12-07 | Security hardening: role escalation, hashed access codes, scoped RLS, sprint capacity, notification triggers, SSRF guard, demo-data isolation, brand cleanup |
 | 2026-12-02 | Auto-publish fully-funded, `match >= 85`, still-open opportunities; weaker rows stay drafts |
