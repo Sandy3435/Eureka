@@ -131,6 +131,10 @@ allowance is spread across runs. `LOCAL_FETCH=0` disables direct fetching.
 | `.github/workflows/scrape.yml` | Twice-daily run, secrets, log summary |
 | `.github/workflows/tests.yml` | Pytest on push/PR |
 | `supabase/migrations/*` | Security hardening, `dedup_key`, `scrape_runs` |
+| `src/pages/LandingPage.tsx` | Public marketing page at `/` for signed-out visitors (hero, pastel statement band, catalogue preview, FAQ, black footer) |
+| `src/App.tsx` | Public/auth/app routing split; production configuration screen |
+| `public/landing/` | Landing photography (WebP) and `CREDITS.md` |
+| `docs/DESIGN.md` | In-app design system + public landing spec |
 | `docs/DECISIONS.md` | Architecture/product decision log |
 | `tests/` | Offline unit tests (URLs, titles, schema, extraction, sitemaps) |
 

@@ -4,7 +4,7 @@
 Schoolhouse's restraint, not its brand. Eureka blue is the interface accent; the one deep
 navy band is reserved for the Home active sprint.
 
-**Last updated:** 2026-12-08
+**Last updated:** 2026-12-09
 
 ---
 
@@ -171,6 +171,10 @@ exists. Auth pages share the same white base.
 | Use a hairline + slight tint | Use heavy shadows or gradient fills |
 | Show two facts and a deadline | Stack six pills before the title |
 | Use sentence case | Use all-caps eyebrows on every section |
+
+**Marketing exception:** the public landing (see above) may use one pastel gradient band,
+a photographic hero and a black footer. Everything inside the signed-in app still follows
+the rules in this table.
 | 44px touch targets | Tiny icon-only controls without labels |
 
 ---
