@@ -155,48 +155,109 @@ function LandingNav() {
 /* Hero                                                                */
 /* ------------------------------------------------------------------ */
 
-function AccentPair() {
-  return (
-    <span
-      aria-hidden="true"
-      className="pointer-events-none absolute -left-12 top-1/2 hidden -translate-y-1/2 items-center gap-1.5 sm:flex"
-    >
-      <span className="h-3.5 w-3.5 rounded-[3px] bg-[#e7ecf6]" />
-      <span className="h-3.5 w-3.5 rounded-[3px] bg-gradient-to-br from-[#7f94ff] to-[#6d5bf0]" />
-    </span>
-  )
-}
-
-const heroPanels = [
-  '/landing/students-collaborating.webp',
-  '/landing/students-planning.webp',
-  '/landing/students-classroom.webp',
+const heroPhotos = [
+  {
+    src: '/landing/students-collaborating.webp',
+    className: 'left-[2%] top-[6%] h-[40%] w-[56%]',
+    focus: 'object-center',
+    z: 10,
+  },
+  {
+    src: '/landing/students-planning.webp',
+    className: 'left-[17%] top-[33%] h-[37%] w-[44%]',
+    focus: 'object-[55%_50%]',
+    z: 30,
+  },
+  {
+    src: '/landing/student-portrait.webp',
+    className: 'left-[64%] top-[7%] h-[26%] w-[26%]',
+    focus: 'object-center',
+    z: 40,
+  },
+  {
+    src: '/landing/students-classroom.webp',
+    className: 'left-[50%] top-[44%] h-[35%] w-[48%]',
+    focus: 'object-center',
+    z: 20,
+  },
 ]
 
-function HeroCards() {
-  return (
-    <div className="relative mx-auto w-full max-w-[440px] min-[960px]:mx-0 min-[960px]:ml-auto">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-24 -top-24 h-[380px] w-[380px] rounded-full bg-[radial-gradient(closest-side,rgba(59,90,240,0.14),transparent)] blur-2xl"
-      />
+type HeroPixel = {
+  left: number
+  top: number
+  size: number
+  kind: 'solid' | 'outline' | 'frame'
+  z: number
+}
 
-      <div className="relative flex flex-col gap-3.5">
-        {heroPanels.map((img) => (
-          <div key={img} className="relative">
-            <AccentPair />
-            <article className="relative h-[152px] overflow-hidden rounded-[22px] shadow-[0_26px_50px_-30px_rgba(20,22,28,0.5)] [transform:skewX(-6deg)] sm:h-[164px]">
-              <img
-                src={img}
-                alt=""
-                className="absolute inset-0 h-full w-full scale-105 object-cover"
-                loading="lazy"
-              />
-              <div className="absolute inset-0 bg-gradient-to-tr from-[#1b2a78]/50 via-[#3b5af0]/18 to-[#8b5cf6]/8 mix-blend-multiply" />
-            </article>
-          </div>
-        ))}
-      </div>
+const heroPixels: HeroPixel[] = [
+  // Logo cluster: a solid block with a white frame cut into it.
+  { left: 46.5, top: 26, size: 12, kind: 'solid', z: 25 },
+  { left: 51.5, top: 31, size: 6, kind: 'frame', z: 35 },
+
+  // Trail rising to the small portrait.
+  { left: 59, top: 18, size: 5, kind: 'solid', z: 25 },
+  { left: 56, top: 9, size: 5.5, kind: 'outline', z: 25 },
+  { left: 64, top: 25, size: 3.5, kind: 'outline', z: 25 },
+  { left: 68, top: 34, size: 2.5, kind: 'solid', z: 25 },
+  { left: 73, top: 38, size: 6, kind: 'outline', z: 25 },
+  { left: 82, top: 41, size: 2, kind: 'solid', z: 35 },
+
+  // Trail falling to the lower left.
+  { left: 39, top: 71, size: 5, kind: 'outline', z: 35 },
+  { left: 31, top: 76, size: 3, kind: 'solid', z: 35 },
+  { left: 9, top: 55, size: 2.5, kind: 'outline', z: 35 },
+  { left: 6.5, top: 61, size: 3.5, kind: 'solid', z: 35 },
+  { left: 46, top: 83, size: 2.5, kind: 'solid', z: 35 },
+  { left: 52, top: 87, size: 4, kind: 'outline', z: 35 },
+
+  // Edges.
+  { left: 90, top: 60, size: 4, kind: 'outline', z: 35 },
+  { left: 88, top: 84, size: 4.5, kind: 'outline', z: 35 },
+  { left: 68, top: 90, size: 2.5, kind: 'solid', z: 35 },
+]
+
+const pixelStyles: Record<HeroPixel['kind'], string> = {
+  solid: 'bg-[#3b5af0]',
+  outline: 'border-[1.5px] border-[#3b5af0]',
+  frame: 'border-[2.5px] border-white',
+}
+
+function HeroCollage() {
+  return (
+    <div className="relative mx-auto aspect-square w-full max-w-[520px] min-[960px]:mx-0 min-[960px]:ml-auto">
+      {heroPhotos.map((photo) => (
+        <figure
+          key={photo.src}
+          className={`absolute overflow-hidden rounded-[4px] shadow-[0_28px_60px_-32px_rgba(20,22,28,0.45)] ring-1 ring-black/[0.04] ${photo.className}`}
+          style={{ zIndex: photo.z }}
+        >
+          <img
+            src={photo.src}
+            alt=""
+            loading="lazy"
+            className={`h-full w-full object-cover ${photo.focus}`}
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-tr from-[#1b2a78]/18 via-[#3b5af0]/6 to-[#8b5cf6]/10 mix-blend-multiply"
+          />
+        </figure>
+      ))}
+
+      {heroPixels.map((pixel, index) => (
+        <span
+          key={index}
+          aria-hidden="true"
+          className={`absolute aspect-square rounded-[1px] ${pixelStyles[pixel.kind]}`}
+          style={{
+            left: `${pixel.left}%`,
+            top: `${pixel.top}%`,
+            width: `${pixel.size}%`,
+            zIndex: pixel.z,
+          }}
+        />
+      ))}
     </div>
   )
 }
@@ -236,7 +297,7 @@ function Hero() {
           </div>
         </div>
 
-        <HeroCards />
+        <HeroCollage />
       </div>
     </section>
   )
