@@ -204,9 +204,9 @@ function HeroCards() {
 function Hero() {
   return (
     <section className="relative overflow-hidden">
-      <div className="relative mx-auto grid w-full max-w-[1400px] items-center gap-14 px-5 pb-20 pt-12 sm:px-6 sm:pt-14 min-[960px]:grid-cols-[1.14fr_0.86fr] min-[960px]:gap-10 min-[960px]:px-6 min-[960px]:pb-24 min-[960px]:pt-16 lg:gap-14 lg:px-10 lg:pb-28 lg:pt-20">
+      <div className="relative mx-auto grid w-full max-w-[1440px] items-center gap-14 px-5 pb-20 pt-12 sm:px-6 sm:pt-14 min-[960px]:grid-cols-[1.26fr_0.74fr] min-[960px]:gap-10 min-[960px]:px-6 min-[960px]:pb-24 min-[960px]:pt-16 lg:gap-14 lg:px-10 lg:pb-28 lg:pt-20">
         <div className="@container">
-          <h1 className="text-[clamp(34px,9.6cqw,70px)] font-bold leading-[1.06] tracking-[-0.04em] text-[#14161c] text-balance max-[359px]:text-[29px]">
+          <h1 className="text-[clamp(34px,9.8cqw,80px)] font-bold leading-[1.06] tracking-[-0.04em] text-[#14161c] text-balance max-[359px]:text-[29px]">
             The clearest path to{' '}
             <span className="inline-block bg-gradient-to-r from-[#3b5af0] via-[#5460f2] to-[#8b5cf6] bg-clip-text pb-1 text-transparent">
               global opportunities.
