@@ -150,8 +150,10 @@ exists. Auth pages share the same white base.
 - **Photography:** a skewed three-panel hero stack with short captions, unified by a
   blue/violet multiply wash and a dark bottom scrim. Photos are licensed and credited in
   `public/landing/CREDITS.md`.
-- **Section rhythm:** white → white → white → pastel band → white → pale-blue catalogue →
-  white → dark CTA → white footer. The dark CTA is the only dark surface.
+- **Section rhythm:** white hero → white “Why Eureka” → pastel band → white “How it works”
+  → pale-blue catalogue → white FAQ → black footer. The footer is the only dark surface.
+- **No sign-in link in the header:** the nav offers one action (Get started); sign-in and
+  reset live in the footer and on the auth screens.
 - **Type:** Poppins throughout; display 700 with tight tracking; one gradient phrase in
   the hero, never more.
 

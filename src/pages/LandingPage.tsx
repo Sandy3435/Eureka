@@ -23,22 +23,16 @@ function Arrow({ className = '' }: { className?: string }) {
 function PrimaryCta({
   to,
   children,
-  light = false,
   className = '',
 }: {
   to: string
   children: React.ReactNode
-  light?: boolean
   className?: string
 }) {
   return (
     <Link
       to={to}
-      className={`group/cta inline-flex h-12 items-center gap-2 rounded-full px-6 text-[13px] font-semibold transition-transform duration-200 hover:-translate-y-0.5 ${
-        light
-          ? 'bg-white text-[#14161c] shadow-[0_10px_30px_-12px_rgba(0,0,0,0.45)]'
-          : 'bg-[#14161c] text-white shadow-[0_14px_30px_-14px_rgba(20,22,28,0.65)]'
-      } ${className}`}
+      className={`group/cta inline-flex h-12 items-center gap-2 rounded-full bg-[#14161c] px-6 text-[13px] font-semibold text-white shadow-[0_14px_30px_-14px_rgba(20,22,28,0.65)] transition-transform duration-200 hover:-translate-y-0.5 ${className}`}
     >
       {children}
       <Arrow />
@@ -116,12 +110,6 @@ function LandingNav() {
         </nav>
 
         <div className="flex items-center gap-1.5 sm:gap-3">
-          <Link
-            to="/login"
-            className="rounded-full px-2.5 py-2 text-[12.5px] font-medium text-[#4d525d] transition-colors hover:bg-black/[0.05] hover:text-[#14161c] sm:px-3.5 sm:text-[13px]"
-          >
-            Sign in
-          </Link>
           <Link
             to="/signup"
             className="group/cta inline-flex h-10 items-center gap-1.5 rounded-full bg-[#14161c] px-4 text-[12.5px] font-semibold text-white transition-transform duration-200 hover:-translate-y-0.5 sm:h-11 sm:px-5 sm:text-[13px]"
@@ -255,54 +243,9 @@ function Hero() {
               See how it works
             </a>
           </div>
-
-          <ul className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2.5 text-[12.5px] text-[#5d626d]">
-            {['Free to use', 'Every link checked', 'Updated twice a day'].map((item) => (
-              <li key={item} className="flex items-center gap-1.5">
-                <span
-                  className="material-symbols-outlined text-[15px] text-[#127a47]"
-                  aria-hidden="true"
-                >
-                  check_circle
-                </span>
-                {item}
-              </li>
-            ))}
-          </ul>
         </div>
 
         <HeroCards />
-      </div>
-    </section>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/* Trust strip                                                         */
-/* ------------------------------------------------------------------ */
-
-function TrustStrip() {
-  const items = [
-    { icon: 'workspace_premium', label: 'Fully-funded options first' },
-    { icon: 'verified_user', label: 'Vetted before publishing' },
-    { icon: 'schedule', label: 'Fresh listings twice a day' },
-    { icon: 'lock_open', label: 'Free for students' },
-  ]
-
-  return (
-    <section className="border-y border-black/[0.06] bg-white">
-      <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-6 gap-y-4 px-5 py-5 min-[960px]:justify-between lg:px-8">
-        {items.map((item) => (
-          <div key={item.label} className="flex items-center gap-2.5">
-            <span
-              className="material-symbols-outlined text-[18px] text-[#3b5af0]"
-              aria-hidden="true"
-            >
-              {item.icon}
-            </span>
-            <span className="text-[12.5px] font-medium text-[#4d525d]">{item.label}</span>
-          </div>
-        ))}
       </div>
     </section>
   )
@@ -751,85 +694,43 @@ function Faq() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Final CTA + footer                                                  */
+/* Footer                                                              */
 /* ------------------------------------------------------------------ */
-
-function FinalCta() {
-  return (
-    <section className="px-5 pb-20 lg:px-8 lg:pb-28">
-      <div className="relative mx-auto max-w-[1200px] overflow-hidden rounded-[28px] bg-[#14161c] px-6 py-16 text-center sm:px-12 lg:py-20">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-48 left-1/2 h-[460px] w-[760px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(91,99,245,0.55),transparent)] blur-2xl"
-        />
-        <div className="relative">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-[11px] font-medium text-white/70">
-            <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-              auto_awesome
-            </span>
-            Start with one good opportunity
-          </span>
-          <h2 className="mx-auto mt-6 max-w-[620px] text-[32px] font-bold leading-[1.08] tracking-[-0.035em] text-white text-balance sm:text-[44px]">
-            Your next chapter is already out there.
-          </h2>
-          <p className="mx-auto mt-4 max-w-[46ch] text-[14.5px] leading-7 text-white/60">
-            Build a profile in a few minutes and see the scholarships, fellowships and
-            internships you can actually win.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
-            <PrimaryCta to="/signup" light>
-              Create a free account
-            </PrimaryCta>
-            <Link
-              to="/login"
-              className="text-[13px] font-medium text-white/70 underline decoration-white/25 underline-offset-4 transition-colors hover:text-white"
-            >
-              Sign in
-            </Link>
-          </div>
-          <p className="mt-6 text-[11.5px] text-white/40">
-            No credit card. No spam. Just opportunities.
-          </p>
-        </div>
-      </div>
-    </section>
-  )
-}
 
 function LandingFooter() {
   return (
-    <footer className="border-t border-black/[0.06] bg-white">
-      <div className="mx-auto grid max-w-[1200px] gap-10 px-5 py-14 min-[640px]:grid-cols-2 min-[960px]:grid-cols-[1.6fr_1fr_1fr] lg:px-8">
+    <footer className="bg-[#0b0b0b] text-white">
+      <div className="mx-auto grid max-w-[1200px] gap-10 px-5 py-16 min-[640px]:grid-cols-2 min-[960px]:grid-cols-[1.6fr_1fr_1fr] lg:px-8">
         <div>
-          <Logo size="md" withWordmark />
-          <p className="mt-4 max-w-[34ch] text-[12.5px] leading-6 text-[#666b75]">
+          <Logo size="md" withWordmark tone="light" />
+          <p className="mt-4 max-w-[34ch] text-[12.5px] leading-6 text-white/65">
             Verified scholarships, fellowships, internships and conferences for
             students — with deadlines you can trust.
           </p>
         </div>
 
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#736c60]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/50">
             Explore
           </p>
-          <ul className="mt-4 space-y-2.5 text-[13px] text-[#4d525d]">
+          <ul className="mt-4 space-y-2.5 text-[13px] text-white/75">
             <li>
-              <a href="#why" className="transition-colors hover:text-[#14161c]">
+              <a href="#why" className="transition-colors hover:text-white">
                 Why Eureka
               </a>
             </li>
             <li>
-              <a href="#how-it-works" className="transition-colors hover:text-[#14161c]">
+              <a href="#how-it-works" className="transition-colors hover:text-white">
                 How it works
               </a>
             </li>
             <li>
-              <a href="#opportunities" className="transition-colors hover:text-[#14161c]">
+              <a href="#opportunities" className="transition-colors hover:text-white">
                 Open right now
               </a>
             </li>
             <li>
-              <a href="#faq" className="transition-colors hover:text-[#14161c]">
+              <a href="#faq" className="transition-colors hover:text-white">
                 FAQ
               </a>
             </li>
@@ -837,22 +738,22 @@ function LandingFooter() {
         </div>
 
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#736c60]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/50">
             Account
           </p>
-          <ul className="mt-4 space-y-2.5 text-[13px] text-[#4d525d]">
+          <ul className="mt-4 space-y-2.5 text-[13px] text-white/75">
             <li>
-              <Link to="/signup" className="transition-colors hover:text-[#14161c]">
+              <Link to="/signup" className="transition-colors hover:text-white">
                 Create an account
               </Link>
             </li>
             <li>
-              <Link to="/login" className="transition-colors hover:text-[#14161c]">
+              <Link to="/login" className="transition-colors hover:text-white">
                 Sign in
               </Link>
             </li>
             <li>
-              <Link to="/login" className="transition-colors hover:text-[#14161c]">
+              <Link to="/login" className="transition-colors hover:text-white">
                 Reset password
               </Link>
             </li>
@@ -860,8 +761,8 @@ function LandingFooter() {
         </div>
       </div>
 
-      <div className="border-t border-black/[0.06]">
-        <div className="mx-auto flex max-w-[1200px] flex-col gap-2 px-5 py-6 text-[11.5px] text-[#71767f] sm:flex-row sm:items-center sm:justify-between lg:px-8">
+      <div className="border-t border-white/10">
+        <div className="mx-auto flex max-w-[1200px] flex-col gap-2 px-5 py-6 text-[11.5px] text-white/45 sm:flex-row sm:items-center sm:justify-between lg:px-8">
           <p>© 2026 Eureka. Built for students, everywhere.</p>
           <p>Opportunities are user-verified; always confirm with the provider.</p>
         </div>
@@ -880,13 +781,11 @@ export default function LandingPage() {
       <LandingNav />
       <main id="main-content">
         <Hero />
-        <TrustStrip />
         <WhyEureka />
         <StatementBand />
         <HowItWorks />
         <ClosingSoon />
         <Faq />
-        <FinalCta />
       </main>
       <LandingFooter />
     </div>

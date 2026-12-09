@@ -151,8 +151,8 @@ values; that must behave like a missing configuration screen, not a crash.
 its routes only render for authenticated users. `/login`, `/signup` and
 `/reset-password` are public; any other guest URL falls back to `/`. The landing
 uses a clear white base, a three-panel photographic hero, one pastel gradient
-statement band with tilted photo tiles, and a single dark closing CTA. Photography
-is licensed stock (credits in `public/landing/CREDITS.md`).
+statement band with tilted photo tiles, and a black footer with white text.
+Photography is licensed stock (credits in `public/landing/CREDITS.md`).
 
 **Why:** the product previously opened on a login form, with no explanation of
 what Eureka is. The landing explains the offer before asking for an account, and

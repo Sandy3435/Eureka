@@ -1,6 +1,8 @@
 interface LogoProps {
   size?: 'sm' | 'md' | 'lg'
   withWordmark?: boolean
+  /** `light` renders a white wordmark for dark surfaces. */
+  tone?: 'default' | 'light'
 }
 
 const sizes = {
@@ -14,7 +16,7 @@ const sizes = {
  * wordmark. The mark is Eureka blue, so the wordmark is kept in ink navy to
  * keep the lockup balanced.
  */
-export default function Logo({ size = 'md', withWordmark = false }: LogoProps) {
+export default function Logo({ size = 'md', withWordmark = false, tone = 'default' }: LogoProps) {
   const s = sizes[size]
   return (
     <div className="flex items-center gap-2.5">
@@ -25,7 +27,11 @@ export default function Logo({ size = 'md', withWordmark = false }: LogoProps) {
         draggable={false}
       />
       {withWordmark && (
-        <span className={`${s.text} font-semibold tracking-tight text-primary`}>
+        <span
+          className={`${s.text} font-semibold tracking-tight ${
+            tone === 'light' ? 'text-white' : 'text-primary'
+          }`}
+        >
           Eureka
         </span>
       )}
