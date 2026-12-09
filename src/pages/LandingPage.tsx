@@ -86,9 +86,31 @@ function LandingNav() {
     { href: '#faq', label: 'FAQ' },
   ]
 
+  const [scrolled, setScrolled] = useState(
+    () => typeof window !== 'undefined' && window.scrollY > 8,
+  )
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
   return (
-    <header className="sticky top-0 z-40 border-b border-black/[0.06] bg-white/85 backdrop-blur-xl">
-      <div className="mx-auto flex h-[72px] max-w-[1200px] items-center justify-between gap-4 px-5 lg:px-8">
+    <header
+      className={`sticky top-0 z-40 border-b transition-[background-color,border-color,padding] duration-200 ease-out motion-reduce:transition-none ${
+        scrolled
+          ? 'border-transparent bg-transparent px-3 py-2'
+          : 'border-black/[0.06] bg-white/85 px-0 py-0 backdrop-blur-xl'
+      }`}
+    >
+      <div
+        className={`mx-auto flex max-w-[1200px] items-center justify-between gap-4 transition-all duration-200 ease-out motion-reduce:transition-none ${
+          scrolled
+            ? 'h-14 rounded-full border border-black/[0.08] bg-white/80 px-4 shadow-[0_20px_44px_-28px_rgba(20,22,28,0.45)] backdrop-blur-xl sm:px-5'
+            : 'h-[72px] rounded-none border border-transparent px-5 lg:px-8'
+        }`}
+      >
         <Link
           to="/"
           aria-label="Eureka home"
@@ -212,11 +234,11 @@ function HeroCards() {
 function Hero() {
   return (
     <section className="relative overflow-hidden">
-      <div className="relative mx-auto grid max-w-[1200px] items-center gap-14 px-5 pb-20 pt-12 sm:pt-14 min-[960px]:grid-cols-[1.02fr_0.98fr] min-[960px]:gap-12 min-[960px]:px-8 min-[960px]:pb-24 min-[960px]:pt-16 lg:gap-16 lg:pb-28 lg:pt-20">
-        <div>
+      <div className="relative mx-auto grid w-full max-w-[1400px] items-center gap-14 px-5 pb-20 pt-12 sm:px-6 sm:pt-14 min-[960px]:grid-cols-[1.14fr_0.86fr] min-[960px]:gap-10 min-[960px]:px-6 min-[960px]:pb-24 min-[960px]:pt-16 lg:gap-14 lg:px-10 lg:pb-28 lg:pt-20">
+        <div className="@container">
           <Eyebrow>Scholarships · Fellowships · Internships</Eyebrow>
 
-          <h1 className="mt-5 text-[42px] font-bold leading-[1.03] tracking-[-0.04em] text-[#14161c] text-balance sm:text-[54px] lg:text-[62px] xl:text-[70px]">
+          <h1 className="mt-5 text-[clamp(34px,7.3cqw,54px)] font-bold leading-[1.06] tracking-[-0.04em] text-[#14161c] text-balance max-[359px]:text-[29px]">
             The clearest path to{' '}
             <span className="inline-block bg-gradient-to-r from-[#3b5af0] via-[#5460f2] to-[#8b5cf6] bg-clip-text pb-1 text-transparent">
               fully-funded opportunities.
