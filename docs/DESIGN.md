@@ -145,11 +145,11 @@ exists. Auth pages share the same white base.
   page background.
 - **One colour moment:** a full-bleed statement band with a calm, blue-dominant gradient
   (`#f6f8ff` base warming to a soft cream at one edge). It carries a centred statement and
-  sixteen illustrated tiles — eight on each side on wide screens, collapsing to a compact
-  4×4/8×2 grid below 900px. The tiles mix paper, mist, warm and solid-blue cards, each
-  holding a small flat blue-and-orange line illustration with its own quiet loop. Orange
-  arc arrows, a zigzag, a spiral, a dotted arc, pluses and sparkles float around the
-  composition. No other section uses a gradient.
+  eight illustrated tiles — four on each side on wide screens, collapsing to a compact
+  4×2 grid below 900px. The tiles mix paper, mist and solid-blue cards, each holding a
+  small flat blue-and-orange line illustration with its own quiet loop. Orange arc arrows,
+  a zigzag, a spiral, a dotted arc, pluses and sparkles float around the composition. No
+  other section uses a gradient.
 - **Photography:** a four-tile hero collage arranged on the logo's offset-square diagonal,
   with a pixel field of solid and outlined Eureka-blue squares and a slow vertical drift
   on each photo. Photos are licensed and credited in `public/landing/CREDITS.md`.

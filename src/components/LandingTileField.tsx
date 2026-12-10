@@ -38,25 +38,17 @@ export type TileSpec = {
 }
 
 const leftTiles: TileSpec[] = [
-  { icon: 'cap', x: 4, y: 2, size: 36, rotate: -6, variant: 'paper', delay: -0.4, duration: 9.5 },
-  { icon: 'globe', x: 52, y: 9, size: 30, rotate: 5, variant: 'ink', delay: -2.2, duration: 8.2 },
-  { icon: 'book', x: 8, y: 21, size: 38, rotate: 3, variant: 'mist', delay: -4.1, duration: 10.4 },
-  { icon: 'plane', x: 50, y: 29, size: 32, rotate: -4, variant: 'paper', delay: -1.3, duration: 8.8 },
-  { icon: 'bulb', x: 2, y: 43, size: 34, rotate: 6, variant: 'warm', delay: -3.4, duration: 9.8 },
-  { icon: 'laptop', x: 44, y: 51, size: 40, rotate: -3, variant: 'paper', delay: -5.2, duration: 10.8 },
-  { icon: 'network', x: 10, y: 67, size: 36, rotate: 4, variant: 'ink', delay: -2.8, duration: 9.2 },
-  { icon: 'trophy', x: 50, y: 74, size: 30, rotate: -6, variant: 'paper', delay: -0.9, duration: 8.5 },
+  { icon: 'cap', x: 30, y: 8, size: 34, rotate: -4, variant: 'paper', delay: -0.4, duration: 9.5 },
+  { icon: 'trophy', x: 2, y: 32, size: 44, rotate: -8, variant: 'ink', delay: -2.6, duration: 10.4 },
+  { icon: 'calendar', x: 52, y: 36, size: 30, rotate: 6, variant: 'mist', delay: -4.2, duration: 8.6 },
+  { icon: 'plane', x: 26, y: 63, size: 38, rotate: -7, variant: 'paper', delay: -1.4, duration: 9.2 },
 ]
 
 const rightTiles: TileSpec[] = [
-  { icon: 'compass', x: 60, y: 3, size: 36, rotate: 6, variant: 'ink', delay: -1.7, duration: 9.1 },
-  { icon: 'rocket', x: 18, y: 10, size: 30, rotate: -5, variant: 'paper', delay: -3.6, duration: 8.6 },
-  { icon: 'calendar', x: 54, y: 22, size: 38, rotate: -3, variant: 'paper', delay: -0.6, duration: 10.1 },
-  { icon: 'medal', x: 18, y: 30, size: 32, rotate: 4, variant: 'mist', delay: -4.8, duration: 9.4 },
-  { icon: 'pencil', x: 64, y: 44, size: 34, rotate: -6, variant: 'paper', delay: -2.5, duration: 8.9 },
-  { icon: 'briefcase', x: 16, y: 52, size: 40, rotate: 3, variant: 'warm', delay: -1.1, duration: 10.6 },
-  { icon: 'growth', x: 54, y: 68, size: 36, rotate: -4, variant: 'paper', delay: -3.9, duration: 9.6 },
-  { icon: 'mail', x: 20, y: 75, size: 30, rotate: 6, variant: 'ink', delay: -5.5, duration: 8.3 },
+  { icon: 'globe', x: 36, y: 8, size: 34, rotate: 4, variant: 'paper', delay: -1.8, duration: 9.1 },
+  { icon: 'bulb', x: 2, y: 32, size: 44, rotate: 7, variant: 'ink', delay: -3.4, duration: 10.2 },
+  { icon: 'rocket', x: 52, y: 36, size: 30, rotate: -6, variant: 'paper', delay: -0.8, duration: 8.8 },
+  { icon: 'mail', x: 34, y: 63, size: 38, rotate: 6, variant: 'paper', delay: -5.1, duration: 9.8 },
 ]
 
 // Interleaved order for the compact grid below the statement.
@@ -69,14 +61,6 @@ const gridTiles: TileSpec[] = [
   rightTiles[2],
   leftTiles[3],
   rightTiles[3],
-  leftTiles[4],
-  rightTiles[4],
-  leftTiles[5],
-  rightTiles[5],
-  leftTiles[6],
-  rightTiles[6],
-  leftTiles[7],
-  rightTiles[7],
 ]
 
 const tileVariants: Record<TileVariant, string> = {
