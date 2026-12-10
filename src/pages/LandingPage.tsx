@@ -397,7 +397,7 @@ function StatementBand() {
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.72),transparent_62%)]"
       />
 
-      <div className="relative mx-auto flex max-w-[1440px] items-center justify-center px-5 py-16 min-[900px]:min-h-[660px] min-[900px]:py-20 xl:min-h-[780px] xl:px-8">
+      <div className="relative mx-auto flex max-w-[1440px] items-center justify-center px-5 py-12 min-[900px]:min-h-[540px] min-[900px]:py-14 xl:min-h-[620px] xl:px-8">
         <BandOrnaments />
         <TileField side="left" />
         <TileField side="right" />
