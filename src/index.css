@@ -220,3 +220,153 @@
     animation-iteration-count: infinite;
   }
 }
+
+/* Landing statement band — floating tile field and its tiny motions. */
+@keyframes tile-bob {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+@keyframes icon-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes icon-swing {
+  0%,
+  100% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: rotate(6deg);
+  }
+}
+
+@keyframes icon-pulse {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes icon-blink {
+  0%,
+  42% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0.15;
+  }
+}
+
+@keyframes icon-rise {
+  0%,
+  100% {
+    transform: translateY(1px);
+  }
+  50% {
+    transform: translateY(-3.5px);
+  }
+}
+
+@keyframes icon-drift {
+  0%,
+  100% {
+    transform: translate3d(-2px, 0, 0);
+  }
+  50% {
+    transform: translate3d(3px, -1px, 0);
+  }
+}
+
+@keyframes icon-draw {
+  0% {
+    stroke-dashoffset: 1;
+  }
+  35%,
+  75% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes icon-march {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tile-float {
+    animation-name: tile-bob;
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+  }
+
+  .anim-spin {
+    animation: icon-spin 18s linear infinite;
+    transform-box: view-box;
+    transform-origin: center;
+  }
+
+  .anim-swing {
+    animation: icon-swing 5.5s ease-in-out infinite;
+  }
+
+  .anim-pulse {
+    animation: icon-pulse 3.6s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .anim-blink {
+    animation: icon-blink 2.6s steps(1, end) infinite;
+  }
+
+  .anim-rise {
+    animation: icon-rise 5.5s ease-in-out infinite;
+  }
+
+  .anim-drift {
+    animation: icon-drift 7s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .anim-draw {
+    stroke-dasharray: 1;
+    animation: icon-draw 7s ease-in-out infinite;
+  }
+
+  .anim-march {
+    animation: icon-march 2.4s linear infinite;
+  }
+
+  .orn-float {
+    animation: tile-bob 11s ease-in-out infinite;
+  }
+
+  .orn-draw {
+    stroke-dasharray: 1;
+    animation: icon-draw 8s ease-in-out infinite;
+  }
+
+  .orn-spin {
+    animation: icon-spin 26s linear infinite;
+    transform-origin: center;
+  }
+}

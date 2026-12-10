@@ -143,15 +143,19 @@ exists. Auth pages share the same white base.
 
 - **Base:** clear white (`#ffffff`), ink `#14161c`, body `#5d626d`. No cream or tinted
   page background.
-- **One colour moment:** a full-bleed pastel band — mint → sky → lavender → blush at
-  100° — carrying a centred statement, a hand-drawn gradient underline, four white-framed
-  photo tiles tilted at ±3–6°, and two small doodles (sparkle, spiral). No other section
-  uses a gradient.
-- **Photography:** a skewed three-panel hero stack with short captions, unified by a
-  blue/violet multiply wash and a dark bottom scrim. Photos are licensed and credited in
-  `public/landing/CREDITS.md`.
-- **Section rhythm:** white hero → white “Why Eureka” → pastel band → white “How it works”
-  → pale-blue catalogue → white FAQ → black footer. The footer is the only dark surface.
+- **One colour moment:** a full-bleed statement band with a calm, blue-dominant gradient
+  (`#f6f8ff` base warming to a soft cream at one edge). It carries a centred statement and
+  sixteen illustrated tiles — eight on each side on wide screens, collapsing to a compact
+  4×4/8×2 grid below 900px. The tiles mix paper, mist, warm and solid-blue cards, each
+  holding a small flat blue-and-orange line illustration with its own quiet loop. Orange
+  arc arrows, a zigzag, a spiral, a dotted arc, pluses and sparkles float around the
+  composition. No other section uses a gradient.
+- **Photography:** a four-tile hero collage arranged on the logo's offset-square diagonal,
+  with a pixel field of solid and outlined Eureka-blue squares and a slow vertical drift
+  on each photo. Photos are licensed and credited in `public/landing/CREDITS.md`.
+- **Section rhythm:** white hero → illustrated statement band → white “Why Eureka” →
+  white “How it works” → pale-blue catalogue → white FAQ → black footer. The footer is the
+  only dark surface.
 - **No sign-in link in the header:** the nav offers one action (Get started); sign-in and
   reset live in the footer and on the auth screens.
 - **Type:** Poppins throughout; display 700 with tight tracking; one gradient phrase in

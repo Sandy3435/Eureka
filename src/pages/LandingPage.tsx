@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Logo from '../components/Logo'
+import { BandOrnaments, MobileOrnaments, MobileTileGrid, TileField } from '../components/LandingTileField'
 import { getPublishedOpportunities } from '../lib/store'
 import { daysUntil, shortDeadline } from '../lib/format'
 import type { Opportunity } from '../data/mockData'
@@ -377,115 +378,41 @@ function WhyEureka() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Statement band (soft gradient + photo tiles)                        */
+/* Statement band (illustrated tile field)                             */
 /* ------------------------------------------------------------------ */
-
-const bandTiles = [
-  { src: '/landing/students-collaborating.webp', className: 'left-[1%] top-[14%] -rotate-6' },
-  { src: '/landing/students-planning.webp', className: 'left-[4%] bottom-[12%] rotate-3' },
-  { src: '/landing/student-portrait.webp', className: 'right-[1%] top-[13%] rotate-6' },
-  { src: '/landing/students-classroom.webp', className: 'right-[4%] bottom-[10%] -rotate-3' },
-]
-
-function BandDoodles() {
-  return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden sm:block">
-      <svg
-        className="absolute left-[15%] top-10 h-7 w-7 text-[#6d5bf0]/70"
-        viewBox="0 0 24 24"
-        fill="currentColor"
-      >
-        <path d="M12 1.5c.7 5.2 2.3 6.8 7.5 7.5-5.2.7-6.8 2.3-7.5 7.5-.7-5.2-2.3-6.8-7.5-7.5 5.2-.7 6.8-2.3 7.5-7.5Z" />
-      </svg>
-      <svg
-        className="absolute right-[16%] top-9 h-9 w-9 text-[#6d5bf0]/45"
-        viewBox="0 0 32 32"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      >
-        <path d="M22 7c4.5 2.2 5.6 7.4 1.4 10.5-4.2 3.1-9.8.4-8.8-4.1.9-4.2 7.6-3.4 8.4 1 .9 5-3.4 9.5-9.3 8.3-5-1-7.6-6.4-5.4-11" />
-      </svg>
-      <span className="absolute left-[8%] top-1/2 h-1.5 w-1.5 rounded-full bg-[#6d5bf0]/40" />
-      <span className="absolute right-[9%] top-[38%] h-2 w-2 rounded-full border border-[#6d5bf0]/40" />
-    </div>
-  )
-}
 
 function StatementBand() {
   return (
-    <section className="relative overflow-hidden bg-[linear-gradient(100deg,#e2f4ea_0%,#e1edfb_32%,#eae2fb_64%,#fbe6ec_100%)]">
-      <BandDoodles />
+    <section className="relative overflow-hidden border-y border-[#e7edf9] bg-[linear-gradient(128deg,#f4f8ff_0%,#e9f1ff_42%,#f4f8ff_68%,#fdf6ec_100%)]">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -left-24 -top-28 h-[420px] w-[420px] rounded-full bg-[#dbe6ff]/70 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-32 -right-20 h-[400px] w-[400px] rounded-full bg-[#ffe7cd]/45 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.72),transparent_62%)]"
+      />
 
-      <div className="relative mx-auto max-w-[1200px] px-5 py-20 text-center min-[960px]:py-24 lg:px-8">
-        {bandTiles.map((tile) => (
-          <span
-            key={tile.src}
-            aria-hidden="true"
-            className={`absolute hidden w-24 rounded-xl bg-white p-2 shadow-[0_18px_34px_-22px_rgba(20,22,28,0.45)] min-[960px]:block xl:w-28 ${tile.className}`}
-          >
-            <img
-              src={tile.src}
-              alt=""
-              className="h-20 w-full rounded-lg object-cover xl:h-24"
-              loading="lazy"
-            />
-          </span>
-        ))}
+      <div className="relative mx-auto flex max-w-[1440px] items-center justify-center px-5 py-16 min-[900px]:min-h-[660px] min-[900px]:py-20 xl:min-h-[780px] xl:px-8">
+        <BandOrnaments />
+        <TileField side="left" />
+        <TileField side="right" />
 
-        <h2 className="mx-auto max-w-[680px] text-[34px] font-bold leading-[1.06] tracking-[-0.04em] text-[#14161c] text-balance sm:text-[44px] min-[960px]:text-[52px]">
-          Less hunting.
-          <br />
-          <span className="relative inline-block">
-            More applying.
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 320 14"
-              className="absolute -bottom-2 left-0 w-full"
-              fill="none"
-              preserveAspectRatio="none"
-            >
-              <path
-                d="M4 9c62-5 156-7 312-3"
-                stroke="url(#statement-underline)"
-                strokeWidth="4"
-                strokeLinecap="round"
-              />
-              <defs>
-                <linearGradient id="statement-underline" x1="0" y1="0" x2="1" y2="0">
-                  <stop stopColor="#3b5af0" />
-                  <stop offset="1" stopColor="#8b5cf6" />
-                </linearGradient>
-              </defs>
-            </svg>
-          </span>
-        </h2>
-
-        <p className="mx-auto mt-8 max-w-[44ch] text-[14.5px] leading-7 text-[#4b5563] text-pretty">
-          Verified funding, ranked for you, with deadlines that stay honest.
-        </p>
-
-        {/* Compact tile row on small screens */}
-        <div className="mt-10 flex justify-center gap-2.5 min-[960px]:hidden">
-          {bandTiles.map((tile, index) => (
-            <span
-              key={tile.src}
-              aria-hidden="true"
-              className={`w-16 rounded-lg bg-white p-1.5 shadow-[0_12px_24px_-18px_rgba(20,22,28,0.4)] ${
-                index % 2 === 0 ? '-rotate-3' : 'rotate-3'
-              }`}
-            >
-              <img
-                src={tile.src}
-                alt=""
-                className="h-14 w-full rounded object-cover"
-                loading="lazy"
-              />
-            </span>
-          ))}
+        <div className="relative z-30 mx-auto max-w-[500px] text-center xl:max-w-[640px]">
+          <h2 className="mx-auto text-[25px] font-bold leading-[1.08] tracking-[-0.04em] text-[#14161c] text-balance sm:text-[34px] xl:text-[44px]">
+            Discover what’s possible.
+            <br />
+            Understand how to get there.
+          </h2>
         </div>
       </div>
+
+      <MobileTileGrid />
+      <MobileOrnaments />
     </section>
   )
 }
@@ -845,8 +772,8 @@ export default function LandingPage() {
       <LandingNav />
       <main id="main-content">
         <Hero />
-        <WhyEureka />
         <StatementBand />
+        <WhyEureka />
         <HowItWorks />
         <ClosingSoon />
         <Faq />

@@ -132,6 +132,7 @@ allowance is spread across runs. `LOCAL_FETCH=0` disables direct fetching.
 | `.github/workflows/tests.yml` | Pytest on push/PR |
 | `supabase/migrations/*` | Security hardening, `dedup_key`, `scrape_runs` |
 | `src/pages/LandingPage.tsx` | Public marketing page at `/` for signed-out visitors (hero, pastel statement band, catalogue preview, FAQ, black footer) |
+| `src/components/LandingTileField.tsx` | Statement-band tile field: sixteen animated SVG illustrations, tile composition, orange ornaments |
 | `src/App.tsx` | Public/auth/app routing split; production configuration screen |
 | `public/landing/` | Landing photography (WebP) and `CREDITS.md` |
 | `docs/DESIGN.md` | In-app design system + public landing spec |
@@ -372,6 +373,7 @@ codes, and update the GitHub repository description/homepage (still `GSP` /
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | Statement band rebuilt as a 16-tile animated illustration field (eight per side) with orange doodles and a blue/cream gradient; moved directly under the hero; compact 16-tile grid on phones/tablets |
 | 2026-12-09 | Public landing page at `/` for signed-out visitors: white base, photographic hero, pastel statement band with tilted photo tiles, live catalogue preview, FAQ and black footer; public/auth routing split; photography credits added |
 | 2026-12-08 | Persistent grouped sidebar replaces the hover-expanding rail; catalogue search is URL-backed (`?q=`) and lives on the page, not the nav; drawer gains focus trap, scroll lock and Escape; detail/Home splits move to `xl`; empty Supabase env vars no longer crash `createClient` |
 | 2026-12-08 | Vercel SPA rewrites, password-reset flow, production config guard (missing Supabase env vars now show a setup screen), decision log |
