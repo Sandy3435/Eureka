@@ -386,7 +386,7 @@ function HowItWorks() {
                   if (event.currentTarget.matches(':focus-visible')) setOpenStep(index)
                 }}
                 onBlur={() => setOpenStep((current) => (current === index ? null : current))}
-                className={`flex min-h-[clamp(132px,12vw,150px)] min-w-0 flex-col rounded-[clamp(10px,1.2vw,18px)] border border-[#0061EF] p-[clamp(12px,1.4vw,20px)] transition-[flex-grow,background-color,border-color,color,box-shadow] duration-200 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0061EF] md:flex-1 md:basis-0 ${
+                className={`flex h-[clamp(156px,19vw,215px)] min-w-0 flex-col rounded-[clamp(10px,1.2vw,18px)] border border-[#0061EF] p-[clamp(12px,1.4vw,20px)] transition-[flex-grow,background-color,border-color,color,box-shadow] duration-200 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0061EF] md:flex-1 md:basis-0 ${
                   isOpen
                     ? 'bg-white text-[#14161c] shadow-[0_18px_40px_-28px_rgba(0,97,239,0.45)] md:grow-[1.8]'
                     : 'bg-[#0061EF] text-white'
@@ -413,14 +413,12 @@ function HowItWorks() {
                     Step {index + 1}
                   </span>
                 </div>
-                <h3 className="mt-[clamp(10px,1.2vw,16px)] text-[clamp(12px,1.1vw,17px)] font-bold leading-[1.25] tracking-[-0.02em]">
+                <h3 className="mt-[clamp(10px,1.2vw,16px)] h-[2.5em] overflow-hidden text-[clamp(12px,1.1vw,17px)] font-bold leading-[1.25] tracking-[-0.02em]">
                   {step.title}
                 </h3>
                 <p
-                  className={`overflow-hidden text-[clamp(8.5px,0.88vw,12px)] leading-[1.5] transition-[max-height,opacity,color,margin-top] duration-200 ease-out ${
-                    isOpen
-                      ? 'mt-[clamp(4px,0.55vw,8px)] max-h-48 text-[#5d626d] opacity-100'
-                      : 'mt-0 max-h-0 text-white/85 opacity-0'
+                  className={`mt-[clamp(4px,0.55vw,8px)] h-[clamp(44px,4vw,60px)] overflow-hidden text-[clamp(8.5px,0.88vw,12px)] leading-[1.5] transition-[opacity,color] duration-200 ease-out ${
+                    isOpen ? 'text-[#5d626d] opacity-100' : 'text-white/85 opacity-0'
                   }`}
                 >
                   {step.body}
