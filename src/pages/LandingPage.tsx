@@ -332,22 +332,27 @@ function Hero() {
 function HowItWorks() {
   const steps = [
     {
+      icon: 'person',
       title: 'Create Your Profile',
       body: 'Set up your account in minutes by sharing your background, skills, and goals so we understand what you are looking for.',
     },
     {
+      icon: 'explore',
       title: 'Discover Tailored Opportunities',
       body: 'Browse a curated list of opportunities matched specifically to your profile and interests.',
     },
     {
+      icon: 'groups',
       title: 'Join a Free Sprint',
       body: 'Apply to join a free, structured sprint designed around the opportunities you want to pursue.',
     },
     {
+      icon: 'school',
       title: 'Get Mentored & Build Skills',
       body: 'Work alongside experienced mentors who guide you through key milestones and help you sharpen your skills throughout the sprint.',
     },
     {
+      icon: 'rocket_launch',
       title: 'Submit Competitive Applications',
       body: 'Put everything together and submit polished, high-impact applications with confidence.',
     },
@@ -355,23 +360,33 @@ function HowItWorks() {
 
   return (
     <section id="how-it-works" className="scroll-mt-24">
-      <div className="mx-auto max-w-[1200px] px-[clamp(12px,2.67vw,32px)] py-[clamp(40px,7.5vw,112px)]">
+      <div className="mx-auto max-w-[1440px] px-[clamp(12px,2.78vw,40px)] py-[clamp(40px,7.5vw,112px)]">
         <SectionIntro eyebrow="How It Works" title="Five steps from profile to application." />
 
-        <ul className="mt-[clamp(20px,3.2vw,48px)] flex flex-col gap-[clamp(6px,0.85vw,12px)] md:flex-row">
+        <ul className="mt-[clamp(20px,3.2vw,48px)] flex flex-col gap-[clamp(8px,1.3vw,20px)] md:flex-row">
           {steps.map((step, index) => (
             <li
               key={step.title}
               tabIndex={0}
-              className="group flex min-w-0 flex-col rounded-[8px] border border-[#0061EF] bg-[#0061EF] p-[clamp(12px,1.25vw,20px)] text-white transition-[flex-grow,background-color,border-color,color,box-shadow] duration-200 ease-out hover:bg-white hover:text-[#14161c] hover:shadow-[0_18px_40px_-28px_rgba(0,97,239,0.45)] focus-within:bg-white focus-within:text-[#14161c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0061EF] md:min-h-[clamp(230px,20vw,280px)] md:flex-1 md:basis-0 md:hover:grow-[2.2] md:focus-within:grow-[2.2] [&:focus-visible]:bg-white [&:focus-visible]:text-[#14161c]"
+              className="group flex min-h-[clamp(132px,12vw,150px)] min-w-0 flex-col rounded-[clamp(10px,1.2vw,18px)] border border-[#0061EF] bg-[#0061EF] p-[clamp(12px,1.4vw,20px)] text-white transition-[flex-grow,background-color,border-color,color,box-shadow] duration-200 ease-out hover:bg-white hover:text-[#14161c] hover:shadow-[0_18px_40px_-28px_rgba(0,97,239,0.45)] focus-within:bg-white focus-within:text-[#14161c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0061EF] md:flex-1 md:basis-0 md:hover:grow-[1.8] md:focus-within:grow-[1.8] [&:focus-visible]:bg-white [&:focus-visible]:text-[#14161c]"
             >
-              <span className="text-[clamp(9px,0.9vw,12px)] font-semibold uppercase tracking-[0.16em] text-white/70 transition-colors group-hover:text-[#0061EF] group-focus-within:text-[#0061EF]">
-                Step {index + 1}
-              </span>
-              <h3 className="mt-[clamp(8px,1vw,16px)] text-[clamp(13px,1.2vw,20px)] font-bold leading-[1.25] tracking-[-0.02em]">
+              <div className="flex items-start justify-between gap-[clamp(6px,0.8vw,12px)]">
+                <span className="flex h-[clamp(28px,3vw,42px)] w-[clamp(28px,3vw,42px)] items-center justify-center rounded-[clamp(6px,0.8vw,12px)] bg-white/15 text-white transition-colors group-hover:bg-[#eef4ff] group-hover:text-[#0061EF] group-focus-within:bg-[#eef4ff] group-focus-within:text-[#0061EF]">
+                  <span
+                    className="material-symbols-outlined text-[clamp(14px,1.55vw,22px)]"
+                    aria-hidden="true"
+                  >
+                    {step.icon}
+                  </span>
+                </span>
+                <span className="text-[clamp(11px,1.25vw,19px)] font-bold tracking-[-0.02em] text-white/45 transition-colors group-hover:text-[#0061EF]/45 group-focus-within:text-[#0061EF]/45">
+                  Step {index + 1}
+                </span>
+              </div>
+              <h3 className="mt-[clamp(10px,1.2vw,16px)] text-[clamp(12px,1.1vw,17px)] font-bold leading-[1.25] tracking-[-0.02em]">
                 {step.title}
               </h3>
-              <p className="mt-auto translate-y-1 pt-[clamp(10px,1.4vw,20px)] text-[clamp(9px,0.94vw,13px)] leading-[1.55] text-white/85 opacity-0 transition-[opacity,transform,color] duration-200 ease-out group-hover:translate-y-0 group-hover:text-[#5d626d] group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:text-[#5d626d] group-focus-within:opacity-100">
+              <p className="mt-0 max-h-0 overflow-hidden text-[clamp(8.5px,0.88vw,12px)] leading-[1.5] text-white/85 opacity-0 transition-[max-height,opacity,color,margin-top] duration-200 ease-out group-hover:mt-[clamp(4px,0.55vw,8px)] group-hover:max-h-48 group-hover:text-[#5d626d] group-hover:opacity-100 group-focus-within:mt-[clamp(4px,0.55vw,8px)] group-focus-within:max-h-48 group-focus-within:text-[#5d626d] group-focus-within:opacity-100">
                 {step.body}
               </p>
             </li>

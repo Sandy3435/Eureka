@@ -157,10 +157,10 @@ exists. Auth pages share the same white base.
   on each photo. Photos are licensed and credited in `public/landing/CREDITS.md`.
 - **Section rhythm:** white hero → floating-chip statement band → white “How It Works” →
   pale-blue catalogue → white FAQ → black footer. The footer is the only dark surface.
-- **How It Works:** five side-by-side blue cards, one per step, closed by default with only
-  the step label and title. On hover or keyboard focus the card expands horizontally,
-  turns white with a blue border and dark text, and fades in its description; the
-  remaining cards narrow. Below `md`, the cards stack vertically.
+- **How It Works:** five compact side-by-side blue cards, one per step. Each preview shows
+  only an icon badge, the step number and the title. On hover or keyboard focus the card
+  expands horizontally and vertically, turns white with a blue border and dark text, and
+  reveals the description; the remaining cards narrow. Below `md`, the cards stack vertically.
 - **No sign-in link in the header:** the nav offers one action (Get started); sign-in and
   reset live in the footer and on the auth screens.
 - **Type:** Poppins throughout; display 700 with tight tracking; one gradient phrase in
