@@ -777,29 +777,21 @@ function LandingFooter() {
             <Logo size="md" withWordmark tone="light" />
           </div>
           <p className="mt-[clamp(8px,1.1vw,16px)] max-w-[34ch] text-[clamp(8.5px,1.04vw,12.5px)] leading-[1.55] text-white/65">
-            Verified scholarships, fellowships, internships and conferences for
-            students — with deadlines you can trust.
+            Guided pathways to winning applications.
           </p>
         </div>
 
         <div className="min-w-0">
           <p className="text-[clamp(8px,0.92vw,11px)] font-semibold uppercase tracking-[0.16em] text-white/50">
-            Explore
+            Contact
           </p>
           <ul className="mt-[clamp(8px,1.1vw,16px)] space-y-[clamp(4px,0.7vw,10px)] text-[clamp(9px,1.083vw,13px)] leading-[1.4] text-white/75">
             <li>
-              <a href="#how-it-works" className="transition-colors hover:text-white">
-                How It Works
-              </a>
-            </li>
-            <li>
-              <a href="#opportunities" className="transition-colors hover:text-white">
-                Open right now
-              </a>
-            </li>
-            <li>
-              <a href="#faq" className="transition-colors hover:text-white">
-                FAQ
+              <a
+                href="mailto:eurekaglobalopps@gmail.com"
+                className="break-all transition-colors hover:text-white"
+              >
+                eurekaglobalopps@gmail.com
               </a>
             </li>
           </ul>
@@ -807,23 +799,28 @@ function LandingFooter() {
 
         <div className="min-w-0">
           <p className="text-[clamp(8px,0.92vw,11px)] font-semibold uppercase tracking-[0.16em] text-white/50">
-            Account
+            Socials
           </p>
           <ul className="mt-[clamp(8px,1.1vw,16px)] space-y-[clamp(4px,0.7vw,10px)] text-[clamp(9px,1.083vw,13px)] leading-[1.4] text-white/75">
             <li>
-              <Link to="/signup" className="transition-colors hover:text-white">
-                Create an account
-              </Link>
+              <a
+                href="https://www.tiktok.com/@eurekaglobalopp?_r=1&_t=ZN-9CE8WgV9mf0"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="transition-colors hover:text-white"
+              >
+                TikTok
+              </a>
             </li>
             <li>
-              <Link to="/login" className="transition-colors hover:text-white">
-                Sign in
-              </Link>
-            </li>
-            <li>
-              <Link to="/login" className="transition-colors hover:text-white">
-                Reset password
-              </Link>
+              <a
+                href="https://www.instagram.com/eurekaglobalopps?cnvx=MWRhNWtyOG90MnAzaQ=="
+                target="_blank"
+                rel="noopener noreferrer"
+                className="transition-colors hover:text-white"
+              >
+                Instagram
+              </a>
             </li>
           </ul>
         </div>
@@ -831,10 +828,15 @@ function LandingFooter() {
 
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-[clamp(8px,2vw,24px)] px-[clamp(12px,2.67vw,32px)] py-[clamp(10px,1.67vw,24px)] text-[clamp(8px,0.96vw,11.5px)] leading-[1.45] text-white/45">
-          <p>© 2026 Eureka. Built for students, everywhere.</p>
-          <p className="text-right">
-            Opportunities are user-verified; always confirm with the provider.
-          </p>
+          <p>© 2026 Eureka. All rights reserved.</p>
+          <div className="flex items-center gap-[clamp(8px,1.4vw,18px)]">
+            <a href="#privacy-policy" className="transition-colors hover:text-white">
+              Privacy Policy
+            </a>
+            <a href="#terms-of-use" className="transition-colors hover:text-white">
+              Terms of Use
+            </a>
+          </div>
         </div>
       </div>
     </footer>
