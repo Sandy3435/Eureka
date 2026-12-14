@@ -143,18 +143,19 @@ exists. Auth pages share the same white base.
 
 - **Base:** clear white (`#ffffff`), ink `#14161c`, body `#5d626d`. No cream or tinted
   page background.
-- **One colour moment:** a full-bleed statement band on a calm blue field (`#f5f8ff`) with a
-  white bloom at the top and a soft cream glow at one bottom edge, over a fine blue dot
-  grid that clears behind the copy. It carries a centred statement in two tones (ink
-  first line, action-blue second line) flanked by eight small illustrated tiles —
-  four per side at every width. The tiles mix paper, mist and solid-blue cards, each
-  holding a flat blue-and-orange line illustration with its own quiet loop. No
-  orange glow or floating doodles surround the composition. No other section uses a
-  gradient or dot field.
+- **One colour moment:** a full-bleed statement band on a soft eucalyptus → periwinkle
+  → blush gradient (`#e7faf5`, `#e0ecfd`, `#fefafc`) with a white bloom at the top. It
+  carries one centred statement in ink, with a hand-drawn blue-and-lilac underline under
+  the closing phrase, a three-stroke doodle above the left edge and one tiny sparkle.
+  Eight small floating white chips frame the copy — four per side at every width — each
+  pairing a pastel sticker badge and a flat illustration with one plain promise
+  (scholarships, fellowships, internships, conferences, funding, official links,
+  deadlines, applying). The chips drift slowly and stay inside the composition as the
+  viewport shrinks. No other section uses a gradient, dot field or floating chips.
 - **Photography:** a four-tile hero collage arranged on the logo's offset-square diagonal,
   with a pixel field of solid and outlined Eureka-blue squares and a slow vertical drift
   on each photo. Photos are licensed and credited in `public/landing/CREDITS.md`.
-- **Section rhythm:** white hero → illustrated statement band → white “Why Eureka” →
+- **Section rhythm:** white hero → floating-chip statement band → white “How Eureka Works” →
   white “How it works” → pale-blue catalogue → white FAQ → black footer. The footer is the
   only dark surface.
 - **No sign-in link in the header:** the nav offers one action (Get started); sign-in and
@@ -199,6 +200,8 @@ the rules in this table.
 - **UI Skills — Swiss Design** (zeke): 8px grid, whitespace as structure, opacity hierarchy,
   one accent, narrow measures, tabular numbers.
 - **Reference:** Schoolhouse.world (layout, restraint, type scale, strategic colour).
+- **Reference:** Middle (middle.finance) — pastel statement gradient, floating feature
+  chips, sticker-scale illustrations and hand-drawn accent strokes, adapted to Eureka.
 
 ---
 

@@ -1,9 +1,7 @@
-import type { CSSProperties } from 'react'
-
 /* ------------------------------------------------------------------ */
-/* The Eureka tile field                                               */
-/* A collection of small, animated illustrations that frame the        */
-/* statement band. Everything shares one palette and one line weight.  */
+/* The Eureka statement chips                                          */
+/* Small, floating label chips frame the statement band, each with a   */
+/* colourful sticker illustration and one plain-language promise.      */
 /* ------------------------------------------------------------------ */
 
 type IconName =
@@ -24,13 +22,12 @@ type IconName =
   | 'medal'
   | 'briefcase'
 
-type TileVariant = 'paper' | 'mist' | 'warm' | 'ink'
+type TileVariant = 'paper' | 'mist' | 'warm' | 'lilac'
 
 export type TileSpec = {
   icon: IconName
-  x: number
-  y: number
-  size: number
+  label: string
+  width: number
   rotate: number
   variant: TileVariant
   delay: number
@@ -38,37 +35,31 @@ export type TileSpec = {
 }
 
 const leftTiles: TileSpec[] = [
-  { icon: 'cap', x: 34, y: 10, size: 26, rotate: -5, variant: 'paper', delay: -0.4, duration: 9.5 },
-  { icon: 'trophy', x: 6, y: 34, size: 34, rotate: -8, variant: 'ink', delay: -2.6, duration: 10.4 },
-  { icon: 'calendar', x: 54, y: 48, size: 24, rotate: 6, variant: 'mist', delay: -4.2, duration: 8.6 },
-  { icon: 'plane', x: 20, y: 68, size: 30, rotate: -7, variant: 'paper', delay: -1.4, duration: 9.2 },
+  { icon: 'cap', label: 'Scholarships', width: 88, rotate: -2.5, variant: 'paper', delay: -0.4, duration: 9.5 },
+  { icon: 'trophy', label: 'Fully funded', width: 100, rotate: 1.6, variant: 'warm', delay: -2.6, duration: 10.4 },
+  { icon: 'calendar', label: 'Deadlines tracked', width: 94, rotate: -1.4, variant: 'mist', delay: -4.2, duration: 8.6 },
+  { icon: 'plane', label: 'Conferences', width: 90, rotate: 2.2, variant: 'lilac', delay: -1.4, duration: 9.2 },
 ]
 
 const rightTiles: TileSpec[] = [
-  { icon: 'globe', x: 34, y: 10, size: 26, rotate: 4, variant: 'paper', delay: -1.8, duration: 9.1 },
-  { icon: 'bulb', x: 56, y: 34, size: 34, rotate: 7, variant: 'ink', delay: -3.4, duration: 10.2 },
-  { icon: 'rocket', x: 18, y: 48, size: 24, rotate: -6, variant: 'paper', delay: -0.8, duration: 8.8 },
-  { icon: 'mail', x: 48, y: 68, size: 30, rotate: 6, variant: 'paper', delay: -5.1, duration: 9.8 },
+  { icon: 'globe', label: 'Official links', width: 88, rotate: 2.4, variant: 'paper', delay: -1.8, duration: 9.1 },
+  { icon: 'bulb', label: 'Fellowships', width: 100, rotate: -1.8, variant: 'lilac', delay: -3.4, duration: 10.2 },
+  { icon: 'briefcase', label: 'Internships', width: 92, rotate: 1.2, variant: 'mist', delay: -0.8, duration: 8.8 },
+  { icon: 'rocket', label: 'Apply with confidence', width: 100, rotate: -2.1, variant: 'warm', delay: -5.1, duration: 9.8 },
 ]
 
-// Interleaved order for the compact grid below the statement.
-const gridTiles: TileSpec[] = [
-  leftTiles[0],
-  rightTiles[0],
-  leftTiles[1],
-  rightTiles[1],
-  leftTiles[2],
-  rightTiles[2],
-  leftTiles[3],
-  rightTiles[3],
-]
+const chipVariants: Record<TileVariant, string> = {
+  paper: 'border-white/90 bg-white/90',
+  mist: 'border-white/90 bg-[#f7fffc]/92',
+  warm: 'border-white/90 bg-[#fffdf4]/92',
+  lilac: 'border-white/90 bg-[#fcf8ff]/92',
+}
 
-const tileVariants: Record<TileVariant, string> = {
-  paper:
-    'border-white/80 bg-white/90 shadow-[0_18px_38px_-26px_rgba(27,42,107,0.4)]',
-  mist: 'border-[#dbe5ff] bg-[#edf3ff]/95 shadow-[0_18px_38px_-26px_rgba(27,42,107,0.38)]',
-  warm: 'border-[#ffe6cc] bg-[#fff7ed]/95 shadow-[0_18px_38px_-26px_rgba(120,72,20,0.32)]',
-  ink: 'border-[#3b5af0] bg-[#3b5af0] shadow-[0_18px_38px_-24px_rgba(59,90,240,0.65)]',
+const iconBadgeVariants: Record<TileVariant, string> = {
+  paper: 'bg-[#eef2ff]',
+  mist: 'bg-[#e4fbf2]',
+  warm: 'bg-[#fff2c9]',
+  lilac: 'bg-[#f1e8ff]',
 }
 
 type Palette = {
@@ -79,22 +70,35 @@ type Palette = {
   accent: string
 }
 
-function getPalette(dark: boolean): Palette {
-  return dark
-    ? {
-        line: '#ffffff',
-        soft: 'rgba(255,255,255,0.26)',
-        mist: 'rgba(255,255,255,0.12)',
-        paper: 'rgba(255,255,255,0.16)',
-        accent: '#ffb347',
-      }
-    : {
-        line: '#3b5af0',
-        soft: '#dbe6ff',
-        mist: '#eef3ff',
-        paper: '#ffffff',
-        accent: '#f59e0b',
-      }
+const iconPalettes: Record<TileVariant, Palette> = {
+  paper: {
+    line: '#1b2a6b',
+    soft: '#dbe6ff',
+    mist: '#eef3ff',
+    paper: '#ffffff',
+    accent: '#804db0',
+  },
+  mist: {
+    line: '#1b2a6b',
+    soft: '#c8f2e1',
+    mist: '#e9fdf6',
+    paper: '#ffffff',
+    accent: '#3b5af0',
+  },
+  warm: {
+    line: '#1b2a6b',
+    soft: '#ffe49a',
+    mist: '#fff6d8',
+    paper: '#ffffff',
+    accent: '#804db0',
+  },
+  lilac: {
+    line: '#503784',
+    soft: '#e4d6ff',
+    mist: '#f4ebff',
+    paper: '#ffffff',
+    accent: '#fbc71f',
+  },
 }
 
 function Glyph({ name, p }: { name: IconName; p: Palette }) {
@@ -501,7 +505,7 @@ function Glyph({ name, p }: { name: IconName; p: Palette }) {
   }
 }
 
-function TileIllustration({ name, dark }: { name: IconName; dark: boolean }) {
+function TileIllustration({ name, variant }: { name: IconName; variant: TileVariant }) {
   return (
     <svg
       viewBox="0 0 64 64"
@@ -511,33 +515,32 @@ function TileIllustration({ name, dark }: { name: IconName; dark: boolean }) {
       className="h-full w-full"
       aria-hidden="true"
     >
-      <Glyph name={name} p={getPalette(dark)} />
+      <Glyph name={name} p={iconPalettes[variant]} />
     </svg>
   )
 }
 
-function Tile({
-  spec,
-  className = '',
-  style,
-}: {
-  spec: TileSpec
-  className?: string
-  style?: CSSProperties
-}) {
+function FeatureChip({ spec }: { spec: TileSpec }) {
   return (
     <div
-      className={`tile-float rounded-[20%] border ${tileVariants[spec.variant]} ${className}`}
+      className={`tile-float flex items-center gap-[clamp(4px,0.55vw,8px)] rounded-[8px] border px-[clamp(4px,0.55vw,8px)] py-[clamp(3px,0.45vw,6px)] shadow-[0_14px_32px_-20px_rgba(27,42,107,0.36)] backdrop-blur-sm ${chipVariants[spec.variant]}`}
       style={{
+        width: `${spec.width}%`,
         rotate: `${spec.rotate}deg`,
         animationDelay: `${spec.delay}s`,
         animationDuration: `${spec.duration}s`,
-        ...style,
       }}
     >
-      <div className="h-full w-full p-[26%]">
-        <TileIllustration name={spec.icon} dark={spec.variant === 'ink'} />
-      </div>
+      <span
+        className={`flex shrink-0 items-center justify-center rounded-[clamp(4px,0.5vw,7px)] p-[clamp(2px,0.28vw,4px)] ${iconBadgeVariants[spec.variant]}`}
+      >
+        <span className="block h-[clamp(18px,2.35vw,32px)] w-[clamp(18px,2.35vw,32px)]">
+          <TileIllustration name={spec.icon} variant={spec.variant} />
+        </span>
+      </span>
+      <span className="min-w-0 text-[clamp(7.5px,1.15vw,12px)] font-medium leading-[1.15] tracking-[-0.01em] text-[#1a1d26]">
+        {spec.label}
+      </span>
     </div>
   )
 }
@@ -547,213 +550,19 @@ export function TileField({ side }: { side: 'left' | 'right' }) {
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none absolute inset-y-0 z-10 block w-[23%] max-w-[360px] ${
+      className={`pointer-events-none absolute inset-y-0 z-10 block w-[25%] max-w-[260px] ${
         side === 'left' ? 'left-[1.5%]' : 'right-[1.5%]'
       }`}
     >
-      <div className="relative h-full w-full">
+      <div
+        className={`flex h-full w-full flex-col justify-center gap-[clamp(6px,1.2vw,16px)] ${
+          side === 'left' ? 'items-start' : 'items-end'
+        }`}
+      >
         {tiles.map((spec) => (
-          <Tile
-            key={spec.icon}
-            spec={spec}
-            className="absolute aspect-square"
-            style={{
-              left: `${spec.x}%`,
-              top: `${spec.y}%`,
-              width: `${spec.size}%`,
-            }}
-          />
+          <FeatureChip key={spec.label} spec={spec} />
         ))}
       </div>
-    </div>
-  )
-}
-
-export function MobileTileGrid() {
-  return (
-    <div
-      aria-hidden="true"
-      className="relative z-10 mx-auto grid w-full max-w-[720px] grid-cols-4 gap-3 px-5 pb-16 sm:grid-cols-8 sm:gap-4 min-[900px]:hidden"
-    >
-      {gridTiles.map((spec) => (
-        <Tile key={spec.icon} spec={spec} className="aspect-square w-full" />
-      ))}
-    </div>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/* Decorative orange accents                                           */
-/* ------------------------------------------------------------------ */
-
-function ArcArrow({ className, style }: { className?: string; style?: CSSProperties }) {
-  return (
-    <svg viewBox="0 0 72 56" fill="none" className={className} style={style} aria-hidden="true">
-      <path
-        className="orn-draw"
-        pathLength={1}
-        d="M7 45C13 19 35 7 61 15"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-      />
-      <path
-        d="M53 9l9 6-7 7"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
-function ZigArrow({ className, style }: { className?: string; style?: CSSProperties }) {
-  return (
-    <svg viewBox="0 0 56 56" fill="none" className={className} style={style} aria-hidden="true">
-      <path
-        className="orn-draw"
-        pathLength={1}
-        d="M7 6 23 22l-11 4 20 20"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M26 38l6 8 8-5"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
-function Spiral({ className, style }: { className?: string; style?: CSSProperties }) {
-  return (
-    <svg viewBox="0 0 56 56" fill="none" className={className} style={style} aria-hidden="true">
-      <path
-        className="orn-draw"
-        pathLength={1}
-        d="M36 24c-9-4-18 3-14 11 3.6 7.2 16 5.4 19.6-3.6C45 21 36 11 26 14 14 17.6 9 30 17 39c8 9 24 7 30-4"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-      />
-    </svg>
-  )
-}
-
-function DottedArc({ className, style }: { className?: string; style?: CSSProperties }) {
-  return (
-    <svg viewBox="0 0 72 48" fill="none" className={className} style={style} aria-hidden="true">
-      <path
-        className="anim-march"
-        d="M5 38C18 9 47 5 66 24"
-        stroke="currentColor"
-        strokeWidth="2.6"
-        strokeLinecap="round"
-        strokeDasharray="0.5 8"
-      />
-    </svg>
-  )
-}
-
-function PlusSign({ className, style }: { className?: string; style?: CSSProperties }) {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" className={className} style={style} aria-hidden="true">
-      <path
-        d="M10 2v16M2 10h16"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-    </svg>
-  )
-}
-
-function Sparkle({ className, style }: { className?: string; style?: CSSProperties }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className={className} style={style} aria-hidden="true">
-      <path
-        d="M12 1.5c.7 5.2 2.3 6.8 7.5 7.5-5.2.7-6.8 2.3-7.5 7.5-.7-5.2-2.3-6.8-7.5-7.5 5.2-.7 6.8-2.3 7.5-7.5Z"
-        fill="currentColor"
-      />
-    </svg>
-  )
-}
-
-export function BandOrnaments() {
-  return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-0 z-20 block"
-    >
-      <ArcArrow
-        className="orn-float absolute left-[26.5%] top-[6%] w-[clamp(16px,4.44vw,64px)] text-[#f59e0b]"
-        style={{ animationDelay: '-0.6s' }}
-      />
-      <ZigArrow
-        className="orn-float absolute right-[26.5%] top-[7%] w-[clamp(12px,3.33vw,48px)] text-[#fb923c]"
-        style={{ animationDelay: '-3.2s', rotate: '-8deg' }}
-      />
-      <Spiral
-        className="orn-float absolute bottom-[7%] left-[27%] w-[clamp(12px,3.33vw,48px)] text-[#f59e0b]"
-        style={{ animationDelay: '-4.4s' }}
-      />
-      <DottedArc
-        className="orn-float absolute bottom-[6%] right-[26%] w-[clamp(16px,4.44vw,64px)] text-[#f59e0b]"
-        style={{ animationDelay: '-1.8s' }}
-      />
-
-      <PlusSign
-        className="orn-spin absolute left-[24%] top-[40%] w-[clamp(5px,1.11vw,16px)] text-[#f59e0b]"
-        style={{ animationDelay: '-6s' }}
-      />
-      <PlusSign
-        className="orn-spin absolute right-[24.5%] top-[36%] w-[clamp(4px,0.83vw,12px)] text-[#fb923c]"
-        style={{ animationDelay: '-13s' }}
-      />
-
-      <Sparkle
-        className="anim-pulse absolute right-[29.5%] top-[15%] w-[clamp(7px,1.39vw,20px)] text-[#f59e0b]"
-        style={{ animationDelay: '-1s' }}
-      />
-      <Sparkle
-        className="anim-pulse absolute bottom-[17%] left-[30.5%] w-[clamp(6px,1.11vw,16px)] text-[#fb923c]"
-        style={{ animationDelay: '-2.4s' }}
-      />
-
-      <span className="absolute left-[28%] top-[50%] h-[clamp(3px,0.42vw,6px)] w-[clamp(3px,0.42vw,6px)] rounded-full bg-[#f59e0b]/70" />
-      <span className="absolute right-[28.5%] top-[54%] h-[clamp(2px,0.28vw,4px)] w-[clamp(2px,0.28vw,4px)] rounded-full bg-[#f59e0b]/60" />
-      <span className="absolute bottom-[10%] left-[33%] h-[clamp(4px,0.55vw,8px)] w-[clamp(4px,0.55vw,8px)] rounded-full border border-[#f59e0b]/60" />
-      <span className="absolute right-[32%] top-[26%] h-[clamp(3px,0.42vw,6px)] w-[clamp(3px,0.42vw,6px)] rounded-full bg-[#fb923c]/70" />
-    </div>
-  )
-}
-
-// A lighter sprinkle of doodles for the compact grid on phones and tablets.
-export function MobileOrnaments() {
-  return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-24 min-[900px]:hidden"
-    >
-      <Spiral
-        className="orn-float absolute bottom-4 left-[8%] w-9 text-[#f59e0b]"
-        style={{ animationDelay: '-2.2s' }}
-      />
-      <DottedArc
-        className="orn-float absolute bottom-6 right-[9%] w-12 text-[#f59e0b]"
-        style={{ animationDelay: '-4.6s' }}
-      />
-      <Sparkle
-        className="anim-pulse absolute bottom-10 right-[30%] w-4 text-[#fb923c]"
-        style={{ animationDelay: '-1.4s' }}
-      />
-      <span className="absolute bottom-12 left-[32%] h-1.5 w-1.5 rounded-full bg-[#f59e0b]/70" />
     </div>
   )
 }

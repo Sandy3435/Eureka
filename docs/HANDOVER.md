@@ -374,6 +374,7 @@ repository description/homepage were updated. The repository is now
 
 | Date | Change |
 |---|---|
+| 2026-12-14 | Landing statement band adapted from the Middle reference: eucalyptus/periwinkle/blush gradient, hand-drawn underline and doodles, and floating labelled chips with sticker-scale icons; “Why Eureka” renamed “How Eureka Works”. |
 | 2026-12-14 | Statement band simplified: removed the orange gradient glow, floating orange ornaments, eyebrow pill and support line; tiles sized between the original and half-size states; hero and tile float animations restored to visible travel. |
 | 2026-12-14 | Landing responsive pass: sections keep their desktop composition at all widths (two-column hero, flanking statement tiles, fixed grid columns) and scale fluidly with `clamp()` instead of stacking or displacing content. |
 | 2026-12-10 | Statement band redesigned: solid blue field with a masked dot grid, blue eyebrow pill, two-tone headline, support line; tiles recomposed into tighter overlapping clusters. Hand-drawn sketch variant reverted. |

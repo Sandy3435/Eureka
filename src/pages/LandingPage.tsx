@@ -91,7 +91,7 @@ function SectionIntro({
 
 function LandingNav() {
   const links = [
-    { href: '#why', label: 'Why Eureka' },
+    { href: '#how-eureka-works', label: 'How Eureka Works' },
     { href: '#how-it-works', label: 'How it works' },
     { href: '#opportunities', label: 'Opportunities' },
     { href: '#faq', label: 'FAQ' },
@@ -327,10 +327,10 @@ function Hero() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Why Eureka                                                          */
+/* How Eureka Works                                                    */
 /* ------------------------------------------------------------------ */
 
-function WhyEureka() {
+function HowEurekaWorks() {
   const features = [
     {
       icon: 'verified_user',
@@ -350,10 +350,10 @@ function WhyEureka() {
   ]
 
   return (
-    <section id="why" className="scroll-mt-24">
+    <section id="how-eureka-works" className="scroll-mt-24">
       <div className="mx-auto max-w-[1200px] px-[clamp(12px,2.67vw,32px)] py-[clamp(40px,7.5vw,112px)]">
         <SectionIntro
-          eyebrow="Why Eureka"
+          eyebrow="How Eureka Works"
           title={
             <>
               Less searching.
@@ -393,31 +393,84 @@ function WhyEureka() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Statement band (illustrated tile field)                             */
+/* Statement band (floating chips + hand-drawn accent)                 */
 /* ------------------------------------------------------------------ */
 
 function StatementBand() {
   return (
-    <section className="relative overflow-hidden border-y border-[#e7edf9] bg-[#f5f8ff]">
+    <section className="relative overflow-hidden border-y border-[#e3eaf5] bg-[linear-gradient(68deg,#e7faf5_0%,#e0ecfd_48%,#fefafc_100%)]">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_-10%,#ffffff_0%,rgba(255,255,255,0)_58%)]"
-      />
-      <div aria-hidden="true" className="band-grid pointer-events-none absolute inset-0" />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-1/2 h-[420px] w-[620px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/60 blur-3xl"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_-30%,rgba(255,255,255,0.9)_0%,rgba(255,255,255,0)_60%)]"
       />
 
-      <div className="relative mx-auto flex min-h-[clamp(220px,36vw,520px)] max-w-[1440px] items-center justify-center px-[clamp(12px,2.22vw,32px)] py-[clamp(20px,4.44vw,64px)]">
+      <div className="relative mx-auto flex min-h-[clamp(300px,34vw,470px)] max-w-[1440px] items-center justify-center px-[clamp(12px,2.22vw,32px)] py-[clamp(24px,4.44vw,64px)]">
         <TileField side="left" />
         <TileField side="right" />
 
-        <div className="relative z-30 mx-auto w-[54%] max-w-[680px] text-center">
-          <h2 className="text-[clamp(15px,3.61vw,52px)] font-bold leading-[1.04] tracking-[-0.045em] text-[#14161c] text-balance">
+        <div className="relative z-30 mx-auto w-[48%] max-w-[700px] text-center">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 48 40"
+            fill="none"
+            className="absolute w-[clamp(18px,2.6vw,34px)] rotate-[-8deg] text-[#3b5af0]"
+            style={{ left: '-5%', top: '-24%' }}
+          >
+            <path
+              d="M8 34C2 25 4 15 12 9M20 36c-5-9-3-19 5-24M33 38c-4-8-2-17 5-21"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+            />
+          </svg>
+
+          <h2 className="text-[clamp(15px,3.35vw,50px)] font-bold leading-[1.06] tracking-[-0.045em] text-[#14161c] text-balance">
             Discover what’s possible.
-            <span className="block text-[#3b5af0]">Understand how to get there.</span>
+            <span className="mt-[0.08em] block">
+              Understand how to{' '}
+              <span className="relative inline-block">
+                get there.
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 220 18"
+                  preserveAspectRatio="none"
+                  fill="none"
+                  className="absolute -bottom-[0.18em] left-0 h-[clamp(6px,0.9vw,13px)] w-full overflow-visible"
+                >
+                  <path
+                    d="M4 12C42 4 92 4 132 8c32 3 58 4 84 0"
+                    stroke="#3b5af0"
+                    strokeWidth="5"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M16 15c38-4 78-4 112-1"
+                    stroke="#b06cf5"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    opacity=".55"
+                  />
+                </svg>
+              </span>
+            </span>
           </h2>
+
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            className="absolute w-[clamp(9px,1.3vw,18px)] text-[#b06cf5]"
+            style={{ right: '-2%', bottom: '4%' }}
+          >
+            <path
+              d="M12 1.5c.7 5.2 2.3 6.8 7.5 7.5-5.2.7-6.8 2.3-7.5 7.5-.7-5.2-2.3-6.8-7.5-7.5 5.2-.7 6.8-2.3 7.5-7.5Z"
+              fill="currentColor"
+            />
+          </svg>
+          <span
+            aria-hidden="true"
+            className="absolute right-[8%] top-[2%] h-[clamp(3px,0.55vw,7px)] w-[clamp(3px,0.55vw,7px)] rounded-full bg-[#fbc71f]"
+          />
         </div>
       </div>
     </section>
@@ -724,8 +777,8 @@ function LandingFooter() {
           </p>
           <ul className="mt-[clamp(8px,1.1vw,16px)] space-y-[clamp(4px,0.7vw,10px)] text-[clamp(9px,1.083vw,13px)] leading-[1.4] text-white/75">
             <li>
-              <a href="#why" className="transition-colors hover:text-white">
-                Why Eureka
+              <a href="#how-eureka-works" className="transition-colors hover:text-white">
+                How Eureka Works
               </a>
             </li>
             <li>
@@ -793,7 +846,7 @@ export default function LandingPage() {
       <main id="main-content">
         <Hero />
         <StatementBand />
-        <WhyEureka />
+        <HowEurekaWorks />
         <HowItWorks />
         <ClosingSoon />
         <Faq />
