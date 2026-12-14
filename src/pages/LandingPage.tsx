@@ -414,14 +414,7 @@ function StatementBand() {
         <TileField side="right" />
 
         <div className="relative z-30 mx-auto w-[54%] max-w-[680px] text-center">
-          <p className="inline-flex items-center gap-[clamp(3px,0.55vw,8px)] rounded-full border border-[#d8e2fb] bg-white/80 px-[clamp(6px,0.83vw,12px)] py-[clamp(2px,0.28vw,4px)] text-[clamp(7.5px,0.764vw,11px)] font-medium text-[#3b5af0] backdrop-blur">
-            <span
-              className="h-[clamp(3px,0.42vw,6px)] w-[clamp(3px,0.42vw,6px)] rounded-full bg-[#3b5af0]"
-              aria-hidden="true"
-            />
-            The Eureka standard
-          </p>
-          <h2 className="mt-[clamp(8px,1.67vw,24px)] text-[clamp(15px,3.61vw,52px)] font-bold leading-[1.04] tracking-[-0.045em] text-[#14161c] text-balance">
+          <h2 className="text-[clamp(15px,3.61vw,52px)] font-bold leading-[1.04] tracking-[-0.045em] text-[#14161c] text-balance">
             Discover what’s possible.
             <span className="block text-[#3b5af0]">Understand how to get there.</span>
           </h2>

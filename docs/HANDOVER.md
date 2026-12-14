@@ -374,7 +374,7 @@ repository description/homepage were updated. The repository is now
 
 | Date | Change |
 |---|---|
-| 2026-12-14 | Statement band simplified: removed the orange gradient glow, floating orange ornaments, and support line; tile illustrations reduced in size. |
+| 2026-12-14 | Statement band simplified: removed the orange gradient glow, floating orange ornaments, eyebrow pill and support line; tiles shrunk to roughly half size. |
 | 2026-12-14 | Landing responsive pass: sections keep their desktop composition at all widths (two-column hero, flanking statement tiles, fixed grid columns) and scale fluidly with `clamp()` instead of stacking or displacing content. |
 | 2026-12-10 | Statement band redesigned: solid blue field with a masked dot grid, blue eyebrow pill, two-tone headline, support line; tiles recomposed into tighter overlapping clusters. Hand-drawn sketch variant reverted. |
 | 2026-12-10 | Owner actions complete: API and service-role keys rotated, security migration applied, hashed admin code issued, admin rows audited, GitHub description/homepage updated; repo moved to `Sandy3435/Eureka` |
