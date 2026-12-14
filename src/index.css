@@ -209,7 +209,7 @@
     transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translate3d(0, calc(-1 * clamp(2px, 0.49vw, 7px)), 0);
+    transform: translate3d(0, -7px, 0);
   }
 }
 
@@ -228,7 +228,7 @@
     transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translate3d(0, calc(-1 * clamp(1.5px, 0.35vw, 5px)), 0);
+    transform: translate3d(0, -5px, 0);
   }
 }
 

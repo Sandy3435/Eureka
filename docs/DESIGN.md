@@ -146,9 +146,9 @@ exists. Auth pages share the same white base.
 - **One colour moment:** a full-bleed statement band on a calm blue field (`#f5f8ff`) with a
   white bloom at the top and a soft cream glow at one bottom edge, over a fine blue dot
   grid that clears behind the copy. It carries a centred statement in two tones (ink
-  first line, action-blue second line) flanked by eight very small illustrated tiles —
+  first line, action-blue second line) flanked by eight small illustrated tiles —
   four per side at every width. The tiles mix paper, mist and solid-blue cards, each
-  holding a tiny flat blue-and-orange line illustration with its own quiet loop. No
+  holding a flat blue-and-orange line illustration with its own quiet loop. No
   orange glow or floating doodles surround the composition. No other section uses a
   gradient or dot field.
 - **Photography:** a four-tile hero collage arranged on the logo's offset-square diagonal,

@@ -38,17 +38,17 @@ export type TileSpec = {
 }
 
 const leftTiles: TileSpec[] = [
-  { icon: 'cap', x: 34, y: 12, size: 18, rotate: -5, variant: 'paper', delay: -0.4, duration: 9.5 },
-  { icon: 'trophy', x: 8, y: 32, size: 24, rotate: -8, variant: 'ink', delay: -2.6, duration: 10.4 },
-  { icon: 'calendar', x: 52, y: 48, size: 16, rotate: 6, variant: 'mist', delay: -4.2, duration: 8.6 },
-  { icon: 'plane', x: 20, y: 68, size: 20, rotate: -7, variant: 'paper', delay: -1.4, duration: 9.2 },
+  { icon: 'cap', x: 34, y: 10, size: 26, rotate: -5, variant: 'paper', delay: -0.4, duration: 9.5 },
+  { icon: 'trophy', x: 6, y: 34, size: 34, rotate: -8, variant: 'ink', delay: -2.6, duration: 10.4 },
+  { icon: 'calendar', x: 54, y: 48, size: 24, rotate: 6, variant: 'mist', delay: -4.2, duration: 8.6 },
+  { icon: 'plane', x: 20, y: 68, size: 30, rotate: -7, variant: 'paper', delay: -1.4, duration: 9.2 },
 ]
 
 const rightTiles: TileSpec[] = [
-  { icon: 'globe', x: 34, y: 12, size: 18, rotate: 4, variant: 'paper', delay: -1.8, duration: 9.1 },
-  { icon: 'bulb', x: 54, y: 32, size: 24, rotate: 7, variant: 'ink', delay: -3.4, duration: 10.2 },
-  { icon: 'rocket', x: 20, y: 48, size: 16, rotate: -6, variant: 'paper', delay: -0.8, duration: 8.8 },
-  { icon: 'mail', x: 48, y: 68, size: 20, rotate: 6, variant: 'paper', delay: -5.1, duration: 9.8 },
+  { icon: 'globe', x: 34, y: 10, size: 26, rotate: 4, variant: 'paper', delay: -1.8, duration: 9.1 },
+  { icon: 'bulb', x: 56, y: 34, size: 34, rotate: 7, variant: 'ink', delay: -3.4, duration: 10.2 },
+  { icon: 'rocket', x: 18, y: 48, size: 24, rotate: -6, variant: 'paper', delay: -0.8, duration: 8.8 },
+  { icon: 'mail', x: 48, y: 68, size: 30, rotate: 6, variant: 'paper', delay: -5.1, duration: 9.8 },
 ]
 
 // Interleaved order for the compact grid below the statement.
