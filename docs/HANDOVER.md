@@ -375,6 +375,7 @@ repository description/homepage were updated. The repository is now
 | Date | Change |
 |---|---|
 | 2026-12-14 | Landing “How It Works” rebuilt as five compact blue step cards in one row; previews show icon badge, step number and title, while hover/tap/focus expands the card, turns it white and reveals the description. Mobile stacks vertically; card state is pointer-driven so clicks do not cause a pre-expansion jump. |
+| 2026-12-14 | Landing FAQ rewritten with the seven Eureka questions; intro line removed, heading changed to “Frequently Asked Questions”, and each question underlined with the statement-band hand-drawn line. |
 | 2026-12-14 | Live catalogue intro line removed; catalogue rebuilt as a continuous marquee of up to 20 published opportunities, pausing on hover/focus and scrolling horizontally under reduced motion. |
 | 2026-12-14 | Brand blue changed to `#0061EF` across tokens, landing gradients/accents, theme colour and the logo asset. |
 | 2026-12-14 | Statement chips reduced to six (three per side): scholarships, fellowships, internships | mentorship, guidance, personalised. |

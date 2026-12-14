@@ -85,6 +85,32 @@ function SectionIntro({
   )
 }
 
+function HandUnderline({ className = '' }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 220 18"
+      preserveAspectRatio="none"
+      fill="none"
+      className={`absolute left-0 w-full overflow-visible ${className}`}
+    >
+      <path
+        d="M4 12C42 4 92 4 132 8c32 3 58 4 84 0"
+        stroke="#0061EF"
+        strokeWidth="5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M16 15c38-4 78-4 112-1"
+        stroke="#0061EF"
+        strokeWidth="2"
+        strokeLinecap="round"
+        opacity=".55"
+      />
+    </svg>
+  )
+}
+
 /* ------------------------------------------------------------------ */
 /* Header                                                              */
 /* ------------------------------------------------------------------ */
@@ -470,27 +496,7 @@ function StatementBand() {
               Understand how to{' '}
               <span className="relative inline-block">
                 get there.
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 220 18"
-                  preserveAspectRatio="none"
-                  fill="none"
-                  className="absolute -bottom-[0.18em] left-0 h-[clamp(6px,0.9vw,13px)] w-full overflow-visible"
-                >
-                  <path
-                    d="M4 12C42 4 92 4 132 8c32 3 58 4 84 0"
-                    stroke="#0061EF"
-                    strokeWidth="5"
-                    strokeLinecap="round"
-                  />
-                  <path
-                    d="M16 15c38-4 78-4 112-1"
-                    stroke="#0061EF"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    opacity=".55"
-                  />
-                </svg>
+                <HandUnderline className="-bottom-[0.18em] h-[clamp(6px,0.9vw,13px)]" />
               </span>
             </span>
           </h2>
@@ -690,41 +696,48 @@ function ClosingSoon() {
 function Faq() {
   const items = [
     {
+      q: 'What is Eureka?',
+      a: 'Eureka is a platform built to bridge the opportunity gap for underserved and low-income students. Beyond listing personalized opportunities, we provide the step-by-step guidance needed to actually win them; helping you navigate application requirements, build relevant skills, get feedback on your materials, and submit competitive applications.',
+    },
+    {
+      q: 'Who is Eureka for?',
+      a: 'Eureka is for any student seeking capacity-building opportunities who needs clear, structured guidance to successfully navigate the application process.',
+    },
+    {
       q: 'Is Eureka free to use?',
-      a: 'Yes. The opportunity catalogue and application tracker are free for students. Mentor services and sprints are optional and arranged directly with mentors; the platform takes no payment in this version.',
+      a: 'Yes. Discovering tailored opportunities and joining our guided application sprints are completely free. For students looking for deeper, individualized support, such as dedicated one-on-one mentorship, we also offer optional paid services.',
     },
     {
-      q: 'Where do the opportunities come from?',
-      a: 'Official provider pages, sitemaps, partner feeds and links the team adds by hand. Each listing is vetted, schema-validated and link-checked, and only fully-funded, high-confidence, still-open opportunities publish automatically.',
+      q: 'Where do the opportunities on Eureka come from?',
+      a: 'We source opportunities from official providers, scholarship hubs, and reputable aggregators across the internet. Every listing is vetted and verified by our team before it appears on the platform, saving you from scattered searches and dead ends.',
     },
     {
-      q: 'How accurate are the deadlines?',
-      a: 'Every listing stores an ISO deadline date, countdowns are recalculated whenever the page loads, and expired opportunities are removed twice a day. Always confirm the final date with the provider before you submit.',
+      q: 'What kinds of opportunities does Eureka focus on?',
+      a: 'We prioritize short-term, high-impact opportunities, such as fellowships, workshops, youth forums, and exchange programs. Our goal is to help you gain exposure, recognize your potential, and build the foundational skills needed for larger future milestones. We also offer limited support for select scholarship applications.',
     },
     {
-      q: 'Who is it for?',
-      a: 'African and international students — high school, undergraduate, master’s and recent graduates — looking for scholarships, fellowships, internships and conferences. You do not need a perfect profile to start.',
+      q: 'What happens if I complete a sprint and still get rejected?',
+      a: 'Using Eureka removes barriers and strengthens your application, though it cannot guarantee acceptance. If you aren’t selected, share your outcome with us and apply to join another sprint. Because opportunities are competitive, we actively encourage you to apply to multiple programs to maximize your chances of success.',
     },
     {
-      q: 'What happens after I create an account?',
-      a: 'You build a short profile, get a ranked catalogue, and can save opportunities, track deadlines and join sprints or live sessions. You can edit your profile at any time; matches update as you do.',
+      q: 'Does Eureka help with visa applications?',
+      a: 'Yes, in a limited capacity. Visa guidance is offered as the final stage of a sprint exclusively for students who have been accepted into an opportunity through our program and require travel documentation. It is not offered as a standalone sprint.',
     },
   ]
 
   return (
     <section id="faq" className="scroll-mt-24 border-t border-black/[0.06]">
       <div className="mx-auto grid max-w-[1200px] grid-cols-[0.8fr_1.2fr] gap-[clamp(14px,4vw,48px)] px-[clamp(12px,2.67vw,32px)] py-[clamp(40px,7.5vw,112px)]">
-        <SectionIntro
-          eyebrow="FAQ"
-          title="Good questions, straight answers."
-          body="Everything you need to know before you create an account."
-        />
+        <SectionIntro eyebrow="FAQ" title="Frequently Asked Questions" />
 
         <div className="min-w-0 border-t border-black/[0.08]">
           {items.map((item) => (
             <details key={item.q} className="group border-b border-black/[0.08]">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-[clamp(6px,2vw,24px)] py-[clamp(8px,1.67vw,20px)] text-[clamp(10px,1.25vw,15px)] font-semibold leading-[1.35] text-[#14161c] [&::-webkit-details-marker]:hidden">
-                {item.q}
+                <span className="relative inline-block">
+                  {item.q}
+                  <HandUnderline className="-bottom-[0.24em] h-[clamp(4px,0.5vw,7px)] opacity-90" />
+                </span>
                 <span
                   className="material-symbols-outlined shrink-0 text-[clamp(12px,1.67vw,20px)] text-[#8c8f98] transition-transform duration-200 group-open:rotate-45"
                   aria-hidden="true"
