@@ -117,7 +117,7 @@ function LandingNav() {
       <div
         className={`mx-auto flex max-w-[1200px] items-center justify-between gap-[clamp(4px,1vw,16px)] transition-all duration-200 ease-out motion-reduce:transition-none ${
           scrolled
-            ? 'h-[clamp(36px,3.9vw,56px)] rounded-full border border-black/[0.08] bg-white/80 px-[clamp(6px,1.4vw,20px)] shadow-[0_20px_44px_-28px_rgba(20,22,28,0.45)] backdrop-blur-xl'
+            ? 'h-[clamp(36px,3.9vw,56px)] rounded-full border border-black/[0.08] bg-white/95 px-[clamp(6px,1.4vw,20px)] shadow-[0_20px_44px_-28px_rgba(20,22,28,0.45)] backdrop-blur-xl'
             : 'h-[clamp(42px,5vw,72px)] rounded-none border border-transparent px-[clamp(6px,2.4vw,32px)]'
         }`}
       >
@@ -769,7 +769,7 @@ export default function LandingPage() {
   return (
     <div className="min-h-dvh overflow-x-clip bg-white text-[#14161c] antialiased">
       <LandingNav />
-      <main id="main-content">
+      <main id="main-content" className="relative isolate">
         <Hero />
         <StatementBand />
         <HowEurekaWorks />
