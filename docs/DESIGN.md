@@ -146,12 +146,12 @@ exists. Auth pages share the same white base.
 - **One colour moment:** a full-bleed statement band on a **blue-dominant** gradient
   (`#f8fbff → #e6eeff → #d9e5ff → #eef4ff`) with a white bloom at the top. It carries one
   centred statement in ink, with a hand-drawn blue underline under the closing phrase, a
-  three-stroke doodle above the left edge and one tiny sparkle. Eight small floating white
-  chips frame the copy — four per side at every width — each pairing a flat blue-and-orange
-  line illustration with one plain promise (scholarships, fellowships, internships,
-  conferences, funding, official links, deadlines, applying). The chips drift slowly and
-  stay inside the composition as the viewport shrinks. No other section uses a gradient,
-  dot field or floating chips.
+  three-stroke doodle above the left edge and one tiny sparkle. Six small floating white
+  chips frame the copy — three per side at every width — each pairing a flat blue-and-orange
+  line illustration with one plain promise: scholarships, fellowships and internships on
+  the left; mentorship, guidance and personalised support on the right. The chips drift
+  slowly and stay inside the composition as the viewport shrinks. No other section uses a
+  gradient, dot field or floating chips.
 - **Photography:** a four-tile hero collage arranged on the logo's offset-square diagonal,
   with a pixel field of solid and outlined Eureka-blue squares and a slow vertical drift
   on each photo. Photos are licensed and credited in `public/landing/CREDITS.md`.

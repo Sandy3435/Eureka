@@ -35,17 +35,15 @@ export type TileSpec = {
 }
 
 const leftTiles: TileSpec[] = [
-  { icon: 'cap', label: 'Scholarships', width: 88, rotate: -2.5, variant: 'paper', delay: -0.4, duration: 9.5 },
-  { icon: 'trophy', label: 'Fully funded', width: 100, rotate: 1.6, variant: 'warm', delay: -2.6, duration: 10.4 },
-  { icon: 'calendar', label: 'Deadlines tracked', width: 94, rotate: -1.4, variant: 'mist', delay: -4.2, duration: 8.6 },
-  { icon: 'plane', label: 'Conferences', width: 90, rotate: 2.2, variant: 'lilac', delay: -1.4, duration: 9.2 },
+  { icon: 'cap', label: 'scholarships', width: 88, rotate: -2.5, variant: 'paper', delay: -0.4, duration: 9.5 },
+  { icon: 'bulb', label: 'fellowships', width: 100, rotate: 1.6, variant: 'lilac', delay: -2.6, duration: 10.4 },
+  { icon: 'briefcase', label: 'internships', width: 94, rotate: -1.4, variant: 'mist', delay: -4.2, duration: 8.6 },
 ]
 
 const rightTiles: TileSpec[] = [
-  { icon: 'globe', label: 'Official links', width: 88, rotate: 2.4, variant: 'paper', delay: -1.8, duration: 9.1 },
-  { icon: 'bulb', label: 'Fellowships', width: 100, rotate: -1.8, variant: 'lilac', delay: -3.4, duration: 10.2 },
-  { icon: 'briefcase', label: 'Internships', width: 92, rotate: 1.2, variant: 'mist', delay: -0.8, duration: 8.8 },
-  { icon: 'rocket', label: 'Apply with confidence', width: 100, rotate: -2.1, variant: 'warm', delay: -5.1, duration: 9.8 },
+  { icon: 'network', label: 'mentorship', width: 88, rotate: 2.4, variant: 'mist', delay: -1.8, duration: 9.1 },
+  { icon: 'compass', label: 'guidance', width: 100, rotate: -1.8, variant: 'paper', delay: -3.4, duration: 10.2 },
+  { icon: 'growth', label: 'personalised', width: 92, rotate: 1.2, variant: 'warm', delay: -0.8, duration: 8.8 },
 ]
 
 const chipVariants: Record<TileVariant, string> = {
