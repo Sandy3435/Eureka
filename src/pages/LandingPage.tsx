@@ -41,7 +41,7 @@ function PrimaryCta({
       to={to}
       className={`group/cta inline-flex h-[clamp(30px,3.35vw,48px)] items-center gap-[clamp(4px,0.55vw,8px)] rounded-full px-[clamp(10px,1.7vw,24px)] text-[clamp(9.5px,0.92vw,13px)] font-semibold text-white shadow-[0_14px_30px_-14px_rgba(20,22,28,0.65)] transition-transform duration-200 hover:-translate-y-0.5 ${
         gradient
-          ? 'bg-gradient-to-r from-[#3b5af0] via-[#5460f2] to-[#8b5cf6]'
+          ? 'bg-gradient-to-r from-[#0061EF] via-[#2F80FF] to-[#5FA8FF]'
           : 'bg-[#14161c]'
       } ${className}`}
     >
@@ -235,8 +235,8 @@ const heroPixels: HeroPixel[] = [
 ]
 
 const pixelStyles: Record<HeroPixel['kind'], string> = {
-  solid: 'bg-[#3b5af0]',
-  outline: 'border-[1.5px] border-[#3b5af0]',
+  solid: 'bg-[#0061EF]',
+  outline: 'border-[1.5px] border-[#0061EF]',
 }
 
 function HeroCollage() {
@@ -259,7 +259,7 @@ function HeroCollage() {
           />
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-tr from-[#1b2a78]/18 via-[#3b5af0]/6 to-[#8b5cf6]/10 mix-blend-multiply"
+            className="absolute inset-0 bg-gradient-to-tr from-[#1b2a78]/18 via-[#0061EF]/6 to-[#5FA8FF]/10 mix-blend-multiply"
           />
         </figure>
       ))}
@@ -288,7 +288,7 @@ function Hero() {
         <div className="min-w-0">
           <h1 className="text-[clamp(18px,5.55vw,80px)] font-bold leading-[1.06] tracking-[-0.04em] text-[#14161c] text-balance">
             The clearest path to{' '}
-            <span className="inline-block whitespace-nowrap bg-gradient-to-r from-[#3b5af0] via-[#5460f2] to-[#8b5cf6] bg-clip-text pb-1 text-transparent">
+            <span className="inline-block whitespace-nowrap bg-gradient-to-r from-[#0061EF] via-[#2F80FF] to-[#5FA8FF] bg-clip-text pb-1 text-transparent">
               global opportunities.
             </span>
           </h1>
@@ -297,8 +297,8 @@ function Hero() {
             aria-hidden="true"
             className="mt-[clamp(10px,1.67vw,24px)] flex items-center gap-[clamp(4px,0.55vw,8px)]"
           >
-            <span className="h-[clamp(3px,0.35vw,5px)] w-[clamp(18px,2.2vw,32px)] rounded-full bg-[#3b5af0]" />
-            <span className="h-[clamp(3px,0.35vw,5px)] w-[clamp(10px,1.1vw,16px)] rounded-full bg-gradient-to-r from-[#5460f2] to-[#8b5cf6]" />
+            <span className="h-[clamp(3px,0.35vw,5px)] w-[clamp(18px,2.2vw,32px)] rounded-full bg-[#0061EF]" />
+            <span className="h-[clamp(3px,0.35vw,5px)] w-[clamp(10px,1.1vw,16px)] rounded-full bg-gradient-to-r from-[#2F80FF] to-[#5FA8FF]" />
           </div>
 
           <p className="mt-[clamp(10px,1.95vw,28px)] max-w-[48ch] text-[clamp(10px,1.15vw,16.5px)] leading-[1.7] text-[#565b66] text-pretty">
@@ -369,7 +369,7 @@ function HowEurekaWorks() {
               key={feature.title}
               className="min-w-0 rounded-[clamp(8px,1.4vw,20px)] border border-black/[0.06] bg-white p-[clamp(8px,2.3vw,28px)] transition-colors hover:border-black/[0.12]"
             >
-              <span className="flex h-[clamp(22px,3.67vw,44px)] w-[clamp(22px,3.67vw,44px)] items-center justify-center rounded-[clamp(6px,1vw,12px)] bg-[#eef2ff] text-[#3b5af0]">
+              <span className="flex h-[clamp(22px,3.67vw,44px)] w-[clamp(22px,3.67vw,44px)] items-center justify-center rounded-[clamp(6px,1vw,12px)] bg-[#eef2ff] text-[#0061EF]">
                 <span
                   className="material-symbols-outlined text-[clamp(11px,1.75vw,21px)]"
                   aria-hidden="true"
@@ -412,7 +412,7 @@ function StatementBand() {
             aria-hidden="true"
             viewBox="0 0 48 40"
             fill="none"
-            className="absolute w-[clamp(18px,2.6vw,34px)] rotate-[-8deg] text-[#3b5af0]"
+            className="absolute w-[clamp(18px,2.6vw,34px)] rotate-[-8deg] text-[#0061EF]"
             style={{ left: '-5%', top: '-24%' }}
           >
             <path
@@ -438,13 +438,13 @@ function StatementBand() {
                 >
                   <path
                     d="M4 12C42 4 92 4 132 8c32 3 58 4 84 0"
-                    stroke="#3b5af0"
+                    stroke="#0061EF"
                     strokeWidth="5"
                     strokeLinecap="round"
                   />
                   <path
                     d="M16 15c38-4 78-4 112-1"
-                    stroke="#5170ff"
+                    stroke="#0061EF"
                     strokeWidth="2"
                     strokeLinecap="round"
                     opacity=".55"
@@ -458,7 +458,7 @@ function StatementBand() {
             aria-hidden="true"
             viewBox="0 0 24 24"
             fill="none"
-            className="absolute w-[clamp(9px,1.3vw,18px)] text-[#3b5af0]"
+            className="absolute w-[clamp(9px,1.3vw,18px)] text-[#0061EF]"
             style={{ right: '-2%', bottom: '4%' }}
           >
             <path
@@ -541,7 +541,7 @@ function ClosingSoon() {
           />
           <Link
             to="/login"
-            className="inline-flex shrink-0 items-center gap-[clamp(2px,0.4vw,6px)] whitespace-nowrap text-[clamp(9px,0.92vw,13px)] font-semibold text-[#3b5af0] underline-offset-4 hover:underline"
+            className="inline-flex shrink-0 items-center gap-[clamp(2px,0.4vw,6px)] whitespace-nowrap text-[clamp(9px,0.92vw,13px)] font-semibold text-[#0061EF] underline-offset-4 hover:underline"
           >
             Browse all
             <span
@@ -572,7 +572,7 @@ function ClosingSoon() {
                 >
                   <div className="min-w-0">
                     <div className="flex items-center justify-between gap-[clamp(3px,0.67vw,8px)]">
-                      <span className="rounded-full bg-[#eef2ff] px-[clamp(4px,0.83vw,10px)] py-[clamp(2px,0.33vw,4px)] text-[clamp(7.5px,0.875vw,10.5px)] font-semibold uppercase tracking-[0.08em] text-[#3b5af0]">
+                      <span className="rounded-full bg-[#eef2ff] px-[clamp(4px,0.83vw,10px)] py-[clamp(2px,0.33vw,4px)] text-[clamp(7.5px,0.875vw,10.5px)] font-semibold uppercase tracking-[0.08em] text-[#0061EF]">
                         {opp.category ?? 'Opportunity'}
                       </span>
                       {opp.fullRide && (
@@ -597,7 +597,7 @@ function ClosingSoon() {
                     >
                       {deadlineLabel(opp)}
                     </span>
-                    <span className="material-symbols-outlined shrink-0 text-[clamp(10px,1.33vw,16px)] text-[#3b5af0] transition-transform group-hover:translate-x-0.5">
+                    <span className="material-symbols-outlined shrink-0 text-[clamp(10px,1.33vw,16px)] text-[#0061EF] transition-transform group-hover:translate-x-0.5">
                       arrow_forward
                     </span>
                   </div>

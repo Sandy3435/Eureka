@@ -11,7 +11,7 @@ A mobile-first college-admissions platform for students, mentors, and administra
 
 ## Brand
 
-- Primary: Eureka blue `#5170FF`, with black and white neutrals.
+- Primary: Eureka blue `#0061EF`, with black and white neutrals.
 - Font: Poppins.
 - Logo: a lightbulb mark + "Eureka" wordmark (`src/components/Logo.tsx`, `public/eureka-logo.png`).
 

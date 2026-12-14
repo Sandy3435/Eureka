@@ -2,7 +2,7 @@
 
 /*
  * Eureka design system
- * Brand mark is Eureka blue #5170FF. The palette pairs that single vivid blue
+ * Brand mark is Eureka blue #0061EF. The palette pairs that single vivid blue
  * with an ink navy for text, neutral grey surfaces, a green for positive/success
  * states, and amber for deadlines — so the blue stays a deliberate accent rather
  * than washing the whole interface.
@@ -14,7 +14,7 @@
   /* Primary — ink navy for text, Eureka blue for actions */
   --color-primary: #1a1d26;
   --color-on-primary: #ffffff;
-  --color-primary-container: #3b5af0;
+  --color-primary-container: #0061EF;
   --color-on-primary-container: #ffffff;
   --color-inverse-primary: #b6c3ff;
 
@@ -38,7 +38,7 @@
   --color-primary-fixed: #eef2ff;
   --color-primary-fixed-dim: #c7d2fe;
   --color-on-primary-fixed: #1e2a78;
-  --color-on-primary-fixed-variant: #3b5af0;
+  --color-on-primary-fixed-variant: #0061EF;
 
   --color-secondary-fixed: #d3f2df;
   --color-secondary-fixed-dim: #9adfaf;
@@ -66,7 +66,7 @@
   --color-outline: #9aa1ad;
   --color-outline-variant: #e6e8ec;
   --color-line: #e8eaee;
-  --color-surface-tint: #5170ff;
+  --color-surface-tint: #0061EF;
   --color-surface-variant: #eef0f4;
   --color-background: #f7f8fa;
   --color-on-background: #1a1d26;

@@ -14,7 +14,7 @@ navy band is reserved for the Home active sprint.
    through size, weight, contrast or surrounding space. Demote everything else.
 2. **Hierarchy comes from weight and colour, not size alone.** Headings 700 · card titles 700 ·
    labels 500 · meta 400/muted. If you squint, the hierarchy should still read.
-3. **One interface accent.** Eureka blue (`#3b5af0`) is for actions, links and active states.
+3. **One interface accent.** Eureka blue (`#0061EF`) is for actions, links and active states.
    The deep navy `#1b2a6b` is reserved for the single Home active-sprint band. Green means
    confirmed/eligible; amber means deadline pressure. Neither is decoration.
 4. **Whitespace is structure.** 8px base, generous section rhythm, fewer borders and boxes.
@@ -37,8 +37,8 @@ navy band is reserved for the Home active sprint.
 | Ink | `#1a1d26` (`--color-primary` / `--color-on-surface`) |
 | Muted | `#6b7280` (`--color-on-surface-variant`) |
 | Hairline | `#e8eaee` (`--color-line`), `#e6e8ec` (`--color-outline-variant`) |
-| Action blue | `#3b5af0` (`--color-primary-container`) |
-| Logo blue | `#5170ff` (asset only) |
+| Action blue | `#0061EF` (`--color-primary-container`) |
+| Logo blue | `#0061EF` (asset, same as action blue) |
 | Tint | `#eef2ff` (`--color-primary-fixed`) |
 | Success | `#127a47` (`--color-secondary`) |
 | Deadline | `#8a4b08` (`--color-tertiary`) |

@@ -374,6 +374,7 @@ repository description/homepage were updated. The repository is now
 
 | Date | Change |
 |---|---|
+| 2026-12-14 | Brand blue changed to `#0061EF` across tokens, landing gradients/accents, theme colour and the logo asset. |
 | 2026-12-14 | Statement chips reduced to six (three per side): scholarships, fellowships, internships | mentorship, guidance, personalised. |
 | 2026-12-14 | Landing cleanup: removed the “How it works” three-step section and its links; restored the original blue-and-orange line icons inside the floating chips; shifted the statement gradient to a blue-dominant field. |
 | 2026-12-14 | Landing statement band adapted from the Middle reference: eucalyptus/periwinkle/blush gradient, hand-drawn underline and doodles, and floating labelled chips with sticker-scale icons; “Why Eureka” renamed “How Eureka Works”. |

@@ -62,7 +62,7 @@ type Palette = {
 }
 
 const iconPalette: Palette = {
-  line: '#3b5af0',
+  line: '#0061EF',
   soft: '#dbe6ff',
   mist: '#eef3ff',
   paper: '#ffffff',
