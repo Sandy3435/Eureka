@@ -4,7 +4,7 @@
 Schoolhouse's restraint, not its brand. Eureka blue is the interface accent; the one deep
 navy band is reserved for the Home active sprint.
 
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-14
 
 ---
 
@@ -143,13 +143,15 @@ exists. Auth pages share the same white base.
 
 - **Base:** clear white (`#ffffff`), ink `#14161c`, body `#5d626d`. No cream or tinted
   page background.
-- **One colour moment:** a full-bleed statement band with a calm, blue-dominant gradient
-  (`#f6f8ff` base warming to a soft cream at one edge). It carries a centred statement and
-  eight illustrated tiles — four on each side on wide screens, collapsing to a compact
-  4×2 grid below 900px. The tiles mix paper, mist and solid-blue cards, each holding a
-  small flat blue-and-orange line illustration with its own quiet loop. Orange arc arrows,
-  a zigzag, a spiral, a dotted arc, pluses and sparkles float around the composition. No
-  other section uses a gradient.
+- **One colour moment:** a full-bleed statement band on a calm blue field (`#f5f8ff`) with a
+  white bloom at the top and a soft cream glow at one bottom edge, over a fine blue dot
+  grid that clears behind the copy. It carries a small blue eyebrow pill, a centred
+  statement in two tones (ink first line, action-blue second line) with a short muted
+  support line, and eight illustrated tiles — four on each side on wide screens,
+  collapsing to a compact 4×2 grid below 900px. The tiles mix paper, mist and solid-blue
+  cards, each holding a small flat blue-and-orange line illustration with its own quiet
+  loop. No orange glow or floating doodles surround the composition. No other section
+  uses a gradient or dot field.
 - **Photography:** a four-tile hero collage arranged on the logo's offset-square diagonal,
   with a pixel field of solid and outlined Eureka-blue squares and a slow vertical drift
   on each photo. Photos are licensed and credited in `public/landing/CREDITS.md`.
@@ -160,6 +162,10 @@ exists. Auth pages share the same white base.
   reset live in the footer and on the auth screens.
 - **Type:** Poppins throughout; display 700 with tight tracking; one gradient phrase in
   the hero, never more.
+- **Responsive:** every section keeps its desktop composition at all widths rather than
+  re-stacking. The hero stays two columns, the statement tiles stay flanking the copy,
+  and card/FAQ/footer grids keep their column counts; type, spacing and artwork shrink
+  fluidly with `clamp()`.
 
 ---
 

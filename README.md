@@ -111,6 +111,7 @@ npm run preview  # preview the production build
 
 ## Repository notes
 
+- Source: [Sandy3435/Eureka](https://github.com/Sandy3435/Eureka.git) (branch `main`).
 - Scraper operations live in [`docs/HANDOVER.md`](docs/HANDOVER.md).
 - Design rules live in [`docs/DESIGN.md`](docs/DESIGN.md).
 - The 2026-12-07 platform review and fix log lives in [`docs/AUDIT-2026-12-07.md`](docs/AUDIT-2026-12-07.md).

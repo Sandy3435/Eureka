@@ -209,7 +209,7 @@
     transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translate3d(0, -7px, 0);
+    transform: translate3d(0, calc(-1 * clamp(2px, 0.49vw, 7px)), 0);
   }
 }
 
@@ -228,7 +228,7 @@
     transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translate3d(0, -5px, 0);
+    transform: translate3d(0, calc(-1 * clamp(1.5px, 0.35vw, 5px)), 0);
   }
 }
 
@@ -369,4 +369,13 @@
     animation: icon-spin 26s linear infinite;
     transform-origin: center;
   }
+}
+
+/* Statement band: a fine dot grid that clears the space behind the copy. */
+.band-grid {
+  background-image: radial-gradient(circle, #c7d4f5 1px, transparent 1.15px);
+  background-size: 22px 22px;
+  background-position: center;
+  -webkit-mask-image: radial-gradient(ellipse 52% 58% at 50% 46%, transparent 20%, #000 78%);
+  mask-image: radial-gradient(ellipse 52% 58% at 50% 46%, transparent 20%, #000 78%);
 }

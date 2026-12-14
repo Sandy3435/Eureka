@@ -38,17 +38,17 @@ export type TileSpec = {
 }
 
 const leftTiles: TileSpec[] = [
-  { icon: 'cap', x: 30, y: 8, size: 34, rotate: -4, variant: 'paper', delay: -0.4, duration: 9.5 },
-  { icon: 'trophy', x: 2, y: 32, size: 44, rotate: -8, variant: 'ink', delay: -2.6, duration: 10.4 },
-  { icon: 'calendar', x: 52, y: 36, size: 30, rotate: 6, variant: 'mist', delay: -4.2, duration: 8.6 },
-  { icon: 'plane', x: 26, y: 63, size: 38, rotate: -7, variant: 'paper', delay: -1.4, duration: 9.2 },
+  { icon: 'cap', x: 32, y: 5, size: 36, rotate: -5, variant: 'paper', delay: -0.4, duration: 9.5 },
+  { icon: 'trophy', x: 4, y: 24, size: 46, rotate: -8, variant: 'ink', delay: -2.6, duration: 10.4 },
+  { icon: 'calendar', x: 50, y: 42, size: 32, rotate: 6, variant: 'mist', delay: -4.2, duration: 8.6 },
+  { icon: 'plane', x: 16, y: 64, size: 40, rotate: -7, variant: 'paper', delay: -1.4, duration: 9.2 },
 ]
 
 const rightTiles: TileSpec[] = [
-  { icon: 'globe', x: 36, y: 8, size: 34, rotate: 4, variant: 'paper', delay: -1.8, duration: 9.1 },
-  { icon: 'bulb', x: 2, y: 32, size: 44, rotate: 7, variant: 'ink', delay: -3.4, duration: 10.2 },
-  { icon: 'rocket', x: 52, y: 36, size: 30, rotate: -6, variant: 'paper', delay: -0.8, duration: 8.8 },
-  { icon: 'mail', x: 34, y: 63, size: 38, rotate: 6, variant: 'paper', delay: -5.1, duration: 9.8 },
+  { icon: 'globe', x: 32, y: 5, size: 36, rotate: 4, variant: 'paper', delay: -1.8, duration: 9.1 },
+  { icon: 'bulb', x: 50, y: 24, size: 46, rotate: 7, variant: 'ink', delay: -3.4, duration: 10.2 },
+  { icon: 'rocket', x: 18, y: 42, size: 32, rotate: -6, variant: 'paper', delay: -0.8, duration: 8.8 },
+  { icon: 'mail', x: 44, y: 64, size: 40, rotate: 6, variant: 'paper', delay: -5.1, duration: 9.8 },
 ]
 
 // Interleaved order for the compact grid below the statement.
@@ -535,7 +535,7 @@ function Tile({
         ...style,
       }}
     >
-      <div className="h-full w-full p-[12%]">
+      <div className="h-full w-full p-[26%]">
         <TileIllustration name={spec.icon} dark={spec.variant === 'ink'} />
       </div>
     </div>
@@ -547,7 +547,7 @@ export function TileField({ side }: { side: 'left' | 'right' }) {
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none absolute inset-y-0 z-10 hidden w-[19%] max-w-[360px] min-[900px]:block xl:w-[23%] ${
+      className={`pointer-events-none absolute inset-y-0 z-10 block w-[23%] max-w-[360px] ${
         side === 'left' ? 'left-[1.5%]' : 'right-[1.5%]'
       }`}
     >
@@ -689,47 +689,47 @@ export function BandOrnaments() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 z-20 hidden min-[900px]:block"
+      className="pointer-events-none absolute inset-0 z-20 block"
     >
       <ArcArrow
-        className="orn-float absolute left-[26.5%] top-[6%] w-16 text-[#f59e0b]"
+        className="orn-float absolute left-[26.5%] top-[6%] w-[clamp(16px,4.44vw,64px)] text-[#f59e0b]"
         style={{ animationDelay: '-0.6s' }}
       />
       <ZigArrow
-        className="orn-float absolute right-[26.5%] top-[7%] w-12 text-[#fb923c]"
+        className="orn-float absolute right-[26.5%] top-[7%] w-[clamp(12px,3.33vw,48px)] text-[#fb923c]"
         style={{ animationDelay: '-3.2s', rotate: '-8deg' }}
       />
       <Spiral
-        className="orn-float absolute bottom-[7%] left-[27%] w-12 text-[#f59e0b]"
+        className="orn-float absolute bottom-[7%] left-[27%] w-[clamp(12px,3.33vw,48px)] text-[#f59e0b]"
         style={{ animationDelay: '-4.4s' }}
       />
       <DottedArc
-        className="orn-float absolute bottom-[6%] right-[26%] w-16 text-[#f59e0b]"
+        className="orn-float absolute bottom-[6%] right-[26%] w-[clamp(16px,4.44vw,64px)] text-[#f59e0b]"
         style={{ animationDelay: '-1.8s' }}
       />
 
       <PlusSign
-        className="orn-spin absolute left-[24%] top-[40%] w-4 text-[#f59e0b]"
+        className="orn-spin absolute left-[24%] top-[40%] w-[clamp(5px,1.11vw,16px)] text-[#f59e0b]"
         style={{ animationDelay: '-6s' }}
       />
       <PlusSign
-        className="orn-spin absolute right-[24.5%] top-[36%] w-3 text-[#fb923c]"
+        className="orn-spin absolute right-[24.5%] top-[36%] w-[clamp(4px,0.83vw,12px)] text-[#fb923c]"
         style={{ animationDelay: '-13s' }}
       />
 
       <Sparkle
-        className="anim-pulse absolute right-[29.5%] top-[15%] w-5 text-[#f59e0b]"
+        className="anim-pulse absolute right-[29.5%] top-[15%] w-[clamp(7px,1.39vw,20px)] text-[#f59e0b]"
         style={{ animationDelay: '-1s' }}
       />
       <Sparkle
-        className="anim-pulse absolute bottom-[17%] left-[30.5%] w-4 text-[#fb923c]"
+        className="anim-pulse absolute bottom-[17%] left-[30.5%] w-[clamp(6px,1.11vw,16px)] text-[#fb923c]"
         style={{ animationDelay: '-2.4s' }}
       />
 
-      <span className="absolute left-[28%] top-[50%] h-1.5 w-1.5 rounded-full bg-[#f59e0b]/70" />
-      <span className="absolute right-[28.5%] top-[54%] h-1 w-1 rounded-full bg-[#f59e0b]/60" />
-      <span className="absolute bottom-[10%] left-[33%] h-2 w-2 rounded-full border border-[#f59e0b]/60" />
-      <span className="absolute right-[32%] top-[26%] h-1.5 w-1.5 rounded-full bg-[#fb923c]/70" />
+      <span className="absolute left-[28%] top-[50%] h-[clamp(3px,0.42vw,6px)] w-[clamp(3px,0.42vw,6px)] rounded-full bg-[#f59e0b]/70" />
+      <span className="absolute right-[28.5%] top-[54%] h-[clamp(2px,0.28vw,4px)] w-[clamp(2px,0.28vw,4px)] rounded-full bg-[#f59e0b]/60" />
+      <span className="absolute bottom-[10%] left-[33%] h-[clamp(4px,0.55vw,8px)] w-[clamp(4px,0.55vw,8px)] rounded-full border border-[#f59e0b]/60" />
+      <span className="absolute right-[32%] top-[26%] h-[clamp(3px,0.42vw,6px)] w-[clamp(3px,0.42vw,6px)] rounded-full bg-[#fb923c]/70" />
     </div>
   )
 }

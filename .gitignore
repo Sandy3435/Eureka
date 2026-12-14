@@ -20,6 +20,9 @@ __pycache__/
 venv/
 .env
 
+# Local OpenCode MCP credentials
+.opencode/opencode.jsonc
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

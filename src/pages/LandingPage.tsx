@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Logo from '../components/Logo'
-import { BandOrnaments, MobileOrnaments, MobileTileGrid, TileField } from '../components/LandingTileField'
+import { TileField } from '../components/LandingTileField'
 import { getPublishedOpportunities } from '../lib/store'
 import { daysUntil, shortDeadline } from '../lib/format'
 import type { Opportunity } from '../data/mockData'
@@ -10,10 +10,14 @@ import type { Opportunity } from '../data/mockData'
 /* Small shared pieces                                                 */
 /* ------------------------------------------------------------------ */
 
-function Arrow({ className = '' }: { className?: string }) {
+function Arrow({
+  className = 'text-[clamp(11px,1.15vw,17px)]',
+}: {
+  className?: string
+}) {
   return (
     <span
-      className={`material-symbols-outlined text-[17px] transition-transform duration-200 group-hover/cta:translate-x-0.5 ${className}`}
+      className={`material-symbols-outlined transition-transform duration-200 group-hover/cta:translate-x-0.5 ${className}`}
       aria-hidden="true"
     >
       arrow_forward
@@ -35,7 +39,7 @@ function PrimaryCta({
   return (
     <Link
       to={to}
-      className={`group/cta inline-flex h-12 items-center gap-2 rounded-full px-6 text-[13px] font-semibold text-white shadow-[0_14px_30px_-14px_rgba(20,22,28,0.65)] transition-transform duration-200 hover:-translate-y-0.5 ${
+      className={`group/cta inline-flex h-[clamp(30px,3.35vw,48px)] items-center gap-[clamp(4px,0.55vw,8px)] rounded-full px-[clamp(10px,1.7vw,24px)] text-[clamp(9.5px,0.92vw,13px)] font-semibold text-white shadow-[0_14px_30px_-14px_rgba(20,22,28,0.65)] transition-transform duration-200 hover:-translate-y-0.5 ${
         gradient
           ? 'bg-gradient-to-r from-[#3b5af0] via-[#5460f2] to-[#8b5cf6]'
           : 'bg-[#14161c]'
@@ -49,7 +53,7 @@ function PrimaryCta({
 
 function Eyebrow({ children }: { children: React.ReactNode }) {
   return (
-    <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#71767f]">
+    <p className="text-[clamp(8px,0.92vw,11px)] font-semibold uppercase tracking-[0.2em] text-[#71767f]">
       {children}
     </p>
   )
@@ -69,11 +73,11 @@ function SectionIntro({
   return (
     <div className={align === 'center' ? 'mx-auto max-w-[640px] text-center' : 'max-w-[640px]'}>
       <Eyebrow>{eyebrow}</Eyebrow>
-      <h2 className="mt-4 text-[32px] font-bold leading-[1.08] tracking-[-0.035em] text-[#14161c] text-balance sm:text-[40px]">
+      <h2 className="mt-[clamp(8px,1.1vw,16px)] text-[clamp(20px,3.33vw,40px)] font-bold leading-[1.08] tracking-[-0.035em] text-[#14161c] text-balance">
         {title}
       </h2>
       {body && (
-        <p className="mt-4 max-w-[54ch] text-[15px] leading-7 text-[#5d626d] text-pretty">
+        <p className="mt-[clamp(8px,1.1vw,16px)] max-w-[54ch] text-[clamp(10px,1.25vw,15px)] leading-[1.7] text-[#5d626d] text-pretty">
           {body}
         </p>
       )}
@@ -107,44 +111,47 @@ function LandingNav() {
     <header
       className={`sticky top-0 z-40 border-b transition-[background-color,border-color,padding] duration-200 ease-out motion-reduce:transition-none ${
         scrolled
-          ? 'border-transparent bg-transparent px-3 py-2'
+          ? 'border-transparent bg-transparent px-[clamp(6px,1vw,12px)] py-[clamp(3px,0.55vw,8px)]'
           : 'border-black/[0.06] bg-white/85 px-0 py-0 backdrop-blur-xl'
       }`}
     >
       <div
-        className={`mx-auto flex max-w-[1200px] items-center justify-between gap-4 transition-all duration-200 ease-out motion-reduce:transition-none ${
+        className={`mx-auto flex max-w-[1200px] items-center justify-between gap-[clamp(4px,1vw,16px)] transition-all duration-200 ease-out motion-reduce:transition-none ${
           scrolled
-            ? 'h-14 rounded-full border border-black/[0.08] bg-white/80 px-4 shadow-[0_20px_44px_-28px_rgba(20,22,28,0.45)] backdrop-blur-xl sm:px-5'
-            : 'h-[72px] rounded-none border border-transparent px-5 lg:px-8'
+            ? 'h-[clamp(36px,3.9vw,56px)] rounded-full border border-black/[0.08] bg-white/80 px-[clamp(6px,1.4vw,20px)] shadow-[0_20px_44px_-28px_rgba(20,22,28,0.45)] backdrop-blur-xl'
+            : 'h-[clamp(42px,5vw,72px)] rounded-none border border-transparent px-[clamp(6px,2.4vw,32px)]'
         }`}
       >
         <Link
           to="/"
           aria-label="Eureka home"
-          className="rounded-md transition-opacity hover:opacity-80"
+          className="shrink-0 rounded-md transition-opacity hover:opacity-80 [&>div]:gap-[clamp(2px,0.65vw,10px)] [&_img]:h-[clamp(18px,2.2vw,32px)] [&_img]:w-[clamp(18px,2.2vw,32px)] [&_span]:text-[clamp(10.5px,1.25vw,18px)]"
         >
           <Logo size="md" withWordmark />
         </Link>
 
-        <nav aria-label="Landing" className="hidden items-center gap-1 md:flex">
+        <nav
+          aria-label="Landing"
+          className="flex min-w-0 items-center gap-[clamp(0px,0.25vw,4px)]"
+        >
           {links.map((link) => (
             <a
               key={link.href}
               href={link.href}
-              className="rounded-full px-3.5 py-2 text-[13px] font-medium text-[#4d525d] transition-colors hover:bg-black/[0.05] hover:text-[#14161c]"
+              className="whitespace-nowrap rounded-full px-[clamp(2px,0.95vw,14px)] py-[clamp(2px,0.6vw,8px)] text-[clamp(7.5px,1.083vw,13px)] font-medium text-[#4d525d] transition-colors hover:bg-black/[0.05] hover:text-[#14161c]"
             >
               {link.label}
             </a>
           ))}
         </nav>
 
-        <div className="flex items-center gap-1.5 sm:gap-3">
+        <div className="flex shrink-0 items-center gap-[clamp(3px,0.9vw,16px)]">
           <Link
             to="/signup"
-            className="group/cta inline-flex h-10 items-center gap-1.5 rounded-full bg-[#14161c] px-4 text-[12.5px] font-semibold text-white transition-transform duration-200 hover:-translate-y-0.5 sm:h-11 sm:px-5 sm:text-[13px]"
+            className="group/cta inline-flex h-[clamp(28px,3.2vw,44px)] items-center gap-[clamp(2px,0.45vw,6px)] whitespace-nowrap rounded-full bg-[#14161c] px-[clamp(6px,1.5vw,20px)] text-[clamp(7.5px,1.083vw,13px)] font-semibold text-white transition-transform duration-200 hover:-translate-y-0.5"
           >
             Get started
-            <Arrow className="text-[15px] sm:text-[17px]" />
+            <Arrow className="text-[clamp(9px,1.15vw,16px)]" />
           </Link>
         </div>
       </div>
@@ -235,7 +242,7 @@ const pixelStyles: Record<HeroPixel['kind'], string> = {
 
 function HeroCollage() {
   return (
-    <div className="relative mx-auto aspect-square w-full max-w-[520px] min-[960px]:mx-0 min-[960px]:ml-auto">
+    <div className="relative ml-auto aspect-square w-full max-w-[520px]">
       {heroPhotos.map((photo) => (
         <figure
           key={photo.src}
@@ -278,32 +285,35 @@ function HeroCollage() {
 function Hero() {
   return (
     <section className="relative overflow-hidden">
-      <div className="relative mx-auto grid w-full max-w-[1440px] items-center gap-14 px-5 pb-20 pt-12 sm:px-6 sm:pt-14 min-[960px]:grid-cols-[1.26fr_0.74fr] min-[960px]:gap-10 min-[960px]:px-6 min-[960px]:pb-24 min-[960px]:pt-16 lg:gap-14 lg:px-10 lg:pb-28 lg:pt-20">
-        <div className="@container">
-          <h1 className="text-[clamp(34px,9.8cqw,80px)] font-bold leading-[1.06] tracking-[-0.04em] text-[#14161c] text-balance max-[359px]:text-[29px]">
+      <div className="relative mx-auto grid w-full max-w-[1440px] grid-cols-[1.26fr_0.74fr] items-center gap-[clamp(8px,3.89vw,56px)] px-[clamp(12px,2.78vw,40px)] pb-[clamp(28px,7.78vw,112px)] pt-[clamp(20px,5.55vw,80px)]">
+        <div className="min-w-0">
+          <h1 className="text-[clamp(18px,5.55vw,80px)] font-bold leading-[1.06] tracking-[-0.04em] text-[#14161c] text-balance">
             The clearest path to{' '}
-            <span className="inline-block bg-gradient-to-r from-[#3b5af0] via-[#5460f2] to-[#8b5cf6] bg-clip-text pb-1 text-transparent">
+            <span className="inline-block whitespace-nowrap bg-gradient-to-r from-[#3b5af0] via-[#5460f2] to-[#8b5cf6] bg-clip-text pb-1 text-transparent">
               global opportunities.
             </span>
           </h1>
 
-          <div aria-hidden="true" className="mt-6 flex items-center gap-2">
-            <span className="h-[5px] w-8 rounded-full bg-[#3b5af0]" />
-            <span className="h-[5px] w-4 rounded-full bg-gradient-to-r from-[#5460f2] to-[#8b5cf6]" />
+          <div
+            aria-hidden="true"
+            className="mt-[clamp(10px,1.67vw,24px)] flex items-center gap-[clamp(4px,0.55vw,8px)]"
+          >
+            <span className="h-[clamp(3px,0.35vw,5px)] w-[clamp(18px,2.2vw,32px)] rounded-full bg-[#3b5af0]" />
+            <span className="h-[clamp(3px,0.35vw,5px)] w-[clamp(10px,1.1vw,16px)] rounded-full bg-gradient-to-r from-[#5460f2] to-[#8b5cf6]" />
           </div>
 
-          <p className="mt-7 max-w-[48ch] text-[15.5px] leading-7 text-[#565b66] text-pretty sm:text-[16.5px]">
+          <p className="mt-[clamp(10px,1.95vw,28px)] max-w-[48ch] text-[clamp(10px,1.15vw,16.5px)] leading-[1.7] text-[#565b66] text-pretty">
             Eureka enables young people to identify high-value opportunities, develop
             the skills to pursue them, and turn ambition into meaningful experiences.
           </p>
 
-          <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <div className="mt-[clamp(14px,2.5vw,36px)] flex flex-wrap items-center gap-x-[clamp(8px,1.67vw,24px)] gap-y-[clamp(6px,0.8vw,12px)]">
             <PrimaryCta to="/signup" gradient>
               Find your opportunity
             </PrimaryCta>
             <a
               href="#how-it-works"
-              className="text-[13px] font-medium text-[#4d525d] underline decoration-black/15 underline-offset-4 transition-colors hover:text-[#14161c]"
+              className="whitespace-nowrap text-[clamp(9.5px,0.92vw,13px)] font-medium text-[#4d525d] underline decoration-black/15 underline-offset-4 transition-colors hover:text-[#14161c]"
             >
               See how it works
             </a>
@@ -341,7 +351,7 @@ function WhyEureka() {
 
   return (
     <section id="why" className="scroll-mt-24">
-      <div className="mx-auto max-w-[1200px] px-5 py-20 lg:px-8 lg:py-28">
+      <div className="mx-auto max-w-[1200px] px-[clamp(12px,2.67vw,32px)] py-[clamp(40px,7.5vw,112px)]">
         <SectionIntro
           eyebrow="Why Eureka"
           title={
@@ -354,21 +364,26 @@ function WhyEureka() {
           body="A catalogue built on the boring things that matter: correct deadlines, official links and funding that is actually available."
         />
 
-        <div className="mt-12 grid gap-4 md:grid-cols-3">
+        <div className="mt-[clamp(20px,3.2vw,48px)] grid grid-cols-3 gap-[clamp(6px,1.1vw,16px)]">
           {features.map((feature) => (
             <article
               key={feature.title}
-              className="rounded-[20px] border border-black/[0.06] bg-white p-6 transition-colors hover:border-black/[0.12] lg:p-7"
+              className="min-w-0 rounded-[clamp(8px,1.4vw,20px)] border border-black/[0.06] bg-white p-[clamp(8px,2.3vw,28px)] transition-colors hover:border-black/[0.12]"
             >
-              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#eef2ff] text-[#3b5af0]">
-                <span className="material-symbols-outlined text-[21px]" aria-hidden="true">
+              <span className="flex h-[clamp(22px,3.67vw,44px)] w-[clamp(22px,3.67vw,44px)] items-center justify-center rounded-[clamp(6px,1vw,12px)] bg-[#eef2ff] text-[#3b5af0]">
+                <span
+                  className="material-symbols-outlined text-[clamp(11px,1.75vw,21px)]"
+                  aria-hidden="true"
+                >
                   {feature.icon}
                 </span>
               </span>
-              <h3 className="mt-6 text-[17px] font-bold leading-6 tracking-[-0.015em] text-[#14161c]">
+              <h3 className="mt-[clamp(8px,1.7vw,24px)] text-[clamp(10.5px,1.42vw,17px)] font-bold leading-[1.35] tracking-[-0.015em] text-[#14161c]">
                 {feature.title}
               </h3>
-              <p className="mt-2 text-[13px] leading-6 text-[#5d626d]">{feature.body}</p>
+              <p className="mt-[clamp(4px,0.55vw,8px)] text-[clamp(8.5px,1.083vw,13px)] leading-[1.55] text-[#5d626d]">
+                {feature.body}
+              </p>
             </article>
           ))}
         </div>
@@ -383,36 +398,35 @@ function WhyEureka() {
 
 function StatementBand() {
   return (
-    <section className="relative overflow-hidden border-y border-[#e7edf9] bg-[linear-gradient(128deg,#f4f8ff_0%,#e9f1ff_42%,#f4f8ff_68%,#fdf6ec_100%)]">
+    <section className="relative overflow-hidden border-y border-[#e7edf9] bg-[#f5f8ff]">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -left-24 -top-28 h-[420px] w-[420px] rounded-full bg-[#dbe6ff]/70 blur-3xl"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_-10%,#ffffff_0%,rgba(255,255,255,0)_58%)]"
       />
+      <div aria-hidden="true" className="band-grid pointer-events-none absolute inset-0" />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-32 -right-20 h-[400px] w-[400px] rounded-full bg-[#ffe7cd]/45 blur-3xl"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.72),transparent_62%)]"
+        className="pointer-events-none absolute left-1/2 top-1/2 h-[420px] w-[620px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/60 blur-3xl"
       />
 
-      <div className="relative mx-auto flex max-w-[1440px] items-center justify-center px-5 py-10 min-[900px]:min-h-[460px] min-[900px]:py-12 xl:min-h-[500px] xl:px-8">
-        <BandOrnaments />
+      <div className="relative mx-auto flex min-h-[clamp(220px,36vw,520px)] max-w-[1440px] items-center justify-center px-[clamp(12px,2.22vw,32px)] py-[clamp(20px,4.44vw,64px)]">
         <TileField side="left" />
         <TileField side="right" />
 
-        <div className="relative z-30 mx-auto max-w-[500px] text-center xl:max-w-[640px]">
-          <h2 className="mx-auto text-[25px] font-bold leading-[1.08] tracking-[-0.04em] text-[#14161c] text-balance sm:text-[34px] xl:text-[44px]">
+        <div className="relative z-30 mx-auto w-[54%] max-w-[680px] text-center">
+          <p className="inline-flex items-center gap-[clamp(3px,0.55vw,8px)] rounded-full border border-[#d8e2fb] bg-white/80 px-[clamp(6px,0.83vw,12px)] py-[clamp(2px,0.28vw,4px)] text-[clamp(7.5px,0.764vw,11px)] font-medium text-[#3b5af0] backdrop-blur">
+            <span
+              className="h-[clamp(3px,0.42vw,6px)] w-[clamp(3px,0.42vw,6px)] rounded-full bg-[#3b5af0]"
+              aria-hidden="true"
+            />
+            The Eureka standard
+          </p>
+          <h2 className="mt-[clamp(8px,1.67vw,24px)] text-[clamp(15px,3.61vw,52px)] font-bold leading-[1.04] tracking-[-0.045em] text-[#14161c] text-balance">
             Discover what’s possible.
-            <br />
-            Understand how to get there.
+            <span className="block text-[#3b5af0]">Understand how to get there.</span>
           </h2>
         </div>
       </div>
-
-      <MobileTileGrid />
-      <MobileOrnaments />
     </section>
   )
 }
@@ -442,33 +456,39 @@ function HowItWorks() {
 
   return (
     <section id="how-it-works" className="scroll-mt-24 bg-white">
-      <div className="mx-auto max-w-[1200px] px-5 py-20 lg:px-8 lg:py-28">
-        <div className="flex flex-col justify-between gap-6 min-[960px]:flex-row min-[960px]:items-end">
+      <div className="mx-auto max-w-[1200px] px-[clamp(12px,2.67vw,32px)] py-[clamp(40px,7.5vw,112px)]">
+        <div className="flex items-end justify-between gap-[clamp(8px,2.5vw,32px)]">
           <SectionIntro
             eyebrow="How it works"
             title="From profile to application in three steps."
           />
           <a
             href="#opportunities"
-            className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#3b5af0] underline-offset-4 hover:underline"
+            className="inline-flex shrink-0 items-center gap-[clamp(2px,0.4vw,6px)] whitespace-nowrap text-[clamp(9px,0.92vw,13px)] font-semibold text-[#3b5af0] underline-offset-4 hover:underline"
           >
             See what’s open now
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+            <span
+              className="material-symbols-outlined text-[clamp(10px,1.15vw,16px)]"
+              aria-hidden="true"
+            >
               arrow_downward
             </span>
           </a>
         </div>
 
-        <ol className="mt-14 grid gap-10 md:grid-cols-3 md:gap-0 md:divide-x md:divide-black/[0.07]">
+        <ol className="mt-[clamp(20px,3.7vw,56px)] grid grid-cols-3 divide-x divide-black/[0.07]">
           {steps.map((step) => (
-            <li key={step.number} className="md:px-8 md:first:pl-0 md:last:pr-0">
-              <span className="text-[12px] font-bold tracking-[0.18em] text-[#3b5af0]">
+            <li
+              key={step.number}
+              className="min-w-0 px-[clamp(8px,2.2vw,32px)] first:pl-0 last:pr-0"
+            >
+              <span className="text-[clamp(8px,0.76vw,12px)] font-bold tracking-[0.18em] text-[#3b5af0]">
                 STEP {step.number}
               </span>
-              <h3 className="mt-4 text-[20px] font-bold leading-7 tracking-[-0.02em] text-[#14161c]">
+              <h3 className="mt-[clamp(6px,1.1vw,16px)] text-[clamp(11px,1.67vw,20px)] font-bold leading-[1.35] tracking-[-0.02em] text-[#14161c]">
                 {step.title}
               </h3>
-              <p className="mt-2 max-w-[34ch] text-[13.5px] leading-6 text-[#5d626d]">
+              <p className="mt-[clamp(4px,0.55vw,8px)] max-w-[34ch] text-[clamp(8.5px,1.125vw,13.5px)] leading-[1.55] text-[#5d626d]">
                 {step.body}
               </p>
             </li>
@@ -498,11 +518,11 @@ function deadlineLabel(opp: Opportunity): string {
 
 function OpportunitySkeleton() {
   return (
-    <div className="animate-pulse rounded-[16px] border border-black/[0.06] bg-white p-6">
-      <div className="h-5 w-20 rounded-full bg-black/[0.06]" />
-      <div className="mt-5 h-6 w-3/4 rounded bg-black/[0.06]" />
-      <div className="mt-3 h-4 w-1/2 rounded bg-black/[0.05]" />
-      <div className="mt-10 h-4 w-2/5 rounded bg-black/[0.05]" />
+    <div className="animate-pulse rounded-[clamp(8px,1.33vw,16px)] border border-black/[0.06] bg-white p-[clamp(8px,2vw,24px)]">
+      <div className="h-[clamp(10px,1.67vw,20px)] w-[30%] rounded-full bg-black/[0.06]" />
+      <div className="mt-[clamp(8px,1.67vw,20px)] h-[clamp(12px,2vw,24px)] w-3/4 rounded bg-black/[0.06]" />
+      <div className="mt-[clamp(4px,1vw,12px)] h-[clamp(8px,1.33vw,16px)] w-1/2 rounded bg-black/[0.05]" />
+      <div className="mt-[clamp(16px,3.33vw,40px)] h-[clamp(8px,1.33vw,16px)] w-2/5 rounded bg-black/[0.05]" />
     </div>
   )
 }
@@ -535,8 +555,8 @@ function ClosingSoon() {
 
   return (
     <section id="opportunities" className="scroll-mt-24 border-y border-black/[0.05] bg-[#f6f8ff]">
-      <div className="mx-auto max-w-[1200px] px-5 py-20 lg:px-8 lg:py-28">
-        <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
+      <div className="mx-auto max-w-[1200px] px-[clamp(12px,2.67vw,32px)] py-[clamp(40px,7.5vw,112px)]">
+        <div className="flex items-end justify-between gap-[clamp(8px,2.5vw,32px)]">
           <SectionIntro
             eyebrow="Live catalogue"
             title="Open right now."
@@ -544,16 +564,19 @@ function ClosingSoon() {
           />
           <Link
             to="/login"
-            className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-semibold text-[#3b5af0] underline-offset-4 hover:underline"
+            className="inline-flex shrink-0 items-center gap-[clamp(2px,0.4vw,6px)] whitespace-nowrap text-[clamp(9px,0.92vw,13px)] font-semibold text-[#3b5af0] underline-offset-4 hover:underline"
           >
             Browse all
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+            <span
+              className="material-symbols-outlined text-[clamp(10px,1.15vw,16px)]"
+              aria-hidden="true"
+            >
               arrow_forward
             </span>
           </Link>
         </div>
 
-        <div className="mt-10 grid gap-4 md:grid-cols-3">
+        <div className="mt-[clamp(16px,2.8vw,40px)] grid grid-cols-3 gap-[clamp(6px,1.1vw,16px)]">
           {opps === null ? (
             <>
               <OpportunitySkeleton />
@@ -568,36 +591,36 @@ function ClosingSoon() {
                 <Link
                   key={opp.id}
                   to="/login"
-                  className="group flex flex-col justify-between rounded-[16px] border border-black/[0.07] bg-white p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-black/[0.14] hover:shadow-[0_18px_40px_-28px_rgba(20,22,28,0.35)]"
+                  className="group flex min-w-0 flex-col justify-between rounded-[clamp(8px,1.33vw,16px)] border border-black/[0.07] bg-white p-[clamp(8px,2vw,24px)] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/[0.14] hover:shadow-[0_18px_40px_-28px_rgba(20,22,28,0.35)]"
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-full bg-[#eef2ff] px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#3b5af0]">
+                  <div className="min-w-0">
+                    <div className="flex items-center justify-between gap-[clamp(3px,0.67vw,8px)]">
+                      <span className="rounded-full bg-[#eef2ff] px-[clamp(4px,0.83vw,10px)] py-[clamp(2px,0.33vw,4px)] text-[clamp(7.5px,0.875vw,10.5px)] font-semibold uppercase tracking-[0.08em] text-[#3b5af0]">
                         {opp.category ?? 'Opportunity'}
                       </span>
                       {opp.fullRide && (
-                        <span className="text-[10.5px] font-medium text-[#127a47]">
+                        <span className="shrink-0 text-[clamp(7.5px,0.875vw,10.5px)] font-medium text-[#127a47]">
                           Fully funded
                         </span>
                       )}
                     </div>
-                    <h3 className="mt-4 text-[18px] font-bold leading-6 tracking-[-0.015em] text-[#14161c]">
+                    <h3 className="mt-[clamp(8px,1.33vw,16px)] text-[clamp(10.5px,1.5vw,18px)] font-bold leading-[1.35] tracking-[-0.015em] text-[#14161c]">
                       {opp.title}
                     </h3>
-                    <p className="mt-2 line-clamp-2 text-[12.5px] leading-5 text-[#5d626d]">
+                    <p className="mt-[clamp(4px,0.67vw,8px)] line-clamp-2 text-[clamp(8.5px,1.04vw,12.5px)] leading-[1.55] text-[#5d626d]">
                       {opp.award}
                     </p>
                   </div>
 
-                  <div className="mt-6 flex items-center justify-between gap-3 border-t border-black/[0.06] pt-4">
+                  <div className="mt-[clamp(10px,2vw,24px)] flex items-center justify-between gap-[clamp(4px,1vw,12px)] border-t border-black/[0.06] pt-[clamp(6px,1.33vw,16px)]">
                     <span
-                      className={`text-[11.5px] font-medium tabular-nums ${
+                      className={`min-w-0 text-[clamp(8px,0.96vw,11.5px)] font-medium tabular-nums ${
                         urgent ? 'text-[#8a4b08]' : 'text-[#6b7280]'
                       }`}
                     >
                       {deadlineLabel(opp)}
                     </span>
-                    <span className="material-symbols-outlined text-[16px] text-[#3b5af0] transition-transform group-hover:translate-x-0.5">
+                    <span className="material-symbols-outlined shrink-0 text-[clamp(10px,1.33vw,16px)] text-[#3b5af0] transition-transform group-hover:translate-x-0.5">
                       arrow_forward
                     </span>
                   </div>
@@ -605,15 +628,15 @@ function ClosingSoon() {
               )
             })
           ) : (
-            <div className="rounded-[16px] border border-dashed border-black/[0.12] bg-white/60 p-8 md:col-span-3">
-              <p className="text-[15px] font-semibold text-[#14161c]">
+            <div className="col-span-3 rounded-[clamp(8px,1.33vw,16px)] border border-dashed border-black/[0.12] bg-white/60 p-[clamp(14px,2.67vw,32px)]">
+              <p className="text-[clamp(11px,1.25vw,15px)] font-semibold text-[#14161c]">
                 The next batch is on its way.
               </p>
-              <p className="mt-1 max-w-[60ch] text-[13px] leading-6 text-[#5d626d]">
+              <p className="mt-[clamp(3px,0.33vw,4px)] max-w-[60ch] text-[clamp(9px,1.083vw,13px)] leading-[1.6] text-[#5d626d]">
                 The catalogue is refreshed twice a day. Create a free account and you
                 will see every published opportunity the moment it goes live.
               </p>
-              <PrimaryCta to="/signup" className="mt-5 h-10 px-5 text-[12.5px]">
+              <PrimaryCta to="/signup" className="mt-[clamp(10px,1.67vw,20px)]">
                 Create an account
               </PrimaryCta>
             </div>
@@ -654,26 +677,26 @@ function Faq() {
 
   return (
     <section id="faq" className="scroll-mt-24 border-t border-black/[0.06]">
-      <div className="mx-auto grid max-w-[1200px] gap-12 px-5 py-20 min-[960px]:grid-cols-[0.8fr_1.2fr] lg:px-8 lg:py-28">
+      <div className="mx-auto grid max-w-[1200px] grid-cols-[0.8fr_1.2fr] gap-[clamp(14px,4vw,48px)] px-[clamp(12px,2.67vw,32px)] py-[clamp(40px,7.5vw,112px)]">
         <SectionIntro
           eyebrow="FAQ"
           title="Good questions, straight answers."
           body="Everything you need to know before you create an account."
         />
 
-        <div className="border-t border-black/[0.08]">
+        <div className="min-w-0 border-t border-black/[0.08]">
           {items.map((item) => (
             <details key={item.q} className="group border-b border-black/[0.08]">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-[15px] font-semibold text-[#14161c] [&::-webkit-details-marker]:hidden">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-[clamp(6px,2vw,24px)] py-[clamp(8px,1.67vw,20px)] text-[clamp(10px,1.25vw,15px)] font-semibold leading-[1.35] text-[#14161c] [&::-webkit-details-marker]:hidden">
                 {item.q}
                 <span
-                  className="material-symbols-outlined shrink-0 text-[20px] text-[#8c8f98] transition-transform duration-200 group-open:rotate-45"
+                  className="material-symbols-outlined shrink-0 text-[clamp(12px,1.67vw,20px)] text-[#8c8f98] transition-transform duration-200 group-open:rotate-45"
                   aria-hidden="true"
                 >
                   add
                 </span>
               </summary>
-              <p className="max-w-[62ch] pb-5 text-[13.5px] leading-6 text-[#5d626d]">
+              <p className="max-w-[62ch] pb-[clamp(8px,1.67vw,20px)] text-[clamp(8.5px,1.125vw,13.5px)] leading-[1.55] text-[#5d626d]">
                 {item.a}
               </p>
             </details>
@@ -691,20 +714,22 @@ function Faq() {
 function LandingFooter() {
   return (
     <footer className="bg-[#0b0b0b] text-white">
-      <div className="mx-auto grid max-w-[1200px] gap-10 px-5 py-16 min-[640px]:grid-cols-2 min-[960px]:grid-cols-[1.6fr_1fr_1fr] lg:px-8">
-        <div>
-          <Logo size="md" withWordmark tone="light" />
-          <p className="mt-4 max-w-[34ch] text-[12.5px] leading-6 text-white/65">
+      <div className="mx-auto grid max-w-[1200px] grid-cols-[1.6fr_1fr_1fr] gap-[clamp(10px,2.5vw,40px)] px-[clamp(12px,2.67vw,32px)] py-[clamp(24px,4.5vw,64px)]">
+        <div className="min-w-0">
+          <div className="[&>div]:gap-[clamp(3px,0.6vw,10px)] [&_img]:h-[clamp(18px,2.2vw,32px)] [&_img]:w-[clamp(18px,2.2vw,32px)] [&_span]:text-[clamp(11px,1.25vw,18px)]">
+            <Logo size="md" withWordmark tone="light" />
+          </div>
+          <p className="mt-[clamp(8px,1.1vw,16px)] max-w-[34ch] text-[clamp(8.5px,1.04vw,12.5px)] leading-[1.55] text-white/65">
             Verified scholarships, fellowships, internships and conferences for
             students — with deadlines you can trust.
           </p>
         </div>
 
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/50">
+        <div className="min-w-0">
+          <p className="text-[clamp(8px,0.92vw,11px)] font-semibold uppercase tracking-[0.16em] text-white/50">
             Explore
           </p>
-          <ul className="mt-4 space-y-2.5 text-[13px] text-white/75">
+          <ul className="mt-[clamp(8px,1.1vw,16px)] space-y-[clamp(4px,0.7vw,10px)] text-[clamp(9px,1.083vw,13px)] leading-[1.4] text-white/75">
             <li>
               <a href="#why" className="transition-colors hover:text-white">
                 Why Eureka
@@ -728,11 +753,11 @@ function LandingFooter() {
           </ul>
         </div>
 
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/50">
+        <div className="min-w-0">
+          <p className="text-[clamp(8px,0.92vw,11px)] font-semibold uppercase tracking-[0.16em] text-white/50">
             Account
           </p>
-          <ul className="mt-4 space-y-2.5 text-[13px] text-white/75">
+          <ul className="mt-[clamp(8px,1.1vw,16px)] space-y-[clamp(4px,0.7vw,10px)] text-[clamp(9px,1.083vw,13px)] leading-[1.4] text-white/75">
             <li>
               <Link to="/signup" className="transition-colors hover:text-white">
                 Create an account
@@ -753,9 +778,11 @@ function LandingFooter() {
       </div>
 
       <div className="border-t border-white/10">
-        <div className="mx-auto flex max-w-[1200px] flex-col gap-2 px-5 py-6 text-[11.5px] text-white/45 sm:flex-row sm:items-center sm:justify-between lg:px-8">
+        <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-[clamp(8px,2vw,24px)] px-[clamp(12px,2.67vw,32px)] py-[clamp(10px,1.67vw,24px)] text-[clamp(8px,0.96vw,11.5px)] leading-[1.45] text-white/45">
           <p>© 2026 Eureka. Built for students, everywhere.</p>
-          <p>Opportunities are user-verified; always confirm with the provider.</p>
+          <p className="text-right">
+            Opportunities are user-verified; always confirm with the provider.
+          </p>
         </div>
       </div>
     </footer>
@@ -768,7 +795,7 @@ function LandingFooter() {
 
 export default function LandingPage() {
   return (
-    <div className="min-h-dvh bg-white text-[#14161c] antialiased">
+    <div className="min-h-dvh overflow-x-clip bg-white text-[#14161c] antialiased">
       <LandingNav />
       <main id="main-content">
         <Hero />

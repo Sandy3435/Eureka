@@ -1,7 +1,7 @@
 # Eureka Scraper — Handover & Operations Guide
 
-**Last updated:** 2026-12-09 (public landing and navigation)
-**Repository:** `Sandy3435/Eureka` · branch `main` · last reviewed 2026-12-07
+**Last updated:** 2026-12-10 (owner actions complete; landing statement band)
+**Repository:** [Sandy3435/Eureka](https://github.com/Sandy3435/Eureka.git) · branch `main` · last reviewed 2026-12-10
 **Supabase project:** `pvdinipmblqwlihnhlnz`
 **Owner:** Eureka team
 **Status:** production scraper, running twice daily; high-confidence opportunities auto-publish, the rest queue as drafts
@@ -364,15 +364,20 @@ highlights:
 - **Brand cleanup:** `gsp_*` localStorage keys, package name, docs and SQL aliases
   were migrated to Eureka.
 
-**Still requires an owner action:** rotate exposed Gemini/Groq keys, apply the
-security migration, create at least one hashed admin code before retiring the old
-codes, and update the GitHub repository description/homepage (still `GSP` /
-`gsp-henna.vercel.app`).
+**Owner actions (completed 2026-12-10):** the exposed Gemini/Groq keys were
+rotated, the security migration was applied, a hashed admin code exists, existing
+admin rows were audited, any pasted service-role key was rotated, and the GitHub
+repository description/homepage were updated. The repository is now
+<https://github.com/Sandy3435/Eureka.git>.
 
 ## 12. Change log
 
 | Date | Change |
 |---|---|
+| 2026-12-14 | Statement band simplified: removed the orange gradient glow, floating orange ornaments, and support line; tile illustrations reduced in size. |
+| 2026-12-14 | Landing responsive pass: sections keep their desktop composition at all widths (two-column hero, flanking statement tiles, fixed grid columns) and scale fluidly with `clamp()` instead of stacking or displacing content. |
+| 2026-12-10 | Statement band redesigned: solid blue field with a masked dot grid, blue eyebrow pill, two-tone headline, support line; tiles recomposed into tighter overlapping clusters. Hand-drawn sketch variant reverted. |
+| 2026-12-10 | Owner actions complete: API and service-role keys rotated, security migration applied, hashed admin code issued, admin rows audited, GitHub description/homepage updated; repo moved to `Sandy3435/Eureka` |
 | 2026-12-10 | Statement band reduced to eight animated illustration tiles (four per side, one blue card per side) in the compact reference layout; short 500px band, orange doodles, blue/cream gradient; moved directly under the hero |
 | 2026-12-09 | Public landing page at `/` for signed-out visitors: white base, photographic hero, pastel statement band with tilted photo tiles, live catalogue preview, FAQ and black footer; public/auth routing split; photography credits added |
 | 2026-12-08 | Persistent grouped sidebar replaces the hover-expanding rail; catalogue search is URL-backed (`?q=`) and lives on the page, not the nav; drawer gains focus trap, scroll lock and Escape; detail/Home splits move to `xl`; empty Supabase env vars no longer crash `createClient` |
