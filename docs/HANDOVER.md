@@ -374,7 +374,8 @@ repository description/homepage were updated. The repository is now
 
 | Date | Change |
 |---|---|
-| 2026-12-14 | Landing “How It Works” rebuilt as five compact blue step cards in one row; previews show icon badge, step number and title, while hover/focus expands the card, turns it white and reveals the description. Mobile stacks vertically. |
+| 2026-12-14 | Landing “How It Works” rebuilt as five compact blue step cards in one row; previews show icon badge, step number and title, while hover/tap/focus expands the card, turns it white and reveals the description. Mobile stacks vertically; card state is pointer-driven so clicks do not cause a pre-expansion jump. |
+| 2026-12-14 | Live catalogue intro line removed; the section opens directly on “Open right now.” |
 | 2026-12-14 | Brand blue changed to `#0061EF` across tokens, landing gradients/accents, theme colour and the logo asset. |
 | 2026-12-14 | Statement chips reduced to six (three per side): scholarships, fellowships, internships | mentorship, guidance, personalised. |
 | 2026-12-14 | Landing cleanup: removed the “How it works” three-step section and its links; restored the original blue-and-orange line icons inside the floating chips; shifted the statement gradient to a blue-dominant field. |

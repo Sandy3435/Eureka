@@ -330,6 +330,7 @@ function Hero() {
 /* ------------------------------------------------------------------ */
 
 function HowItWorks() {
+  const [openStep, setOpenStep] = useState<number | null>(null)
   const steps = [
     {
       icon: 'person',
@@ -364,33 +365,69 @@ function HowItWorks() {
         <SectionIntro eyebrow="How It Works" title="Five steps from profile to application." />
 
         <ul className="mt-[clamp(20px,3.2vw,48px)] flex flex-col gap-[clamp(8px,1.3vw,20px)] md:flex-row">
-          {steps.map((step, index) => (
-            <li
-              key={step.title}
-              tabIndex={0}
-              className="group flex min-h-[clamp(132px,12vw,150px)] min-w-0 flex-col rounded-[clamp(10px,1.2vw,18px)] border border-[#0061EF] bg-[#0061EF] p-[clamp(12px,1.4vw,20px)] text-white transition-[flex-grow,background-color,border-color,color,box-shadow] duration-200 ease-out hover:bg-white hover:text-[#14161c] hover:shadow-[0_18px_40px_-28px_rgba(0,97,239,0.45)] focus-within:bg-white focus-within:text-[#14161c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0061EF] md:flex-1 md:basis-0 md:hover:grow-[1.8] md:focus-within:grow-[1.8] [&:focus-visible]:bg-white [&:focus-visible]:text-[#14161c]"
-            >
-              <div className="flex items-start justify-between gap-[clamp(6px,0.8vw,12px)]">
-                <span className="flex h-[clamp(28px,3vw,42px)] w-[clamp(28px,3vw,42px)] items-center justify-center rounded-[clamp(6px,0.8vw,12px)] bg-white/15 text-white transition-colors group-hover:bg-[#eef4ff] group-hover:text-[#0061EF] group-focus-within:bg-[#eef4ff] group-focus-within:text-[#0061EF]">
+          {steps.map((step, index) => {
+            const isOpen = openStep === index
+            return (
+              <li
+                key={step.title}
+                tabIndex={0}
+                onPointerEnter={(event) => {
+                  if (event.pointerType !== 'touch') setOpenStep(index)
+                }}
+                onPointerLeave={(event) => {
+                  if (event.pointerType !== 'touch') setOpenStep(null)
+                }}
+                onPointerDown={(event) => {
+                  if (event.pointerType === 'touch') {
+                    setOpenStep((current) => (current === index ? null : index))
+                  }
+                }}
+                onFocus={(event) => {
+                  if (event.currentTarget.matches(':focus-visible')) setOpenStep(index)
+                }}
+                onBlur={() => setOpenStep((current) => (current === index ? null : current))}
+                className={`flex min-h-[clamp(132px,12vw,150px)] min-w-0 flex-col rounded-[clamp(10px,1.2vw,18px)] border border-[#0061EF] p-[clamp(12px,1.4vw,20px)] transition-[flex-grow,background-color,border-color,color,box-shadow] duration-200 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0061EF] md:flex-1 md:basis-0 ${
+                  isOpen
+                    ? 'bg-white text-[#14161c] shadow-[0_18px_40px_-28px_rgba(0,97,239,0.45)] md:grow-[1.8]'
+                    : 'bg-[#0061EF] text-white'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-[clamp(6px,0.8vw,12px)]">
                   <span
-                    className="material-symbols-outlined text-[clamp(14px,1.55vw,22px)]"
-                    aria-hidden="true"
+                    className={`flex h-[clamp(28px,3vw,42px)] w-[clamp(28px,3vw,42px)] items-center justify-center rounded-[clamp(6px,0.8vw,12px)] transition-colors ${
+                      isOpen ? 'bg-[#eef4ff] text-[#0061EF]' : 'bg-white/15 text-white'
+                    }`}
                   >
-                    {step.icon}
+                    <span
+                      className="material-symbols-outlined text-[clamp(14px,1.55vw,22px)]"
+                      aria-hidden="true"
+                    >
+                      {step.icon}
+                    </span>
                   </span>
-                </span>
-                <span className="text-[clamp(11px,1.25vw,19px)] font-bold tracking-[-0.02em] text-white/45 transition-colors group-hover:text-[#0061EF]/45 group-focus-within:text-[#0061EF]/45">
-                  Step {index + 1}
-                </span>
-              </div>
-              <h3 className="mt-[clamp(10px,1.2vw,16px)] text-[clamp(12px,1.1vw,17px)] font-bold leading-[1.25] tracking-[-0.02em]">
-                {step.title}
-              </h3>
-              <p className="mt-0 max-h-0 overflow-hidden text-[clamp(8.5px,0.88vw,12px)] leading-[1.5] text-white/85 opacity-0 transition-[max-height,opacity,color,margin-top] duration-200 ease-out group-hover:mt-[clamp(4px,0.55vw,8px)] group-hover:max-h-48 group-hover:text-[#5d626d] group-hover:opacity-100 group-focus-within:mt-[clamp(4px,0.55vw,8px)] group-focus-within:max-h-48 group-focus-within:text-[#5d626d] group-focus-within:opacity-100">
-                {step.body}
-              </p>
-            </li>
-          ))}
+                  <span
+                    className={`text-[clamp(11px,1.25vw,19px)] font-bold tracking-[-0.02em] transition-colors ${
+                      isOpen ? 'text-[#0061EF]/45' : 'text-white/45'
+                    }`}
+                  >
+                    Step {index + 1}
+                  </span>
+                </div>
+                <h3 className="mt-[clamp(10px,1.2vw,16px)] text-[clamp(12px,1.1vw,17px)] font-bold leading-[1.25] tracking-[-0.02em]">
+                  {step.title}
+                </h3>
+                <p
+                  className={`overflow-hidden text-[clamp(8.5px,0.88vw,12px)] leading-[1.5] transition-[max-height,opacity,color,margin-top] duration-200 ease-out ${
+                    isOpen
+                      ? 'mt-[clamp(4px,0.55vw,8px)] max-h-48 text-[#5d626d] opacity-100'
+                      : 'mt-0 max-h-0 text-white/85 opacity-0'
+                  }`}
+                >
+                  {step.body}
+                </p>
+              </li>
+            )
+          })}
         </ul>
       </div>
     </section>
@@ -540,11 +577,7 @@ function ClosingSoon() {
     <section id="opportunities" className="scroll-mt-24 border-y border-black/[0.05] bg-[#f6f8ff]">
       <div className="mx-auto max-w-[1200px] px-[clamp(12px,2.67vw,32px)] py-[clamp(40px,7.5vw,112px)]">
         <div className="flex items-end justify-between gap-[clamp(8px,2.5vw,32px)]">
-          <SectionIntro
-            eyebrow="Live catalogue"
-            title="Open right now."
-            body="A sample of what is published and still open. Create an account to see the full, ranked catalogue."
-          />
+          <SectionIntro eyebrow="Live catalogue" title="Open right now." />
           <Link
             to="/login"
             className="inline-flex shrink-0 items-center gap-[clamp(2px,0.4vw,6px)] whitespace-nowrap text-[clamp(9px,0.92vw,13px)] font-semibold text-[#0061EF] underline-offset-4 hover:underline"
