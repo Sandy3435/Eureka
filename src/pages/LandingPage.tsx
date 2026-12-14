@@ -92,7 +92,6 @@ function SectionIntro({
 function LandingNav() {
   const links = [
     { href: '#how-eureka-works', label: 'How Eureka Works' },
-    { href: '#how-it-works', label: 'How it works' },
     { href: '#opportunities', label: 'Opportunities' },
     { href: '#faq', label: 'FAQ' },
   ]
@@ -312,7 +311,7 @@ function Hero() {
               Find your opportunity
             </PrimaryCta>
             <a
-              href="#how-it-works"
+              href="#how-eureka-works"
               className="whitespace-nowrap text-[clamp(9.5px,0.92vw,13px)] font-medium text-[#4d525d] underline decoration-black/15 underline-offset-4 transition-colors hover:text-[#14161c]"
             >
               See how it works
@@ -398,7 +397,7 @@ function HowEurekaWorks() {
 
 function StatementBand() {
   return (
-    <section className="relative overflow-hidden border-y border-[#e3eaf5] bg-[linear-gradient(68deg,#e7faf5_0%,#e0ecfd_48%,#fefafc_100%)]">
+    <section className="relative overflow-hidden border-y border-[#dbe5fb] bg-[linear-gradient(68deg,#f8fbff_0%,#e6eeff_38%,#d9e5ff_70%,#eef4ff_100%)]">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_-30%,rgba(255,255,255,0.9)_0%,rgba(255,255,255,0)_60%)]"
@@ -445,7 +444,7 @@ function StatementBand() {
                   />
                   <path
                     d="M16 15c38-4 78-4 112-1"
-                    stroke="#b06cf5"
+                    stroke="#5170ff"
                     strokeWidth="2"
                     strokeLinecap="round"
                     opacity=".55"
@@ -459,7 +458,7 @@ function StatementBand() {
             aria-hidden="true"
             viewBox="0 0 24 24"
             fill="none"
-            className="absolute w-[clamp(9px,1.3vw,18px)] text-[#b06cf5]"
+            className="absolute w-[clamp(9px,1.3vw,18px)] text-[#3b5af0]"
             style={{ right: '-2%', bottom: '4%' }}
           >
             <path
@@ -469,77 +468,9 @@ function StatementBand() {
           </svg>
           <span
             aria-hidden="true"
-            className="absolute right-[8%] top-[2%] h-[clamp(3px,0.55vw,7px)] w-[clamp(3px,0.55vw,7px)] rounded-full bg-[#fbc71f]"
+            className="absolute right-[8%] top-[2%] h-[clamp(3px,0.55vw,7px)] w-[clamp(3px,0.55vw,7px)] rounded-full bg-[#f59e0b]"
           />
         </div>
-      </div>
-    </section>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/* How it works                                                        */
-/* ------------------------------------------------------------------ */
-
-function HowItWorks() {
-  const steps = [
-    {
-      number: '01',
-      title: 'Build your profile',
-      body: 'Study level, countries, interests and funding need. Four short sections, no essay, no fee.',
-    },
-    {
-      number: '02',
-      title: 'Get your matches',
-      body: 'Fully-funded opportunities first, ranked against what you can actually qualify for.',
-    },
-    {
-      number: '03',
-      title: 'Apply with a plan',
-      body: 'Save what fits, track each deadline, and use the resource hub and sprints when you want help.',
-    },
-  ]
-
-  return (
-    <section id="how-it-works" className="scroll-mt-24 bg-white">
-      <div className="mx-auto max-w-[1200px] px-[clamp(12px,2.67vw,32px)] py-[clamp(40px,7.5vw,112px)]">
-        <div className="flex items-end justify-between gap-[clamp(8px,2.5vw,32px)]">
-          <SectionIntro
-            eyebrow="How it works"
-            title="From profile to application in three steps."
-          />
-          <a
-            href="#opportunities"
-            className="inline-flex shrink-0 items-center gap-[clamp(2px,0.4vw,6px)] whitespace-nowrap text-[clamp(9px,0.92vw,13px)] font-semibold text-[#3b5af0] underline-offset-4 hover:underline"
-          >
-            See what’s open now
-            <span
-              className="material-symbols-outlined text-[clamp(10px,1.15vw,16px)]"
-              aria-hidden="true"
-            >
-              arrow_downward
-            </span>
-          </a>
-        </div>
-
-        <ol className="mt-[clamp(20px,3.7vw,56px)] grid grid-cols-3 divide-x divide-black/[0.07]">
-          {steps.map((step) => (
-            <li
-              key={step.number}
-              className="min-w-0 px-[clamp(8px,2.2vw,32px)] first:pl-0 last:pr-0"
-            >
-              <span className="text-[clamp(8px,0.76vw,12px)] font-bold tracking-[0.18em] text-[#3b5af0]">
-                STEP {step.number}
-              </span>
-              <h3 className="mt-[clamp(6px,1.1vw,16px)] text-[clamp(11px,1.67vw,20px)] font-bold leading-[1.35] tracking-[-0.02em] text-[#14161c]">
-                {step.title}
-              </h3>
-              <p className="mt-[clamp(4px,0.55vw,8px)] max-w-[34ch] text-[clamp(8.5px,1.125vw,13.5px)] leading-[1.55] text-[#5d626d]">
-                {step.body}
-              </p>
-            </li>
-          ))}
-        </ol>
       </div>
     </section>
   )
@@ -782,11 +713,6 @@ function LandingFooter() {
               </a>
             </li>
             <li>
-              <a href="#how-it-works" className="transition-colors hover:text-white">
-                How it works
-              </a>
-            </li>
-            <li>
               <a href="#opportunities" className="transition-colors hover:text-white">
                 Open right now
               </a>
@@ -847,7 +773,6 @@ export default function LandingPage() {
         <Hero />
         <StatementBand />
         <HowEurekaWorks />
-        <HowItWorks />
         <ClosingSoon />
         <Faq />
       </main>

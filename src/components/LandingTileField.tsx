@@ -50,16 +50,9 @@ const rightTiles: TileSpec[] = [
 
 const chipVariants: Record<TileVariant, string> = {
   paper: 'border-white/90 bg-white/90',
-  mist: 'border-white/90 bg-[#f7fffc]/92',
-  warm: 'border-white/90 bg-[#fffdf4]/92',
-  lilac: 'border-white/90 bg-[#fcf8ff]/92',
-}
-
-const iconBadgeVariants: Record<TileVariant, string> = {
-  paper: 'bg-[#eef2ff]',
-  mist: 'bg-[#e4fbf2]',
-  warm: 'bg-[#fff2c9]',
-  lilac: 'bg-[#f1e8ff]',
+  mist: 'border-white/90 bg-[#f4f8ff]/92',
+  warm: 'border-white/90 bg-[#fffdf3]/92',
+  lilac: 'border-white/90 bg-[#f7faff]/92',
 }
 
 type Palette = {
@@ -70,35 +63,12 @@ type Palette = {
   accent: string
 }
 
-const iconPalettes: Record<TileVariant, Palette> = {
-  paper: {
-    line: '#1b2a6b',
-    soft: '#dbe6ff',
-    mist: '#eef3ff',
-    paper: '#ffffff',
-    accent: '#804db0',
-  },
-  mist: {
-    line: '#1b2a6b',
-    soft: '#c8f2e1',
-    mist: '#e9fdf6',
-    paper: '#ffffff',
-    accent: '#3b5af0',
-  },
-  warm: {
-    line: '#1b2a6b',
-    soft: '#ffe49a',
-    mist: '#fff6d8',
-    paper: '#ffffff',
-    accent: '#804db0',
-  },
-  lilac: {
-    line: '#503784',
-    soft: '#e4d6ff',
-    mist: '#f4ebff',
-    paper: '#ffffff',
-    accent: '#fbc71f',
-  },
+const iconPalette: Palette = {
+  line: '#3b5af0',
+  soft: '#dbe6ff',
+  mist: '#eef3ff',
+  paper: '#ffffff',
+  accent: '#f59e0b',
 }
 
 function Glyph({ name, p }: { name: IconName; p: Palette }) {
@@ -505,7 +475,7 @@ function Glyph({ name, p }: { name: IconName; p: Palette }) {
   }
 }
 
-function TileIllustration({ name, variant }: { name: IconName; variant: TileVariant }) {
+function TileIllustration({ name }: { name: IconName }) {
   return (
     <svg
       viewBox="0 0 64 64"
@@ -515,7 +485,7 @@ function TileIllustration({ name, variant }: { name: IconName; variant: TileVari
       className="h-full w-full"
       aria-hidden="true"
     >
-      <Glyph name={name} p={iconPalettes[variant]} />
+      <Glyph name={name} p={iconPalette} />
     </svg>
   )
 }
@@ -531,12 +501,8 @@ function FeatureChip({ spec }: { spec: TileSpec }) {
         animationDuration: `${spec.duration}s`,
       }}
     >
-      <span
-        className={`flex shrink-0 items-center justify-center rounded-[clamp(4px,0.5vw,7px)] p-[clamp(2px,0.28vw,4px)] ${iconBadgeVariants[spec.variant]}`}
-      >
-        <span className="block h-[clamp(18px,2.35vw,32px)] w-[clamp(18px,2.35vw,32px)]">
-          <TileIllustration name={spec.icon} variant={spec.variant} />
-        </span>
+      <span className="block h-[clamp(20px,2.55vw,34px)] w-[clamp(20px,2.55vw,34px)] shrink-0">
+        <TileIllustration name={spec.icon} />
       </span>
       <span className="min-w-0 text-[clamp(7.5px,1.15vw,12px)] font-medium leading-[1.15] tracking-[-0.01em] text-[#1a1d26]">
         {spec.label}
