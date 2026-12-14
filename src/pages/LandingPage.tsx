@@ -536,11 +536,11 @@ function deadlineLabel(opp: Opportunity): string {
 
 function OpportunitySkeleton() {
   return (
-    <div className="animate-pulse rounded-[clamp(8px,1.33vw,16px)] border border-black/[0.06] bg-white p-[clamp(8px,2vw,24px)]">
-      <div className="h-[clamp(10px,1.67vw,20px)] w-[30%] rounded-full bg-black/[0.06]" />
-      <div className="mt-[clamp(8px,1.67vw,20px)] h-[clamp(12px,2vw,24px)] w-3/4 rounded bg-black/[0.06]" />
-      <div className="mt-[clamp(4px,1vw,12px)] h-[clamp(8px,1.33vw,16px)] w-1/2 rounded bg-black/[0.05]" />
-      <div className="mt-[clamp(16px,3.33vw,40px)] h-[clamp(8px,1.33vw,16px)] w-2/5 rounded bg-black/[0.05]" />
+    <div className="h-[clamp(170px,15vw,200px)] w-[clamp(240px,23vw,310px)] shrink-0 animate-pulse rounded-[clamp(8px,1.33vw,16px)] border border-black/[0.06] bg-white p-[clamp(12px,1.5vw,20px)]">
+      <div className="h-[clamp(10px,1.33vw,16px)] w-[30%] rounded-full bg-black/[0.06]" />
+      <div className="mt-[clamp(8px,1vw,14px)] h-[clamp(12px,1.67vw,20px)] w-3/4 rounded bg-black/[0.06]" />
+      <div className="mt-[clamp(4px,0.67vw,8px)] h-[clamp(8px,1.11vw,14px)] w-1/2 rounded bg-black/[0.05]" />
+      <div className="mt-[clamp(20px,2.67vw,36px)] h-[clamp(8px,1.11vw,14px)] w-2/5 rounded bg-black/[0.05]" />
     </div>
   )
 }
@@ -562,18 +562,18 @@ function ClosingSoon() {
     }
   }, [])
 
-  const closing = useMemo(() => {
+  const marqueeOpps = useMemo(() => {
     return (opps ?? [])
       .slice()
       .sort((a, b) =>
         (a.deadlineDate ?? '9999-12-31').localeCompare(b.deadlineDate ?? '9999-12-31'),
       )
-      .slice(0, 3)
+      .slice(0, 20)
   }, [opps])
 
   return (
     <section id="opportunities" className="scroll-mt-24 border-y border-black/[0.05] bg-[#f6f8ff]">
-      <div className="mx-auto max-w-[1200px] px-[clamp(12px,2.67vw,32px)] py-[clamp(40px,7.5vw,112px)]">
+      <div className="mx-auto max-w-[1200px] px-[clamp(12px,2.67vw,32px)] pt-[clamp(40px,7.5vw,112px)]">
         <div className="flex items-end justify-between gap-[clamp(8px,2.5vw,32px)]">
           <SectionIntro eyebrow="Live catalogue" title="Open right now." />
           <Link
@@ -589,74 +589,96 @@ function ClosingSoon() {
             </span>
           </Link>
         </div>
-
-        <div className="mt-[clamp(16px,2.8vw,40px)] grid grid-cols-3 gap-[clamp(6px,1.1vw,16px)]">
-          {opps === null ? (
-            <>
-              <OpportunitySkeleton />
-              <OpportunitySkeleton />
-              <OpportunitySkeleton />
-            </>
-          ) : closing.length > 0 ? (
-            closing.map((opp) => {
-              const days = daysUntil(opp.deadlineDate)
-              const urgent = days !== null && days <= 21
-              return (
-                <Link
-                  key={opp.id}
-                  to="/login"
-                  className="group flex min-w-0 flex-col justify-between rounded-[clamp(8px,1.33vw,16px)] border border-black/[0.07] bg-white p-[clamp(8px,2vw,24px)] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/[0.14] hover:shadow-[0_18px_40px_-28px_rgba(20,22,28,0.35)]"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center justify-between gap-[clamp(3px,0.67vw,8px)]">
-                      <span className="rounded-full bg-[#eef2ff] px-[clamp(4px,0.83vw,10px)] py-[clamp(2px,0.33vw,4px)] text-[clamp(7.5px,0.875vw,10.5px)] font-semibold uppercase tracking-[0.08em] text-[#0061EF]">
-                        {opp.category ?? 'Opportunity'}
-                      </span>
-                      {opp.fullRide && (
-                        <span className="shrink-0 text-[clamp(7.5px,0.875vw,10.5px)] font-medium text-[#127a47]">
-                          Fully funded
-                        </span>
-                      )}
-                    </div>
-                    <h3 className="mt-[clamp(8px,1.33vw,16px)] text-[clamp(10.5px,1.5vw,18px)] font-bold leading-[1.35] tracking-[-0.015em] text-[#14161c]">
-                      {opp.title}
-                    </h3>
-                    <p className="mt-[clamp(4px,0.67vw,8px)] line-clamp-2 text-[clamp(8.5px,1.04vw,12.5px)] leading-[1.55] text-[#5d626d]">
-                      {opp.award}
-                    </p>
-                  </div>
-
-                  <div className="mt-[clamp(10px,2vw,24px)] flex items-center justify-between gap-[clamp(4px,1vw,12px)] border-t border-black/[0.06] pt-[clamp(6px,1.33vw,16px)]">
-                    <span
-                      className={`min-w-0 text-[clamp(8px,0.96vw,11.5px)] font-medium tabular-nums ${
-                        urgent ? 'text-[#8a4b08]' : 'text-[#6b7280]'
-                      }`}
-                    >
-                      {deadlineLabel(opp)}
-                    </span>
-                    <span className="material-symbols-outlined shrink-0 text-[clamp(10px,1.33vw,16px)] text-[#0061EF] transition-transform group-hover:translate-x-0.5">
-                      arrow_forward
-                    </span>
-                  </div>
-                </Link>
-              )
-            })
-          ) : (
-            <div className="col-span-3 rounded-[clamp(8px,1.33vw,16px)] border border-dashed border-black/[0.12] bg-white/60 p-[clamp(14px,2.67vw,32px)]">
-              <p className="text-[clamp(11px,1.25vw,15px)] font-semibold text-[#14161c]">
-                The next batch is on its way.
-              </p>
-              <p className="mt-[clamp(3px,0.33vw,4px)] max-w-[60ch] text-[clamp(9px,1.083vw,13px)] leading-[1.6] text-[#5d626d]">
-                The catalogue is refreshed twice a day. Create a free account and you
-                will see every published opportunity the moment it goes live.
-              </p>
-              <PrimaryCta to="/signup" className="mt-[clamp(10px,1.67vw,20px)]">
-                Create an account
-              </PrimaryCta>
-            </div>
-          )}
-        </div>
       </div>
+
+      {opps === null ? (
+        <div className="mx-auto mt-[clamp(16px,2.8vw,40px)] flex max-w-[1200px] gap-[clamp(10px,1.2vw,16px)] overflow-hidden px-[clamp(12px,2.67vw,32px)] pb-[clamp(40px,7.5vw,112px)]">
+          <OpportunitySkeleton />
+          <OpportunitySkeleton />
+          <OpportunitySkeleton />
+          <OpportunitySkeleton />
+        </div>
+      ) : marqueeOpps.length > 0 ? (
+        <div className="catalogue-marquee relative mt-[clamp(16px,2.8vw,40px)] overflow-hidden pb-[clamp(40px,7.5vw,112px)]">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-0 z-10 w-[clamp(28px,5vw,72px)] bg-gradient-to-r from-[#f6f8ff] to-transparent"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-0 z-10 w-[clamp(28px,5vw,72px)] bg-gradient-to-l from-[#f6f8ff] to-transparent"
+          />
+          <div className="catalogue-marquee-track flex w-max">
+            {[0, 1].map((copy) => (
+              <div
+                key={copy}
+                aria-hidden={copy === 1 || undefined}
+                className="flex shrink-0 gap-[clamp(10px,1.2vw,16px)] pr-[clamp(10px,1.2vw,16px)]"
+              >
+                {marqueeOpps.map((opp) => {
+                  const days = daysUntil(opp.deadlineDate)
+                  const urgent = days !== null && days <= 21
+                  return (
+                    <Link
+                      key={`${copy}-${opp.id}`}
+                      to="/login"
+                      tabIndex={copy === 1 ? -1 : undefined}
+                      className="group flex h-[clamp(170px,15vw,200px)] w-[clamp(240px,23vw,310px)] shrink-0 flex-col justify-between rounded-[clamp(8px,1.33vw,16px)] border border-black/[0.07] bg-white p-[clamp(12px,1.5vw,20px)] transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-black/[0.14] hover:shadow-[0_18px_40px_-28px_rgba(20,22,28,0.35)]"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center justify-between gap-[clamp(3px,0.67vw,8px)]">
+                          <span className="rounded-full bg-[#eef2ff] px-[clamp(5px,0.7vw,9px)] py-[clamp(2px,0.25vw,4px)] text-[clamp(8px,0.76vw,10.5px)] font-semibold uppercase tracking-[0.08em] text-[#0061EF]">
+                            {opp.category ?? 'Opportunity'}
+                          </span>
+                          {opp.fullRide && (
+                            <span className="shrink-0 text-[clamp(8px,0.76vw,10.5px)] font-medium text-[#127a47]">
+                              Fully funded
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="mt-[clamp(8px,1vw,14px)] line-clamp-2 text-[clamp(12px,1.15vw,17px)] font-bold leading-[1.35] tracking-[-0.015em] text-[#14161c]">
+                          {opp.title}
+                        </h3>
+                        <p className="mt-[clamp(4px,0.55vw,8px)] line-clamp-2 text-[clamp(9px,0.88vw,12px)] leading-[1.55] text-[#5d626d]">
+                          {opp.award}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-[clamp(4px,1vw,12px)] border-t border-black/[0.06] pt-[clamp(6px,1vw,12px)]">
+                        <span
+                          className={`min-w-0 truncate text-[clamp(8.5px,0.82vw,11px)] font-medium tabular-nums ${
+                            urgent ? 'text-[#8a4b08]' : 'text-[#6b7280]'
+                          }`}
+                        >
+                          {deadlineLabel(opp)}
+                        </span>
+                        <span className="material-symbols-outlined shrink-0 text-[clamp(11px,1.15vw,15px)] text-[#0061EF] transition-transform group-hover:translate-x-0.5">
+                          arrow_forward
+                        </span>
+                      </div>
+                    </Link>
+                  )
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="mx-auto max-w-[1200px] px-[clamp(12px,2.67vw,32px)] pb-[clamp(40px,7.5vw,112px)]">
+          <div className="mt-[clamp(16px,2.8vw,40px)] rounded-[clamp(8px,1.33vw,16px)] border border-dashed border-black/[0.12] bg-white/60 p-[clamp(14px,2.67vw,32px)]">
+            <p className="text-[clamp(11px,1.25vw,15px)] font-semibold text-[#14161c]">
+              The next batch is on its way.
+            </p>
+            <p className="mt-[clamp(3px,0.33vw,4px)] max-w-[60ch] text-[clamp(9px,1.083vw,13px)] leading-[1.6] text-[#5d626d]">
+              The catalogue is refreshed twice a day. Create a free account and you
+              will see every published opportunity the moment it goes live.
+            </p>
+            <PrimaryCta to="/signup" className="mt-[clamp(10px,1.67vw,20px)]">
+              Create an account
+            </PrimaryCta>
+          </div>
+        </div>
+      )}
     </section>
   )
 }

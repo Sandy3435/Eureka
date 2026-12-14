@@ -371,6 +371,37 @@
   }
 }
 
+/* Live catalogue — continuous horizontal marquee, paused on hover or focus. */
+@keyframes marquee-scroll {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.catalogue-marquee-track {
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .catalogue-marquee-track {
+    animation: marquee-scroll 70s linear infinite;
+  }
+
+  .catalogue-marquee:hover .catalogue-marquee-track,
+  .catalogue-marquee:focus-within .catalogue-marquee-track {
+    animation-play-state: paused;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .catalogue-marquee {
+    overflow-x: auto;
+  }
+}
+
 /* Statement band: a fine dot grid that clears the space behind the copy. */
 .band-grid {
   background-image: radial-gradient(circle, #c7d4f5 1px, transparent 1.15px);

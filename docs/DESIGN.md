@@ -156,7 +156,11 @@ exists. Auth pages share the same white base.
   with a pixel field of solid and outlined Eureka-blue squares and a slow vertical drift
   on each photo. Photos are licensed and credited in `public/landing/CREDITS.md`.
 - **Section rhythm:** white hero → floating-chip statement band → white “How It Works” →
-  pale-blue catalogue → white FAQ → black footer. The footer is the only dark surface.
+  pale-blue catalogue marquee → white FAQ → black footer. The footer is the only dark
+  surface.
+- **Live catalogue:** up to 20 published opportunities run in a continuous horizontal
+  marquee of fixed-height white cards with edge fades; hovering or keyboard focus pauses
+  the track. Reduced-motion users get a normal horizontally scrollable row.
 - **How It Works:** five compact side-by-side blue cards, one per step. Each preview shows
   only an icon badge, the step number and the title. On hover, tap or keyboard focus the
   card expands horizontally and vertically, turns white with a blue border and dark text,
