@@ -1,13 +1,13 @@
 # Landing photography
 
-The landing page uses four photographs from [Unsplash](https://unsplash.com/license).
-They are free to use under the Unsplash License; attribution is not required but
-is recorded here for provenance. Files were downloaded, cropped and re-encoded
-to WebP for the landing page.
+The landing page uses four free photographs from [Pexels](https://www.pexels.com/license/).
+They are free to use under the Pexels License; attribution is not required but
+is recorded here for provenance. Files were cropped and re-encoded to WebP for
+the landing page.
 
-| File | Source image |
-| --- | --- |
-| `students-collaborating.webp` | https://images.unsplash.com/photo-1522202176988-66273c2fd55f |
-| `students-planning.webp` | https://images.unsplash.com/photo-1543269865-cbf427effbad |
-| `students-classroom.webp` | https://images.unsplash.com/photo-1571260899304-425eee4c7efc |
-| `student-portrait.webp` | https://images.unsplash.com/photo-1531123897727-8f129e1688ce |
+| File | Photographer | Source image |
+| --- | --- | --- |
+| `students-collaborating.webp` | Andy Barbour | https://www.pexels.com/photo/a-group-of-students-working-together-6684534/ |
+| `stage-speaker.webp` | RDNE Stock project | https://www.pexels.com/photo/woman-standing-on-a-podium-6172613/ |
+| `student-portrait.webp` | Yan Krukau | https://www.pexels.com/photo/a-woman-in-black-blazer-smiling-while-holding-her-notebooks-8199174/ |
+| `competition-winners.webp` | Ebenezer Idowu | https://www.pexels.com/photo/lift-the-cup-27952716/ |
