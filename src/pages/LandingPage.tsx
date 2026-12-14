@@ -728,16 +728,24 @@ function Faq() {
   return (
     <section id="faq" className="scroll-mt-24 border-t border-black/[0.06]">
       <div className="mx-auto grid max-w-[1200px] grid-cols-[0.8fr_1.2fr] gap-[clamp(14px,4vw,48px)] px-[clamp(12px,2.67vw,32px)] py-[clamp(40px,7.5vw,112px)]">
-        <SectionIntro eyebrow="FAQ" title="Frequently Asked Questions" />
+        <SectionIntro
+          eyebrow="FAQ"
+          title={
+            <>
+              Frequently Asked{' '}
+              <span className="relative inline-block">
+                Questions
+                <HandUnderline className="-bottom-[0.18em] h-[clamp(6px,0.9vw,13px)]" />
+              </span>
+            </>
+          }
+        />
 
         <div className="min-w-0 border-t border-black/[0.08]">
           {items.map((item) => (
             <details key={item.q} className="group border-b border-black/[0.08]">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-[clamp(6px,2vw,24px)] py-[clamp(8px,1.67vw,20px)] text-[clamp(10px,1.25vw,15px)] font-semibold leading-[1.35] text-[#14161c] [&::-webkit-details-marker]:hidden">
-                <span className="relative inline-block">
-                  {item.q}
-                  <HandUnderline className="-bottom-[0.24em] h-[clamp(4px,0.5vw,7px)] opacity-90" />
-                </span>
+                <span>{item.q}</span>
                 <span
                   className="material-symbols-outlined shrink-0 text-[clamp(12px,1.67vw,20px)] text-[#8c8f98] transition-transform duration-200 group-open:rotate-45"
                   aria-hidden="true"
