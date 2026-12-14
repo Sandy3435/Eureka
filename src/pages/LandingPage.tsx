@@ -91,7 +91,7 @@ function SectionIntro({
 
 function LandingNav() {
   const links = [
-    { href: '#how-eureka-works', label: 'How Eureka Works' },
+    { href: '#how-it-works', label: 'How It Works' },
     { href: '#opportunities', label: 'Opportunities' },
     { href: '#faq', label: 'FAQ' },
   ]
@@ -311,7 +311,7 @@ function Hero() {
               Find your opportunity
             </PrimaryCta>
             <a
-              href="#how-eureka-works"
+              href="#how-it-works"
               className="whitespace-nowrap text-[clamp(9.5px,0.92vw,13px)] font-medium text-[#4d525d] underline decoration-black/15 underline-offset-4 transition-colors hover:text-[#14161c]"
             >
               See how it works
@@ -326,66 +326,57 @@ function Hero() {
 }
 
 /* ------------------------------------------------------------------ */
-/* How Eureka Works                                                    */
+/* How it works                                                        */
 /* ------------------------------------------------------------------ */
 
-function HowEurekaWorks() {
-  const features = [
+function HowItWorks() {
+  const steps = [
     {
-      icon: 'verified_user',
-      title: 'Vetted before you see it',
-      body: 'Every listing is schema-checked, its application link tested, and aggregator traps rejected. High-confidence, fully-funded rows publish; the rest wait for review.',
+      title: 'Create Your Profile',
+      body: 'Set up your account in minutes by sharing your background, skills, and goals so we understand what you are looking for.',
     },
     {
-      icon: 'tune',
-      title: 'Ranked for your profile',
-      body: 'Study level, country, funding need and interests shape a match score, so the opportunities you can actually win rise to the top instead of a generic feed.',
+      title: 'Discover Tailored Opportunities',
+      body: 'Browse a curated list of opportunities matched specifically to your profile and interests.',
     },
     {
-      icon: 'event_available',
-      title: 'Deadlines that stay honest',
-      body: 'Dates are stored in a machine-readable format, countdowns are recomputed on every read, and expired listings drop out of the catalogue twice a day.',
+      title: 'Join a Free Sprint',
+      body: 'Apply to join a free, structured sprint designed around the opportunities you want to pursue.',
+    },
+    {
+      title: 'Get Mentored & Build Skills',
+      body: 'Work alongside experienced mentors who guide you through key milestones and help you sharpen your skills throughout the sprint.',
+    },
+    {
+      title: 'Submit Competitive Applications',
+      body: 'Put everything together and submit polished, high-impact applications with confidence.',
     },
   ]
 
   return (
-    <section id="how-eureka-works" className="scroll-mt-24">
+    <section id="how-it-works" className="scroll-mt-24">
       <div className="mx-auto max-w-[1200px] px-[clamp(12px,2.67vw,32px)] py-[clamp(40px,7.5vw,112px)]">
-        <SectionIntro
-          eyebrow="How Eureka Works"
-          title={
-            <>
-              Less searching.
-              <br />
-              Better applications.
-            </>
-          }
-          body="A catalogue built on the boring things that matter: correct deadlines, official links and funding that is actually available."
-        />
+        <SectionIntro eyebrow="How It Works" title="Five steps from profile to application." />
 
-        <div className="mt-[clamp(20px,3.2vw,48px)] grid grid-cols-3 gap-[clamp(6px,1.1vw,16px)]">
-          {features.map((feature) => (
-            <article
-              key={feature.title}
-              className="min-w-0 rounded-[clamp(8px,1.4vw,20px)] border border-black/[0.06] bg-white p-[clamp(8px,2.3vw,28px)] transition-colors hover:border-black/[0.12]"
+        <ul className="mt-[clamp(20px,3.2vw,48px)] flex flex-col gap-[clamp(6px,0.85vw,12px)] md:flex-row">
+          {steps.map((step, index) => (
+            <li
+              key={step.title}
+              tabIndex={0}
+              className="group flex min-w-0 flex-col rounded-[8px] border border-[#0061EF] bg-[#0061EF] p-[clamp(12px,1.25vw,20px)] text-white transition-[flex-grow,background-color,border-color,color,box-shadow] duration-200 ease-out hover:bg-white hover:text-[#14161c] hover:shadow-[0_18px_40px_-28px_rgba(0,97,239,0.45)] focus-within:bg-white focus-within:text-[#14161c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0061EF] md:min-h-[clamp(230px,20vw,280px)] md:flex-1 md:basis-0 md:hover:grow-[2.2] md:focus-within:grow-[2.2] [&:focus-visible]:bg-white [&:focus-visible]:text-[#14161c]"
             >
-              <span className="flex h-[clamp(22px,3.67vw,44px)] w-[clamp(22px,3.67vw,44px)] items-center justify-center rounded-[clamp(6px,1vw,12px)] bg-[#eef2ff] text-[#0061EF]">
-                <span
-                  className="material-symbols-outlined text-[clamp(11px,1.75vw,21px)]"
-                  aria-hidden="true"
-                >
-                  {feature.icon}
-                </span>
+              <span className="text-[clamp(9px,0.9vw,12px)] font-semibold uppercase tracking-[0.16em] text-white/70 transition-colors group-hover:text-[#0061EF] group-focus-within:text-[#0061EF]">
+                Step {index + 1}
               </span>
-              <h3 className="mt-[clamp(8px,1.7vw,24px)] text-[clamp(10.5px,1.42vw,17px)] font-bold leading-[1.35] tracking-[-0.015em] text-[#14161c]">
-                {feature.title}
+              <h3 className="mt-[clamp(8px,1vw,16px)] text-[clamp(13px,1.2vw,20px)] font-bold leading-[1.25] tracking-[-0.02em]">
+                {step.title}
               </h3>
-              <p className="mt-[clamp(4px,0.55vw,8px)] text-[clamp(8.5px,1.083vw,13px)] leading-[1.55] text-[#5d626d]">
-                {feature.body}
+              <p className="mt-auto translate-y-1 pt-[clamp(10px,1.4vw,20px)] text-[clamp(9px,0.94vw,13px)] leading-[1.55] text-white/85 opacity-0 transition-[opacity,transform,color] duration-200 ease-out group-hover:translate-y-0 group-hover:text-[#5d626d] group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:text-[#5d626d] group-focus-within:opacity-100">
+                {step.body}
               </p>
-            </article>
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
     </section>
   )
@@ -708,8 +699,8 @@ function LandingFooter() {
           </p>
           <ul className="mt-[clamp(8px,1.1vw,16px)] space-y-[clamp(4px,0.7vw,10px)] text-[clamp(9px,1.083vw,13px)] leading-[1.4] text-white/75">
             <li>
-              <a href="#how-eureka-works" className="transition-colors hover:text-white">
-                How Eureka Works
+              <a href="#how-it-works" className="transition-colors hover:text-white">
+                How It Works
               </a>
             </li>
             <li>
@@ -772,7 +763,7 @@ export default function LandingPage() {
       <main id="main-content" className="relative isolate">
         <Hero />
         <StatementBand />
-        <HowEurekaWorks />
+        <HowItWorks />
         <ClosingSoon />
         <Faq />
       </main>

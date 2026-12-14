@@ -374,6 +374,7 @@ repository description/homepage were updated. The repository is now
 
 | Date | Change |
 |---|---|
+| 2026-12-14 | Landing “How It Works” rebuilt as five blue step cards in one row; each expands on hover/focus to reveal its description, and stacks vertically on mobile. |
 | 2026-12-14 | Brand blue changed to `#0061EF` across tokens, landing gradients/accents, theme colour and the logo asset. |
 | 2026-12-14 | Statement chips reduced to six (three per side): scholarships, fellowships, internships | mentorship, guidance, personalised. |
 | 2026-12-14 | Landing cleanup: removed the “How it works” three-step section and its links; restored the original blue-and-orange line icons inside the floating chips; shifted the statement gradient to a blue-dominant field. |
