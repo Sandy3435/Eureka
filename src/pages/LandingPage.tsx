@@ -770,69 +770,89 @@ function Faq() {
 
 function LandingFooter() {
   return (
-    <footer className="bg-[#0b0b0b] text-white">
-      <div className="mx-auto grid max-w-[1200px] grid-cols-[1.6fr_1fr_1fr] gap-[clamp(10px,2.5vw,40px)] px-[clamp(12px,2.67vw,32px)] py-[clamp(24px,4.5vw,64px)]">
-        <div className="min-w-0">
-          <div className="[&>div]:gap-[clamp(3px,0.6vw,10px)] [&_img]:h-[clamp(18px,2.2vw,32px)] [&_img]:w-[clamp(18px,2.2vw,32px)] [&_span]:text-[clamp(11px,1.25vw,18px)]">
-            <Logo size="md" withWordmark tone="light" />
+    <footer className="bg-[#1a1a1a] text-white">
+      <div className="mx-auto max-w-[1440px] px-[clamp(16px,4.5vw,80px)] pb-[clamp(36px,4.5vw,72px)] pt-[clamp(56px,8vw,128px)]">
+        <div className="[&>div]:gap-[clamp(8px,1vw,14px)] [&_img]:h-[clamp(40px,4.5vw,72px)] [&_img]:w-[clamp(40px,4.5vw,72px)] [&_span]:text-[clamp(26px,3.4vw,52px)]">
+          <Logo size="lg" withWordmark tone="light" />
+        </div>
+
+        <p className="mt-[clamp(20px,3vw,44px)] max-w-[22ch] text-[clamp(20px,2.4vw,36px)] font-medium leading-[1.35] tracking-[-0.02em] text-white/90">
+          Guided pathways to winning applications.
+        </p>
+
+        <div className="mt-[clamp(44px,6.5vw,100px)] grid grid-cols-1 gap-[clamp(28px,4vw,64px)] sm:grid-cols-3">
+          <div className="min-w-0">
+            <p className="text-[clamp(16px,1.5vw,24px)] font-bold text-white">Contact</p>
+            <ul className="mt-[clamp(16px,2vw,28px)] space-y-[clamp(12px,1.4vw,20px)] text-[clamp(15px,1.35vw,22px)] font-medium leading-[1.4] text-white/85">
+              <li>
+                <a
+                  href="mailto:eurekaglobalopps@gmail.com"
+                  className="break-all transition-colors hover:text-white"
+                >
+                  eurekaglobalopps@gmail.com
+                </a>
+              </li>
+            </ul>
           </div>
-          <p className="mt-[clamp(8px,1.1vw,16px)] max-w-[34ch] text-[clamp(8.5px,1.04vw,12.5px)] leading-[1.55] text-white/65">
-            Guided pathways to winning applications.
-          </p>
+
+          <div className="min-w-0">
+            <p className="text-[clamp(16px,1.5vw,24px)] font-bold text-white">Socials</p>
+            <ul className="mt-[clamp(16px,2vw,28px)] space-y-[clamp(12px,1.4vw,20px)] text-[clamp(15px,1.35vw,22px)] font-medium leading-[1.4] text-white/85">
+              <li>
+                <a
+                  href="https://www.tiktok.com/@eurekaglobalopp?_r=1&_t=ZN-9CE8WgV9mf0"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-[clamp(6px,0.6vw,10px)] transition-colors hover:text-white"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    aria-hidden="true"
+                    className="h-[1.15em] w-[1.15em] shrink-0"
+                  >
+                    <path d="M16.6 5.82A4.28 4.28 0 0 1 15.54 3h-3.09v12.4a2.59 2.59 0 1 1-2.59-2.59c.27 0 .53.04.78.12V9.78a5.7 5.7 0 0 0-.78-.05 5.7 5.7 0 1 0 5.7 5.7V9.01a7.35 7.35 0 0 0 4.3 1.38V7.3a4.3 4.3 0 0 1-3.26-1.48Z" />
+                  </svg>
+                  TikTok
+                </a>
+              </li>
+              <li>
+                <a
+                  href="https://www.instagram.com/eurekaglobalopps?cnvx=MWRhNWtyOG90MnAzaQ=="
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-[clamp(6px,0.6vw,10px)] transition-colors hover:text-white"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    aria-hidden="true"
+                    className="h-[1.15em] w-[1.15em] shrink-0"
+                  >
+                    <rect x="3" y="3" width="18" height="18" rx="5" />
+                    <circle cx="12" cy="12" r="4" />
+                    <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+                  </svg>
+                  Instagram
+                </a>
+              </li>
+            </ul>
+          </div>
         </div>
 
-        <div className="min-w-0">
-          <p className="text-[clamp(8px,0.92vw,11px)] font-semibold uppercase tracking-[0.16em] text-white/50">
-            Contact
+        <div className="mt-[clamp(48px,7vw,110px)]">
+          <p className="text-[clamp(12px,1.15vw,17px)] text-white/55">
+            © 2026 Eureka. All rights reserved.
           </p>
-          <ul className="mt-[clamp(8px,1.1vw,16px)] space-y-[clamp(4px,0.7vw,10px)] text-[clamp(9px,1.083vw,13px)] leading-[1.4] text-white/75">
-            <li>
-              <a
-                href="mailto:eurekaglobalopps@gmail.com"
-                className="break-all transition-colors hover:text-white"
-              >
-                eurekaglobalopps@gmail.com
-              </a>
-            </li>
-          </ul>
-        </div>
-
-        <div className="min-w-0">
-          <p className="text-[clamp(8px,0.92vw,11px)] font-semibold uppercase tracking-[0.16em] text-white/50">
-            Socials
-          </p>
-          <ul className="mt-[clamp(8px,1.1vw,16px)] space-y-[clamp(4px,0.7vw,10px)] text-[clamp(9px,1.083vw,13px)] leading-[1.4] text-white/75">
-            <li>
-              <a
-                href="https://www.tiktok.com/@eurekaglobalopp?_r=1&_t=ZN-9CE8WgV9mf0"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="transition-colors hover:text-white"
-              >
-                TikTok
-              </a>
-            </li>
-            <li>
-              <a
-                href="https://www.instagram.com/eurekaglobalopps?cnvx=MWRhNWtyOG90MnAzaQ=="
-                target="_blank"
-                rel="noopener noreferrer"
-                className="transition-colors hover:text-white"
-              >
-                Instagram
-              </a>
-            </li>
-          </ul>
-        </div>
-      </div>
-
-      <div className="border-t border-white/10">
-        <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-[clamp(8px,2vw,24px)] px-[clamp(12px,2.67vw,32px)] py-[clamp(10px,1.67vw,24px)] text-[clamp(8px,0.96vw,11.5px)] leading-[1.45] text-white/45">
-          <p>© 2026 Eureka. All rights reserved.</p>
-          <div className="flex items-center gap-[clamp(8px,1.4vw,18px)]">
+          <div className="mt-[clamp(16px,2vw,26px)] flex flex-wrap items-center gap-x-[clamp(12px,1.5vw,20px)] gap-y-2 text-[clamp(14px,1.4vw,20px)] font-medium text-white/90">
             <a href="#privacy-policy" className="transition-colors hover:text-white">
               Privacy Policy
             </a>
+            <span aria-hidden="true" className="text-white/35">
+              ·
+            </span>
             <a href="#terms-of-use" className="transition-colors hover:text-white">
               Terms of Use
             </a>
