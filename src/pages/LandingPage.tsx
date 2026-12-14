@@ -134,14 +134,14 @@ function LandingNav() {
 
   return (
     <header
-      className={`sticky top-0 z-40 border-b transition-[background-color,border-color,padding] duration-200 ease-out motion-reduce:transition-none ${
+      className={`sticky top-0 z-40 border-b transition-[background-color,border-color,padding] duration-200 ease-out ${
         scrolled
           ? 'border-transparent bg-transparent px-[clamp(6px,1vw,12px)] py-[clamp(3px,0.55vw,8px)]'
           : 'border-black/[0.06] bg-white/85 px-0 py-0 backdrop-blur-xl'
       }`}
     >
       <div
-        className={`mx-auto flex max-w-[1200px] items-center justify-between gap-[clamp(4px,1vw,16px)] transition-all duration-200 ease-out motion-reduce:transition-none ${
+        className={`mx-auto flex max-w-[1200px] items-center justify-between gap-[clamp(4px,1vw,16px)] transition-all duration-200 ease-out ${
           scrolled
             ? 'h-[clamp(36px,3.9vw,56px)] rounded-full border border-black/[0.08] bg-white/95 px-[clamp(6px,1.4vw,20px)] shadow-[0_20px_44px_-28px_rgba(20,22,28,0.45)] backdrop-blur-xl'
             : 'h-[clamp(42px,5vw,72px)] rounded-none border border-transparent px-[clamp(6px,2.4vw,32px)]'

@@ -375,6 +375,7 @@ repository description/homepage were updated. The repository is now
 | Date | Change |
 |---|---|
 | 2026-12-14 | Landing “How It Works” rebuilt as five compact blue step cards in one row; previews show icon badge, step number and title, while hover/tap/focus expands the card, turns it white and reveals the description. Mobile stacks vertically; card state is pointer-driven so clicks do not cause a pre-expansion jump. |
+| 2026-12-14 | Landing motion fix: hero photo drift, statement chip float, icon micro-motions and the catalogue marquee now run unconditionally, so devices with reduced-motion enabled still show them (hover/focus still pauses the marquee). |
 | 2026-12-14 | Landing footer rebuilt larger in the reference layout: oversized logo and tagline, spacious Contact and Socials columns, then copyright and legal links; tagline is “Guided pathways to winning applications.”, contact column carries the email, socials column links TikTok and Instagram, the bottom bar reads “© 2026 Eureka. All rights reserved.” with placeholder Privacy Policy and Terms of Use links. |
 | 2026-12-14 | Landing FAQ rewritten with the seven Eureka questions; intro line removed, heading changed to “Frequently Asked Questions”, with the statement-band hand-drawn line under the word “Questions”. |
 | 2026-12-14 | Live catalogue intro line removed; catalogue rebuilt as a continuous marquee of up to 20 published opportunities, pausing on hover/focus and scrolling horizontally under reduced motion. |

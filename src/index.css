@@ -202,7 +202,7 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Landing hero — quiet drift on the photo collage, never on reduced-motion. */
+/* Landing hero — quiet drift on the photo collage. */
 @keyframes hero-float {
   0%,
   100% {
@@ -213,12 +213,10 @@
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .hero-float {
-    animation-name: hero-float;
-    animation-timing-function: ease-in-out;
-    animation-iteration-count: infinite;
-  }
+.hero-float {
+  animation-name: hero-float;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
 }
 
 /* Landing statement band — floating tile field and its tiny motions. */
@@ -310,65 +308,63 @@
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .tile-float {
-    animation-name: tile-bob;
-    animation-timing-function: ease-in-out;
-    animation-iteration-count: infinite;
-  }
+.tile-float {
+  animation-name: tile-bob;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
 
-  .anim-spin {
-    animation: icon-spin 18s linear infinite;
-    transform-box: view-box;
-    transform-origin: center;
-  }
+.anim-spin {
+  animation: icon-spin 18s linear infinite;
+  transform-box: view-box;
+  transform-origin: center;
+}
 
-  .anim-swing {
-    animation: icon-swing 5.5s ease-in-out infinite;
-  }
+.anim-swing {
+  animation: icon-swing 5.5s ease-in-out infinite;
+}
 
-  .anim-pulse {
-    animation: icon-pulse 3.6s ease-in-out infinite;
-    transform-box: fill-box;
-    transform-origin: center;
-  }
+.anim-pulse {
+  animation: icon-pulse 3.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
 
-  .anim-blink {
-    animation: icon-blink 2.6s steps(1, end) infinite;
-  }
+.anim-blink {
+  animation: icon-blink 2.6s steps(1, end) infinite;
+}
 
-  .anim-rise {
-    animation: icon-rise 5.5s ease-in-out infinite;
-  }
+.anim-rise {
+  animation: icon-rise 5.5s ease-in-out infinite;
+}
 
-  .anim-drift {
-    animation: icon-drift 7s ease-in-out infinite;
-    transform-box: fill-box;
-    transform-origin: center;
-  }
+.anim-drift {
+  animation: icon-drift 7s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
 
-  .anim-draw {
-    stroke-dasharray: 1;
-    animation: icon-draw 7s ease-in-out infinite;
-  }
+.anim-draw {
+  stroke-dasharray: 1;
+  animation: icon-draw 7s ease-in-out infinite;
+}
 
-  .anim-march {
-    animation: icon-march 2.4s linear infinite;
-  }
+.anim-march {
+  animation: icon-march 2.4s linear infinite;
+}
 
-  .orn-float {
-    animation: tile-bob 11s ease-in-out infinite;
-  }
+.orn-float {
+  animation: tile-bob 11s ease-in-out infinite;
+}
 
-  .orn-draw {
-    stroke-dasharray: 1;
-    animation: icon-draw 8s ease-in-out infinite;
-  }
+.orn-draw {
+  stroke-dasharray: 1;
+  animation: icon-draw 8s ease-in-out infinite;
+}
 
-  .orn-spin {
-    animation: icon-spin 26s linear infinite;
-    transform-origin: center;
-  }
+.orn-spin {
+  animation: icon-spin 26s linear infinite;
+  transform-origin: center;
 }
 
 /* Live catalogue — continuous horizontal marquee, paused on hover or focus. */
@@ -383,23 +379,12 @@
 
 .catalogue-marquee-track {
   will-change: transform;
+  animation: marquee-scroll 70s linear infinite;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .catalogue-marquee-track {
-    animation: marquee-scroll 70s linear infinite;
-  }
-
-  .catalogue-marquee:hover .catalogue-marquee-track,
-  .catalogue-marquee:focus-within .catalogue-marquee-track {
-    animation-play-state: paused;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .catalogue-marquee {
-    overflow-x: auto;
-  }
+.catalogue-marquee:hover .catalogue-marquee-track,
+.catalogue-marquee:focus-within .catalogue-marquee-track {
+  animation-play-state: paused;
 }
 
 /* Statement band: a fine dot grid that clears the space behind the copy. */
