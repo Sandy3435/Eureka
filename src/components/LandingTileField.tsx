@@ -488,21 +488,21 @@ function TileIllustration({ name }: { name: IconName }) {
   )
 }
 
-function FeatureChip({ spec }: { spec: TileSpec }) {
+function FeatureChip({ spec, fluid = false }: { spec: TileSpec; fluid?: boolean }) {
   return (
     <div
-      className={`tile-float flex items-center gap-[clamp(4px,0.55vw,8px)] rounded-[8px] border px-[clamp(4px,0.55vw,8px)] py-[clamp(3px,0.45vw,6px)] shadow-[0_14px_32px_-20px_rgba(27,42,107,0.36)] backdrop-blur-sm ${chipVariants[spec.variant]}`}
+      className={`tile-float flex items-center gap-2 rounded-[8px] border px-3 py-2.5 shadow-[0_14px_32px_-20px_rgba(27,42,107,0.36)] backdrop-blur-sm md:gap-[clamp(4px,0.55vw,8px)] md:px-[clamp(4px,0.55vw,8px)] md:py-[clamp(3px,0.45vw,6px)] ${chipVariants[spec.variant]}`}
       style={{
-        width: `${spec.width}%`,
-        rotate: `${spec.rotate}deg`,
+        width: fluid ? '100%' : `${spec.width}%`,
+        rotate: fluid ? '0deg' : `${spec.rotate}deg`,
         animationDelay: `${spec.delay}s`,
         animationDuration: `${spec.duration}s`,
       }}
     >
-      <span className="block h-[clamp(20px,2.55vw,34px)] w-[clamp(20px,2.55vw,34px)] shrink-0">
+      <span className="block h-6 w-6 shrink-0 md:h-[clamp(20px,2.55vw,34px)] md:w-[clamp(20px,2.55vw,34px)]">
         <TileIllustration name={spec.icon} />
       </span>
-      <span className="min-w-0 text-[clamp(7.5px,1.15vw,12px)] font-medium leading-[1.15] tracking-[-0.01em] text-[#1a1d26]">
+      <span className="min-w-0 text-[13px] font-medium leading-[1.2] tracking-[-0.01em] text-[#1a1d26] md:text-[clamp(7.5px,1.15vw,12px)] md:leading-[1.15]">
         {spec.label}
       </span>
     </div>
@@ -514,7 +514,7 @@ export function TileField({ side }: { side: 'left' | 'right' }) {
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none absolute inset-y-0 z-10 block w-[25%] max-w-[260px] ${
+      className={`pointer-events-none absolute inset-y-0 z-10 hidden w-[25%] max-w-[260px] xl:block ${
         side === 'left' ? 'left-[1.5%]' : 'right-[1.5%]'
       }`}
     >
@@ -527,6 +527,28 @@ export function TileField({ side }: { side: 'left' | 'right' }) {
           <FeatureChip key={spec.label} spec={spec} />
         ))}
       </div>
+    </div>
+  )
+}
+
+export function StatementChipGrid() {
+  const chips = [
+    leftTiles[0],
+    rightTiles[0],
+    leftTiles[1],
+    rightTiles[1],
+    leftTiles[2],
+    rightTiles[2],
+  ]
+
+  return (
+    <div
+      aria-hidden="true"
+      className="mx-auto mt-8 grid w-full max-w-[440px] grid-cols-2 gap-3 px-1 xl:hidden"
+    >
+      {chips.map((spec) => (
+        <FeatureChip key={spec.label} spec={spec} fluid />
+      ))}
     </div>
   )
 }

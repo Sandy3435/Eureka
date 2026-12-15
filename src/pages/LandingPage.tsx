@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Logo from '../components/Logo'
-import { TileField } from '../components/LandingTileField'
+import { StatementChipGrid, TileField } from '../components/LandingTileField'
 import { getPublishedOpportunities } from '../lib/store'
 import { daysUntil, shortDeadline } from '../lib/format'
 import type { Opportunity } from '../data/mockData'
@@ -11,7 +11,7 @@ import type { Opportunity } from '../data/mockData'
 /* ------------------------------------------------------------------ */
 
 function Arrow({
-  className = 'text-[clamp(11px,1.15vw,17px)]',
+  className = 'text-[16px] xl:text-[clamp(11px,1.15vw,17px)]',
 }: {
   className?: string
 }) {
@@ -39,7 +39,7 @@ function PrimaryCta({
   return (
     <Link
       to={to}
-      className={`group/cta inline-flex h-[clamp(30px,3.35vw,48px)] items-center gap-[clamp(4px,0.55vw,8px)] rounded-full px-[clamp(10px,1.7vw,24px)] text-[clamp(9.5px,0.92vw,13px)] font-semibold text-white shadow-[0_14px_30px_-14px_rgba(20,22,28,0.65)] transition-transform duration-200 hover:-translate-y-0.5 ${
+      className={`group/cta inline-flex h-12 items-center gap-2 rounded-full px-6 text-[13px] font-semibold text-white shadow-[0_14px_30px_-14px_rgba(20,22,28,0.65)] transition-transform duration-200 hover:-translate-y-0.5 xl:h-[clamp(30px,3.35vw,48px)] xl:gap-[clamp(4px,0.55vw,8px)] xl:px-[clamp(10px,1.7vw,24px)] xl:text-[clamp(9.5px,0.92vw,13px)] ${
         gradient
           ? 'bg-gradient-to-r from-[#0061EF] via-[#2F80FF] to-[#5FA8FF]'
           : 'bg-[#14161c]'
@@ -53,7 +53,7 @@ function PrimaryCta({
 
 function Eyebrow({ children }: { children: React.ReactNode }) {
   return (
-    <p className="text-[clamp(8px,0.92vw,11px)] font-semibold uppercase tracking-[0.2em] text-[#71767f]">
+    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#71767f] xl:text-[clamp(8px,0.92vw,11px)] xl:tracking-[0.2em]">
       {children}
     </p>
   )
@@ -73,11 +73,11 @@ function SectionIntro({
   return (
     <div className={align === 'center' ? 'mx-auto max-w-[640px] text-center' : 'max-w-[640px]'}>
       <Eyebrow>{eyebrow}</Eyebrow>
-      <h2 className="mt-[clamp(8px,1.1vw,16px)] text-[clamp(20px,3.33vw,40px)] font-bold leading-[1.08] tracking-[-0.035em] text-[#14161c] text-balance">
+      <h2 className="mt-3 text-[clamp(28px,7.6vw,36px)] font-bold leading-[1.1] tracking-[-0.035em] text-[#14161c] text-balance xl:mt-[clamp(8px,1.1vw,16px)] xl:text-[clamp(20px,3.33vw,40px)] xl:leading-[1.08]">
         {title}
       </h2>
       {body && (
-        <p className="mt-[clamp(8px,1.1vw,16px)] max-w-[54ch] text-[clamp(10px,1.25vw,15px)] leading-[1.7] text-[#5d626d] text-pretty">
+        <p className="mt-3 max-w-[54ch] text-[15px] leading-7 text-[#5d626d] text-pretty xl:mt-[clamp(8px,1.1vw,16px)] xl:text-[clamp(10px,1.25vw,15px)] xl:leading-[1.7]">
           {body}
         </p>
       )}
@@ -125,6 +125,7 @@ function LandingNav() {
   const [scrolled, setScrolled] = useState(
     () => typeof window !== 'undefined' && window.scrollY > 8,
   )
+  const [menuOpen, setMenuOpen] = useState(false)
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8)
@@ -132,54 +133,95 @@ function LandingNav() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menuOpen])
+
   return (
     <header
       className={`sticky top-0 z-40 border-b transition-[background-color,border-color,padding] duration-200 ease-out ${
         scrolled
-          ? 'border-transparent bg-transparent px-[clamp(6px,1vw,12px)] py-[clamp(3px,0.55vw,8px)]'
-          : 'border-black/[0.06] bg-white/85 px-0 py-0 backdrop-blur-xl'
+          ? 'border-transparent bg-transparent px-3 py-2 xl:px-[clamp(6px,1vw,12px)] xl:py-[clamp(3px,0.55vw,8px)]'
+          : 'border-black/[0.06] bg-white/90 px-0 py-0 backdrop-blur-xl'
       }`}
     >
       <div
-        className={`mx-auto flex max-w-[1200px] items-center justify-between gap-[clamp(4px,1vw,16px)] transition-all duration-200 ease-out ${
+        className={`mx-auto flex max-w-[1200px] items-center justify-between gap-3 transition-all duration-200 ease-out xl:gap-[clamp(4px,1vw,16px)] ${
           scrolled
-            ? 'h-[clamp(36px,3.9vw,56px)] rounded-full border border-black/[0.08] bg-white/95 px-[clamp(6px,1.4vw,20px)] shadow-[0_20px_44px_-28px_rgba(20,22,28,0.45)] backdrop-blur-xl'
-            : 'h-[clamp(42px,5vw,72px)] rounded-none border border-transparent px-[clamp(6px,2.4vw,32px)]'
+            ? 'h-14 rounded-full border border-black/[0.08] bg-white/95 px-4 shadow-[0_20px_44px_-28px_rgba(20,22,28,0.45)] backdrop-blur-xl xl:h-[clamp(36px,3.9vw,56px)] xl:px-[clamp(6px,1.4vw,20px)]'
+            : 'h-16 rounded-none border border-transparent px-4 xl:h-[clamp(42px,5vw,72px)] xl:px-[clamp(6px,2.4vw,32px)]'
         }`}
       >
         <Link
           to="/"
           aria-label="Eureka home"
-          className="shrink-0 rounded-md transition-opacity hover:opacity-80 [&>div]:gap-[clamp(2px,0.65vw,10px)] [&_img]:h-[clamp(18px,2.2vw,32px)] [&_img]:w-[clamp(18px,2.2vw,32px)] [&_span]:text-[clamp(10.5px,1.25vw,18px)]"
+          className="shrink-0 rounded-md transition-opacity hover:opacity-80 xl:[&>div]:gap-[clamp(2px,0.65vw,10px)] xl:[&_img]:h-[clamp(18px,2.2vw,32px)] xl:[&_img]:w-[clamp(18px,2.2vw,32px)] xl:[&_span]:text-[clamp(10.5px,1.25vw,18px)]"
         >
           <Logo size="md" withWordmark />
         </Link>
 
         <nav
           aria-label="Landing"
-          className="flex min-w-0 items-center gap-[clamp(0px,0.25vw,4px)]"
+          className="hidden min-w-0 items-center gap-[clamp(0px,0.25vw,4px)] xl:flex"
         >
           {links.map((link) => (
             <a
               key={link.href}
               href={link.href}
-              className="whitespace-nowrap rounded-full px-[clamp(2px,0.95vw,14px)] py-[clamp(2px,0.6vw,8px)] text-[clamp(7.5px,1.083vw,13px)] font-medium text-[#4d525d] transition-colors hover:bg-black/[0.05] hover:text-[#14161c]"
+              className="whitespace-nowrap rounded-full px-[clamp(8px,0.95vw,14px)] py-2 text-[clamp(11px,1.083vw,13px)] font-medium text-[#4d525d] transition-colors hover:bg-black/[0.05] hover:text-[#14161c]"
             >
               {link.label}
             </a>
           ))}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-[clamp(3px,0.9vw,16px)]">
+        <div className="flex shrink-0 items-center gap-2 xl:gap-[clamp(3px,0.9vw,16px)]">
           <Link
             to="/signup"
-            className="group/cta inline-flex h-[clamp(28px,3.2vw,44px)] items-center gap-[clamp(2px,0.45vw,6px)] whitespace-nowrap rounded-full bg-[#14161c] px-[clamp(6px,1.5vw,20px)] text-[clamp(7.5px,1.083vw,13px)] font-semibold text-white transition-transform duration-200 hover:-translate-y-0.5"
+            className="group/cta inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#14161c] px-4 text-[13px] font-semibold text-white transition-transform duration-200 hover:-translate-y-0.5 xl:h-[clamp(30px,3.2vw,44px)] xl:gap-[clamp(2px,0.45vw,6px)] xl:px-[clamp(6px,1.5vw,20px)] xl:text-[clamp(10px,1.083vw,13px)]"
           >
             Get started
-            <Arrow className="text-[clamp(9px,1.15vw,16px)]" />
+            <Arrow className="text-[16px] xl:text-[clamp(9px,1.15vw,16px)]" />
           </Link>
+          <button
+            type="button"
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={menuOpen}
+            aria-controls="landing-mobile-menu"
+            onClick={() => setMenuOpen((open) => !open)}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-black/[0.08] bg-white text-[#14161c] transition-colors active:bg-black/[0.04] xl:hidden"
+          >
+            <span className="material-symbols-outlined text-[24px]" aria-hidden="true">
+              {menuOpen ? 'close' : 'menu'}
+            </span>
+          </button>
         </div>
       </div>
+
+      {menuOpen && (
+        <div
+          id="landing-mobile-menu"
+          className="absolute inset-x-3 top-full z-50 mt-2 rounded-2xl border border-black/[0.08] bg-white p-2 shadow-[0_24px_60px_-24px_rgba(20,22,28,0.35)] xl:hidden"
+        >
+          <nav aria-label="Mobile landing" className="flex flex-col">
+            {links.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                onClick={() => setMenuOpen(false)}
+                className="flex h-12 items-center rounded-xl px-4 text-[15px] font-medium text-[#14161c] transition-colors hover:bg-[#f4f7ff] active:bg-[#eef4ff]"
+              >
+                {link.label}
+              </a>
+            ))}
+          </nav>
+        </div>
+      )}
     </header>
   )
 }
@@ -267,7 +309,7 @@ const pixelStyles: Record<HeroPixel['kind'], string> = {
 
 function HeroCollage() {
   return (
-    <div className="relative ml-auto aspect-square w-full max-w-[520px]">
+    <div className="relative mx-auto aspect-square w-full max-w-[400px] xl:ml-auto xl:max-w-[520px]">
       {heroPhotos.map((photo) => (
         <figure
           key={photo.src}
@@ -310,35 +352,35 @@ function HeroCollage() {
 function Hero() {
   return (
     <section className="relative overflow-hidden">
-      <div className="relative mx-auto grid w-full max-w-[1440px] grid-cols-[1.26fr_0.74fr] items-center gap-[clamp(8px,3.89vw,56px)] px-[clamp(12px,2.78vw,40px)] pb-[clamp(28px,7.78vw,112px)] pt-[clamp(20px,5.55vw,80px)]">
+      <div className="relative mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-10 px-5 pb-14 pt-10 xl:grid-cols-[1.26fr_0.74fr] xl:gap-[clamp(8px,3.89vw,56px)] xl:px-[clamp(12px,2.78vw,40px)] xl:pb-[clamp(28px,7.78vw,112px)] xl:pt-[clamp(20px,5.55vw,80px)]">
         <div className="min-w-0">
-          <h1 className="text-[clamp(18px,5.55vw,80px)] font-bold leading-[1.06] tracking-[-0.04em] text-[#14161c] text-balance">
+          <h1 className="text-[clamp(30px,8.6vw,44px)] font-bold leading-[1.06] tracking-[-0.04em] text-[#14161c] text-balance xl:text-[clamp(18px,5.55vw,80px)]">
             The clearest path to{' '}
-            <span className="inline-block whitespace-nowrap bg-gradient-to-r from-[#0061EF] via-[#2F80FF] to-[#5FA8FF] bg-clip-text pb-1 text-transparent">
+            <span className="inline-block bg-gradient-to-r from-[#0061EF] via-[#2F80FF] to-[#5FA8FF] bg-clip-text pb-1 text-transparent xl:whitespace-nowrap">
               global opportunities.
             </span>
           </h1>
 
           <div
             aria-hidden="true"
-            className="mt-[clamp(10px,1.67vw,24px)] flex items-center gap-[clamp(4px,0.55vw,8px)]"
+            className="mt-5 flex items-center gap-2 xl:mt-[clamp(10px,1.67vw,24px)] xl:gap-[clamp(4px,0.55vw,8px)]"
           >
-            <span className="h-[clamp(3px,0.35vw,5px)] w-[clamp(18px,2.2vw,32px)] rounded-full bg-[#0061EF]" />
-            <span className="h-[clamp(3px,0.35vw,5px)] w-[clamp(10px,1.1vw,16px)] rounded-full bg-gradient-to-r from-[#2F80FF] to-[#5FA8FF]" />
+            <span className="h-1 w-8 rounded-full bg-[#0061EF] xl:h-[clamp(3px,0.35vw,5px)] xl:w-[clamp(18px,2.2vw,32px)]" />
+            <span className="h-1 w-4 rounded-full bg-gradient-to-r from-[#2F80FF] to-[#5FA8FF] xl:h-[clamp(3px,0.35vw,5px)] xl:w-[clamp(10px,1.1vw,16px)]" />
           </div>
 
-          <p className="mt-[clamp(10px,1.95vw,28px)] max-w-[48ch] text-[clamp(10px,1.15vw,16.5px)] leading-[1.7] text-[#565b66] text-pretty">
+          <p className="mt-5 max-w-[48ch] text-[16px] leading-7 text-[#565b66] text-pretty xl:mt-[clamp(10px,1.95vw,28px)] xl:text-[clamp(10px,1.15vw,16.5px)] xl:leading-[1.7]">
             Eureka enables young people to identify high-value opportunities, develop
             the skills to pursue them, and turn ambition into meaningful experiences.
           </p>
 
-          <div className="mt-[clamp(14px,2.5vw,36px)] flex flex-wrap items-center gap-x-[clamp(8px,1.67vw,24px)] gap-y-[clamp(6px,0.8vw,12px)]">
+          <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3 xl:mt-[clamp(14px,2.5vw,36px)] xl:gap-x-[clamp(8px,1.67vw,24px)] xl:gap-y-[clamp(6px,0.8vw,12px)]">
             <PrimaryCta to="/signup" gradient>
               Find your opportunity
             </PrimaryCta>
             <a
               href="#how-it-works"
-              className="whitespace-nowrap text-[clamp(9.5px,0.92vw,13px)] font-medium text-[#4d525d] underline decoration-black/15 underline-offset-4 transition-colors hover:text-[#14161c]"
+              className="whitespace-nowrap text-[13px] font-medium text-[#4d525d] underline decoration-black/15 underline-offset-4 transition-colors hover:text-[#14161c] xl:text-[clamp(9.5px,0.92vw,13px)]"
             >
               See how it works
             </a>
@@ -387,10 +429,10 @@ function HowItWorks() {
 
   return (
     <section id="how-it-works" className="scroll-mt-24">
-      <div className="mx-auto max-w-[1440px] px-[clamp(12px,2.78vw,40px)] py-[clamp(40px,7.5vw,112px)]">
+      <div className="mx-auto max-w-[1440px] px-5 py-16 xl:px-[clamp(12px,2.78vw,40px)] xl:py-[clamp(40px,7.5vw,112px)]">
         <SectionIntro eyebrow="How It Works" title="Five steps from profile to application." />
 
-        <ul className="mt-[clamp(20px,3.2vw,48px)] flex flex-col gap-[clamp(8px,1.3vw,20px)] md:flex-row">
+        <ul className="mt-8 flex flex-col gap-3 xl:mt-[clamp(20px,3.2vw,48px)] xl:flex-row xl:gap-[clamp(8px,1.3vw,20px)]">
           {steps.map((step, index) => {
             const isOpen = openStep === index
             return (
@@ -412,39 +454,57 @@ function HowItWorks() {
                   if (event.currentTarget.matches(':focus-visible')) setOpenStep(index)
                 }}
                 onBlur={() => setOpenStep((current) => (current === index ? null : current))}
-                className={`flex h-[clamp(156px,19vw,215px)] min-w-0 flex-col rounded-[clamp(10px,1.2vw,18px)] border border-[#0061EF] p-[clamp(12px,1.4vw,20px)] transition-[flex-grow,background-color,border-color,color,box-shadow] duration-200 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0061EF] md:flex-1 md:basis-0 ${
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    setOpenStep((current) => (current === index ? null : index))
+                  }
+                }}
+                className={`flex min-w-0 flex-col rounded-2xl border border-[#0061EF] p-5 transition-[flex-grow,background-color,border-color,color,box-shadow] duration-200 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0061EF] xl:h-[clamp(156px,19vw,215px)] xl:flex-1 xl:basis-0 xl:rounded-[clamp(10px,1.2vw,18px)] xl:p-[clamp(12px,1.4vw,20px)] ${
                   isOpen
-                    ? 'bg-white text-[#14161c] shadow-[0_18px_40px_-28px_rgba(0,97,239,0.45)] md:grow-[1.8]'
+                    ? 'bg-white text-[#14161c] shadow-[0_18px_40px_-28px_rgba(0,97,239,0.45)] xl:grow-[1.8]'
                     : 'bg-[#0061EF] text-white'
                 }`}
               >
-                <div className="flex items-start justify-between gap-[clamp(6px,0.8vw,12px)]">
+                <div className="flex items-start justify-between gap-3 xl:gap-[clamp(6px,0.8vw,12px)]">
                   <span
-                    className={`flex h-[clamp(28px,3vw,42px)] w-[clamp(28px,3vw,42px)] items-center justify-center rounded-[clamp(6px,0.8vw,12px)] transition-colors ${
+                    className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors xl:h-[clamp(28px,3vw,42px)] xl:w-[clamp(28px,3vw,42px)] xl:rounded-[clamp(6px,0.8vw,12px)] ${
                       isOpen ? 'bg-[#eef4ff] text-[#0061EF]' : 'bg-white/15 text-white'
                     }`}
                   >
                     <span
-                      className="material-symbols-outlined text-[clamp(14px,1.55vw,22px)]"
+                      className="material-symbols-outlined text-[20px] xl:text-[clamp(14px,1.55vw,22px)]"
                       aria-hidden="true"
                     >
                       {step.icon}
                     </span>
                   </span>
-                  <span
-                    className={`text-[clamp(11px,1.25vw,19px)] font-bold tracking-[-0.02em] transition-colors ${
-                      isOpen ? 'text-[#0061EF]/45' : 'text-white/45'
-                    }`}
-                  >
-                    Step {index + 1}
+                  <span className="flex items-center gap-1.5">
+                    <span
+                      className={`text-[14px] font-bold tracking-[-0.02em] transition-colors xl:text-[clamp(11px,1.25vw,19px)] ${
+                        isOpen ? 'text-[#0061EF]/45' : 'text-white/45'
+                      }`}
+                    >
+                      Step {index + 1}
+                    </span>
+                    <span
+                      className={`material-symbols-outlined text-[18px] transition-colors xl:hidden ${
+                        isOpen ? 'text-[#0061EF]' : 'text-white/55'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      {isOpen ? 'expand_less' : 'expand_more'}
+                    </span>
                   </span>
                 </div>
-                <h3 className="mt-[clamp(10px,1.2vw,16px)] h-[2.5em] overflow-hidden text-[clamp(12px,1.1vw,17px)] font-bold leading-[1.25] tracking-[-0.02em]">
+                <h3 className="mt-3 text-[18px] font-bold leading-[1.3] tracking-[-0.02em] xl:mt-[clamp(10px,1.2vw,16px)] xl:h-[2.5em] xl:overflow-hidden xl:text-[clamp(12px,1.1vw,17px)] xl:leading-[1.25]">
                   {step.title}
                 </h3>
                 <p
-                  className={`mt-[clamp(4px,0.55vw,8px)] h-[clamp(44px,4vw,60px)] overflow-hidden text-[clamp(8.5px,0.88vw,12px)] leading-[1.5] transition-[opacity,color] duration-200 ease-out ${
-                    isOpen ? 'text-[#5d626d] opacity-100' : 'text-white/85 opacity-0'
+                  className={`text-[14px] leading-[1.55] transition-[opacity,color] duration-200 ease-out xl:mt-[clamp(4px,0.55vw,8px)] xl:block xl:h-[clamp(44px,4vw,60px)] xl:overflow-hidden xl:text-[clamp(8.5px,0.88vw,12px)] xl:leading-[1.5] ${
+                    isOpen
+                      ? 'mt-3 block text-[#5d626d] opacity-100'
+                      : 'hidden text-white/85 opacity-0 xl:text-white/85'
                   }`}
                 >
                   {step.body}
@@ -470,17 +530,16 @@ function StatementBand() {
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_-30%,rgba(255,255,255,0.9)_0%,rgba(255,255,255,0)_60%)]"
       />
 
-      <div className="relative mx-auto flex min-h-[clamp(300px,34vw,470px)] max-w-[1440px] items-center justify-center px-[clamp(12px,2.22vw,32px)] py-[clamp(24px,4.44vw,64px)]">
+      <div className="relative mx-auto flex max-w-[1440px] flex-col items-center justify-center px-5 py-12 xl:min-h-[clamp(300px,34vw,470px)] xl:px-[clamp(12px,2.22vw,32px)] xl:py-[clamp(24px,4.44vw,64px)]">
         <TileField side="left" />
         <TileField side="right" />
 
-        <div className="relative z-30 mx-auto w-[48%] max-w-[700px] text-center">
+        <div className="relative z-30 mx-auto w-full max-w-[560px] text-center xl:w-[48%] xl:max-w-[700px]">
           <svg
             aria-hidden="true"
             viewBox="0 0 48 40"
             fill="none"
-            className="absolute w-[clamp(18px,2.6vw,34px)] rotate-[-8deg] text-[#0061EF]"
-            style={{ left: '-5%', top: '-24%' }}
+            className="absolute -top-5 left-1 w-7 rotate-[-8deg] text-[#0061EF] xl:w-8 xl:left-[-5%] xl:top-[-24%] xl:w-[clamp(18px,2.6vw,34px)]"
           >
             <path
               d="M8 34C2 25 4 15 12 9M20 36c-5-9-3-19 5-24M33 38c-4-8-2-17 5-21"
@@ -490,13 +549,13 @@ function StatementBand() {
             />
           </svg>
 
-          <h2 className="text-[clamp(15px,3.35vw,50px)] font-bold leading-[1.06] tracking-[-0.045em] text-[#14161c] text-balance">
+          <h2 className="text-[clamp(30px,8vw,44px)] font-bold leading-[1.08] tracking-[-0.04em] text-[#14161c] text-balance xl:text-[clamp(15px,3.35vw,50px)] xl:leading-[1.06] xl:tracking-[-0.045em]">
             Discover what’s possible.
             <span className="mt-[0.08em] block">
               Understand how to{' '}
               <span className="relative inline-block">
                 get there.
-                <HandUnderline className="-bottom-[0.18em] h-[clamp(6px,0.9vw,13px)]" />
+                <HandUnderline className="-bottom-[0.18em] h-2.5 xl:h-[clamp(6px,0.9vw,13px)]" />
               </span>
             </span>
           </h2>
@@ -505,8 +564,7 @@ function StatementBand() {
             aria-hidden="true"
             viewBox="0 0 24 24"
             fill="none"
-            className="absolute w-[clamp(9px,1.3vw,18px)] text-[#0061EF]"
-            style={{ right: '-2%', bottom: '4%' }}
+            className="absolute -bottom-2 right-0 w-3 text-[#0061EF] xl:right-[-2%] xl:bottom-[4%] xl:w-[clamp(9px,1.3vw,18px)]"
           >
             <path
               d="M12 1.5c.7 5.2 2.3 6.8 7.5 7.5-5.2.7-6.8 2.3-7.5 7.5-.7-5.2-2.3-6.8-7.5-7.5 5.2-.7 6.8-2.3 7.5-7.5Z"
@@ -515,9 +573,11 @@ function StatementBand() {
           </svg>
           <span
             aria-hidden="true"
-            className="absolute right-[8%] top-[2%] h-[clamp(3px,0.55vw,7px)] w-[clamp(3px,0.55vw,7px)] rounded-full bg-[#f59e0b]"
+            className="absolute -top-2 right-2 h-1.5 w-1.5 rounded-full bg-[#f59e0b] xl:right-[8%] xl:top-[2%] xl:h-[clamp(3px,0.55vw,7px)] xl:w-[clamp(3px,0.55vw,7px)]"
           />
         </div>
+
+        <StatementChipGrid />
       </div>
     </section>
   )
@@ -542,11 +602,11 @@ function deadlineLabel(opp: Opportunity): string {
 
 function OpportunitySkeleton() {
   return (
-    <div className="h-[clamp(170px,15vw,200px)] w-[clamp(240px,23vw,310px)] shrink-0 animate-pulse rounded-[clamp(8px,1.33vw,16px)] border border-black/[0.06] bg-white p-[clamp(12px,1.5vw,20px)]">
-      <div className="h-[clamp(10px,1.33vw,16px)] w-[30%] rounded-full bg-black/[0.06]" />
-      <div className="mt-[clamp(8px,1vw,14px)] h-[clamp(12px,1.67vw,20px)] w-3/4 rounded bg-black/[0.06]" />
-      <div className="mt-[clamp(4px,0.67vw,8px)] h-[clamp(8px,1.11vw,14px)] w-1/2 rounded bg-black/[0.05]" />
-      <div className="mt-[clamp(20px,2.67vw,36px)] h-[clamp(8px,1.11vw,14px)] w-2/5 rounded bg-black/[0.05]" />
+    <div className="h-[190px] w-[280px] shrink-0 animate-pulse rounded-2xl border border-black/[0.06] bg-white p-4 xl:h-[clamp(170px,15vw,200px)] xl:w-[clamp(240px,23vw,310px)] xl:rounded-[clamp(8px,1.33vw,16px)] xl:p-[clamp(12px,1.5vw,20px)]">
+      <div className="h-[16px] w-[32%] rounded-full bg-black/[0.06] xl:h-[clamp(10px,1.33vw,16px)]" />
+      <div className="mt-3 h-[20px] w-3/4 rounded bg-black/[0.06] xl:mt-[clamp(8px,1vw,14px)] xl:h-[clamp(12px,1.67vw,20px)]" />
+      <div className="mt-2 h-[14px] w-1/2 rounded bg-black/[0.05] xl:mt-[clamp(4px,0.67vw,8px)] xl:h-[clamp(8px,1.11vw,14px)]" />
+      <div className="mt-9 h-[14px] w-2/5 rounded bg-black/[0.05] xl:mt-[clamp(20px,2.67vw,36px)] xl:h-[clamp(8px,1.11vw,14px)]" />
     </div>
   )
 }
@@ -579,16 +639,16 @@ function ClosingSoon() {
 
   return (
     <section id="opportunities" className="scroll-mt-24 border-y border-black/[0.05] bg-[#f6f8ff]">
-      <div className="mx-auto max-w-[1200px] px-[clamp(12px,2.67vw,32px)] pt-[clamp(40px,7.5vw,112px)]">
-        <div className="flex items-end justify-between gap-[clamp(8px,2.5vw,32px)]">
+      <div className="mx-auto max-w-[1200px] px-5 pt-16 xl:px-[clamp(12px,2.67vw,32px)] xl:pt-[clamp(40px,7.5vw,112px)]">
+        <div className="flex items-end justify-between gap-4 xl:gap-[clamp(8px,2.5vw,32px)]">
           <SectionIntro eyebrow="Live catalogue" title="Open right now." />
           <Link
             to="/login"
-            className="inline-flex shrink-0 items-center gap-[clamp(2px,0.4vw,6px)] whitespace-nowrap text-[clamp(9px,0.92vw,13px)] font-semibold text-[#0061EF] underline-offset-4 hover:underline"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap pb-1 text-[13px] font-semibold text-[#0061EF] underline-offset-4 hover:underline xl:gap-[clamp(2px,0.4vw,6px)] xl:pb-0 xl:text-[clamp(9px,0.92vw,13px)]"
           >
             Browse all
             <span
-              className="material-symbols-outlined text-[clamp(10px,1.15vw,16px)]"
+              className="material-symbols-outlined text-[16px] xl:text-[clamp(10px,1.15vw,16px)]"
               aria-hidden="true"
             >
               arrow_forward
@@ -598,28 +658,28 @@ function ClosingSoon() {
       </div>
 
       {opps === null ? (
-        <div className="mx-auto mt-[clamp(16px,2.8vw,40px)] flex max-w-[1200px] gap-[clamp(10px,1.2vw,16px)] overflow-hidden px-[clamp(12px,2.67vw,32px)] pb-[clamp(40px,7.5vw,112px)]">
+        <div className="mx-auto mt-8 flex max-w-[1200px] gap-3 overflow-hidden px-5 pb-16 xl:mt-[clamp(16px,2.8vw,40px)] xl:gap-[clamp(10px,1.2vw,16px)] xl:px-[clamp(12px,2.67vw,32px)] xl:pb-[clamp(40px,7.5vw,112px)]">
           <OpportunitySkeleton />
           <OpportunitySkeleton />
           <OpportunitySkeleton />
           <OpportunitySkeleton />
         </div>
       ) : marqueeOpps.length > 0 ? (
-        <div className="catalogue-marquee relative mt-[clamp(16px,2.8vw,40px)] overflow-hidden pb-[clamp(40px,7.5vw,112px)]">
+        <div className="catalogue-marquee relative mt-8 overflow-hidden pb-16 xl:mt-[clamp(16px,2.8vw,40px)] xl:pb-[clamp(40px,7.5vw,112px)]">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-0 z-10 w-[clamp(28px,5vw,72px)] bg-gradient-to-r from-[#f6f8ff] to-transparent"
+            className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r from-[#f6f8ff] to-transparent xl:w-[clamp(28px,5vw,72px)]"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-0 z-10 w-[clamp(28px,5vw,72px)] bg-gradient-to-l from-[#f6f8ff] to-transparent"
+            className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-[#f6f8ff] to-transparent xl:w-[clamp(28px,5vw,72px)]"
           />
           <div className="catalogue-marquee-track flex w-max">
             {[0, 1].map((copy) => (
               <div
                 key={copy}
                 aria-hidden={copy === 1 || undefined}
-                className="flex shrink-0 gap-[clamp(10px,1.2vw,16px)] pr-[clamp(10px,1.2vw,16px)]"
+                className="flex shrink-0 gap-3 pr-3 xl:gap-[clamp(10px,1.2vw,16px)] xl:pr-[clamp(10px,1.2vw,16px)]"
               >
                 {marqueeOpps.map((opp) => {
                   const days = daysUntil(opp.deadlineDate)
@@ -629,36 +689,36 @@ function ClosingSoon() {
                       key={`${copy}-${opp.id}`}
                       to="/login"
                       tabIndex={copy === 1 ? -1 : undefined}
-                      className="group flex h-[clamp(170px,15vw,200px)] w-[clamp(240px,23vw,310px)] shrink-0 flex-col justify-between rounded-[clamp(8px,1.33vw,16px)] border border-black/[0.07] bg-white p-[clamp(12px,1.5vw,20px)] transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-black/[0.14] hover:shadow-[0_18px_40px_-28px_rgba(20,22,28,0.35)]"
+                      className="group flex h-[190px] w-[280px] shrink-0 flex-col justify-between rounded-2xl border border-black/[0.07] bg-white p-4 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-black/[0.14] hover:shadow-[0_18px_40px_-28px_rgba(20,22,28,0.35)] xl:h-[clamp(170px,15vw,200px)] xl:w-[clamp(240px,23vw,310px)] xl:rounded-[clamp(8px,1.33vw,16px)] xl:p-[clamp(12px,1.5vw,20px)]"
                     >
                       <div className="min-w-0">
-                        <div className="flex items-center justify-between gap-[clamp(3px,0.67vw,8px)]">
-                          <span className="rounded-full bg-[#eef2ff] px-[clamp(5px,0.7vw,9px)] py-[clamp(2px,0.25vw,4px)] text-[clamp(8px,0.76vw,10.5px)] font-semibold uppercase tracking-[0.08em] text-[#0061EF]">
+                        <div className="flex items-center justify-between gap-2 xl:gap-[clamp(3px,0.67vw,8px)]">
+                          <span className="rounded-full bg-[#eef2ff] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#0061EF] xl:px-[clamp(5px,0.7vw,9px)] xl:py-[clamp(2px,0.25vw,4px)] xl:text-[clamp(8px,0.76vw,10.5px)]">
                             {opp.category ?? 'Opportunity'}
                           </span>
                           {opp.fullRide && (
-                            <span className="shrink-0 text-[clamp(8px,0.76vw,10.5px)] font-medium text-[#127a47]">
+                            <span className="shrink-0 text-[10px] font-medium text-[#127a47] xl:text-[clamp(8px,0.76vw,10.5px)]">
                               Fully funded
                             </span>
                           )}
                         </div>
-                        <h3 className="mt-[clamp(8px,1vw,14px)] line-clamp-2 text-[clamp(12px,1.15vw,17px)] font-bold leading-[1.35] tracking-[-0.015em] text-[#14161c]">
+                        <h3 className="mt-3 line-clamp-2 text-[15px] font-bold leading-[1.35] tracking-[-0.015em] text-[#14161c] xl:mt-[clamp(8px,1vw,14px)] xl:text-[clamp(12px,1.15vw,17px)]">
                           {opp.title}
                         </h3>
-                        <p className="mt-[clamp(4px,0.55vw,8px)] line-clamp-2 text-[clamp(9px,0.88vw,12px)] leading-[1.55] text-[#5d626d]">
+                        <p className="mt-1.5 line-clamp-2 text-[12px] leading-[1.55] text-[#5d626d] xl:mt-[clamp(4px,0.55vw,8px)] xl:text-[clamp(9px,0.88vw,12px)]">
                           {opp.award}
                         </p>
                       </div>
 
-                      <div className="flex items-center justify-between gap-[clamp(4px,1vw,12px)] border-t border-black/[0.06] pt-[clamp(6px,1vw,12px)]">
+                      <div className="flex items-center justify-between gap-2 border-t border-black/[0.06] pt-2.5 xl:gap-[clamp(4px,1vw,12px)] xl:pt-[clamp(6px,1vw,12px)]">
                         <span
-                          className={`min-w-0 truncate text-[clamp(8.5px,0.82vw,11px)] font-medium tabular-nums ${
+                          className={`min-w-0 truncate text-[11px] font-medium tabular-nums xl:text-[clamp(8.5px,0.82vw,11px)] ${
                             urgent ? 'text-[#8a4b08]' : 'text-[#6b7280]'
                           }`}
                         >
                           {deadlineLabel(opp)}
                         </span>
-                        <span className="material-symbols-outlined shrink-0 text-[clamp(11px,1.15vw,15px)] text-[#0061EF] transition-transform group-hover:translate-x-0.5">
+                        <span className="material-symbols-outlined shrink-0 text-[16px] text-[#0061EF] transition-transform group-hover:translate-x-0.5 xl:text-[clamp(11px,1.15vw,15px)]">
                           arrow_forward
                         </span>
                       </div>
@@ -670,16 +730,16 @@ function ClosingSoon() {
           </div>
         </div>
       ) : (
-        <div className="mx-auto max-w-[1200px] px-[clamp(12px,2.67vw,32px)] pb-[clamp(40px,7.5vw,112px)]">
-          <div className="mt-[clamp(16px,2.8vw,40px)] rounded-[clamp(8px,1.33vw,16px)] border border-dashed border-black/[0.12] bg-white/60 p-[clamp(14px,2.67vw,32px)]">
-            <p className="text-[clamp(11px,1.25vw,15px)] font-semibold text-[#14161c]">
+        <div className="mx-auto max-w-[1200px] px-5 pb-16 xl:px-[clamp(12px,2.67vw,32px)] xl:pb-[clamp(40px,7.5vw,112px)]">
+          <div className="mt-8 rounded-2xl border border-dashed border-black/[0.12] bg-white/60 p-6 xl:mt-[clamp(16px,2.8vw,40px)] xl:rounded-[clamp(8px,1.33vw,16px)] xl:p-[clamp(14px,2.67vw,32px)]">
+            <p className="text-[16px] font-semibold text-[#14161c] xl:text-[clamp(11px,1.25vw,15px)]">
               The next batch is on its way.
             </p>
-            <p className="mt-[clamp(3px,0.33vw,4px)] max-w-[60ch] text-[clamp(9px,1.083vw,13px)] leading-[1.6] text-[#5d626d]">
+            <p className="mt-2 max-w-[60ch] text-[14px] leading-[1.6] text-[#5d626d] xl:mt-[clamp(3px,0.33vw,4px)] xl:text-[clamp(9px,1.083vw,13px)]">
               The catalogue is refreshed twice a day. Create a free account and you
               will see every published opportunity the moment it goes live.
             </p>
-            <PrimaryCta to="/signup" className="mt-[clamp(10px,1.67vw,20px)]">
+            <PrimaryCta to="/signup" className="mt-4 xl:mt-[clamp(10px,1.67vw,20px)]">
               Create an account
             </PrimaryCta>
           </div>
@@ -727,7 +787,7 @@ function Faq() {
 
   return (
     <section id="faq" className="scroll-mt-24 border-t border-black/[0.06]">
-      <div className="mx-auto grid max-w-[1200px] grid-cols-[0.8fr_1.2fr] gap-[clamp(14px,4vw,48px)] px-[clamp(12px,2.67vw,32px)] py-[clamp(40px,7.5vw,112px)]">
+      <div className="mx-auto grid max-w-[1200px] grid-cols-1 gap-8 px-5 py-16 xl:grid-cols-[0.8fr_1.2fr] xl:gap-[clamp(14px,4vw,48px)] xl:px-[clamp(12px,2.67vw,32px)] xl:py-[clamp(40px,7.5vw,112px)]">
         <SectionIntro
           eyebrow="FAQ"
           title={
@@ -735,7 +795,7 @@ function Faq() {
               Frequently Asked{' '}
               <span className="relative inline-block">
                 Questions
-                <HandUnderline className="-bottom-[0.18em] h-[clamp(6px,0.9vw,13px)]" />
+                <HandUnderline className="-bottom-[0.18em] h-2.5 xl:h-[clamp(6px,0.9vw,13px)]" />
               </span>
             </>
           }
@@ -744,16 +804,16 @@ function Faq() {
         <div className="min-w-0 border-t border-black/[0.08]">
           {items.map((item) => (
             <details key={item.q} className="group border-b border-black/[0.08]">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-[clamp(6px,2vw,24px)] py-[clamp(8px,1.67vw,20px)] text-[clamp(10px,1.25vw,15px)] font-semibold leading-[1.35] text-[#14161c] [&::-webkit-details-marker]:hidden">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-[15px] font-semibold leading-[1.4] text-[#14161c] [&::-webkit-details-marker]:hidden xl:gap-[clamp(6px,2vw,24px)] xl:py-[clamp(8px,1.67vw,20px)] xl:text-[clamp(10px,1.25vw,15px)] xl:leading-[1.35]">
                 <span>{item.q}</span>
                 <span
-                  className="material-symbols-outlined shrink-0 text-[clamp(12px,1.67vw,20px)] text-[#8c8f98] transition-transform duration-200 group-open:rotate-45"
+                  className="material-symbols-outlined shrink-0 text-[20px] text-[#8c8f98] transition-transform duration-200 group-open:rotate-45 xl:text-[clamp(12px,1.67vw,20px)]"
                   aria-hidden="true"
                 >
                   add
                 </span>
               </summary>
-              <p className="max-w-[62ch] pb-[clamp(8px,1.67vw,20px)] text-[clamp(8.5px,1.125vw,13.5px)] leading-[1.55] text-[#5d626d]">
+              <p className="max-w-[62ch] pb-5 text-[14px] leading-6 text-[#5d626d] xl:pb-[clamp(8px,1.67vw,20px)] xl:text-[clamp(8.5px,1.125vw,13.5px)] xl:leading-[1.55]">
                 {item.a}
               </p>
             </details>
@@ -771,19 +831,19 @@ function Faq() {
 function LandingFooter() {
   return (
     <footer className="bg-[#14161c] text-white">
-      <div className="mx-auto max-w-[1200px] px-[clamp(12px,2.67vw,32px)] pb-[clamp(24px,3.5vw,48px)] pt-[clamp(40px,6vw,88px)]">
-        <div className="[&>div]:gap-[clamp(6px,0.7vw,10px)] [&_img]:h-[clamp(34px,3.2vw,44px)] [&_img]:w-[clamp(34px,3.2vw,44px)] [&_span]:text-[clamp(18px,1.7vw,24px)]">
+      <div className="mx-auto max-w-[1200px] px-5 pb-8 pt-12 xl:px-[clamp(12px,2.67vw,32px)] xl:pb-[clamp(24px,3.5vw,48px)] xl:pt-[clamp(40px,6vw,88px)]">
+        <div className="[&>div]:gap-2 [&_img]:h-10 [&_img]:w-10 [&_span]:text-[22px] xl:[&>div]:gap-[clamp(6px,0.7vw,10px)] xl:[&_img]:h-[clamp(34px,3.2vw,44px)] xl:[&_img]:w-[clamp(34px,3.2vw,44px)] xl:[&_span]:text-[clamp(18px,1.7vw,24px)]">
           <Logo size="lg" withWordmark tone="light" />
         </div>
 
-        <p className="mt-[clamp(14px,1.8vw,24px)] max-w-[26ch] text-[clamp(15px,1.5vw,21px)] font-medium leading-[1.45] tracking-[-0.015em] text-white/85">
+        <p className="mt-4 max-w-[26ch] text-[18px] font-medium leading-[1.45] tracking-[-0.015em] text-white/85 xl:mt-[clamp(14px,1.8vw,24px)] xl:text-[clamp(15px,1.5vw,21px)]">
           Guided pathways to winning applications.
         </p>
 
-        <div className="mt-[clamp(32px,4.5vw,64px)] grid grid-cols-1 gap-[clamp(24px,4vw,64px)] sm:grid-cols-3">
+        <div className="mt-10 grid grid-cols-1 gap-7 sm:grid-cols-3 xl:mt-[clamp(32px,4.5vw,64px)] xl:gap-[clamp(24px,4vw,64px)]">
           <div className="min-w-0">
-            <p className="text-[clamp(13px,1.15vw,16px)] font-bold text-white">Contact</p>
-            <ul className="mt-[clamp(10px,1.2vw,16px)] space-y-[clamp(8px,0.9vw,12px)] text-[clamp(11px,1.05vw,15px)] font-medium leading-[1.5] text-white/80">
+            <p className="text-[15px] font-bold text-white xl:text-[clamp(13px,1.15vw,16px)]">Contact</p>
+            <ul className="mt-3 space-y-2.5 text-[14px] font-medium leading-[1.5] text-white/80 xl:mt-[clamp(10px,1.2vw,16px)] xl:space-y-[clamp(8px,0.9vw,12px)] xl:text-[clamp(11px,1.05vw,15px)]">
               <li>
                 <a
                   href="mailto:eurekaglobalopps@gmail.com"
@@ -796,8 +856,8 @@ function LandingFooter() {
           </div>
 
           <div className="min-w-0">
-            <p className="text-[clamp(13px,1.15vw,16px)] font-bold text-white">Socials</p>
-            <ul className="mt-[clamp(10px,1.2vw,16px)] space-y-[clamp(8px,0.9vw,12px)] text-[clamp(11px,1.05vw,15px)] font-medium leading-[1.5] text-white/80">
+            <p className="text-[15px] font-bold text-white xl:text-[clamp(13px,1.15vw,16px)]">Socials</p>
+            <ul className="mt-3 space-y-2.5 text-[14px] font-medium leading-[1.5] text-white/80 xl:mt-[clamp(10px,1.2vw,16px)] xl:space-y-[clamp(8px,0.9vw,12px)] xl:text-[clamp(11px,1.05vw,15px)]">
               <li>
                 <a
                   href="https://www.tiktok.com/@eurekaglobalopp?_r=1&_t=ZN-9CE8WgV9mf0"
@@ -842,11 +902,11 @@ function LandingFooter() {
           </div>
         </div>
 
-        <div className="mt-[clamp(36px,5vw,72px)]">
-          <p className="text-[clamp(10px,0.85vw,12px)] text-white/50">
+        <div className="mt-10 xl:mt-[clamp(36px,5vw,72px)]">
+          <p className="text-[12px] text-white/50 xl:text-[clamp(10px,0.85vw,12px)]">
             © 2026 Eureka. All rights reserved.
           </p>
-          <div className="mt-[clamp(10px,1.2vw,16px)] flex flex-wrap items-center gap-x-[clamp(10px,1.2vw,16px)] gap-y-2 text-[clamp(11px,0.95vw,13.5px)] font-medium text-white/85">
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] font-medium text-white/85 xl:mt-[clamp(10px,1.2vw,16px)] xl:gap-x-[clamp(10px,1.2vw,16px)] xl:text-[clamp(11px,0.95vw,13.5px)]">
             <a href="#privacy-policy" className="transition-colors hover:text-white">
               Privacy Policy
             </a>
