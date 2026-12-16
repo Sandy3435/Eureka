@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import {
   deleteCourse,
@@ -1194,6 +1195,14 @@ function SprintsAdmin({
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
+                  <Link
+                    to={`/sprints/${s.id}`}
+                    className="flex h-8 items-center gap-1 rounded-lg px-2 font-label-xs text-label-xs font-semibold text-primary hover:bg-surface-container"
+                    title="Open workspace preview"
+                  >
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">open_in_new</span>
+                    Workspace
+                  </Link>
                   <IconButton icon="edit" label="Edit" onClick={() => open(s)} />
                   <IconButton icon={s.published === false ? 'visibility' : 'visibility_off'} label="Toggle publish" onClick={async () => { const res = await saveSprint({ ...s, published: s.published === false }); if (!res.ok) window.alert(res.error ?? 'Could not update sprint.'); onChange() }} />
                   <IconButton icon="delete" label="Delete" danger onClick={async () => { if (!window.confirm(`Delete sprint "${s.title}"? Applications and progress will be lost.`)) return; const res = await deleteSprint(s.id); if (!res.ok) window.alert(res.error ?? 'Could not delete sprint.'); onChange() }} />

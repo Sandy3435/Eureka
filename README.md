@@ -63,6 +63,7 @@ Run these in the Supabase SQL editor, in order:
    - `supabase/migrations/20261216000130_fn_sprint_notify.sql`
    - `supabase/migrations/20261216000140_fn_booking_notify.sql`
    - `supabase/migrations/20261216000150_fn_outcome_followups.sql`
+7. `supabase/migrations/20261216000200_sprint_direct_join.sql` — allows direct sprint joining while application approval is disabled.
 
 The first three are idempotent. The security migration is also idempotent and is **required**: it closes the old self-admin path and replaces plaintext access codes. The sprint workspace schema and function files are required for the guided sprint flow.
 

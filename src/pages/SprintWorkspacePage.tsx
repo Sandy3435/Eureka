@@ -78,7 +78,24 @@ export default function SprintWorkspacePage() {
     )
   }
 
-  if (!enrollment || enrollment.status !== 'accepted') {
+  const isAdminPreview = user.role === 'admin' && (!enrollment || enrollment.status !== 'accepted')
+  const activeEnrollment: SprintEnrollment | null =
+    enrollment && enrollment.status === 'accepted'
+      ? enrollment
+      : isAdminPreview
+        ? {
+            userId: user.id,
+            sprintId: sprint.id,
+            status: 'accepted',
+            opportunityId: '',
+            statement: '',
+            outcome: '',
+            outcomeNote: '',
+            outcomeShared: false,
+          }
+        : null
+
+  if (!activeEnrollment) {
     return (
       <div className="mx-auto flex max-w-[640px] flex-col gap-4 py-8">
         <div className="border border-line bg-surface-container-lowest p-6">
@@ -89,7 +106,7 @@ export default function SprintWorkspacePage() {
               ? 'Your application is with the mentors. You will get a notification once it is reviewed.'
               : enrollment?.status === 'declined'
                 ? 'Your application for this sprint was not accepted this round.'
-                : 'The workspace opens once you are accepted into this sprint.'}
+                : 'Join this sprint to open the workspace.'}
           </p>
           <Link
             to="/sprints"
@@ -108,9 +125,9 @@ export default function SprintWorkspacePage() {
   const doneCount = milestones.filter((m) => progress[m.id]?.status === 'done').length
   const pct = milestones.length ? Math.round((doneCount / milestones.length) * 100) : 0
   const linkedOpps = opps.filter((o) => (sprint.opportunityIds ?? []).includes(o.id))
-  const targetOpp = opps.find((o) => o.id === enrollment.opportunityId) ?? linkedOpps[0] ?? null
+  const targetOpp = opps.find((o) => o.id === activeEnrollment.opportunityId) ?? linkedOpps[0] ?? null
   const sessions = getPublishedSessions().filter((s) => (sprint.liveSessionIds ?? []).includes(s.id))
-  const completed = Boolean(enrollment.outcome)
+  const completed = Boolean(activeEnrollment.outcome)
 
   const updateProgress = async (
     milestoneId: string,
@@ -210,14 +227,14 @@ export default function SprintWorkspacePage() {
           <div className="max-w-[64ch]">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full bg-primary-fixed px-2.5 py-1 text-[11px] font-semibold text-on-primary-fixed-variant">
-                {completed ? 'Completed' : 'Active sprint'}
+                {isAdminPreview ? 'Admin preview' : completed ? 'Completed' : 'Active sprint'}
               </span>
               {sprint.meta && <span className="text-[11px] text-on-surface-variant">{sprint.meta}</span>}
             </div>
             <h1 className="mt-2 text-[30px] font-bold leading-9 tracking-[-0.03em] text-on-surface">{sprint.title}</h1>
             <p className="mt-2 text-[13px] leading-6 text-on-surface-variant">{sprint.description}</p>
           </div>
-          {!completed && (
+          {!completed && !isAdminPreview && (
             <button
               type="button"
               onClick={leave}
@@ -235,12 +252,20 @@ export default function SprintWorkspacePage() {
           </div>
           <ProgressBar value={pct} />
           <p className="text-[11px] text-on-surface-variant">
-            {completed
-              ? `Outcome shared: ${OUTCOME_LABELS[enrollment.outcome] ?? enrollment.outcome}. This sprint is complete.`
-              : 'This sprint stays active until you receive your outcome from the opportunity and share it here.'}
+            {isAdminPreview
+              ? 'You are previewing this workspace as an admin. Join the sprint with an account to complete milestones.'
+              : completed
+                ? `Outcome shared: ${OUTCOME_LABELS[activeEnrollment.outcome] ?? activeEnrollment.outcome}. This sprint is complete.`
+                : 'This sprint stays active until you receive your outcome from the opportunity and share it here.'}
           </p>
         </div>
       </header>
+
+      {isAdminPreview && (
+        <p className="border border-primary-container/20 bg-primary-fixed/60 px-3 py-2 text-[12px] text-on-surface-variant">
+          Admin preview — milestones and outcomes are read-only here. Use the Admin Dashboard → Sprints tab to manage the sprint, or join it as a participant to test the student flow.
+        </p>
+      )}
 
       {error && (
         <p className="border border-error/15 bg-error-container px-3 py-2 text-[12px] text-on-error-container">{error}</p>
@@ -330,9 +355,10 @@ export default function SprintWorkspacePage() {
                 milestone={m}
                 progress={progress[m.id]}
                 completed={completed}
+                readOnly={isAdminPreview}
                 onSave={(status, deliverable) => updateProgress(m.id, status, deliverable)}
                 outcomeProps={{
-                  enrollment,
+                  enrollment: activeEnrollment,
                   opportunityTitle: targetOpp?.title ?? sprint.title,
                   onSubmit: submitOutcome,
                 }}
@@ -415,6 +441,7 @@ function MilestoneCard({
   milestone,
   progress,
   completed,
+  readOnly = false,
   onSave,
   outcomeProps,
 }: {
@@ -422,6 +449,7 @@ function MilestoneCard({
   milestone: SprintMilestone
   progress?: MilestoneProgress
   completed: boolean
+  readOnly?: boolean
   onSave: (status: MilestoneStatus, deliverable: string) => Promise<void>
   outcomeProps: {
     enrollment: SprintEnrollment
@@ -502,6 +530,12 @@ function MilestoneCard({
                 You shared your essay as a sample. Thank you — the team will review it before publishing.
               </p>
             )}
+          </div>
+        ) : readOnly ? (
+          <div className="mt-4 border-t border-line pt-4">
+            <p className="text-[12px] text-on-surface-variant">
+              Admin preview — join the sprint as a participant to submit an outcome.
+            </p>
           </div>
         ) : (
           <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4">
@@ -584,7 +618,7 @@ function MilestoneCard({
               value={text}
               onChange={(e) => setText(e.target.value)}
               rows={milestone.kind === 'deliverable' ? 5 : 3}
-              disabled={completed}
+              disabled={completed || readOnly}
               placeholder={
                 milestone.kind === 'deliverable'
                   ? 'Paste your essay/statement here, or paste a shareable link…'
@@ -593,7 +627,7 @@ function MilestoneCard({
               className="w-full resize-none rounded-md border border-line bg-white p-3 text-[12px] leading-6 text-on-surface focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-fixed disabled:bg-surface-container-low"
             />
           </div>
-          {!completed && (
+          {!completed && !readOnly && (
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"

@@ -7,9 +7,9 @@ import { evaluateMatch } from '../lib/matching'
 import type { SprintWithEnrollment } from '../lib/platformStore'
 import type { LiveSession, Opportunity } from '../data/mockData'
 import {
-  applyToSprint,
   defaultMilestones,
   getMyEnrollments,
+  joinSprintDirect,
   leaveSprintApplication,
   OUTCOME_LABELS,
   type SprintEnrollment,
@@ -20,14 +20,14 @@ type SprintTab = 'active' | 'completed' | 'browse'
 
 function dueForFollowup(sprint: SprintWithEnrollment): boolean {
   const today = new Date()
-  const iso = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(`${d}T00:00:00Z`) : null)
-  const end = iso(sprint.endDate)
-  if (end) {
-    const due = new Date(end)
-    due.setUTCDate(due.getUTCDate() + 14)
-    return due <= today
-  }
-  return false
+  const end =
+    sprint.endDate && /^\d{4}-\d{2}-\d{2}$/.test(sprint.endDate)
+      ? new Date(`${sprint.endDate}T00:00:00Z`)
+      : null
+  if (!end) return false
+  const due = new Date(end)
+  due.setUTCDate(due.getUTCDate() + 14)
+  return due <= today
 }
 
 export default function SprintsPage() {
@@ -40,10 +40,7 @@ export default function SprintsPage() {
   const [opps, setOpps] = useState<Opportunity[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [applyingTo, setApplyingTo] = useState<SprintWithEnrollment | null>(null)
-  const [chosenOpp, setChosenOpp] = useState('')
-  const [statement, setStatement] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [busySprint, setBusySprint] = useState<string | null>(null)
 
   const reload = async () => {
     if (!user) return
@@ -78,35 +75,25 @@ export default function SprintsPage() {
   )
   const browse = sprints.filter((s) => s.published !== false)
 
-  const openApply = (sprint: SprintWithEnrollment) => {
+  const join = async (sprint: SprintWithEnrollment) => {
     setError('')
-    setApplyingTo(sprint)
-    setChosenOpp((sprint.opportunityIds ?? [])[0] ?? '')
-    setStatement('')
-  }
-
-  const submitApply = async () => {
-    if (!applyingTo || busy) return
-    setBusy(true)
-    setError('')
-    const res = await applyToSprint({
+    setBusySprint(sprint.id)
+    const res = await joinSprintDirect({
       userId: user.id,
-      sprintId: applyingTo.id,
-      opportunityId: chosenOpp,
-      statement,
+      sprintId: sprint.id,
+      opportunityId: (sprint.opportunityIds ?? [])[0] ?? '',
     })
-    setBusy(false)
+    setBusySprint(null)
     if (!res.ok) {
-      setError(res.error ?? 'Could not submit your application.')
+      setError(res.error ?? 'Could not join this sprint.')
       return
     }
-    setApplyingTo(null)
     await reload()
-    setTab('browse')
+    navigate(`/sprints/${sprint.id}`)
   }
 
   const leave = async (sprintId: string) => {
-    if (!window.confirm('Leave this sprint? This removes your application/progress for this sprint.')) return
+    if (!window.confirm('Leave this sprint? This removes your progress for this sprint.')) return
     const res = await leaveSprintApplication(user.id, sprintId)
     if (!res.ok) {
       setError(res.error ?? 'Could not leave the sprint.')
@@ -120,8 +107,8 @@ export default function SprintsPage() {
       <header className="pt-2">
         <h1 className="text-[30px] font-bold leading-9 tracking-[-0.03em] text-on-surface">Sprints</h1>
         <p className="mt-1.5 max-w-[64ch] text-[13px] leading-6 text-on-surface-variant">
-          Short, guided cohorts that get one application finished. Apply to a sprint, get selected,
-          then work through milestones with a mentor until you share your outcome.
+          Short, guided cohorts that get one application finished. Join a sprint to open your
+          workspace, work through milestones with a mentor, and share your outcome when you hear back.
         </p>
       </header>
 
@@ -184,8 +171,8 @@ export default function SprintsPage() {
               <div>
                 <p className="text-[16px] font-bold text-on-surface">No active sprints yet</p>
                 <p className="mt-1 max-w-[56ch] text-[13px] leading-6 text-on-surface-variant">
-                  Browse open sprints, apply to one with the opportunity you are targeting, and
-                  your workspace will open here once you are accepted.
+                  Browse open sprints and join the one you want to work on. Your workspace opens
+                  immediately.
                 </p>
               </div>
               <button
@@ -247,73 +234,6 @@ export default function SprintsPage() {
 
       {tab === 'browse' && (
         <>
-          {applyingTo && (
-            <section className="flex flex-col gap-4 border border-primary-container/25 bg-surface-container-lowest p-5">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-primary-container">
-                    Apply to sprint
-                  </p>
-                  <h2 className="mt-1 text-[18px] font-bold text-on-surface">{applyingTo.title}</h2>
-                  <p className="mt-1 text-[12px] leading-5 text-on-surface-variant">
-                    Choose the opportunity you are targeting and tell the mentors what you want to finish.
-                    Spots are limited; an admin reviews applications.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setApplyingTo(null)}
-                  aria-label="Close application form"
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-on-surface-variant hover:bg-surface-container-low"
-                >
-                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
-                </button>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[12px] font-medium text-on-surface">Opportunity you are applying for</label>
-                <select
-                  value={chosenOpp}
-                  onChange={(e) => setChosenOpp(e.target.value)}
-                  className="h-10 w-full rounded-md border border-line bg-white px-3 text-[13px] text-on-surface focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-fixed"
-                >
-                  <option value="">Select an opportunity</option>
-                  {opps
-                    .filter((o) => (applyingTo.opportunityIds ?? []).includes(o.id))
-                    .map((o) => (
-                      <option key={o.id} value={o.id}>{o.title}</option>
-                    ))}
-                </select>
-                {opps.filter((o) => (applyingTo.opportunityIds ?? []).includes(o.id)).length === 0 && (
-                  <p className="text-[11px] text-tertiary">
-                    No published opportunities are linked to this sprint yet. Check back soon.
-                  </p>
-                )}
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[12px] font-medium text-on-surface">Why this sprint, and what will you finish?</label>
-                <textarea
-                  value={statement}
-                  onChange={(e) => setStatement(e.target.value)}
-                  rows={3}
-                  placeholder="e.g. I am applying to the fellowship and need help finishing my essay and document checklist before the deadline."
-                  className="w-full resize-none rounded-md border border-line bg-white p-3 text-[13px] leading-6 text-on-surface focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-fixed"
-                />
-              </div>
-
-              <button
-                type="button"
-                onClick={submitApply}
-                disabled={busy || !chosenOpp || !statement.trim()}
-                className="flex h-10 w-max items-center gap-1.5 rounded-md bg-primary-container px-4 text-[12px] font-semibold text-white hover:opacity-95 disabled:opacity-50"
-              >
-                {busy ? 'Submitting…' : 'Submit application'}
-                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
-              </button>
-            </section>
-          )}
-
           {browse.length === 0 ? (
             <div className="border border-line bg-surface-container-lowest p-6">
               <p className="text-[13px] text-on-surface-variant">
@@ -337,8 +257,9 @@ export default function SprintsPage() {
                     opps={opps}
                     enrollment={enr}
                     full={full}
+                    busy={busySprint === sprint.id}
                     onOpen={() => navigate(`/sprints/${sprint.id}`)}
-                    onApply={() => openApply(sprint)}
+                    onJoin={() => join(sprint)}
                     onLeave={() => leave(sprint.id)}
                   />
                 )
@@ -357,9 +278,10 @@ function SprintCard({
   opps,
   enrollment,
   full = false,
+  busy = false,
   followupDue = false,
   onOpen,
-  onApply,
+  onJoin,
   onLeave,
 }: {
   sprint: SprintWithEnrollment
@@ -367,9 +289,10 @@ function SprintCard({
   opps: Opportunity[]
   enrollment: SprintEnrollment | null
   full?: boolean
+  busy?: boolean
   followupDue?: boolean
   onOpen: () => void
-  onApply?: () => void
+  onJoin?: () => void
   onLeave?: () => void
 }) {
   const { profile } = useAuth()
@@ -429,7 +352,7 @@ function SprintCard({
         {hasCapacity && (
           <div className="mt-1 flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-3 text-[11px] text-on-surface-variant">
-              <span>{sprint.enrolledCount} accepted</span>
+              <span>{sprint.enrolledCount} joined</span>
               <span
                 className={`tabular-nums ${
                   remaining !== null && remaining <= 5
@@ -502,7 +425,7 @@ function SprintCard({
                 </span>
                 {enrollment?.outcome
                   ? `Outcome: ${OUTCOME_LABELS[enrollment.outcome] ?? enrollment.outcome}`
-                  : 'Accepted'}
+                  : 'Joined'}
               </span>
               {onLeave && (
                 <button
@@ -540,13 +463,14 @@ function SprintCard({
           <span className="text-[11px] text-on-surface-variant">Not accepted this round</span>
         ) : full ? (
           <span className="text-[11px] text-on-surface-variant">Cohort full</span>
-        ) : onApply ? (
+        ) : onJoin ? (
           <button
             type="button"
-            onClick={onApply}
-            className="flex h-9 items-center gap-1 rounded-md bg-primary-container px-3.5 text-[12px] font-semibold text-white transition-opacity hover:opacity-95"
+            onClick={onJoin}
+            disabled={busy}
+            className="flex h-9 items-center gap-1 rounded-md bg-primary-container px-3.5 text-[12px] font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-60"
           >
-            Apply to sprint
+            {busy ? 'Joining…' : 'Join sprint'}
             <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
           </button>
         ) : null}

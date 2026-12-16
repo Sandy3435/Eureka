@@ -250,6 +250,53 @@ export async function applyToSprint(input: {
   return { ok: true }
 }
 
+/**
+ * Direct join (temporary, while sprint applications are not gated): enrolls
+ * the user as accepted immediately, subject to the DB capacity trigger.
+ */
+export async function joinSprintDirect(input: {
+  userId: string
+  sprintId: string
+  opportunityId?: string
+}): Promise<{ ok: boolean; error?: string }> {
+  if (!isSupabaseConfigured) {
+    const all = readLocal<SprintEnrollment[]>(ENROLL_KEY, [])
+    if (all.some((e) => e.userId === input.userId && e.sprintId === input.sprintId)) {
+      return { ok: true }
+    }
+    all.push({
+      userId: input.userId,
+      sprintId: input.sprintId,
+      status: 'accepted',
+      opportunityId: input.opportunityId ?? '',
+      statement: '',
+      outcome: '',
+      outcomeNote: '',
+      outcomeShared: false,
+      createdAt: new Date().toISOString(),
+    })
+    writeLocal(ENROLL_KEY, all)
+    return { ok: true }
+  }
+  const { error } = await supabase.from('sprint_enrollments').insert({
+    user_id: input.userId,
+    sprint_id: input.sprintId,
+    status: 'accepted',
+    opportunity_id: input.opportunityId ?? '',
+    statement: '',
+    outcome: '',
+    outcome_note: '',
+    outcome_shared: false,
+  })
+  if (error) {
+    if (/duplicate key|23505/i.test(error.message)) return { ok: true }
+    if (/full|capacity/i.test(error.message)) return { ok: false, error: 'This sprint is full.' }
+    if (/not open/i.test(error.message)) return { ok: false, error: 'This sprint is not open.' }
+    return { ok: false, error: error.message }
+  }
+  return { ok: true }
+}
+
 export async function decideSprintApplication(input: {
   userId: string
   sprintId: string
