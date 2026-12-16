@@ -534,7 +534,7 @@ function StatementBand() {
         <TileField side="left" />
         <TileField side="right" />
 
-        <div className="relative z-30 mx-auto w-full max-w-[560px] text-center xl:w-[48%] xl:max-w-[700px]">
+        <div className="@container relative z-30 mx-auto w-full max-w-[560px] text-center xl:w-[48%] xl:max-w-[700px]">
           <svg
             aria-hidden="true"
             viewBox="0 0 48 40"
@@ -549,9 +549,9 @@ function StatementBand() {
             />
           </svg>
 
-          <h2 className="text-[clamp(30px,8vw,44px)] font-bold leading-[1.08] tracking-[-0.04em] text-[#14161c] text-balance xl:text-[clamp(15px,3.35vw,50px)] xl:leading-[1.06] xl:tracking-[-0.045em]">
-            Discover what’s possible.
-            <span className="mt-[0.08em] block">
+          <h2 className="text-[clamp(17px,7.1cqw,50px)] font-bold leading-[1.06] tracking-[-0.045em] text-[#14161c]">
+            <span className="block whitespace-nowrap">Discover what’s possible.</span>
+            <span className="mt-[0.08em] block whitespace-nowrap">
               Understand how to{' '}
               <span className="relative inline-block">
                 get there.
