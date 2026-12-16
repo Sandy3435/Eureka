@@ -412,13 +412,13 @@ function HowItWorks() {
     },
     {
       icon: 'groups',
-      title: 'Join a Free Sprint',
-      body: 'Apply to join a free, structured sprint designed around the opportunities you want to pursue.',
+      title: 'Apply to a Free Sprint',
+      body: 'Apply to a free, structured sprint built around the opportunity you want to pursue. Selected students get a workspace with milestones and a mentor.',
     },
     {
       icon: 'school',
       title: 'Get Mentored & Build Skills',
-      body: 'Work alongside experienced mentors who guide you through key milestones and help you sharpen your skills throughout the sprint.',
+      body: 'Work through eligibility checks, essay deliverables and submission milestones with a mentor, then share your outcome so we can keep improving.',
     },
     {
       icon: 'rocket_launch',
@@ -769,7 +769,7 @@ function Faq() {
     },
     {
       q: 'Where do the opportunities on Eureka come from?',
-      a: 'We source opportunities from official providers, scholarship hubs, and reputable aggregators across the internet. Every listing is vetted and verified by our team before it appears on the platform, saving you from scattered searches and dead ends.',
+      a: 'We source opportunities from official providers, scholarship hubs, and reputable aggregators across the internet. Every listing is screened against the official page for open status, eligibility and hidden costs before it appears, and we show you which eligibility rules the provider states. Always confirm final details on the official page.',
     },
     {
       q: 'What kinds of opportunities does Eureka focus on?',

@@ -11,16 +11,9 @@ import { safeExternalUrl } from '../lib/format'
 
 function lessonsFor(course: Course): CourseLesson[] {
   if (course.lessons && course.lessons.length > 0) return course.lessons
-  const topics = course.topics.length ? course.topics : ['Orientation', 'Core concepts', 'Applied practice', 'Capstone']
-  return topics.map((topic, index) => ({
-    id: `${course.id}-lesson-${index}`,
-    moduleTitle: `Module ${index + 1}: ${topic}`,
-    title: topic,
-    content: `This lesson introduces ${topic.toLowerCase()} with a short reading, a worked example, and a reflection prompt. Add your notes in the course workbook and bring questions to your mentor.`,
-    duration: `${12 + index * 3} min`,
-    resourceLabel: index === 0 ? 'Course workbook (PDF)' : undefined,
-    resourceUrl: index === 0 ? '#' : undefined,
-  }))
+  // No invented placeholder lessons: an empty course shows its published
+  // topics honestly until real lesson content is added by an admin.
+  return []
 }
 
 export default function CourseDetailPage() {
@@ -128,6 +121,22 @@ export default function CourseDetailPage() {
       </section>
 
       <div className="flex flex-col gap-5">
+        {groups.length === 0 && (
+          <section className="flex flex-col gap-3 rounded-2xl border border-line bg-surface-container-lowest p-5">
+            <h2 className="text-[18px] font-bold tracking-[-0.01em] text-on-surface">Lessons coming soon</h2>
+            <p className="text-[13px] leading-6 text-on-surface-variant">
+              The lesson content for this course has not been published yet. In the meantime, use the
+              Resource Hub downloads and ask a mentor in your sprint if you need help with:
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {course.topics.map((topic) => (
+                <span key={topic} className="rounded-full bg-surface-container-low px-2.5 py-1 text-[10px] font-medium text-on-surface">
+                  {topic}
+                </span>
+              ))}
+            </div>
+          </section>
+        )}
         {groups.map(([moduleTitle, moduleLessons]) => {
           const moduleDone = moduleLessons.filter((lesson) => completed.includes(lesson.id)).length
           return (
@@ -184,10 +193,10 @@ export default function CourseDetailPage() {
                           <p className="max-w-[68ch] text-[12px] leading-6 text-on-surface-variant">
                             {lesson.content}
                           </p>
-                          {lesson.resourceLabel && (
+                          {lesson.resourceLabel && safeExternalUrl(lesson.resourceUrl) && (
                             <a
-                              href={safeExternalUrl(lesson.resourceUrl) ?? '#'}
-                              target={safeExternalUrl(lesson.resourceUrl) ? '_blank' : undefined}
+                              href={safeExternalUrl(lesson.resourceUrl)}
+                              target="_blank"
                               rel="noreferrer"
                               className="flex w-max items-center gap-1 text-[11px] font-semibold text-primary-container hover:text-primary"
                             >
@@ -226,25 +235,27 @@ export default function CourseDetailPage() {
             Course downloads
           </h2>
           <div className="border-t border-line">
-            {course.resources?.map((resource) => (
-              <a
-                key={resource.label}
-                href={safeExternalUrl(resource.url) ?? '#'}
-                target={safeExternalUrl(resource.url) ? '_blank' : undefined}
-                rel="noreferrer"
-                className="group flex items-center gap-3 border-b border-line py-3 last:border-0"
-              >
-                <span className="material-symbols-outlined text-[17px] text-on-surface-variant" aria-hidden="true">
-                  description
-                </span>
-                <span className="min-w-0 flex-1 truncate text-[13px] text-on-surface transition-colors group-hover:text-primary-container">
-                  {resource.label}
-                </span>
-                <span className="material-symbols-outlined text-[15px] text-on-surface-variant/60" aria-hidden="true">
-                  {resource.url && resource.url !== '#' ? 'arrow_outward' : 'arrow_forward'}
-                </span>
-              </a>
-            ))}
+            {course.resources?.map((resource) =>
+              safeExternalUrl(resource.url) ? (
+                <a
+                  key={resource.label}
+                  href={safeExternalUrl(resource.url)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="group flex items-center gap-3 border-b border-line py-3 last:border-0"
+                >
+                  <span className="material-symbols-outlined text-[17px] text-on-surface-variant" aria-hidden="true">
+                    description
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-[13px] text-on-surface transition-colors group-hover:text-primary-container">
+                    {resource.label}
+                  </span>
+                  <span className="material-symbols-outlined text-[15px] text-on-surface-variant/60" aria-hidden="true">
+                    arrow_outward
+                  </span>
+                </a>
+              ) : null,
+            )}
           </div>
         </section>
       )}

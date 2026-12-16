@@ -39,10 +39,18 @@ discovery ──► fetch ──► vet ──► validate ──► dedup ─�
 5. **Dedup** — canonical URL key (`dedup_key`) + fuzzy title matching, checked in
    memory and against the database.
 6. **Insert** — auto-publish when fully funded, `match >= AUTO_PUBLISH_MIN_MATCH`
-   (default 85) and still open; otherwise `published = false` for admin review.
-   `match` stores the priority score (fully-funded + Global/African highest).
+   (default 85), still open, and eligibility is stated (countries + study level);
+   otherwise `published = false` for admin review. Unknown eligibility is stored
+   empty — never defaulted to Global / All Levels. `match` stores the priority
+   score (fully-funded + Global/African highest).
 7. **Report** — one `scrape_runs` row per run; optional webhook alert when a run
    adds nothing, times out, or the AI is unavailable.
+
+## Outcome follow-ups
+
+`python scraper/followups.py` calls the `sprint_outcome_followups()` SQL function to
+notify accepted sprint students who have not reported an outcome (scheduled daily
+by `.github/workflows/followups.yml`).
 
 ## Providers and limits
 

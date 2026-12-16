@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
+  emptyProfile,
   getCurrentUser,
   getProfile,
   logout as authLogout,
@@ -51,30 +52,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (u) {
       let p = await getProfile(u.id)
       if (!p) {
-        const defaultProfile: Profile = {
-          userId: u.id,
-          firstName: u.name.split(' ')[0] ?? '',
-          lastName: u.name.split(' ').slice(1).join(' '),
-          bio: '',
-          gpa: null,
-          sat: null,
-          act: null,
-          intendedMajor: '',
-          graduationYear: null,
-          firstGen: false,
-          lowIncome: false,
-          urm: false,
-          interests: [],
-          targetSchools: [],
-          location: '',
-          avatarUrl: null,
-          schools: [],
-          activities: [],
-          countryOfOrigin: '',
-          countryOfResidence: '',
-          nationality: '',
-          educationLevel: 'High school',
-        }
+        const defaultProfile: Profile = emptyProfile(
+          u.id,
+          u.name.split(' ')[0] ?? '',
+          u.name.split(' ').slice(1).join(' '),
+        )
         await authSaveProfile(defaultProfile)
         p = defaultProfile
       }

@@ -46,15 +46,9 @@ export interface Profile {
   lastName: string
   bio: string
   gpa: number | null
-  sat: number | null
-  act: number | null
   intendedMajor: string
   graduationYear: number | null
-  firstGen: boolean
-  lowIncome: boolean
-  urm: boolean
   interests: string[]
-  targetSchools: string[]
   location: string
   avatarUrl: string | null
   /* V1.0 profile fields */
@@ -64,6 +58,9 @@ export interface Profile {
   countryOfResidence: string
   nationality: string
   educationLevel: string
+  /* Eligibility & personalisation fields (optional) */
+  birthYear: number | null
+  gender: string
 }
 
 // ---------- Mock fallback (used when Supabase is not configured) ----------
@@ -88,7 +85,32 @@ type ProfileExtras = Pick<
   | 'countryOfResidence'
   | 'nationality'
   | 'educationLevel'
+  | 'birthYear'
+  | 'gender'
 >
+
+export function emptyProfile(userId: string, firstName = '', lastName = ''): Profile {
+  return {
+    userId,
+    firstName,
+    lastName,
+    bio: '',
+    gpa: null,
+    intendedMajor: '',
+    graduationYear: null,
+    interests: [],
+    location: '',
+    avatarUrl: null,
+    schools: [],
+    activities: [],
+    countryOfOrigin: '',
+    countryOfResidence: '',
+    nationality: '',
+    educationLevel: '',
+    birthYear: null,
+    gender: '',
+  }
+}
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -186,15 +208,9 @@ export async function getProfile(userId: string): Promise<Profile | null> {
       lastName: data.last_name ?? '',
       bio: data.bio ?? '',
       gpa: data.gpa ?? null,
-      sat: data.sat ?? null,
-      act: data.act ?? null,
       intendedMajor: data.intended_major ?? '',
       graduationYear: data.graduation_year ?? null,
-      firstGen: data.first_gen ?? false,
-      lowIncome: data.low_income ?? false,
-      urm: data.urm ?? false,
       interests: data.interests ?? [],
-      targetSchools: data.target_schools ?? [],
       location: data.location ?? '',
       avatarUrl: data.avatar_url ?? null,
       schools: data.schools ?? ext?.schools ?? [],
@@ -202,7 +218,10 @@ export async function getProfile(userId: string): Promise<Profile | null> {
       countryOfOrigin: data.country_of_origin ?? ext?.countryOfOrigin ?? '',
       countryOfResidence: data.country_of_residence ?? ext?.countryOfResidence ?? '',
       nationality: data.nationality ?? ext?.nationality ?? '',
-      educationLevel: data.education_level ?? ext?.educationLevel ?? 'High school',
+      // No silent "High school" assumption: empty means the student has not told us yet.
+      educationLevel: data.education_level ?? ext?.educationLevel ?? '',
+      birthYear: data.birth_year ?? ext?.birthYear ?? null,
+      gender: data.gender ?? ext?.gender ?? '',
     }
   }
   const profiles = readJson<Profile[]>(PROFILES_KEY, [])
@@ -219,7 +238,9 @@ export async function saveProfile(
       countryOfOrigin: profile.countryOfOrigin ?? '',
       countryOfResidence: profile.countryOfResidence ?? '',
       nationality: profile.nationality ?? '',
-      educationLevel: profile.educationLevel ?? 'High school',
+      educationLevel: profile.educationLevel ?? '',
+      birthYear: profile.birthYear ?? null,
+      gender: profile.gender ?? '',
     }
     const extMap = readJson<Record<string, ProfileExtras>>(PROFILE_EXT_KEY, {})
     extMap[profile.userId] = extras
@@ -233,15 +254,9 @@ export async function saveProfile(
       last_name: profile.lastName,
       bio: profile.bio,
       gpa: profile.gpa,
-      sat: profile.sat,
-      act: profile.act,
       intended_major: profile.intendedMajor,
       graduation_year: profile.graduationYear,
-      first_gen: profile.firstGen,
-      low_income: profile.lowIncome,
-      urm: profile.urm,
       interests: profile.interests,
-      target_schools: profile.targetSchools,
       location: profile.location,
       avatar_url: profile.avatarUrl,
       updated_at: new Date().toISOString(),
@@ -259,6 +274,8 @@ export async function saveProfile(
       country_of_residence: extras.countryOfResidence,
       nationality: extras.nationality,
       education_level: extras.educationLevel,
+      birth_year: extras.birthYear,
+      gender: extras.gender,
     }
 
     const updateRow = async (row: Record<string, unknown>) => {
@@ -400,30 +417,13 @@ export async function signup(input: {
     createdAt: new Date().toISOString(),
   }
   writeJson(USERS_KEY, [...users, { ...user, _password: input.password }])
-  await saveProfile({
-    userId: user.id,
-    firstName: input.name.split(' ')[0] ?? '',
-    lastName: input.name.split(' ').slice(1).join(' '),
-    bio: '',
-    gpa: null,
-    sat: null,
-    act: null,
-    intendedMajor: '',
-    graduationYear: null,
-    firstGen: false,
-    lowIncome: false,
-    urm: false,
-    interests: [],
-    targetSchools: [],
-    location: '',
-    avatarUrl: null,
-    schools: [],
-    activities: [],
-    countryOfOrigin: '',
-    countryOfResidence: '',
-    nationality: '',
-    educationLevel: 'High school',
-  })
+  await saveProfile(
+    emptyProfile(
+      user.id,
+      input.name.split(' ')[0] ?? '',
+      input.name.split(' ').slice(1).join(' '),
+    ),
+  )
   localStorage.setItem(SESSION_KEY, user.id)
   return { ok: true, user }
 }

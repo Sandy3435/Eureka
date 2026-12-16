@@ -59,13 +59,6 @@ function navGroupsForRole(role: string): NavGroup[] {
       {
         items: [{ to: '/mentor', label: 'Mentor Dashboard', icon: 'school' }],
       },
-      {
-        label: 'Explore',
-        items: [
-          { to: '/sprints', label: 'My Sprints', icon: 'groups' },
-          { to: '/services', label: 'Bookings', icon: 'calendar_month' },
-        ],
-      },
     ]
   }
 

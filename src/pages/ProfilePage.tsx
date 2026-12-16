@@ -1,39 +1,46 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { matchScore } from '../lib/matching'
+import { evaluateMatch } from '../lib/matching'
 import { shortDeadline } from '../lib/format'
 import { getPublishedOpportunities } from '../lib/store'
+import { COUNTRY_OPTIONS } from '../lib/countries'
 import type { AcademicInstitution, Activity, Profile } from '../lib/auth'
 import type { Opportunity } from '../data/mockData'
-import { MatchBadge } from '../components/ui'
+import { EligibilityBadge, ReasonChips } from '../components/ui'
 
 const FIELDS = [
   'Undecided',
   'Computer Science',
   'Engineering',
   'Biology / Pre-Med',
-  'Business / Economics',
-  'Humanities / English',
-  'Social Sciences / Psychology',
-  'Arts / Design',
+  'Medicine / Health',
+  'Chemistry',
   'Mathematics / Physics',
-  'Law',
-  'Medicine',
   'Environmental Science',
+  'Agriculture',
+  'Business / Economics',
+  'Law',
+  'Education',
+  'Social Sciences / Psychology',
+  'Humanities / English',
+  'Arts / Design',
   'Other',
 ]
 
 const INTERESTS = [
   'STEM Research',
   'Writing & Journalism',
-  'Community Service',
+  'Community Development',
   'Entrepreneurship',
-  'Arts & Music',
-  'Athletics',
-  'Debate & Public Speaking',
+  'Climate & Environment',
+  'Health',
+  'Education',
   'Leadership',
-  'Environmental Science',
+  'Technology',
+  'Agriculture',
+  'Arts & Music',
+  'Debate & Public Speaking',
   'Social Justice',
 ]
 
@@ -48,7 +55,7 @@ const EDUCATION_LEVELS = [
 ]
 
 const BIO_EXAMPLE =
-  'Example: I am a secondary school student in Nairobi interested in public health and data science. I am looking for fully funded undergraduate scholarships in Europe and North America, and I want to build a career in health policy.'
+  'Example: I am a secondary school student in Nairobi interested in public health and data science. I am looking for fully funded short courses and fellowships across Africa and abroad, and I want to build a career in health policy.'
 
 const FIELD_CLASS =
   'h-10 w-full rounded-md border border-line bg-white px-3 text-[13px] text-on-surface transition-colors placeholder:text-on-surface-variant/50 focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-fixed'
@@ -105,7 +112,9 @@ export default function ProfilePage() {
   const [countryOfOrigin, setCountryOfOrigin] = useState(profile?.countryOfOrigin ?? '')
   const [countryOfResidence, setCountryOfResidence] = useState(profile?.countryOfResidence ?? '')
   const [nationality, setNationality] = useState(profile?.nationality ?? '')
-  const [educationLevel, setEducationLevel] = useState(profile?.educationLevel ?? 'High school')
+  const [educationLevel, setEducationLevel] = useState(profile?.educationLevel ?? '')
+  const [birthYear, setBirthYear] = useState(profile?.birthYear?.toString() ?? '')
+  const [gender, setGender] = useState(profile?.gender ?? '')
   const [editingBio, setEditingBio] = useState(false)
   const [saved, setSaved] = useState(false)
   const [saveError, setSaveError] = useState('')
@@ -134,7 +143,9 @@ export default function ProfilePage() {
     setCountryOfOrigin(profile.countryOfOrigin ?? '')
     setCountryOfResidence(profile.countryOfResidence ?? '')
     setNationality(profile.nationality ?? '')
-    setEducationLevel(profile.educationLevel ?? 'High school')
+    setEducationLevel(profile.educationLevel ?? '')
+    setBirthYear(profile.birthYear?.toString() ?? '')
+    setGender(profile.gender ?? '')
   }, [profile])
 
   useEffect(() => {
@@ -162,11 +173,13 @@ export default function ProfilePage() {
       countryOfResidence,
       nationality,
       educationLevel,
+      birthYear: birthYear ? Number(birthYear) : null,
+      gender,
     }
   }, [
     profile, user, firstName, lastName, bio, gpa, fieldOfInterest, graduationYear,
     interests, location, schools, activities, countryOfOrigin, countryOfResidence,
-    nationality, educationLevel,
+    nationality, educationLevel, birthYear, gender,
   ])
 
   if (!user || !profile) {
@@ -221,10 +234,6 @@ export default function ProfilePage() {
 
   const handleSave = async () => {
     setSaveError('')
-    if (!bio.trim()) {
-      setSaveError('Add a short bio before saving.')
-      return
-    }
     if (intendedMajor === 'Other' && !interestOther.trim()) {
       setSaveError('Type your field of interest before saving.')
       return
@@ -232,7 +241,7 @@ export default function ProfilePage() {
     if (gpa) {
       const value = Number(gpa)
       if (!Number.isFinite(value) || value < 0 || value > 100) {
-        setSaveError('Enter a GPA (0–5) or percentage average (0–100), or leave it blank.')
+        setSaveError('Enter an average grade (0–100) or GPA (0–5), or leave it blank.')
         return
       }
     }
@@ -240,6 +249,14 @@ export default function ProfilePage() {
       const year = Number(graduationYear)
       if (!Number.isInteger(year) || year < 1950 || year > 2100) {
         setSaveError('Enter a valid graduation year (1950–2100).')
+        return
+      }
+    }
+    if (birthYear) {
+      const year = Number(birthYear)
+      const current = new Date().getFullYear()
+      if (!Number.isInteger(year) || year < 1940 || year > current) {
+        setSaveError('Enter a valid birth year.')
         return
       }
     }
@@ -269,22 +286,29 @@ export default function ProfilePage() {
 
   const matched = draftProfile
     ? opps
-        .map((opp) => ({ opp, score: matchScore(draftProfile, opp.eligibility, opp.fullRide) }))
-        .sort((a, b) => b.score - a.score)
+        .map((opp) => ({
+          opp,
+          result: evaluateMatch(draftProfile, opp.eligibility, {
+            fullRide: opp.fullRide,
+            daysLeft: opp.daysLeft,
+          }),
+        }))
+        .filter(({ result }) => result.verdict !== 'not_eligible')
+        .sort((a, b) => b.result.score - a.result.score)
         .slice(0, 4)
     : []
 
   const completionFields = [
     firstName,
     lastName,
-    bio,
-    gpa,
     fieldOfInterest,
-    location,
+    educationLevel,
     countryOfResidence,
+    nationality,
     interests.length > 0,
-    schools.length > 0,
-    activities.length > 0,
+    gpa,
+    location,
+    schools.length > 0 || activities.length > 0,
   ]
   const completion = Math.round(
     (completionFields.filter(Boolean).length / completionFields.length) * 100,
@@ -342,20 +366,32 @@ export default function ProfilePage() {
           <Field label="First name" value={firstName} onChange={setFirstName} />
           <Field label="Last name" value={lastName} onChange={setLastName} />
         </div>
-        <div className="flex flex-col gap-1.5">
-          <label className="text-[12px] font-medium text-on-surface">Current stage</label>
-          <select
-            value={educationLevel}
-            onChange={(e) => setEducationLevel(e.target.value)}
-            className={FIELD_CLASS}
-          >
-            {EDUCATION_LEVELS.map((level) => (
-              <option key={level} value={level}>{level}</option>
-            ))}
-          </select>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="flex flex-col gap-1.5">
+            <label className="text-[12px] font-medium text-on-surface">Current stage</label>
+            <select
+              value={educationLevel}
+              onChange={(e) => setEducationLevel(e.target.value)}
+              className={FIELD_CLASS}
+            >
+              <option value="">Select your stage</option>
+              {EDUCATION_LEVELS.map((level) => (
+                <option key={level} value={level}>{level}</option>
+              ))}
+            </select>
+          </div>
+          <Field label="Birth year (optional)" value={birthYear} onChange={setBirthYear} type="number" placeholder="2004" />
+          <div className="flex flex-col gap-1.5">
+            <label className="text-[12px] font-medium text-on-surface">Gender (optional)</label>
+            <select value={gender} onChange={(e) => setGender(e.target.value)} className={FIELD_CLASS}>
+              <option value="">Prefer not to say</option>
+              <option value="female">Female</option>
+              <option value="male">Male</option>
+            </select>
+          </div>
         </div>
         <div className="flex flex-col gap-1.5">
-          <label className="text-[12px] font-medium text-on-surface">About you</label>
+          <label className="text-[12px] font-medium text-on-surface">About you (optional)</label>
           {editingBio || !bio ? (
             <textarea
               autoFocus={editingBio}
@@ -418,8 +454,8 @@ export default function ProfilePage() {
           </div>
         )}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="GPA (0–5) or average % (optional)" value={gpa} onChange={setGpa} type="number" step="0.01" />
-          <Field label="City / location" value={location} onChange={setLocation} placeholder="Nairobi, Kenya" />
+          <Field label="Average grade % or GPA (optional)" value={gpa} onChange={setGpa} type="number" step="0.01" />
+          <Field label="City / location (optional)" value={location} onChange={setLocation} placeholder="Nairobi, Kenya" />
         </div>
         <div className="flex flex-wrap gap-2">
           {INTERESTS.map((i) => (
@@ -556,12 +592,12 @@ export default function ProfilePage() {
       <section className="flex flex-col gap-4 border-t border-line pt-6">
         <h2 className="text-[18px] font-bold tracking-[-0.01em] text-on-surface">Where you are applying from</h2>
         <p className="text-[12px] text-on-surface-variant">
-          Used only to match you with opportunities you are eligible for.
+          Used to check which opportunities you are eligible for. Choose the country names as they appear on your ID.
         </p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Field label="Country of origin" value={countryOfOrigin} onChange={setCountryOfOrigin} placeholder="Nigeria" />
-          <Field label="Country of residence" value={countryOfResidence} onChange={setCountryOfResidence} placeholder="Kenya" />
-          <Field label="Nationality" value={nationality} onChange={setNationality} placeholder="Nigerian" />
+          <CountryField label="Country of residence" value={countryOfResidence} onChange={setCountryOfResidence} />
+          <CountryField label="Country of origin" value={countryOfOrigin} onChange={setCountryOfOrigin} />
+          <CountryField label="Nationality" value={nationality} onChange={setNationality} />
         </div>
       </section>
 
@@ -573,7 +609,7 @@ export default function ProfilePage() {
           </h2>
           <p className="text-[12px] leading-5 text-on-surface-variant">
             Mentor and administrator codes are issued privately by the Eureka team. Enter
-            yours to unlock the matching dashboard.
+            yours to unlock the mentor dashboard.
           </p>
           <div className="flex flex-col gap-2 sm:flex-row">
             <input
@@ -624,20 +660,35 @@ export default function ProfilePage() {
 
       {/* Matches */}
       <section className="flex flex-col gap-4 border-t border-line pt-6">
-        <h2 className="text-[18px] font-bold tracking-[-0.01em] text-on-surface">Your top matches</h2>
+        <div>
+          <h2 className="text-[18px] font-bold tracking-[-0.01em] text-on-surface">Strong fit for you</h2>
+          <p className="mt-1 text-[12px] text-on-surface-variant">
+            Based on the requirements stated by providers. Always confirm on the official page.
+          </p>
+        </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {matched.map(({ opp, score }) => (
-            <div key={opp.id} className="flex flex-col gap-2 border border-line bg-surface-container-lowest p-4">
+          {matched.map(({ opp, result }) => (
+            <Link
+              key={opp.id}
+              to={`/opportunities/${opp.id}`}
+              className="flex flex-col gap-2 border border-line bg-surface-container-lowest p-4 transition-colors hover:border-outline-variant"
+            >
               <div className="flex items-center justify-between gap-2">
-                <MatchBadge score={score} />
+                <EligibilityBadge verdict={result.verdict} label={result.label} />
                 <span className="max-w-[45%] truncate text-[11px] text-tertiary">
                   {shortDeadline(opp.deadline)}
                 </span>
               </div>
               <p className="text-[15px] font-semibold leading-5 text-on-surface">{opp.title}</p>
               <p className="line-clamp-1 text-[11px] text-on-surface-variant">{opp.award}</p>
-            </div>
+              <ReasonChips reasons={result.reasons} limit={2} />
+            </Link>
           ))}
+          {matched.length === 0 && (
+            <p className="text-[13px] text-on-surface-variant">
+              Complete your stage, country and field above to check which opportunities fit you.
+            </p>
+          )}
         </div>
       </section>
     </div>
@@ -682,6 +733,28 @@ function Field({
           className={FIELD_CLASS}
         />
       )}
+    </div>
+  )
+}
+
+function CountryField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string
+  value: string
+  onChange: (v: string) => void
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label className="text-[12px] font-medium text-on-surface">{label}</label>
+      <select value={value} onChange={(e) => onChange(e.target.value)} className={FIELD_CLASS}>
+        <option value="">Select a country</option>
+        {COUNTRY_OPTIONS.map((country) => (
+          <option key={country} value={country}>{country}</option>
+        ))}
+      </select>
     </div>
   )
 }

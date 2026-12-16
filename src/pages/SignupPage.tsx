@@ -43,7 +43,7 @@ export default function SignupPage() {
       // The account exists and is signed in; surface the warning briefly.
       window.alert(res.warning)
     }
-    navigate('/')
+    navigate('/onboarding')
   }
 
   return (

@@ -152,6 +152,7 @@ function mapSprint(r: Row): Sprint & { enrolledUsers: string[] } {
     mentorIds: (r.mentor_ids as string[]) ?? d.mentorIds ?? [],
     mentorNames: (r.mentor_names as string[]) ?? d.mentorNames ?? [],
     liveSessionIds: (r.live_session_ids as string[]) ?? d.liveSessionIds ?? [],
+    opportunityIds: (r.opportunity_ids as string[]) ?? d.opportunityIds ?? [],
     enrolledUsers: [],
   }
 }
@@ -168,6 +169,7 @@ function sprintRow(s: Sprint): Row {
     mentor_ids: s.mentorIds ?? [],
     mentor_names: s.mentorNames ?? [],
     live_session_ids: s.liveSessionIds ?? [],
+    opportunity_ids: s.opportunityIds ?? [],
     duration: s.durationDays ? String(s.durationDays) : '',
     dates: [s.startDate, s.endDate].filter(Boolean).join(' – '),
     spots: s.spots ?? '',
@@ -253,9 +255,9 @@ function rows(
   return (res.data ?? []) as Row[]
 }
 
-export async function hydratePlatformStore(userId: string): Promise<void> {
+export async function hydratePlatformStore(userId: string, force = false): Promise<void> {
   if (!isSupabaseConfigured) return
-  if (hydratedFor === userId) return
+  if (!force && hydratedFor === userId) return
   if (inflight) return inflight
 
   inflight = (async () => {
@@ -310,8 +312,11 @@ export async function hydratePlatformStore(userId: string): Promise<void> {
         // (counts come from the RPC above); mentors/admins receive the rows they
         // are allowed to see. This also drops stale ids from the pre-migration
         // "read all" policy.
+        // Only accepted members are "in" a sprint; applications stay pending
+        // until an admin accepts them.
         const map: Record<string, string[]> = {}
         for (const r of enrollRows) {
+          if (((r.status as string) ?? 'accepted') !== 'accepted') continue
           const sid = r.sprint_id as string
           const uid = r.user_id as string
           map[sid] = [...new Set([...(map[sid] ?? []), uid])]
@@ -392,6 +397,11 @@ export async function hydratePlatformStore(userId: string): Promise<void> {
   })()
 
   return inflight
+}
+
+/** Re-pull server state (used on focus and periodically so cross-user updates appear). */
+export async function refreshPlatformStore(userId: string): Promise<void> {
+  return hydratePlatformStore(userId, true)
 }
 
 /** Called on logout so the next sign-in refreshes from the server again. */
@@ -520,6 +530,7 @@ export function getSprints(): SprintWithEnrollment[] {
         mentorIds: s.mentorIds ?? [],
         mentorNames: s.mentorNames ?? [],
         liveSessionIds: s.liveSessionIds ?? [],
+        opportunityIds: s.opportunityIds ?? [],
         enrolledUsers,
         enrolledCount: enrolledCountFor(s.id, enrolledUsers.length),
       }
@@ -528,16 +539,28 @@ export function getSprints(): SprintWithEnrollment[] {
 export function getPublishedSprints(): SprintWithEnrollment[] {
   return getSprints().filter((s) => s.published !== false)
 }
-export function saveSprint(s: Sprint): void {
+export async function saveSprint(s: Sprint): Promise<{ ok: boolean; error?: string }> {
   const list = getSprints().map(({ enrolledUsers: _e, enrolledCount: _c, ...rest }) => rest)
   const idx = list.findIndex((x) => x.id === s.id)
   if (idx >= 0) list[idx] = s
   else list.unshift(s)
   write(SPRINTS_KEY, list)
+  if (!isSupabaseConfigured) return { ok: true }
+
   const row = sprintRow(s)
-  syncUpsert('save sprint', 'sprints', row, withoutData(row))
+  const first = await supabase.from('sprints').upsert(row)
+  if (!first.error) return { ok: true }
+  if (/column|schema cache|does not exist/i.test(first.error.message)) {
+    // Older deployment without the data / opportunity_ids columns.
+    const fallback: Row = withoutData(row)
+    delete fallback.opportunity_ids
+    const retry = await supabase.from('sprints').upsert(fallback)
+    if (!retry.error) return { ok: true }
+    return { ok: false, error: retry.error.message }
+  }
+  return { ok: false, error: first.error.message }
 }
-export function deleteSprint(id: string): void {
+export async function deleteSprint(id: string): Promise<{ ok: boolean; error?: string }> {
   const list = getSprints()
     .filter((s) => s.id !== id)
     .map(({ enrolledUsers: _e, enrolledCount: _c, ...rest }) => rest)
@@ -551,7 +574,9 @@ export function deleteSprint(id: string): void {
   delete counts[id]
   write(ENROLLED_COUNTS_KEY, counts)
 
-  sync('delete sprint', () => supabase.from('sprints').delete().eq('id', id))
+  if (!isSupabaseConfigured) return { ok: true }
+  const { error } = await supabase.from('sprints').delete().eq('id', id)
+  return error ? { ok: false, error: error.message } : { ok: true }
 }
 
 function bumpEnrolledCount(sprintId: string, delta: number): void {

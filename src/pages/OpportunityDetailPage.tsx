@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { getPublishedOpportunities } from '../lib/store'
-import { matchScore } from '../lib/matching'
+import { getOpportunityInfoSessions, getPublishedOpportunities } from '../lib/store'
+import type { OpportunityInfoSession } from '../lib/store'
+import { evaluateMatch, profileNeedsOnboarding } from '../lib/matching'
 import { safeExternalUrl } from '../lib/format'
 import {
   getSavedOpportunityIds,
@@ -10,13 +11,7 @@ import {
   unsaveOpportunityForUser,
 } from '../lib/platformStore'
 import type { Opportunity } from '../data/mockData'
-
-const DEFAULT_DOCS = [
-  'High school transcript',
-  'Two teacher or counselor recommendations',
-  'Personal statement / essay',
-  'Proof of income or financial aid documents (if applicable)',
-]
+import { EligibilityBadge, ReasonChips } from '../components/ui'
 
 export default function OpportunityDetailPage() {
   const { oppId } = useParams()
@@ -25,6 +20,7 @@ export default function OpportunityDetailPage() {
   const [opps, setOpps] = useState<Opportunity[]>([])
   const [saved, setSaved] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [sessions, setSessions] = useState<OpportunityInfoSession[]>([])
 
   useEffect(() => {
     getPublishedOpportunities()
@@ -36,24 +32,35 @@ export default function OpportunityDetailPage() {
     if (user) setSaved(getSavedOpportunityIds(user.id).includes(oppId ?? ''))
   }, [user, oppId])
 
+  useEffect(() => {
+    if (!oppId) return
+    getOpportunityInfoSessions(oppId).then(setSessions).catch(() => setSessions([]))
+  }, [oppId])
+
   const opp = opps.find((o) => o.id === oppId)
 
-  const score = useMemo(
-    () => (opp ? matchScore(profile, opp.eligibility, opp.fullRide) : 0),
+  const result = useMemo(
+    () =>
+      opp
+        ? evaluateMatch(profile, opp.eligibility, {
+            fullRide: opp.fullRide,
+            daysLeft: opp.daysLeft,
+          })
+        : null,
     [opp, profile],
   )
 
   if (loading) {
     return (
       <div className="flex h-40 items-center justify-center">
-        <span className="material-symbols-outlined animate-spin text-[28px] text-primary" aria-label="Loading">
+        <span className="material-symbols-outlined animate-spin text-[28px] text-primary-container" aria-label="Loading">
           progress_activity
         </span>
       </div>
     )
   }
 
-  if (!opp) {
+  if (!opp || !result) {
     return (
       <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-center">
         <span className="material-symbols-outlined text-[36px] text-on-surface-variant/50" aria-hidden="true">
@@ -67,30 +74,9 @@ export default function OpportunityDetailPage() {
     )
   }
 
-  const docs = opp.requiredDocuments?.length ? opp.requiredDocuments : DEFAULT_DOCS
-  const tips: string[] = []
-  if (opp.eligibility?.firstGenOnly || profile?.firstGen) {
-    tips.push('As a first-generation student, prioritise the first-gen essay prompt and ask your counselor to confirm fee-waiver eligibility.')
-  }
-  if (opp.eligibility?.lowIncomeOnly || profile?.lowIncome) {
-    tips.push("Gather your family's most recent tax returns early — income documentation is usually the slowest item to obtain.")
-  }
-  if (opp.eligibility?.minGpa != null) {
-    tips.push(
-      profile?.gpa != null && profile.gpa >= opp.eligibility.minGpa
-        ? `Your GPA (${profile.gpa}) clears the ${opp.eligibility.minGpa} minimum. Keep an unofficial transcript handy.`
-        : `This programme asks for a ${opp.eligibility.minGpa} GPA. Speak with your counselor about contextual review options.`,
-    )
-  }
-  if (opp.eligibility?.requiresLeadership) {
-    tips.push('Select 2–3 activities where you held a named leadership role; quantify your impact in the activity description.')
-  }
-  if (opp.eligibility?.nationalities?.length && profile?.nationality) {
-    tips.push(`Your nationality (${profile.nationality}) is relevant to this opportunity's eligibility — verify the official rules before applying.`)
-  }
-  if (tips.length === 0) {
-    tips.push('Complete the academic and activities sections of your profile so Eureka can personalise document guidance.')
-  }
+  const docs = opp.requiredDocuments ?? []
+  const e = opp.eligibility ?? {}
+  const needsProfile = profileNeedsOnboarding(profile) && result.verdict === 'check'
 
   const toggleSave = () => {
     if (!user) return
@@ -103,8 +89,10 @@ export default function OpportunityDetailPage() {
     }
   }
 
-  const levels = opp.eligibility?.educationLevels?.join(' / ') || 'Open to all levels'
-  const meta = [opp.category ?? 'Scholarship', levels].filter(Boolean).join(' · ')
+  const levels = e.educationLevels?.join(' / ') || 'Not stated — check official page'
+  const meta = [opp.category ?? 'Opportunity', levels].filter(Boolean).join(' · ')
+  const countries = e.countries?.filter(Boolean) ?? []
+  const nationalities = e.nationalities?.filter(Boolean) ?? []
 
   return (
     <div className="mx-auto w-full max-w-[1040px] pb-12">
@@ -150,56 +138,132 @@ export default function OpportunityDetailPage() {
       <div className="mt-10 grid gap-12 xl:grid-cols-[minmax(0,1fr)_300px]">
         {/* Main content */}
         <div className="flex flex-col gap-10">
-          <Section title="Eligibility">
+          <Section title="Eligibility check">
+            <div className="flex flex-col gap-3">
+              <EligibilityBadge verdict={result.verdict} label={result.label} />
+              {result.reasons.length > 0 && (
+                <ReasonChips reasons={result.reasons} limit={8} />
+              )}
+              {needsProfile && (
+                <p className="text-[12px] leading-5 text-on-surface-variant">
+                  Some requirements could not be checked because your profile is incomplete.{' '}
+                  <Link to="/onboarding" className="font-medium text-primary-container hover:text-primary">
+                    Complete your profile
+                  </Link>{' '}
+                  for a definitive answer.
+                </p>
+              )}
+            </div>
+          </Section>
+
+          <Section title="Stated requirements">
             <ul className="flex flex-col gap-2.5">
-              <Requirement text={opp.eligibility?.minGpa ? `Minimum GPA: ${opp.eligibility.minGpa}` : 'No stated GPA minimum'} />
-              {opp.eligibility?.majors?.length ? (
-                <Requirement text={`Intended majors: ${opp.eligibility.majors.join(', ')}`} />
-              ) : null}
-              {opp.eligibility?.educationLevels?.length ? (
-                <Requirement text={`Study level: ${opp.eligibility.educationLevels.join(', ')}`} />
-              ) : null}
-              {opp.eligibility?.firstGenOnly && <Requirement text="First-generation college student" />}
-              {opp.eligibility?.lowIncomeOnly && <Requirement text="Low-income / Pell-eligible" />}
-              {opp.eligibility?.urmOnly && <Requirement text="Underrepresented minority" />}
-              {opp.eligibility?.countries?.length ? (
-                <Requirement text={`Country eligibility: ${opp.eligibility.countries.join(', ')}`} />
-              ) : null}
-              {opp.eligibility?.nationalities?.length ? (
-                <Requirement text={`Nationality eligibility: ${opp.eligibility.nationalities.join(', ')}`} />
-              ) : null}
-              {opp.eligibility?.minActivities ? (
-                <Requirement text={`At least ${opp.eligibility.minActivities} extracurricular activities`} />
-              ) : null}
-              {opp.eligibility?.requiresLeadership && <Requirement text="Demonstrated leadership experience" />}
+              <Requirement
+                text={
+                  countries.length
+                    ? `Country eligibility: ${countries.join(', ')}`
+                    : 'Country eligibility: not stated by provider — check official page'
+                }
+              />
+              {nationalities.length > 0 && (
+                <Requirement text={`Nationality eligibility: ${nationalities.join(', ')}`} />
+              )}
+              <Requirement
+                text={
+                  e.educationLevels?.length
+                    ? `Study level: ${e.educationLevels.join(', ')}`
+                    : 'Study level: not stated by provider — check official page'
+                }
+              />
+              {e.gender && e.gender.toLowerCase() !== 'any' && (
+                <Requirement text={`Gender: open to ${e.gender} applicants`} />
+              )}
+              {(e.ageMin != null || e.ageMax != null) && (
+                <Requirement
+                  text={
+                    e.ageMin != null && e.ageMax != null
+                      ? `Age: ${e.ageMin}–${e.ageMax}`
+                      : e.ageMin != null
+                        ? `Age: ${e.ageMin}+`
+                        : `Age: up to ${e.ageMax}`
+                  }
+                />
+              )}
+              {e.majors?.length ? <Requirement text={`Fields of study: ${e.majors.join(', ')}`} /> : null}
+              {e.interests?.length ? <Requirement text={`Relevant interests: ${e.interests.join(', ')}`} /> : null}
+              {(e.notes ?? []).map((note) => (
+                <Requirement key={note} text={note} />
+              ))}
             </ul>
           </Section>
 
           <Section title="Required documents">
-            <ul className="flex flex-col gap-2.5">
-              {docs.map((doc) => (
-                <Requirement key={doc} text={doc} />
-              ))}
-            </ul>
+            {docs.length > 0 ? (
+              <ul className="flex flex-col gap-2.5">
+                {docs.map((doc) => (
+                  <Requirement key={doc} text={doc} />
+                ))}
+              </ul>
+            ) : (
+              <p className="text-[13px] leading-6 text-on-surface-variant">
+                The provider has not listed required documents here. Check the official page and
+                note exactly what they ask for before you start writing.
+              </p>
+            )}
           </Section>
 
           <Section title="How to apply">
             <p className="max-w-[68ch] whitespace-pre-line text-[13px] leading-6 text-on-surface-variant">
               {opp.instructions ||
-                'Create an account on the official application portal, complete each section, upload the required documents, and submit before the deadline. Keep a copy of your submission confirmation.'}
+                'Open the official application page, read the full call and eligibility rules, prepare the requested documents, and submit before the deadline. Keep a copy of your confirmation.'}
             </p>
           </Section>
 
-          <Section title="Guidance for you">
+          {sessions.length > 0 && (
+            <Section title="Info sessions & webinars">
+              <div className="border-t border-line">
+                {sessions.map((s) => (
+                  <div key={s.id} className="flex items-start justify-between gap-4 border-b border-line py-3">
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-medium text-on-surface">{s.title}</p>
+                      {(s.sessionDate || s.sessionTime) && (
+                        <p className="mt-0.5 text-[12px] text-tertiary">
+                          {[s.sessionDate, s.sessionTime].filter(Boolean).join(' · ')}
+                        </p>
+                      )}
+                    </div>
+                    {safeExternalUrl(s.registrationLink) && (
+                      <a
+                        href={safeExternalUrl(s.registrationLink)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="shrink-0 text-[12px] font-medium text-primary-container hover:text-primary"
+                      >
+                        Register
+                      </a>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </Section>
+          )}
+
+          <Section title="How to strengthen your application">
             <ul className="flex flex-col gap-3">
-              {tips.map((tip) => (
-                <li key={tip} className="flex items-start gap-2.5 text-[13px] leading-6 text-on-surface">
-                  <span className="material-symbols-outlined mt-0.5 text-[16px] text-primary-container/80" aria-hidden="true">
-                    lightbulb
-                  </span>
-                  <span className="text-pretty">{tip}</span>
-                </li>
-              ))}
+              {result.verdict === 'not_eligible' ? (
+                <Guidance text="You do not appear to meet one or more stated requirements above. If you believe a requirement does not apply to you, confirm with the provider before spending time on an application." />
+              ) : result.verdict === 'eligible' ? (
+                <Guidance text="You appear to meet the stated eligibility criteria. Save this opportunity, note the deadline, and start with the first document on the list." />
+              ) : (
+                <Guidance text="Some eligibility details are missing or unconfirmed. Check the official page or ask the provider before writing a full application." />
+              )}
+              {opp.fullRide === false && (
+                <Guidance text="This opportunity is not marked fully funded. Check what costs (travel, accommodation, fees) you would need to cover yourself." />
+              )}
+              {opp.noEssay && (
+                <Guidance text="The provider states no essay is required — prioritise the form and documents." />
+              )}
+              <Guidance text="Ask a mentor or someone you trust to read your statement once, and submit at least 48 hours before the deadline." />
             </ul>
           </Section>
         </div>
@@ -213,21 +277,21 @@ export default function OpportunityDetailPage() {
                 {opp.deadline}
               </p>
               <p className="mt-0.5 text-[12px] text-on-surface-variant">
-                {opp.daysLeft > 0 ? `${opp.daysLeft} days left` : 'Check the official page'}
+                {opp.daysLeft > 0 ? `${opp.daysLeft} days left` : 'Rolling / check official page'}
               </p>
             </div>
             <div className="text-right">
-              <p className="text-[11px] text-on-surface-variant">Match</p>
-              <p className="mt-1 text-[24px] font-bold leading-none tracking-[-0.03em] text-on-surface tabular-nums">
-                {score}%
-              </p>
+              <p className="text-[11px] text-on-surface-variant">Eligibility</p>
+              <div className="mt-1">
+                <EligibilityBadge verdict={result.verdict} label={result.label} />
+              </div>
             </div>
           </div>
 
           <dl className="mt-5 flex flex-col gap-3 border-t border-line pt-4 text-[12px]">
             <div>
               <dt className="text-[11px] text-on-surface-variant">Award</dt>
-              <dd className="mt-0.5 leading-5 text-on-surface">{opp.award}</dd>
+              <dd className="mt-0.5 leading-5 text-on-surface">{opp.award || 'Not stated'}</dd>
             </div>
             <div className="flex items-baseline justify-between gap-4">
               <dt className="text-on-surface-variant">Level</dt>
@@ -236,7 +300,7 @@ export default function OpportunityDetailPage() {
             <div className="flex items-baseline justify-between gap-4">
               <dt className="text-on-surface-variant">Funding</dt>
               <dd className="text-right font-medium text-on-surface">
-                {opp.fullRide ? 'Fully funded' : 'Partial or unclear'}
+                {opp.fullRide ? 'Fully funded' : 'Partial / unclear'}
               </dd>
             </div>
           </dl>
@@ -246,7 +310,7 @@ export default function OpportunityDetailPage() {
               href={safeExternalUrl(opp.applicationLink)}
               target="_blank"
               rel="noreferrer"
-              className="mt-6 flex h-10 w-full items-center justify-center gap-1.5 rounded-md bg-primary-container text-[13px] font-semibold text-white transition-opacity hover:opacity-95"
+              className="mt-6 flex h-10 w-full items-center justify-center gap-1.5 rounded-md bg-primary-container px-3 text-center text-[13px] font-semibold text-white transition-opacity hover:opacity-95"
             >
               Open official application
               <span className="material-symbols-outlined text-[15px]" aria-hidden="true">open_in_new</span>
@@ -261,10 +325,11 @@ export default function OpportunityDetailPage() {
                 : 'border-line text-on-surface-variant hover:border-outline-variant hover:text-on-surface'
             }`}
           >
-            {saved ? 'Saved to tracker' : 'Save to tracker'}
+            {saved ? 'Saved to your list' : 'Save to your list'}
           </button>
           <p className="mt-3 text-[11px] leading-5 text-on-surface-variant">
-            Eureka summarises this programme. Always confirm dates, fees and eligibility on the official page.
+            Eureka summarises this programme from its official page. Dates, fees and eligibility
+            can change — always confirm on the official page before you apply.
           </p>
         </aside>
       </div>
@@ -288,6 +353,17 @@ function Requirement({ text }: { text: string }) {
         check
       </span>
       <span>{text}</span>
+    </li>
+  )
+}
+
+function Guidance({ text }: { text: string }) {
+  return (
+    <li className="flex items-start gap-2.5 text-[13px] leading-6 text-on-surface">
+      <span className="material-symbols-outlined mt-0.5 text-[16px] text-primary-container/80" aria-hidden="true">
+        lightbulb
+      </span>
+      <span className="text-pretty">{text}</span>
     </li>
   )
 }

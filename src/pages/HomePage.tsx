@@ -6,16 +6,17 @@ import type { OpportunityInfoSession } from '../lib/store'
 import {
   getPublishedSessions,
   getPublishedSprints,
-  getUserSprints,
   getSavedOpportunityIds,
+  getSprints,
   toggleSessionRsvp,
   getSessionRsvps,
 } from '../lib/platformStore'
-import { matchScore } from '../lib/matching'
+import { evaluateMatch, profileNeedsOnboarding } from '../lib/matching'
+import { getMilestoneProgress, getMyEnrollments } from '../lib/sprintWorkspace'
 import { safeExternalUrl, shortDeadline } from '../lib/format'
 import type { Opportunity, LiveSession, Sprint } from '../data/mockData'
 import type { SprintWithEnrollment } from '../lib/platformStore'
-import { MatchBadge, SectionHeader, SeeAllLink } from '../components/ui'
+import { EligibilityBadge, ReasonChips, SectionHeader, SeeAllLink } from '../components/ui'
 
 function greeting(): string {
   const hour = new Date().getHours()
@@ -26,6 +27,14 @@ function greeting(): string {
 
 function sprintDate(sprint: Sprint): { month: string; day: string } | null {
   const source = sprint.startDate || sprint.meta
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(source)
+  if (iso) {
+    const d = new Date(`${iso[1]}-${iso[2]}-${iso[3]}T00:00:00Z`)
+    return {
+      month: d.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' }),
+      day: iso[3],
+    }
+  }
   const match = source.match(/\b([A-Z][a-z]{2})[a-z]*\s+(\d{1,2})\b/)
   if (!match) return null
   return { month: match[1], day: match[2].padStart(2, '0') }
@@ -41,6 +50,7 @@ export default function HomePage() {
   const [linkedSessions, setLinkedSessions] = useState<
     { session: OpportunityInfoSession; opp: Opportunity }[]
   >([])
+  const [activeProgress, setActiveProgress] = useState<Record<string, string>>({})
 
   const loadLinkedSessions = async (userId: string) => {
     const savedIds = getSavedOpportunityIds(userId)
@@ -76,9 +86,16 @@ export default function HomePage() {
     )
     getPublishedOpportunities().then(setOpps)
     if (user) {
-      setJoinedSprints(getUserSprints(user.id))
       setAttending(getSessionRsvps(user.id))
       loadLinkedSessions(user.id)
+      getMyEnrollments(user.id)
+        .then((enrs) => {
+          const activeIds = new Set(
+            enrs.filter((e) => e.status === 'accepted' && !e.outcome).map((e) => e.sprintId),
+          )
+          setJoinedSprints(getSprints().filter((s) => activeIds.has(s.id)))
+        })
+        .catch(() => setJoinedSprints([]))
     } else {
       setLinkedSessions([])
     }
@@ -94,18 +111,43 @@ export default function HomePage() {
     if (!profile || opps.length === 0) return []
     const saved = user ? getSavedOpportunityIds(user.id) : []
     return opps
-      .map((opp) => ({ opp, score: matchScore(profile, opp.eligibility, opp.fullRide) }))
-      .filter(({ opp, score }) => score >= 80 && !saved.includes(opp.id))
-      .sort((a, b) => b.score - a.score)
+      .map((opp) => ({
+        opp,
+        result: evaluateMatch(profile, opp.eligibility, {
+          fullRide: opp.fullRide,
+          daysLeft: opp.daysLeft,
+        }),
+      }))
+      .filter(({ opp, result }) => result.verdict !== 'not_eligible' && !saved.includes(opp.id))
+      .sort((a, b) => b.result.score - a.result.score)
       .slice(0, 3)
   }, [profile, opps, user])
 
   const activeSprint = joinedSprints[0] ?? null
-  const nextMilestone = activeSprint?.milestones?.[0]
+
+  useEffect(() => {
+    if (!user || !activeSprint) {
+      setActiveProgress({})
+      return
+    }
+    let alive = true
+    getMilestoneProgress(user.id, activeSprint.id).then((rows) => {
+      if (!alive) return
+      setActiveProgress(Object.fromEntries(rows.map((r) => [r.milestoneId, r.status])))
+    })
+    return () => {
+      alive = false
+    }
+  }, [user, activeSprint?.id])
+
+  const nextMilestone =
+    activeSprint?.milestones?.find((m) => activeProgress[m.id] !== 'done') ??
+    activeSprint?.milestones?.[0]
   const sprints = getPublishedSprints()
   const featured = watchlist[0]
   const rest = watchlist.slice(1)
   const firstName = profile?.firstName || user?.name?.split(' ')[0] || 'there'
+  const needsSetup = profileNeedsOnboarding(profile)
 
   return (
     <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-12 pb-10">
@@ -143,7 +185,7 @@ export default function HomePage() {
               </p>
               <button
                 type="button"
-                onClick={() => navigate('/sprints')}
+                onClick={() => navigate(`/sprints/${activeSprint.id}`)}
                 className="flex h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-white px-5 text-[14px] font-semibold text-[#1b2a6b] transition-colors hover:bg-[#eef2ff]"
               >
                 Open workspace
@@ -151,6 +193,25 @@ export default function HomePage() {
               </button>
             </div>
           </div>
+        </section>
+      )}
+
+      {needsSetup && (
+        <section className="flex flex-col gap-2 border border-tertiary/20 bg-tertiary-container/60 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-[13px] font-semibold text-on-surface">Finish your profile to check eligibility</p>
+            <p className="mt-0.5 text-[12px] leading-5 text-on-surface-variant">
+              Add your stage, country and field so Eureka can tell you which opportunities you qualify for.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/onboarding')}
+            className="flex h-9 w-max shrink-0 items-center gap-1 rounded-md bg-primary-container px-3 text-[12px] font-semibold text-white hover:opacity-95"
+          >
+            Complete profile
+            <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
+          </button>
         </section>
       )}
 
@@ -170,8 +231,8 @@ export default function HomePage() {
             >
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-semibold text-primary-container">Recommended</span>
-                  <MatchBadge score={featured.score} />
+                  <span className="text-[11px] font-semibold text-primary-container">Suggested</span>
+                  <EligibilityBadge verdict={featured.result.verdict} label={featured.result.label} />
                 </div>
                 <h2 className="mt-3 max-w-[44ch] text-[22px] font-bold leading-7 tracking-[-0.02em] text-on-surface text-balance">
                   {featured.opp.title}
@@ -179,8 +240,11 @@ export default function HomePage() {
                 <p className="mt-2 text-[13px] leading-6 text-on-surface-variant">
                   {featured.opp.award}
                 </p>
+                <div className="mt-2 max-w-[58ch]">
+                  <ReasonChips reasons={featured.result.reasons} limit={2} />
+                </div>
                 <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-on-surface-variant">
-                  <span>{featured.opp.eligibility?.educationLevels?.join(' · ') || 'Open to all levels'}</span>
+                  <span>{featured.opp.eligibility?.educationLevels?.join(' · ') || 'Level not stated'}</span>
                   <span className="text-tertiary">{shortDeadline(featured.opp.deadline)}</span>
                 </div>
               </div>
@@ -208,7 +272,7 @@ export default function HomePage() {
 
             {rest.length > 0 && (
               <div className="grid gap-3 lg:grid-cols-2">
-                {rest.map(({ opp, score }) => (
+                {rest.map(({ opp, result }) => (
                   <button
                     key={opp.id}
                     type="button"
@@ -216,7 +280,7 @@ export default function HomePage() {
                     className="group flex flex-col border border-line bg-surface-container-lowest p-4 text-left transition-colors hover:border-outline-variant"
                   >
                     <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <span className="font-semibold text-primary-container tabular-nums">{score}% match</span>
+                      <EligibilityBadge verdict={result.verdict} label={result.label} />
                       <span className={opp.daysLeft <= 21 ? 'text-tertiary' : 'text-on-surface-variant'}>
                         {shortDeadline(opp.deadline)}
                       </span>
@@ -237,19 +301,19 @@ export default function HomePage() {
         ) : (
           <div className="border border-line bg-surface-container-lowest p-5">
             <p className="text-[15px] font-semibold text-on-surface">
-              {profile ? 'No strong matches yet' : 'Set up your profile to see matches'}
+              {needsSetup ? 'Complete your profile to see opportunities' : 'No open opportunities fit your profile right now'}
             </p>
-            <p className="mt-1 max-w-[52ch] text-[13px] leading-6 text-on-surface-variant">
-              {profile
-                ? 'Add your study level, countries and interests so we can rank opportunities for you.'
-                : 'Tell us your study level, where you are applying from and what you are interested in.'}
+            <p className="mt-1 max-w-[56ch] text-[13px] leading-6 text-on-surface-variant">
+              {needsSetup
+                ? 'Tell us your stage, where you are applying from and what you are interested in.'
+                : 'Browse all opportunities or update your profile — new opportunities are added twice a day.'}
             </p>
             <button
               type="button"
-              onClick={() => navigate('/profile')}
+              onClick={() => navigate(needsSetup ? '/onboarding' : '/opportunities')}
               className="mt-3 flex h-8 items-center gap-1 text-[12px] font-medium text-primary-container hover:text-primary"
             >
-              {profile ? 'Update your profile' : 'Complete your profile'}
+              {needsSetup ? 'Complete your profile' : 'Browse opportunities'}
               <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
             </button>
           </div>
@@ -262,7 +326,7 @@ export default function HomePage() {
         <section className="flex flex-col gap-5">
           <SectionHeader
             title="Live info sessions"
-            action={<span className="text-[11px] text-on-surface-variant">This week</span>}
+            action={<span className="text-[11px] text-on-surface-variant">Upcoming</span>}
           />
           {sessions.length === 0 ? (
             <p className="border-t border-line pt-4 text-[13px] text-on-surface-variant">

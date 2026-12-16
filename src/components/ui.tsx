@@ -45,20 +45,67 @@ export function Avatar({
   )
 }
 
-/* ------------------------------- Match badge ------------------------------- */
+/* ----------------------------- Eligibility badge --------------------------- */
 
-export function MatchBadge({ score }: { score: number }) {
+const VERDICT_STYLES: Record<string, string> = {
+  eligible: 'bg-secondary-container text-on-secondary-container',
+  check: 'bg-tertiary-container text-on-tertiary-container',
+  not_eligible: 'bg-surface-container-high text-on-surface-variant',
+}
+
+const VERDICT_ICONS: Record<string, string> = {
+  eligible: 'check_circle',
+  check: 'help',
+  not_eligible: 'block',
+}
+
+export function EligibilityBadge({
+  verdict,
+  label,
+}: {
+  verdict: string
+  label: string
+}) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-secondary-container px-2 py-0.5 text-[11px] font-medium text-on-secondary-container">
-      <span
-        className="material-symbols-outlined text-[12px]"
-        aria-hidden="true"
-        style={{ fontVariationSettings: "'FILL' 1" }}
-      >
-        auto_awesome
+    <span
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+        VERDICT_STYLES[verdict] ?? VERDICT_STYLES.check
+      }`}
+    >
+      <span className="material-symbols-outlined text-[12px]" aria-hidden="true">
+        {VERDICT_ICONS[verdict] ?? 'help'}
       </span>
-      {score}% match
+      {label}
     </span>
+  )
+}
+
+export function ReasonChips({
+  reasons,
+  limit = 3,
+}: {
+  reasons: { label: string; state: 'pass' | 'fail' | 'unknown' }[]
+  limit?: number
+}) {
+  const tone = (state: string) =>
+    state === 'pass'
+      ? 'text-secondary'
+      : state === 'fail'
+        ? 'text-error'
+        : 'text-tertiary'
+  const icon = (state: string) =>
+    state === 'pass' ? 'check' : state === 'fail' ? 'close' : 'info'
+  return (
+    <ul className="flex flex-col gap-1">
+      {reasons.slice(0, limit).map((r) => (
+        <li key={r.label} className="flex items-start gap-1.5 text-[11px] leading-4 text-on-surface-variant">
+          <span className={`material-symbols-outlined mt-px text-[13px] ${tone(r.state)}`} aria-hidden="true">
+            {icon(r.state)}
+          </span>
+          <span>{r.label}</span>
+        </li>
+      ))}
+    </ul>
   )
 }
 

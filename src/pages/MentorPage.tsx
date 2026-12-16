@@ -5,6 +5,7 @@ import {
   getBookings,
   getMentorTracks,
   getSprints,
+  updateBooking,
 } from '../lib/platformStore'
 import type { Booking, SprintWithEnrollment } from '../lib/platformStore'
 import type { Service } from '../data/mockData'
@@ -195,6 +196,45 @@ export default function MentorPage() {
                   {b.notes && (
                     <p className="font-body-sm text-body-sm text-on-surface-variant">“{b.notes}”</p>
                   )}
+                  <div className="mt-1.5 flex flex-wrap gap-2">
+                    {b.status === 'requested' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          updateBooking(b.id, { status: 'confirmed' })
+                          setBookings(getBookings().filter((x) => x.mentorId === user.id))
+                        }}
+                        className="flex h-8 items-center rounded-md bg-primary-container px-2.5 text-[11px] font-semibold text-white hover:opacity-95"
+                      >
+                        Confirm
+                      </button>
+                    )}
+                    {b.status === 'confirmed' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          updateBooking(b.id, { status: 'completed' })
+                          setBookings(getBookings().filter((x) => x.mentorId === user.id))
+                        }}
+                        className="flex h-8 items-center rounded-md bg-secondary-container px-2.5 text-[11px] font-semibold text-on-secondary-container hover:opacity-95"
+                      >
+                        Mark completed
+                      </button>
+                    )}
+                    {(b.status === 'requested' || b.status === 'confirmed') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!window.confirm('Cancel this booking?')) return
+                          updateBooking(b.id, { status: 'cancelled' })
+                          setBookings(getBookings().filter((x) => x.mentorId === user.id))
+                        }}
+                        className="flex h-8 items-center rounded-md border border-line px-2.5 text-[11px] font-medium text-on-surface-variant hover:border-outline-variant hover:text-on-surface"
+                      >
+                        Cancel
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))
             )}

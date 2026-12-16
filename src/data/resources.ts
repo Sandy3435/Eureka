@@ -152,7 +152,7 @@ export const libraryResources: LibraryResource[] = [
   },
   {
     id: 'essay-example',
-    title: 'Annotated personal statement example',
+    title: 'Annotated application essay example',
     blurb:
       'One complete essay with margin notes on the opening, the turn, the ending and the choices a reader can see.',
     category: 'Essays & statements',
@@ -173,9 +173,9 @@ export const libraryResources: LibraryResource[] = [
   },
   {
     id: 'admitted-essays',
-    title: '50 admitted personal statements',
+    title: '50 winning application essays',
     blurb:
-      'A curated pack of personal statements from students admitted to competitive programmes, with notes on structure, voice and pacing.',
+      'A curated pack of essays from students selected for competitive programmes, with notes on structure, voice and pacing.',
     category: 'Essays & statements',
     format: 'PDF',
     pages: '96 pages',
@@ -186,7 +186,7 @@ export const libraryResources: LibraryResource[] = [
       'Read three essays in one sitting. Then close the file and write one paragraph about a moment you have never used in an application before.',
     ],
     includes: [
-      '50 full personal statements across fields and backgrounds',
+      '50 full application essays across fields and backgrounds',
       'Editor notes on openings, structure and revision',
       'A short guide to finding your own subject',
     ],
@@ -203,7 +203,7 @@ export const libraryResources: LibraryResource[] = [
     icon: 'workspace_premium',
     price: 7,
     preview: [
-      'Scholarship essays are shorter than personal statements, which means every sentence has to earn its place.',
+      'Scholarship and programme essays are short, which means every sentence has to earn its place.',
       'The strongest essays answer the prompt directly, show one or two concrete details, and make a clear connection between the student and the funder’s purpose.',
     ],
     includes: [

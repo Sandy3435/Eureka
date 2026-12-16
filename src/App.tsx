@@ -1,10 +1,11 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import Header from './components/Header'
 import Sidebar from './components/Sidebar'
 import ProtectedRoute from './components/ProtectedRoute'
 import { isProductionMisconfigured } from './lib/supabase'
+import { refreshPlatformStore } from './lib/platformStore'
 
 // Route-level code splitting keeps the first paint small and lets the admin /
 // mentor dashboards load only when they are opened.
@@ -20,6 +21,8 @@ const LoginPage = lazy(() => import('./pages/LoginPage'))
 const SignupPage = lazy(() => import('./pages/SignupPage'))
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'))
 const ProfilePage = lazy(() => import('./pages/ProfilePage'))
+const OnboardingPage = lazy(() => import('./pages/OnboardingPage'))
+const SprintWorkspacePage = lazy(() => import('./pages/SprintWorkspacePage'))
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage'))
 const AdminPage = lazy(() => import('./pages/AdminPage'))
 const MentorPage = lazy(() => import('./pages/MentorPage'))
@@ -103,6 +106,25 @@ function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const { user } = useAuth()
 
+  // Keep cross-user state fresh (bookings, notifications, sprint decisions,
+  // roster counts) without requiring a full reload.
+  useEffect(() => {
+    if (!user) return
+    const refresh = () => {
+      if (document.visibilityState === 'visible') {
+        refreshPlatformStore(user.id).catch(() => undefined)
+      }
+    }
+    const interval = window.setInterval(refresh, 45000)
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('focus', refresh)
+    return () => {
+      window.clearInterval(interval)
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [user])
+
   return (
     <div className={`min-h-dvh bg-surface text-on-surface ${user ? 'md:pl-[276px]' : ''}`}>
       {user && <Header onOpenSidebar={() => setSidebarOpen(true)} />}
@@ -120,6 +142,14 @@ function AppShell() {
                 element={
                   <ProtectedRoute>
                     <ProfilePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/onboarding"
+                element={
+                  <ProtectedRoute>
+                    <OnboardingPage />
                   </ProtectedRoute>
                 }
               />
@@ -154,6 +184,7 @@ function AppShell() {
               <Route path="/" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
               <Route path="/services" element={<ProtectedRoute><ServicesPage /></ProtectedRoute>} />
               <Route path="/sprints" element={<ProtectedRoute><SprintsPage /></ProtectedRoute>} />
+              <Route path="/sprints/:sprintId" element={<ProtectedRoute><SprintWorkspacePage /></ProtectedRoute>} />
               <Route path="/courses" element={<ProtectedRoute><CoursesPage /></ProtectedRoute>} />
               <Route path="/courses/:courseId" element={<ProtectedRoute><CourseDetailPage /></ProtectedRoute>} />
               <Route path="/opportunities" element={<ProtectedRoute><OpportunitiesPage /></ProtectedRoute>} />

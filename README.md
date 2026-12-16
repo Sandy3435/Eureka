@@ -55,8 +55,16 @@ Run these in the Supabase SQL editor, in order:
 2. `supabase/fix_rls.sql` — profiles policies, signup backfill, access-code plumbing.
 3. `supabase/v1_schema.sql` — Version 1.0 columns, platform tables, and policies.
 4. `supabase/migrations/20261207000000_security_hardening.sql` — role protection, hashed access codes, scoped RLS, sprint capacity, notification triggers.
+5. `supabase/migrations/20261216000000_sprint_workspace.sql` — sprint applications/selection schema, milestones & deliverables tables, outcomes, winning samples, profile age/gender fields, RLS policies.
+6. Run each function file (one small query each, in order):
+   - `supabase/migrations/20261216000100_fn_enrollment_counts.sql`
+   - `supabase/migrations/20261216000110_fn_sprint_capacity.sql`
+   - `supabase/migrations/20261216000120_fn_protect_enrollment.sql`
+   - `supabase/migrations/20261216000130_fn_sprint_notify.sql`
+   - `supabase/migrations/20261216000140_fn_booking_notify.sql`
+   - `supabase/migrations/20261216000150_fn_outcome_followups.sql`
 
-The first three are idempotent. The security migration is also idempotent and is **required**: it closes the old self-admin path and replaces plaintext access codes.
+The first three are idempotent. The security migration is also idempotent and is **required**: it closes the old self-admin path and replaces plaintext access codes. The sprint workspace schema and function files are required for the guided sprint flow.
 
 Then apply the scraper migrations if you run the scraper:
 
@@ -81,12 +89,12 @@ The old `EUREKA-ADMIN-2026` / `EUREKA-MENTOR-2026` codes have been retired. Afte
 ## Feature map
 
 - **Public landing** — signed-out visitors get a marketing page at `/` (white base, photographic hero, pastel statement band, live catalogue preview, FAQ) with clear routes into sign-up and sign-in.
-- **Profile** — Common App-style academic institutions (up to 4), activities (up to 15, CSV import supported), background flags, interests, and a required bio. Students can redeem a private mentor/admin code from here.
-- **Opportunities** — browse, search, filter, match score, save, and detailed eligibility/document guidance. Expired rows are hidden from the public catalogue; countdowns are computed from the machine-readable deadline.
-- **Resource Hub** — courses with modules, lessons, downloadable resources, and a standalone resource library with previews.
-- **Sprints** — administrator-created cohorts with capacity, milestones, mentors, and live sessions. Capacity is enforced atomically in the database.
-- **Services** — mentor service catalogue with booking requests and a booking calendar. Booking validation and cross-user notifications happen server-side.
-- **Mentor dashboard** — assigned sprints, bookings, and specialisation tracks.
+- **Onboarding & Profile** — guided setup after signup (stage, country of residence/origin/nationality, field, interests, optional birth year and gender), plus academic institutions, activities (CSV import), schools, and a private mentor/admin access code.
+- **Opportunities** — browse, search, **eligibility-first filtering** (Eligible / Check eligibility / Not eligible with reasons — no misleading match percentages), save, and detailed eligibility/document guidance. Expired rows are hidden; countdowns are computed from the machine-readable deadline.
+- **Resource Hub** — courses with modules and lessons, downloadable resources, a standalone resource library, and **Winning samples** shared by selected sprint students (reviewed by admins before publishing).
+- **Sprints** — application-based cohorts: admin groups opportunities into a sprint and defines editable milestones (defaults: eligibility check, essay deliverable, documents & submission, outcome received). Students apply choosing their target opportunity, admins accept/decline up to capacity, and accepted students get a **sprint workspace** with milestone deliverables, live sessions, and an outcome report that completes the sprint. The sprint stays live until the outcome is received; a daily follow-up job asks students "Have you heard back?" about two weeks after the sprint ends.
+- **Services** — mentor service catalogue with booking requests; mentors can confirm/complete/cancel from the mentor dashboard; status and assignment changes notify both sides server-side.
+- **Mentor dashboard** — assigned sprints, bookings with actions, and specialisation tracks.
 - **Admin dashboard** — CRUD for opportunities, sourcing URLs, courses, sprints, live sessions, mentors, services, bookings, and students.
 - **Notifications** — opportunity, sprint, booking, and system updates with internal-link navigation.
 

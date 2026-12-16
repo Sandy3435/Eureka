@@ -1,4 +1,4 @@
-# Annotated personal statement example
+# Annotated application essay example
 
 > This is a teaching example, not a real applicant's essay. Use it to study structure, not to copy lines.
 

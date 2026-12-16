@@ -24,6 +24,7 @@ import {
   getInfoSessions,
   getMentorTracks,
   getSprints,
+  refreshPlatformStore,
   saveInfoSession,
   deleteInfoSession,
   saveSprint,
@@ -35,6 +36,18 @@ import {
 import type { Booking, BookingStatus } from '../lib/platformStore'
 import { getProfile, listUsers, updateUserRole } from '../lib/auth'
 import type { AuthUser, Profile, UserRole } from '../lib/auth'
+import {
+  decideSprintApplication,
+  defaultMilestones,
+  deleteWinningSample,
+  getSprintRoster,
+  getWinningSamples,
+  OUTCOME_LABELS,
+  setSamplePublished,
+  type SprintEnrollment,
+  type WinningSample,
+} from '../lib/sprintWorkspace'
+import { safeExternalUrl } from '../lib/format'
 import type {
   Course,
   CourseLesson,
@@ -57,6 +70,7 @@ type AdminTab =
   | 'services'
   | 'bookings'
   | 'students'
+  | 'samples'
 
 const tabs: { id: AdminTab; label: string; icon: string }[] = [
   { id: 'overview', label: 'Overview', icon: 'dashboard' },
@@ -69,6 +83,7 @@ const tabs: { id: AdminTab; label: string; icon: string }[] = [
   { id: 'services', label: 'Services', icon: 'handshake' },
   { id: 'bookings', label: 'Bookings', icon: 'calendar_month' },
   { id: 'students', label: 'Students', icon: 'group' },
+  { id: 'samples', label: 'Winning Samples', icon: 'workspace_premium' },
 ]
 
 const MENTOR_TRACKS = [
@@ -95,14 +110,20 @@ export default function AdminPage() {
   const [bookings, setBookings] = useState<Booking[]>([])
 
   const reload = () => {
+    const loadSync = () => {
+      setSprints(getSprints())
+      setSessions(getInfoSessions())
+      setBookings(getBookings())
+    }
     getOpportunities().then(setOpps)
     getCourses().then(setCourses)
     getServices().then(setServices)
     getSourcingItems().then(setSourcing)
     listUsers().then(setUsers)
-    setSprints(getSprints())
-    setSessions(getInfoSessions())
-    setBookings(getBookings())
+    loadSync()
+    if (user) {
+      refreshPlatformStore(user.id).then(loadSync).catch(loadSync)
+    }
   }
 
   useEffect(() => {
@@ -179,6 +200,7 @@ export default function AdminPage() {
           mentors={mentors}
           sessions={sessions}
           users={users}
+          opps={opps}
           onChange={reload}
         />
       )}
@@ -201,6 +223,7 @@ export default function AdminPage() {
         <BookingsAdmin bookings={bookings} mentors={mentors} onChange={reload} />
       )}
       {tab === 'students' && <StudentsAdmin students={students} />}
+      {tab === 'samples' && <SamplesAdmin />}
     </div>
   )
 }
@@ -294,24 +317,29 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
   const [interests, setInterests] = useState('')
   const [countries, setCountries] = useState('')
   const [nationalities, setNationalities] = useState('')
-  const [minGpa, setMinGpa] = useState('')
-  const [minActivities, setMinActivities] = useState('')
-  const [requiresLeadership, setRequiresLeadership] = useState(false)
-  const [firstGenOnly, setFirstGenOnly] = useState(false)
-  const [lowIncomeOnly, setLowIncomeOnly] = useState(false)
-  const [urmOnly, setUrmOnly] = useState(false)
+  const [educationLevels, setEducationLevels] = useState('')
+  const [gender, setGender] = useState('any')
+  const [ageMin, setAgeMin] = useState('')
+  const [ageMax, setAgeMax] = useState('')
+  const [fullRide, setFullRide] = useState(false)
+  const [flyIn, setFlyIn] = useState(false)
+  const [noEssay, setNoEssay] = useState(false)
+  const [error, setError] = useState('')
   const [infoSessions, setInfoSessions] = useState<OpportunityInfoSession[]>([])
   const [originalInfoSessions, setOriginalInfoSessions] = useState<OpportunityInfoSession[]>([])
 
   const openCreate = () => {
-    setDraft(emptyOpp())
-    resetExtras(emptyOpp())
+    const fresh = emptyOpp()
+    setDraft(fresh)
+    resetExtras(fresh)
+    setError('')
     setInfoSessions([])
     setOriginalInfoSessions([])
   }
   const openEdit = async (opp: Opportunity) => {
     setDraft({ ...opp })
     resetExtras(opp)
+    setError('')
     const sessions = await getOpportunityInfoSessions(opp.id)
     setInfoSessions(sessions)
     setOriginalInfoSessions(sessions)
@@ -323,12 +351,13 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
     setInterests((opp.eligibility?.interests ?? []).join(', '))
     setCountries((opp.eligibility?.countries ?? []).join(', '))
     setNationalities((opp.eligibility?.nationalities ?? []).join(', '))
-    setMinGpa(opp.eligibility?.minGpa?.toString() ?? '')
-    setMinActivities(opp.eligibility?.minActivities?.toString() ?? '')
-    setRequiresLeadership(Boolean(opp.eligibility?.requiresLeadership))
-    setFirstGenOnly(Boolean(opp.eligibility?.firstGenOnly))
-    setLowIncomeOnly(Boolean(opp.eligibility?.lowIncomeOnly))
-    setUrmOnly(Boolean(opp.eligibility?.urmOnly))
+    setEducationLevels((opp.eligibility?.educationLevels ?? []).join(', '))
+    setGender(opp.eligibility?.gender ?? 'any')
+    setAgeMin(opp.eligibility?.ageMin?.toString() ?? '')
+    setAgeMax(opp.eligibility?.ageMax?.toString() ?? '')
+    setFullRide(Boolean(opp.fullRide))
+    setFlyIn(Boolean(opp.flyIn))
+    setNoEssay(Boolean(opp.noEssay))
   }
   const patch = (p: Partial<Opportunity>) => setDraft((d) => (d ? { ...d, ...p } : d))
 
@@ -356,6 +385,12 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!draft || !draft.title.trim()) return
+    setError('')
+    const rolling = /rolling|ongoing|varies/i.test(draft.deadline)
+    if (!draft.deadlineDate && !rolling) {
+      setError('Add a YYYY-MM-DD deadline date, or write "Rolling" in the deadline field.')
+      return
+    }
     if (draft.deadlineDate) {
       const parsed = new Date(`${draft.deadlineDate}T00:00:00Z`)
       if (
@@ -363,29 +398,44 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
         Number.isNaN(parsed.getTime()) ||
         parsed.toISOString().slice(0, 10) !== draft.deadlineDate
       ) {
-        window.alert('Use YYYY-MM-DD for the machine-readable deadline, or leave it blank.')
+        setError('Use YYYY-MM-DD for the machine-readable deadline.')
         return
       }
     }
+    if (draft.applicationLink && !safeExternalUrl(draft.applicationLink)) {
+      setError('The official application link must be a valid http(s) URL.')
+      return
+    }
+    if ((ageMin && Number.isNaN(Number(ageMin))) || (ageMax && Number.isNaN(Number(ageMax)))) {
+      setError('Age limits must be numbers.')
+      return
+    }
     const eligibility: Opportunity['eligibility'] = {}
-    if (minGpa) eligibility.minGpa = Number(minGpa)
     if (majors.trim()) eligibility.majors = splitList(majors)
     if (interests.trim()) eligibility.interests = splitList(interests)
     if (countries.trim()) eligibility.countries = splitList(countries)
     if (nationalities.trim()) eligibility.nationalities = splitList(nationalities)
-    if (minActivities) eligibility.minActivities = Number(minActivities)
-    if (requiresLeadership) eligibility.requiresLeadership = true
-    if (firstGenOnly) eligibility.firstGenOnly = true
-    if (lowIncomeOnly) eligibility.lowIncomeOnly = true
-    if (urmOnly) eligibility.urmOnly = true
+    if (educationLevels.trim()) eligibility.educationLevels = splitList(educationLevels)
+    if (gender && gender !== 'any') eligibility.gender = gender
+    if (ageMin) eligibility.ageMin = Number(ageMin)
+    if (ageMax) eligibility.ageMax = Number(ageMax)
 
-    await saveOpportunity({
+    const res = await saveOpportunity({
       ...draft,
       title: draft.title.trim(),
       tags: splitList(tags),
       requiredDocuments: splitLines(docs),
       eligibility,
+      fullRide,
+      flyIn,
+      noEssay,
+      deadlineDate: draft.deadlineDate || undefined,
+      daysLeft: 0,
     })
+    if (!res.ok) {
+      setError(res.error ?? 'Could not save this opportunity.')
+      return
+    }
 
     // Reconcile linked info sessions. They inherit publish visibility from the
     // opportunity (no separate toggle), enforced by the info_sessions RLS.
@@ -409,7 +459,8 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
   }
 
   const togglePublished = async (opp: Opportunity) => {
-    await saveOpportunity({ ...opp, published: opp.published === false })
+    const res = await saveOpportunity({ ...opp, published: opp.published === false })
+    if (!res.ok) window.alert(res.error ?? 'Could not update publish state.')
     onChange()
   }
 
@@ -445,35 +496,50 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
                 onChange={(v) => patch({ deadlineDate: v.trim() || undefined })}
                 placeholder="2027-01-15"
               />
-              <AdminField label="Days left" value={String(draft.daysLeft)} onChange={(v) => patch({ daysLeft: Number(v) || 0 })} type="number" />
             </div>
             <AdminField label="Summary" value={draft.summary} onChange={(v) => patch({ summary: v })} textarea />
-            <AdminField label="Tags (comma separated)" value={tags} onChange={setTags} placeholder="Full-Ride, Leadership" />
-            <AdminField label="Required documents (one per line)" value={docs} onChange={setDocs} textarea placeholder={'Transcript\nTwo recommendations\nPersonal statement'} />
+            <AdminField label="Tags (comma separated)" value={tags} onChange={setTags} placeholder="Fully Funded, Youth Forum" />
+            <AdminField label="Required documents (one per line)" value={docs} onChange={setDocs} textarea placeholder={'Passport / ID\nMotivation statement\nReference letter'} />
             <AdminField label="Application instructions" value={draft.instructions ?? ''} onChange={(v) => patch({ instructions: v })} textarea />
             <AdminField label="Official application link" value={draft.applicationLink ?? ''} onChange={(v) => patch({ applicationLink: v })} placeholder="https://..." />
-            <Toggle label="Published to students" checked={draft.published !== false} onChange={(v) => patch({ published: v })} size="sm" />
+            <div className="grid grid-cols-2 gap-2">
+              <Toggle label="Fully funded" checked={fullRide} onChange={setFullRide} size="sm" />
+              <Toggle label="Travel / fly-in covered" checked={flyIn} onChange={setFlyIn} size="sm" />
+              <Toggle label="No essay required" checked={noEssay} onChange={setNoEssay} size="sm" />
+              <Toggle label="Published to students" checked={draft.published !== false} onChange={(v) => patch({ published: v })} size="sm" />
+            </div>
           </div>
 
           <div className="rounded-md border border-line bg-surface-container-low p-space-md">
             <p className="mb-2 font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
-              Matching & eligibility
+              Eligibility (leave unknown fields blank — never mark unknown as Global)
             </p>
             <div className="grid grid-cols-2 gap-2">
-              <AdminField label="Min GPA" value={minGpa} onChange={setMinGpa} type="number" step="0.01" />
-              <AdminField label="Min activities" value={minActivities} onChange={setMinActivities} type="number" />
-              <AdminField label="Majors (comma)" value={majors} onChange={setMajors} placeholder="Engineering, Biology" />
-              <AdminField label="Interests (comma)" value={interests} onChange={setInterests} placeholder="STEM Research" />
-              <AdminField label="Countries (comma)" value={countries} onChange={setCountries} placeholder="United States, Nigeria" />
-              <AdminField label="Nationalities (comma)" value={nationalities} onChange={setNationalities} placeholder="Nigerian" />
-            </div>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <Toggle label="First-gen only" checked={firstGenOnly} onChange={setFirstGenOnly} size="sm" />
-              <Toggle label="Low-income only" checked={lowIncomeOnly} onChange={setLowIncomeOnly} size="sm" />
-              <Toggle label="URM only" checked={urmOnly} onChange={setUrmOnly} size="sm" />
-              <Toggle label="Leadership required" checked={requiresLeadership} onChange={setRequiresLeadership} size="sm" />
+              <AdminField label="Countries (comma; or Africa / Global)" value={countries} onChange={setCountries} placeholder="Africa, Kenya, Global" />
+              <AdminField label="Nationalities (comma)" value={nationalities} onChange={setNationalities} placeholder="Africa, Global" />
+              <AdminField label="Education levels (comma)" value={educationLevels} onChange={setEducationLevels} placeholder="High School, Undergraduate, Masters" />
+              <SelectField
+                label="Gender"
+                value={gender}
+                onChange={setGender}
+                options={[
+                  { value: 'any', label: 'Open to any gender' },
+                  { value: 'female', label: 'Female applicants' },
+                  { value: 'male', label: 'Male applicants' },
+                ]}
+              />
+              <AdminField label="Minimum age" value={ageMin} onChange={setAgeMin} type="number" />
+              <AdminField label="Maximum age" value={ageMax} onChange={setAgeMax} type="number" />
+              <AdminField label="Fields of study (comma)" value={majors} onChange={setMajors} placeholder="Engineering, Agriculture" />
+              <AdminField label="Interests (comma)" value={interests} onChange={setInterests} placeholder="STEM Research, Climate & Environment" />
             </div>
           </div>
+
+          {error && (
+            <p className="rounded-md border border-error/15 bg-error-container px-3 py-2 font-body-sm text-body-sm text-on-error-container">
+              {error}
+            </p>
+          )}
 
           <div className="rounded-md border border-line bg-surface-container-low p-space-md">
             <div className="flex items-center justify-between">
@@ -539,13 +605,25 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
                 </span>
               </div>
               <p className="truncate font-label-xs text-label-xs text-on-surface-variant">
-                {opp.award || 'Award TBD'} • {opp.deadline || 'TBD'} • {opp.eligibility?.minGpa ? `GPA ${opp.eligibility.minGpa}+` : 'No GPA rule'}
+                {opp.award || 'Award TBD'} • {opp.deadline || 'TBD'} •{' '}
+                {opp.eligibility?.educationLevels?.join(', ') || 'Level not stated'} •{' '}
+                {opp.eligibility?.countries?.join(', ') || 'Eligibility not stated'}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-1">
               <IconButton icon="edit" label="Edit" onClick={() => openEdit(opp)} />
               <IconButton icon={opp.published === false ? 'visibility' : 'visibility_off'} label="Toggle publish" onClick={() => togglePublished(opp)} />
-              <IconButton icon="delete" label="Delete" danger onClick={async () => { await deleteOpportunity(opp.id); onChange() }} />
+              <IconButton
+                icon="delete"
+                label="Delete"
+                danger
+                onClick={async () => {
+                  if (!window.confirm(`Delete "${opp.title}"? This cannot be undone.`)) return
+                  const res = await deleteOpportunity(opp.id)
+                  if (!res.ok) window.alert(res.error ?? 'Could not delete this opportunity.')
+                  onChange()
+                }}
+              />
             </div>
           </div>
         ))}
@@ -631,7 +709,7 @@ function SourcingAdmin({
               )}
             </div>
             <div className="flex shrink-0 items-center gap-1">
-              <IconButton icon="delete" label="Remove" danger onClick={async () => { await deleteSourcingItem(s.id); onChange() }} />
+              <IconButton icon="delete" label="Remove" danger onClick={async () => { if (!window.confirm('Remove this URL from the sourcing radar?')) return; await deleteSourcingItem(s.id); onChange() }} />
             </div>
           </div>
         ))}
@@ -666,6 +744,7 @@ function CoursesAdmin({ courses, onChange }: { courses: Course[]; onChange: () =
   const [topics, setTopics] = useState('')
   const [lesson, setLesson] = useState({ moduleTitle: '', title: '', content: '', duration: '', resourceLabel: '', resourceUrl: '' })
   const [resource, setResource] = useState({ label: '', url: '' })
+  const [error, setError] = useState('')
 
   const open = (course?: Course) => {
     const next = course ? { ...course } : emptyCourse()
@@ -705,13 +784,18 @@ function CoursesAdmin({ courses, onChange }: { courses: Course[]; onChange: () =
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!draft || !draft.title.trim()) return
-    await saveCourse({
+    setError('')
+    const res = await saveCourse({
       ...draft,
       title: draft.title.trim(),
       topics: splitList(topics),
       modules: Math.max(1, new Set((draft.lessons ?? []).map((l) => l.moduleTitle)).size),
       stats: [{ icon: 'videocam', label: `${draft.lessons?.length ?? 0} lessons` }],
     })
+    if (!res.ok) {
+      setError(res.error ?? 'Could not save this course.')
+      return
+    }
     setDraft(null)
     onChange()
   }
@@ -811,6 +895,11 @@ function CoursesAdmin({ courses, onChange }: { courses: Course[]; onChange: () =
             </button>
           </div>
 
+          {error && (
+            <p className="rounded-md border border-error/15 bg-error-container px-3 py-2 font-body-sm text-body-sm text-on-error-container">
+              {error}
+            </p>
+          )}
           <button type="submit" className="flex h-10 items-center justify-center gap-2 rounded-md bg-primary-container font-label-md text-label-md font-bold text-on-primary">
             <span className="material-symbols-outlined text-[18px]">publish</span>
             Save course
@@ -836,8 +925,8 @@ function CoursesAdmin({ courses, onChange }: { courses: Course[]; onChange: () =
             </div>
             <div className="flex shrink-0 items-center gap-1">
               <IconButton icon="edit" label="Edit" onClick={() => open(c)} />
-              <IconButton icon={c.published === false ? 'visibility' : 'visibility_off'} label="Toggle publish" onClick={async () => { await saveCourse({ ...c, published: c.published === false }); onChange() }} />
-              <IconButton icon="delete" label="Delete" danger onClick={async () => { await deleteCourse(c.id); onChange() }} />
+              <IconButton icon={c.published === false ? 'visibility' : 'visibility_off'} label="Toggle publish" onClick={async () => { const res = await saveCourse({ ...c, published: c.published === false }); if (!res.ok) window.alert(res.error ?? 'Could not update course.'); onChange() }} />
+              <IconButton icon="delete" label="Delete" danger onClick={async () => { if (!window.confirm(`Delete course "${c.title}"?`)) return; const res = await deleteCourse(c.id); if (!res.ok) window.alert(res.error ?? 'Could not delete course.'); onChange() }} />
             </div>
           </div>
         ))}
@@ -854,25 +943,32 @@ function SprintsAdmin({
   mentors,
   sessions,
   users,
+  opps,
   onChange,
 }: {
   sprints: ReturnType<typeof getSprints>
   mentors: AuthUser[]
   sessions: LiveSession[]
   users: AuthUser[]
+  opps: Opportunity[]
   onChange: () => void
 }) {
   const [draft, setDraft] = useState<Sprint | null>(null)
   const [objectives, setObjectives] = useState('')
   const [milestones, setMilestones] = useState('')
   const [expanded, setExpanded] = useState<string | null>(null)
+  const [roster, setRoster] = useState<SprintEnrollment[]>([])
+  const [error, setError] = useState('')
+  const [originalMilestones, setOriginalMilestones] = useState<Sprint['milestones']>([])
 
   const open = (sprint?: Sprint) => {
+    setError('')
+    setOriginalMilestones(sprint?.milestones ?? [])
     const next: Sprint = sprint
       ? { ...sprint }
       : {
           id: newContentId('sprint'),
-          badge: 'New',
+          badge: 'Free Cohort',
           badgeTone: 'secondary',
           title: '',
           meta: '',
@@ -880,13 +976,14 @@ function SprintsAdmin({
           icon: 'school',
           spots: 'Open enrollment',
           spotsTone: 'secondary',
-          cta: 'Register',
+          cta: 'Apply to sprint',
           objectives: [],
-          capacity: 50,
-          milestones: [],
+          capacity: 30,
+          milestones: defaultMilestones(),
           mentorIds: [],
           mentorNames: [],
           liveSessionIds: [],
+          opportunityIds: [],
           published: true,
         }
     setDraft(next)
@@ -894,6 +991,24 @@ function SprintsAdmin({
     setMilestones((next.milestones ?? []).map((m) => `${m.title} | ${m.date}`).join('\n'))
   }
   const patch = (p: Partial<Sprint>) => setDraft((d) => (d ? { ...d, ...p } : d))
+
+  const toggleOpportunity = (id: string) => {
+    if (!draft) return
+    const ids = draft.opportunityIds ?? []
+    patch({
+      opportunityIds: ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id],
+    })
+  }
+
+  const expandSprint = async (sprintId: string) => {
+    if (expanded === sprintId) {
+      setExpanded(null)
+      setRoster([])
+      return
+    }
+    setExpanded(sprintId)
+    setRoster(await getSprintRoster(sprintId))
+  }
 
   const toggleMentor = (id: string) => {
     if (!draft) return
@@ -913,22 +1028,60 @@ function SprintsAdmin({
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!draft || !draft.title.trim()) return
+    setError('')
+    const oldMs = originalMilestones ?? []
     const ms = splitLines(milestones)
       .map((line, index) => {
         const [title, date] = line.split('|').map((x) => x.trim())
-        return { id: `ms_${index}_${Date.now()}`, title: title || `Milestone ${index + 1}`, date: date || 'TBD' }
+        const label = title || `Milestone ${index + 1}`
+        const kind = /eligib/i.test(label)
+          ? 'check'
+          : /essay|statement|draft/i.test(label)
+            ? 'deliverable'
+            : /submit|document/i.test(label)
+              ? 'submission'
+              : /outcome/i.test(label)
+                ? 'outcome'
+                : 'check'
+        // Reuse the existing id when the milestone title is unchanged so
+        // students' saved progress is not orphaned by an edit.
+        const existing = oldMs.find((m) => m.title.toLowerCase() === label.toLowerCase())
+        const fallback = defaultMilestones().find((d) => d.kind === kind)
+        return {
+          id: existing?.id ?? `ms_${kind}_${Date.now()}_${index}`,
+          title: label,
+          date: date || '',
+          kind: existing?.kind ?? kind,
+          description: existing?.description ?? fallback?.description,
+        }
       })
     const enrolled = sprints.find((s) => s.id === draft.id)?.enrolledCount ?? 0
     const capacity = draft.capacity ?? 50
-    await saveSprint({
+    const res = await saveSprint({
       ...draft,
       title: draft.title.trim(),
       objectives: splitLines(objectives),
       milestones: ms,
+      opportunityIds: draft.opportunityIds ?? [],
       spots: `${Math.max(0, capacity - enrolled)} spots remaining`,
       spotsTone: capacity - enrolled === 0 ? 'tertiary' : 'secondary',
     })
+    if (!res.ok) {
+      setError(res.error ?? 'Could not save this sprint.')
+      return
+    }
     setDraft(null)
+    onChange()
+  }
+
+  const decide = async (userId: string, sprintId: string, status: 'accepted' | 'declined') => {
+    setError('')
+    const res = await decideSprintApplication({ userId, sprintId, status })
+    if (!res.ok) {
+      setError(res.error ?? 'Could not update this application.')
+      return
+    }
+    setRoster(await getSprintRoster(sprintId))
     onChange()
   }
 
@@ -963,8 +1116,26 @@ function SprintsAdmin({
             <AdminField label="End date" value={draft.endDate ?? ''} onChange={(v) => patch({ endDate: v })} type="date" />
           </div>
           <AdminField label="Objectives (one per line)" value={objectives} onChange={setObjectives} textarea />
-          <AdminField label="Milestones (Title | Date, one per line)" value={milestones} onChange={setMilestones} textarea placeholder={'Draft outline | Oct 2\nPeer review | Oct 4'} />
+          <AdminField label="Milestones (Title | Target date, one per line)" value={milestones} onChange={setMilestones} textarea placeholder={'Eligibility check | Day 2\nEssay deliverable | Day 10\nDocuments & submission | Day 18\nOutcome received | After deadline'} />
           <Toggle label="Published to students" checked={draft.published !== false} onChange={(v) => patch({ published: v })} size="sm" />
+
+          <div className="rounded-md border border-line bg-surface-container-low p-space-md">
+            <p className="mb-2 font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
+              Opportunities in this sprint
+            </p>
+            {opps.length === 0 && <p className="font-label-xs text-label-xs text-on-surface-variant">No opportunities yet. Add one in the Opportunities tab first.</p>}
+            <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
+              {opps.map((o) => (
+                <Toggle
+                  key={o.id}
+                  label={`${o.title}${o.published === false ? ' (draft)' : ''}`}
+                  checked={(draft.opportunityIds ?? []).includes(o.id)}
+                  onChange={() => toggleOpportunity(o.id)}
+                  size="sm"
+                />
+              ))}
+            </div>
+          </div>
 
           <div className="rounded-md border border-line bg-surface-container-low p-space-md">
             <p className="mb-2 font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">Assign mentors</p>
@@ -986,6 +1157,11 @@ function SprintsAdmin({
             </div>
           </div>
 
+          {error && (
+            <p className="rounded-md border border-error/15 bg-error-container px-3 py-2 font-body-sm text-body-sm text-on-error-container">
+              {error}
+            </p>
+          )}
           <button type="submit" className="flex h-10 items-center justify-center gap-2 rounded-md bg-primary-container font-label-md text-label-md font-bold text-on-primary">
             <span className="material-symbols-outlined text-[18px]">publish</span>
             Save sprint
@@ -993,10 +1169,14 @@ function SprintsAdmin({
         </form>
       )}
 
+      {error && !draft && (
+        <p className="rounded-md border border-error/15 bg-error-container px-3 py-2 font-body-sm text-body-sm text-on-error-container">
+          {error}
+        </p>
+      )}
+
       <div className="flex flex-col gap-2">
         {sprints.map((s) => {
-          const enrolledNames = s.enrolledUsers
-            .map((id) => users.find((u) => u.id === id)?.name ?? id.slice(0, 8))
           return (
             <div key={s.id} className="flex flex-col gap-2 rounded-lg border border-line bg-surface-container-lowest p-space-md">
               <div className="flex items-start justify-between gap-2">
@@ -1015,25 +1195,95 @@ function SprintsAdmin({
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   <IconButton icon="edit" label="Edit" onClick={() => open(s)} />
-                  <IconButton icon={s.published === false ? 'visibility' : 'visibility_off'} label="Toggle publish" onClick={async () => { await saveSprint({ ...s, published: s.published === false }); onChange() }} />
-                  <IconButton icon="delete" label="Delete" danger onClick={async () => { await deleteSprint(s.id); onChange() }} />
+                  <IconButton icon={s.published === false ? 'visibility' : 'visibility_off'} label="Toggle publish" onClick={async () => { const res = await saveSprint({ ...s, published: s.published === false }); if (!res.ok) window.alert(res.error ?? 'Could not update sprint.'); onChange() }} />
+                  <IconButton icon="delete" label="Delete" danger onClick={async () => { if (!window.confirm(`Delete sprint "${s.title}"? Applications and progress will be lost.`)) return; const res = await deleteSprint(s.id); if (!res.ok) window.alert(res.error ?? 'Could not delete sprint.'); onChange() }} />
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => setExpanded(expanded === s.id ? null : s.id)}
+                onClick={() => expandSprint(s.id)}
                 className="flex w-max items-center gap-1 font-label-xs text-label-xs font-semibold text-on-surface"
               >
                 <span className="material-symbols-outlined text-[15px]">group</span>
-                {expanded === s.id ? 'Hide participants' : 'View participants'}
+                {expanded === s.id ? 'Hide applications & participants' : 'Applications & participants'}
               </button>
               {expanded === s.id && (
-                <div className="rounded-lg bg-surface-container-low p-2.5">
-                  {enrolledNames.length === 0 ? (
-                    <p className="font-label-xs text-label-xs text-on-surface-variant">No registrations yet.</p>
-                  ) : (
-                    <p className="font-label-xs text-label-xs text-on-surface-variant">{enrolledNames.join(', ')}</p>
-                  )}
+                <div className="flex flex-col gap-3 rounded-lg bg-surface-container-low p-2.5">
+                  {(() => {
+                    const applied = roster.filter((r) => r.status === 'applied')
+                    const accepted = roster.filter((r) => r.status === 'accepted')
+                    return (
+                      <>
+                        <div>
+                          <p className="mb-1 font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
+                            Applications ({applied.length})
+                          </p>
+                          {applied.length === 0 ? (
+                            <p className="font-label-xs text-label-xs text-on-surface-variant">No pending applications.</p>
+                          ) : (
+                            <div className="flex flex-col gap-2">
+                              {applied.map((app) => {
+                                const student = users.find((u) => u.id === app.userId)
+                                const opp = opps.find((o) => o.id === app.opportunityId)
+                                return (
+                                  <div key={app.userId} className="flex flex-col gap-1 rounded-md border border-line bg-surface-container-lowest p-2.5">
+                                    <p className="font-label-sm text-label-sm font-bold text-on-surface">
+                                      {student?.name ?? app.userId.slice(0, 8)}
+                                      {student?.email ? ` · ${student.email}` : ''}
+                                    </p>
+                                    <p className="font-label-xs text-label-xs text-on-surface-variant">
+                                      Target: {opp?.title || app.opportunityId || 'Not specified'}
+                                    </p>
+                                    {app.statement && (
+                                      <p className="font-body-sm text-body-sm text-on-surface-variant">“{app.statement}”</p>
+                                    )}
+                                    <div className="mt-1 flex gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={() => decide(app.userId, s.id, 'accepted')}
+                                        className="flex h-7 items-center rounded-md bg-primary-container px-2.5 font-label-xs text-label-xs font-bold text-on-primary hover:opacity-95"
+                                      >
+                                        Accept
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => decide(app.userId, s.id, 'declined')}
+                                        className="flex h-7 items-center rounded-md border border-line px-2.5 font-label-xs text-label-xs font-semibold text-on-surface-variant hover:border-outline-variant hover:text-on-surface"
+                                      >
+                                        Decline
+                                      </button>
+                                    </div>
+                                  </div>
+                                )
+                              })}
+                            </div>
+                          )}
+                        </div>
+                        <div>
+                          <p className="mb-1 font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
+                            Accepted ({accepted.length})
+                          </p>
+                          {accepted.length === 0 ? (
+                            <p className="font-label-xs text-label-xs text-on-surface-variant">No accepted students yet.</p>
+                          ) : (
+                            <div className="flex flex-col gap-1">
+                              {accepted.map((app) => {
+                                const student = users.find((u) => u.id === app.userId)
+                                const opp = opps.find((o) => o.id === app.opportunityId)
+                                return (
+                                  <p key={app.userId} className="font-label-xs text-label-xs text-on-surface-variant">
+                                    {student?.name ?? 'Student'} ({app.userId.slice(0, 8)})
+                                    {opp ? ` — ${opp.title}` : ''}
+                                    {app.outcome ? ` · Outcome: ${OUTCOME_LABELS[app.outcome] ?? app.outcome}` : ' · In progress'}
+                                  </p>
+                                )
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      </>
+                    )
+                  })()}
                 </div>
               )}
             </div>
@@ -1171,7 +1421,7 @@ function SessionsAdmin({
             <div className="flex shrink-0 items-center gap-1">
               <IconButton icon="edit" label="Edit" onClick={() => setDraft({ ...s })} />
               <IconButton icon={s.published === false ? 'visibility' : 'visibility_off'} label="Toggle publish" onClick={() => { saveInfoSession({ ...s, published: s.published === false }); onChange() }} />
-              <IconButton icon="delete" label="Delete" danger onClick={() => { deleteInfoSession(s.id); onChange() }} />
+              <IconButton icon="delete" label="Delete" danger onClick={() => { if (!window.confirm(`Delete session "${s.title}"?`)) return; deleteInfoSession(s.id); onChange() }} />
             </div>
           </div>
         ))}
@@ -1316,15 +1566,22 @@ function ServicesAdmin({
   const [draft, setDraft] = useState<Service | null>(null)
   const patch = (p: Partial<Service>) => setDraft((d) => (d ? { ...d, ...p } : d))
 
+  const [error, setError] = useState('')
+
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!draft || !draft.title.trim()) return
+    setError('')
     const mentor = mentors.find((m) => m.id === draft.mentorId)
-    await saveService({
+    const res = await saveService({
       ...draft,
       title: draft.title.trim(),
       mentorName: mentor?.name,
     })
+    if (!res.ok) {
+      setError(res.error ?? 'Could not save this service.')
+      return
+    }
     setDraft(null)
     onChange()
   }
@@ -1374,6 +1631,11 @@ function ServicesAdmin({
             options={[{ value: '', label: 'Unassigned' }, ...mentors.map((m) => ({ value: m.id, label: m.name }))]}
           />
           <Toggle label="Published to students" checked={draft.published !== false} onChange={(v) => patch({ published: v })} size="sm" />
+          {error && (
+            <p className="rounded-md border border-error/15 bg-error-container px-3 py-2 font-body-sm text-body-sm text-on-error-container">
+              {error}
+            </p>
+          )}
           <button type="submit" className="flex h-10 items-center justify-center gap-2 rounded-md bg-primary-container font-label-md text-label-md font-bold text-on-primary">
             <span className="material-symbols-outlined text-[18px]">publish</span>
             Save service
@@ -1398,9 +1660,9 @@ function ServicesAdmin({
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-1">
-              <IconButton icon="edit" label="Edit" onClick={() => setDraft({ ...s })} />
-              <IconButton icon={s.published === false ? 'visibility' : 'visibility_off'} label="Toggle publish" onClick={async () => { await saveService({ ...s, published: s.published === false }); onChange() }} />
-              <IconButton icon="delete" label="Delete" danger onClick={async () => { await deleteService(s.id); onChange() }} />
+              <IconButton icon="edit" label="Edit" onClick={() => { setError(''); setDraft({ ...s }) }} />
+              <IconButton icon={s.published === false ? 'visibility' : 'visibility_off'} label="Toggle publish" onClick={async () => { const res = await saveService({ ...s, published: s.published === false }); if (!res.ok) window.alert(res.error ?? 'Could not update service.'); onChange() }} />
+              <IconButton icon="delete" label="Delete" danger onClick={async () => { if (!window.confirm(`Delete service "${s.title}"?`)) return; const res = await deleteService(s.id); if (!res.ok) window.alert(res.error ?? 'Could not delete service.'); onChange() }} />
             </div>
           </div>
         ))}
@@ -1472,7 +1734,7 @@ function BookingsAdmin({
               ]}
             />
           </div>
-          <button type="button" onClick={() => { deleteBooking(booking.id); onChange() }} className="flex w-max items-center gap-1 font-label-xs text-label-xs text-error">
+          <button type="button" onClick={() => { if (!window.confirm('Delete this booking request?')) return; deleteBooking(booking.id); onChange() }} className="flex w-max items-center gap-1 font-label-xs text-label-xs text-error">
             <span className="material-symbols-outlined text-[14px]">delete</span>
             Delete request
           </button>
@@ -1531,7 +1793,7 @@ function StudentsAdmin({ students }: { students: AuthUser[] }) {
                 <InfoRow label="Location" value={p?.location || '—'} />
                 <InfoRow label="Countries" value={[p?.countryOfOrigin, p?.countryOfResidence].filter(Boolean).join(' → ') || '—'} />
                 <InfoRow label="Nationality" value={p?.nationality || '—'} />
-                <InfoRow label="First-gen / low-income / URM" value={[p?.firstGen ? 'First-gen' : null, p?.lowIncome ? 'Low-income' : null, p?.urm ? 'URM' : null].filter(Boolean).join(', ') || 'None'} />
+                <InfoRow label="Birth year / gender" value={[p?.birthYear ? String(p.birthYear) : null, p?.gender || null].filter(Boolean).join(', ') || '—'} />
                 <InfoRow label="Interests" value={(p?.interests ?? []).join(', ') || '—'} />
                 <InfoRow label="Schools" value={(p?.schools ?? []).map((x) => x.name).filter(Boolean).join(', ') || '—'} />
                 <InfoRow label="Activities" value={String(p?.activities?.length ?? 0)} />
@@ -1544,6 +1806,93 @@ function StudentsAdmin({ students }: { students: AuthUser[] }) {
           </div>
         )
       })}
+    </div>
+  )
+}
+
+/* ----------------------------- Winning samples --------------------------- */
+
+function SamplesAdmin() {
+  const [samples, setSamples] = useState<WinningSample[]>([])
+  const [error, setError] = useState('')
+
+  const load = () => {
+    getWinningSamples(true).then(setSamples).catch(() => setSamples([]))
+  }
+  useEffect(() => {
+    load()
+  }, [])
+
+  const toggle = async (s: WinningSample) => {
+    setError('')
+    const res = await setSamplePublished(s.id, !s.published)
+    if (!res.ok) {
+      setError(res.error ?? 'Could not update this sample.')
+      return
+    }
+    load()
+  }
+
+  const remove = async (s: WinningSample) => {
+    if (!window.confirm(`Delete sample "${s.title}"? This cannot be undone.`)) return
+    setError('')
+    const res = await deleteWinningSample(s.id)
+    if (!res.ok) {
+      setError(res.error ?? 'Could not delete this sample.')
+      return
+    }
+    load()
+  }
+
+  return (
+    <div className="flex flex-col gap-space-md">
+      <SectionHeader icon="workspace_premium" title={`Winning samples (${samples.length})`} />
+      <p className="font-body-sm text-body-sm text-on-surface-variant">
+        Essays shared by students who were selected. Review each sample before publishing it to the
+        Resource Hub — unpublished samples are only visible here and to the student who shared them.
+      </p>
+      {error && (
+        <p className="rounded-md border border-error/15 bg-error-container px-3 py-2 font-body-sm text-body-sm text-on-error-container">
+          {error}
+        </p>
+      )}
+      {samples.length === 0 && <Empty text="No winning samples yet. Students can share their essay when they report a selected outcome in a sprint." />}
+      {samples.map((s) => (
+        <div key={s.id} className="flex flex-col gap-2 rounded-lg border border-line bg-surface-container-lowest p-space-md">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-label-md text-label-md font-bold text-on-surface">{s.title}</p>
+              <p className="font-label-xs text-label-xs text-on-surface-variant">
+                {[s.opportunityTitle, s.field, s.year ? String(s.year) : null].filter(Boolean).join(' • ') || 'No details'}
+              </p>
+            </div>
+            <span className={`shrink-0 rounded-full px-2 py-0.5 font-label-xs text-[10px] font-bold ${
+              s.published ? 'bg-secondary-container text-on-secondary-container' : 'bg-tertiary-container text-on-tertiary-container'
+            }`}>
+              {s.published ? 'Published' : 'Needs review'}
+            </span>
+          </div>
+          <p className="max-h-32 overflow-hidden whitespace-pre-line rounded-md bg-surface-container-low p-2.5 font-body-sm text-body-sm text-on-surface-variant">
+            {s.content}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => toggle(s)}
+              className="flex h-8 items-center rounded-md bg-primary-container px-3 font-label-xs text-label-xs font-bold text-on-primary hover:opacity-95"
+            >
+              {s.published ? 'Unpublish' : 'Publish to Resource Hub'}
+            </button>
+            <button
+              type="button"
+              onClick={() => remove(s)}
+              className="flex h-8 items-center rounded-md border border-line px-3 font-label-xs text-label-xs font-semibold text-error hover:bg-error-container"
+            >
+              Delete
+            </button>
+          </div>
+        </div>
+      ))}
     </div>
   )
 }

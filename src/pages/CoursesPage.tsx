@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getPublishedCourses } from '../lib/store'
 import { getCompletedLessons } from '../lib/platformStore'
+import { getWinningSamples, type WinningSample } from '../lib/sprintWorkspace'
 import { useAuth } from '../context/AuthContext'
 import type { Course } from '../data/mockData'
 import {
@@ -11,7 +12,7 @@ import {
 import { ProgressBar } from '../components/ui'
 import ResourcePreview from '../components/ResourcePreview'
 
-type HubTab = 'courses' | 'resources'
+type HubTab = 'courses' | 'resources' | 'samples'
 
 function moduleCountFor(course: Course): number {
   if (course.lessons && course.lessons.length > 0) {
@@ -47,9 +48,11 @@ export default function CoursesPage() {
   const [courses, setCourses] = useState<Course[]>([])
   const [completed, setCompleted] = useState<string[]>([])
   const [preview, setPreview] = useState<LibraryResource | null>(null)
+  const [samples, setSamples] = useState<WinningSample[]>([])
 
   useEffect(() => {
     getPublishedCourses().then(setCourses)
+    getWinningSamples(false).then(setSamples).catch(() => setSamples([]))
   }, [])
   useEffect(() => {
     if (user) setCompleted(getCompletedLessons(user.id))
@@ -128,6 +131,7 @@ export default function CoursesPage() {
           {([
             { id: 'courses' as const, label: 'Courses', count: courses.length },
             { id: 'resources' as const, label: 'Resources', count: libraryResources.length },
+            { id: 'samples' as const, label: 'Winning samples', count: samples.length },
           ]).map((item) => (
             <button
               key={item.id}
@@ -289,6 +293,48 @@ export default function CoursesPage() {
             )}
           </section>
         </div>
+      ) : tab === 'samples' ? (
+        <section className="flex flex-col gap-4">
+          <div>
+            <h2 className="text-[20px] font-bold tracking-[-0.02em] text-on-surface">Winning samples</h2>
+            <p className="mt-1 max-w-[62ch] text-[12px] leading-5 text-on-surface-variant">
+              Essays and statements shared by sprint students who were selected, reviewed before
+              publishing. Use them to learn structure and voice — never copy them.
+            </p>
+          </div>
+          {samples.length === 0 ? (
+            <div className="border border-line bg-surface-container-lowest px-5 py-10 text-center">
+              <p className="text-[15px] font-semibold text-on-surface">No winning samples published yet</p>
+              <p className="mx-auto mt-1 max-w-[48ch] text-[12px] leading-5 text-on-surface-variant">
+                When students report a selected outcome in a sprint, they can choose to share their
+                essay. Mentors review each one before it appears here.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              {samples.map((sample) => (
+                <article key={sample.id} className="flex flex-col gap-3 border border-line bg-surface-container-lowest p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h3 className="text-[17px] font-bold leading-6 text-on-surface">{sample.title}</h3>
+                      <p className="mt-0.5 text-[11px] text-on-surface-variant">
+                        {[sample.opportunityTitle, sample.field, sample.year ? String(sample.year) : null]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-secondary-container px-2.5 py-1 text-[10px] font-bold text-on-secondary-container">
+                      Selected
+                    </span>
+                  </div>
+                  <p className="whitespace-pre-line text-[12px] leading-6 text-on-surface-variant">
+                    {sample.content}
+                  </p>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
       ) : (
         <section className="flex flex-col gap-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">

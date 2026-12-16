@@ -109,16 +109,24 @@ function mergeSeeds<T extends { id: string }>(kind: string, rows: T[], seeds: T[
 
 type Row = Record<string, unknown>
 
-async function upsertRow(table: string, full: Row, core: Row): Promise<void> {
+async function upsertRow(
+  table: string,
+  full: Row,
+  core: Row,
+): Promise<{ ok: boolean; error?: string }> {
   const first = await supabase.from(table).upsert(full)
-  if (!first.error) return
+  if (!first.error) return { ok: true }
   if (/column|schema cache|does not exist/i.test(first.error.message)) {
     const retry = await supabase.from(table).upsert(core)
-    if (retry.error) console.error(`${table} upsert:`, retry.error.message)
-    else console.warn(`${table}: extended columns missing — run supabase/v1_schema.sql`)
-    return
+    if (retry.error) {
+      console.error(`${table} upsert:`, retry.error.message)
+      return { ok: false, error: retry.error.message }
+    }
+    console.warn(`${table}: extended columns missing — run supabase/v1_schema.sql`)
+    return { ok: true }
   }
   console.error(`${table} upsert:`, first.error.message)
+  return { ok: false, error: first.error.message }
 }
 
 function writeLocalRow<T extends { id: string }>(key: string, row: T): void {
@@ -193,7 +201,9 @@ export async function getPublishedOpportunities(): Promise<Opportunity[]> {
   )
 }
 
-export async function saveOpportunity(opp: Opportunity): Promise<void> {
+export async function saveOpportunity(
+  opp: Opportunity,
+): Promise<{ ok: boolean; error?: string }> {
   if (isSupabaseConfigured) {
     const { data: u } = await supabase.auth.getUser()
     const dbId = dbIdFor('opps', opp.id)
@@ -214,7 +224,7 @@ export async function saveOpportunity(opp: Opportunity): Promise<void> {
       eligibility: opp.eligibility ?? {},
       created_by: createdBy,
     }
-    await upsertRow(
+    const res = await upsertRow(
       'opportunities',
       {
         ...core,
@@ -229,20 +239,25 @@ export async function saveOpportunity(opp: Opportunity): Promise<void> {
       },
       core,
     )
+    if (!res.ok) return res
     writeLocalRow(OPPS_KEY, { ...opp, id: dbId })
-    return
+    return { ok: true }
   }
   const list = readLocal(OPPS_KEY, seedOpportunities)
   const idx = list.findIndex((o) => o.id === opp.id)
   if (idx >= 0) list[idx] = opp
   else list.unshift(opp)
   writeLocal(OPPS_KEY, list)
+  return { ok: true }
 }
 
-export async function deleteOpportunity(id: string): Promise<void> {
+export async function deleteOpportunity(id: string): Promise<{ ok: boolean; error?: string }> {
   if (isSupabaseConfigured) {
     const dbId = deleteIdFor('opps', id)
-    if (dbId) await supabase.from('opportunities').delete().eq('id', dbId)
+    if (dbId) {
+      const { error } = await supabase.from('opportunities').delete().eq('id', dbId)
+      if (error) return { ok: false, error: error.message }
+    }
   }
   hide('opps', id)
   const dbId = deleteIdFor('opps', id)
@@ -250,6 +265,7 @@ export async function deleteOpportunity(id: string): Promise<void> {
     OPPS_KEY,
     readLocal(OPPS_KEY, seedOpportunities).filter((o) => o.id !== id && o.id !== dbId),
   )
+  return { ok: true }
 }
 
 // ---------- Courses ----------
@@ -281,13 +297,12 @@ export async function getCourses(): Promise<Course[]> {
       .from('courses')
       .select('*')
       .order('created_at', { ascending: false })
-    if (error || !data) return readLocal(COURSES_KEY, seedCourses)
+    // Supabase is the source of truth: never mix demo seeds into production
+    // content. Admin-created/published courses are the only real catalogue.
+    if (error || !data) return readLocal(COURSES_KEY, [])
     const rows = data.map((r) => mapCourse(r as Record<string, unknown>))
     writeLocal(COURSES_KEY, rows)
-    // Courses are evergreen starter content: keep the seeded catalogue visible
-    // alongside any admin-created courses. The id map prevents an edited seed
-    // from appearing twice.
-    return mergeSeeds('courses', rows, seedCourses)
+    return rows
   }
   return mergeSeeds('courses', readLocal(COURSES_KEY, []), seedCourses)
 }
@@ -296,7 +311,7 @@ export async function getPublishedCourses(): Promise<Course[]> {
   return (await getCourses()).filter((c) => c.published !== false)
 }
 
-export async function saveCourse(course: Course): Promise<void> {
+export async function saveCourse(course: Course): Promise<{ ok: boolean; error?: string }> {
   if (isSupabaseConfigured) {
     const { data: u } = await supabase.auth.getUser()
     const dbId = dbIdFor('courses', course.id)
@@ -316,7 +331,7 @@ export async function saveCourse(course: Course): Promise<void> {
       icon: course.icon,
       created_by: u.user?.id ?? null,
     }
-    await upsertRow(
+    const res = await upsertRow(
       'courses',
       {
         ...core,
@@ -326,20 +341,25 @@ export async function saveCourse(course: Course): Promise<void> {
       },
       core,
     )
+    if (!res.ok) return res
     writeLocalRow(COURSES_KEY, { ...course, id: dbId })
-    return
+    return { ok: true }
   }
   const list = readLocal(COURSES_KEY, seedCourses)
   const idx = list.findIndex((c) => c.id === course.id)
   if (idx >= 0) list[idx] = course
   else list.unshift(course)
   writeLocal(COURSES_KEY, list)
+  return { ok: true }
 }
 
-export async function deleteCourse(id: string): Promise<void> {
+export async function deleteCourse(id: string): Promise<{ ok: boolean; error?: string }> {
   if (isSupabaseConfigured) {
     const dbId = deleteIdFor('courses', id)
-    if (dbId) await supabase.from('courses').delete().eq('id', dbId)
+    if (dbId) {
+      const { error } = await supabase.from('courses').delete().eq('id', dbId)
+      if (error) return { ok: false, error: error.message }
+    }
   }
   hide('courses', id)
   const dbId = deleteIdFor('courses', id)
@@ -347,6 +367,7 @@ export async function deleteCourse(id: string): Promise<void> {
     COURSES_KEY,
     readLocal(COURSES_KEY, seedCourses).filter((c) => c.id !== id && c.id !== dbId),
   )
+  return { ok: true }
 }
 
 // ---------- Services ----------
@@ -376,10 +397,10 @@ export async function getServices(): Promise<Service[]> {
       .from('services')
       .select('*')
       .order('created_at', { ascending: false })
-    if (error || !data) return readLocal(SERVICES_KEY, seedServices)
+    if (error || !data) return readLocal(SERVICES_KEY, [])
     const rows = data.map((r) => mapService(r as Record<string, unknown>))
     writeLocal(SERVICES_KEY, rows)
-    return mergeSeeds('services', rows, seedServices)
+    return rows
   }
   return mergeSeeds('services', readLocal(SERVICES_KEY, []), seedServices)
 }
@@ -388,7 +409,7 @@ export async function getPublishedServices(): Promise<Service[]> {
   return (await getServices()).filter((s) => s.published !== false)
 }
 
-export async function saveService(service: Service): Promise<void> {
+export async function saveService(service: Service): Promise<{ ok: boolean; error?: string }> {
   if (isSupabaseConfigured) {
     const { data: u } = await supabase.auth.getUser()
     const dbId = dbIdFor('services', service.id)
@@ -407,7 +428,7 @@ export async function saveService(service: Service): Promise<void> {
       cta_tone: service.ctaTone,
       created_by: u.user?.id ?? null,
     }
-    await upsertRow(
+    const res = await upsertRow(
       'services',
       {
         ...core,
@@ -417,20 +438,25 @@ export async function saveService(service: Service): Promise<void> {
       },
       core,
     )
+    if (!res.ok) return res
     writeLocalRow(SERVICES_KEY, { ...service, id: dbId })
-    return
+    return { ok: true }
   }
   const list = readLocal(SERVICES_KEY, seedServices)
   const idx = list.findIndex((s) => s.id === service.id)
   if (idx >= 0) list[idx] = service
   else list.unshift(service)
   writeLocal(SERVICES_KEY, list)
+  return { ok: true }
 }
 
-export async function deleteService(id: string): Promise<void> {
+export async function deleteService(id: string): Promise<{ ok: boolean; error?: string }> {
   if (isSupabaseConfigured) {
     const dbId = deleteIdFor('services', id)
-    if (dbId) await supabase.from('services').delete().eq('id', dbId)
+    if (dbId) {
+      const { error } = await supabase.from('services').delete().eq('id', dbId)
+      if (error) return { ok: false, error: error.message }
+    }
   }
   hide('services', id)
   const dbId = deleteIdFor('services', id)
@@ -438,6 +464,7 @@ export async function deleteService(id: string): Promise<void> {
     SERVICES_KEY,
     readLocal(SERVICES_KEY, seedServices).filter((s) => s.id !== id && s.id !== dbId),
   )
+  return { ok: true }
 }
 
 // ---------- Linked info sessions ----------

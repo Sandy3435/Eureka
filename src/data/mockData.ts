@@ -24,32 +24,22 @@ export interface LiveSession {
 
 export const liveSessions: LiveSession[] = [
   {
-    id: 'session-stanford',
-    title: 'Stanford & QuestBridge: Insider Peer AMA',
-    host: 'Marcus C.',
-    hostDetail: "Stanford '27",
-    timeBadge: 'Today • 6:30 PM EST',
-    timeTone: 'error',
-    attendees: 142,
-  },
-  {
-    id: 'session-mit',
-    title: 'MIT Maker Portfolio Breakdown & Review',
-    host: 'Sarah L.',
-    hostDetail: "MIT '26",
-    timeBadge: 'Tomorrow • 7:00 PM EST',
+    id: 'session-fellowship-qa',
+    title: 'Fellowship application Q&A with mentors',
+    host: 'Eureka Mentors',
+    hostDetail: 'Application support team',
+    timeBadge: 'Upcoming • 6:00 PM UTC',
     timeTone: 'neutral',
-    attendees: 88,
+    attendees: 0,
   },
   {
-    id: 'session-gates',
-    title: 'Gates Scholarship Q&A Session',
-    host: 'David O.',
-    hostDetail: "Gates Scholar • Duke '25",
-    timeBadge: 'Thursday • 5:00 PM EST',
+    id: 'session-essay-clinic',
+    title: 'Essay clinic: answering the prompt with evidence',
+    host: 'Eureka Mentors',
+    hostDetail: 'Writing support team',
+    timeBadge: 'Upcoming • 5:00 PM UTC',
     timeTone: 'secondary',
-    attendees: 56,
-    saved: true,
+    attendees: 0,
   },
 ]
 
@@ -89,18 +79,17 @@ export const services: Service[] = [
     badge: 'Most Popular',
     badgeIcon: 'star',
     badgeTone: 'popular',
-    title: 'Comprehensive Essay Review & Line Polish',
-    price: '$45',
+    title: 'Application Essay & Statement Feedback',
+    price: '$15',
     priceUnit: '/ draft',
     description:
-      'Structural voice critique, thematic hook refinement, line-by-line grammar polish, plus 1 free iteration pass.',
+      'Written feedback on one personal statement or motivation essay: structure, clarity, evidence and how well it answers the prompt.',
     features: [
-      { icon: 'edit_note', label: 'Marginal Annotations' },
-      { icon: 'psychology', label: 'Hook & Arc Diagnostic' },
-      { icon: 'replay', label: '1 Free Re-Review' },
-      { icon: 'school', label: 'Yale/Harvard Readers' },
+      { icon: 'edit_note', label: 'Inline written comments' },
+      { icon: 'psychology', label: 'Prompt fit check' },
+      { icon: 'replay', label: 'One follow-up review' },
     ],
-    cta: 'Book Essay Review',
+    cta: 'Request feedback',
     ctaTone: 'primary',
   },
   {
@@ -109,18 +98,17 @@ export const services: Service[] = [
     badge: 'Comprehensive',
     badgeIcon: 'fact_check',
     badgeTone: 'comprehensive',
-    title: 'Full Application Package Audit',
-    price: '$180',
-    priceUnit: 'Full package',
+    title: 'Eligibility & Application Pack Check',
+    price: '$25',
+    priceUnit: 'per application',
     description:
-      'Complete holistic review: Personal statement, up to 5 supplements, Activities List priority re-ordering, and a 30-min recorded mentor video walkthrough.',
+      'A mentor checks your eligibility against the official call, reviews your documents checklist and flags missing pieces before you submit.',
     features: [
-      { icon: 'article', label: 'Personal statement review' },
-      { icon: 'description', label: 'Up to 5 supplements' },
-      { icon: 'reorder', label: 'Activities list re-order' },
-      { icon: 'video_library', label: 'Recorded walkthrough' },
+      { icon: 'fact_check', label: 'Eligibility line-by-line' },
+      { icon: 'description', label: 'Document checklist review' },
+      { icon: 'flag', label: 'Deadline plan' },
     ],
-    cta: 'Book Full Package Audit',
+    cta: 'Request pack check',
     ctaTone: 'primary',
   },
   {
@@ -129,35 +117,34 @@ export const services: Service[] = [
     badge: 'Live Video',
     badgeIcon: 'videocam',
     badgeTone: 'live',
-    title: '1-on-1 Office Hours with Mentor',
-    price: '$35',
+    title: '1-on-1 Application Mentoring Call',
+    price: '$20',
     priceUnit: '/ 45 min',
     description:
-      'Direct 45-minute video call tailored to your intended major and target colleges. Mock interview, school list curation, or essay brain dumps.',
+      'A focused 45-minute call on one opportunity: choosing between options, planning your essay, or preparing for an interview.',
     features: [
       { icon: 'record_voice_over', label: 'Mock interview practice' },
-      { icon: 'list_alt', label: 'School list review' },
+      { icon: 'list_alt', label: 'Application plan review' },
       { icon: 'lightbulb', label: 'Essay brainstorm' },
     ],
-    cta: 'Schedule Live Session',
+    cta: 'Request a call',
     ctaTone: 'primary',
   },
   {
     id: 'svc-intl',
     category: 'intl',
     badgeTone: 'neutral',
-    title: 'Financial & Wire Help',
-    price: '$25',
+    title: 'Funding, Travel & Visa Preparation',
+    price: '$10',
     priceUnit: 'or Free w/ aid',
     description:
-      'Complete help navigating Flywire, Convera, ISFAA/CSS Profile aid applications, currency conversions, and testing fee waiver verification.',
+      'Guidance on acceptance letters, funding proof, visa applications, travel bookings and what to confirm before you leave.',
     features: [
-      { icon: 'payments', label: 'Payment walkthrough' },
-      { icon: 'description', label: 'Aid form review' },
-      { icon: 'currency_exchange', label: 'Currency guidance' },
-      { icon: 'verified', label: 'Fee waiver check' },
+      { icon: 'payments', label: 'Funding proof checklist' },
+      { icon: 'description', label: 'Visa document review' },
+      { icon: 'flight_takeoff', label: 'Travel preparation plan' },
     ],
-    cta: 'Get Payment & Aid Guidance',
+    cta: 'Request travel guidance',
     ctaTone: 'sage',
   },
 ]
@@ -166,6 +153,8 @@ export interface SprintMilestone {
   id: string
   title: string
   date: string
+  description?: string
+  kind?: 'check' | 'deliverable' | 'submission' | 'outcome' | string
 }
 
 export interface Sprint {
@@ -189,48 +178,23 @@ export interface Sprint {
   mentorNames?: string[]
   milestones?: SprintMilestone[]
   liveSessionIds?: string[]
+  opportunityIds?: string[]
   published?: boolean
 }
 
 export const upcomingSprints: Sprint[] = [
   {
-    id: 'sprint-fafsa',
+    id: 'sprint-fellowship',
     badge: 'Free Cohort',
     badgeTone: 'secondary',
-    title: 'FAFSA & CSS Profile Master Sprint',
-    meta: '5 Days • Oct 1–Oct 5',
+    title: 'Fellowship Application Sprint',
+    meta: '21 days • Apply, get selected, submit',
     description:
-      'Step-by-step parent/student co-working to unlock maximum institutional aid without missing early deadlines.',
-    icon: 'account_balance',
-    spots: '114 students ready',
-    spotsTone: 'secondary',
-    cta: 'Enroll Now',
-  },
-  {
-    id: 'sprint-supp',
-    badge: 'High Demand',
-    badgeTone: 'tertiary',
-    title: 'Supplemental Essay Strategy: Ivy+ & Top 30',
-    meta: '7 Days • Starts Oct 5',
-    description:
-      'Template breaking, school-specific research hacks, and community diversity prompts led by admitted seniors.',
+      'Work through eligibility, essay drafts and submission with a mentor and a small cohort. The sprint stays open until you share your outcome.',
     icon: 'school',
-    spots: 'Cohort Full • 42 waiting',
-    spotsTone: 'tertiary',
-    cta: 'Join Waitlist',
-  },
-  {
-    id: 'sprint-stem',
-    badge: 'New',
-    badgeTone: 'neutral',
-    title: 'STEM Research Portfolio & Abstract Sprint',
-    meta: '4 Days • Starts Oct 12',
-    description:
-      'Condense lab research, Olympiad projects, or engineering build logs into high-impact supplemental portfolios.',
-    icon: 'biotech',
-    spots: '88 spots remaining',
+    spots: 'Open enrollment',
     spotsTone: 'secondary',
-    cta: 'Enroll Now',
+    cta: 'Apply to sprint',
   },
 ]
 
@@ -287,100 +251,184 @@ export const courseTabs: { id: CourseCategory | 'all'; label: string }[] = [
 
 export const courses: Course[] = [
   {
-    id: 'course-foundations',
+    id: 'course-find',
     category: 'foundations',
-    modules: 6,
+    modules: 1,
     free: true,
-    title: 'Admissions Foundations: Getting Started',
+    title: 'Finding & Reading Opportunity Calls',
     description:
-      'Understand timelines, build your balanced college list (Reach, Match, Safety), calculate demonstrated need, and align high school coursework.',
-    topics: [
-      'Timeline Architecture',
-      'Extracurricular Strategy',
-      'Counselor Relationship',
-      'Testing Strategies',
-    ],
+      'Learn how to find open fellowships, workshops and exchanges, read the eligibility rules quickly, and avoid scams and pay-to-attend traps.',
+    topics: ['Eligibility rules', 'Hidden costs', 'Spotting scams', 'Deadline planning'],
     stats: [
-      { icon: 'videocam', label: '18 video lessons' },
-      { icon: 'description', label: '4 worksheets' },
-      { icon: 'forum', label: 'Mentor Q&A' },
+      { icon: 'menu_book', label: '3 lessons' },
+      { icon: 'task_alt', label: 'Checklist' },
     ],
-    cta: 'View Syllabus & Modules',
+    cta: 'Open course',
     ctaIcon: 'arrow_forward',
     gradient: 'from-primary-container to-inverse-primary',
     icon: 'auto_stories',
+    lessons: [
+      {
+        id: 'course-find-l1',
+        moduleTitle: 'Module 1: Reading the call',
+        title: 'Who is this opportunity for?',
+        content:
+          'Every call lists eligibility in different words. Look for three things first: who can apply (nationality, residence, age, study level, gender), what is funded (fees, flights, accommodation, meals, stipend), and when applications close. Write each requirement down and mark it yes, no, or not sure. If anything is not sure, check the official FAQ or ask the provider before spending time on the essay.',
+        duration: '5 min',
+      },
+      {
+        id: 'course-find-l2',
+        moduleTitle: 'Module 1: Reading the call',
+        title: 'Hidden costs and warning signs',
+        content:
+          'A "fully funded" label is not always complete. Check whether travel, visas, insurance and local transport are covered or reimbursed later. Be cautious when a programme asks for an application or registration fee, promises guaranteed selection to paying applicants, or has no verifiable website, social history or past participants. Legitimate competitive programmes publish clear selection steps and contact details.',
+        duration: '6 min',
+      },
+      {
+        id: 'course-find-l3',
+        moduleTitle: 'Module 1: Reading the call',
+        title: 'Build a 3-week application plan',
+        content:
+          'Work backwards from the deadline. Week 1: confirm eligibility and request documents or referees. Week 2: write and revise your statement. Week 3: collect your documents, complete the form, and submit at least 48 hours early. Put every deadline and next action in one calendar or tracker so nothing depends on memory.',
+        duration: '5 min',
+      },
+    ],
+    resources: [],
   },
   {
     id: 'course-essay',
     category: 'essay',
-    modules: 8,
-    price: '$49',
-    title: 'Essay Writing Lab',
+    modules: 1,
+    free: true,
+    title: 'Writing Essays & Statements That Win',
     description:
-      'Deconstruct winning Common App personal statements, master narrative voice, avoid clichés, and polish supplemental essays.',
-    topics: [
-      'Personal Statement',
-      'Core Values Matrix',
-      'Why Us / Why Major',
-      'Peer Workshop',
-    ],
+      'A practical structure for motivation statements, leadership essays and personal statements, with revision prompts you can use for any application.',
+    topics: ['Opening', 'Evidence & impact', 'Prompt fit', 'Revision'],
     stats: [
-      { icon: 'folder_special', label: '8 Modules' },
-      { icon: 'article', label: '24 Exemplar Essays' },
-      { icon: 'headphones', label: 'Audio Breakdowns' },
+      { icon: 'edit_note', label: '3 lessons' },
+      { icon: 'task_alt', label: 'Revision checklist' },
     ],
-    cta: 'Enter Essay Lab',
-    ctaIcon: 'edit_note',
+    cta: 'Open course',
+    ctaIcon: 'arrow_forward',
     gradient: 'from-inverse-primary to-primary-fixed',
     icon: 'edit_note',
+    lessons: [
+      {
+        id: 'course-essay-l1',
+        moduleTitle: 'Module 1: Structure & voice',
+        title: 'Answer the exact question',
+        content:
+          'Before writing, underline the verbs in the prompt: describe, explain, demonstrate, propose. A strong essay answers every part with specific evidence. Start with one concrete moment or problem you know well, not a broad statement about your dreams. Keep the opening under 80 words and make the reader want the next sentence.',
+        duration: '6 min',
+      },
+      {
+        id: 'course-essay-l2',
+        moduleTitle: 'Module 1: Structure & voice',
+        title: 'Show impact with detail',
+        content:
+          'Claims need evidence. Instead of "I am passionate about community health", describe what you saw, what you did, how many people were involved, and what changed. Use one or two stories in depth rather than listing five activities. If you mention a setback, show the decision you made and what you learned from it.',
+        duration: '6 min',
+      },
+      {
+        id: 'course-essay-l3',
+        moduleTitle: 'Module 1: Structure & voice',
+        title: 'Revise until every sentence earns its place',
+        content:
+          'Finish a full draft, leave it for a few hours, then read it aloud. Cut repetition, remove quotations that do not add meaning, and check that the last paragraph connects back to the opportunity you are applying for. Ask a mentor or peer to tell you what they remember about you after one read — that is your real message.',
+        duration: '5 min',
+      },
+    ],
+    resources: [],
   },
   {
-    id: 'course-research',
+    id: 'course-docs',
     category: 'research',
-    modules: 5,
-    price: '$59',
-    title: 'Research Lab & Academic Honors',
+    modules: 1,
+    free: true,
+    title: 'Documents, Referees & Submission',
     description:
-      'Transform independent research, Olympiads, laboratory assistantships, and creative portfolios into compelling admissions supplemental materials.',
-    topics: [
-      'Cold Emailing Faculty',
-      'Writing Abstracts',
-      'Maker Portfolios',
-      'Science Fairs',
-    ],
+      'Prepare transcripts, recommendation letters, CVs and forms without last-minute panic — including what to send referees.',
+    topics: ['Referees', 'Transcripts & CV', 'Forms', 'Submission check'],
     stats: [
-      { icon: 'science', label: '5 Modules' },
-      { icon: 'draft', label: 'Abstract Templates' },
-      { icon: 'co_present', label: 'Lab Showcase' },
+      { icon: 'checklist', label: '3 lessons' },
+      { icon: 'task_alt', label: 'Document checklist' },
     ],
-    cta: 'Explore Research Lab',
-    ctaIcon: 'biotech',
+    cta: 'Open course',
+    ctaIcon: 'arrow_forward',
     gradient: 'from-primary-fixed-dim to-primary-container',
-    icon: 'biotech',
+    icon: 'folder_open',
+    lessons: [
+      {
+        id: 'course-docs-l1',
+        moduleTitle: 'Module 1: Your application pack',
+        title: 'Ask for a reference that can speak to specifics',
+        content:
+          'Choose referees who know your work beyond your grades. Give them your CV, the opportunity description, your draft statement and a short note about what you want them to highlight. Ask at least three weeks before the deadline and send a polite reminder one week before.',
+        duration: '5 min',
+      },
+      {
+        id: 'course-docs-l2',
+        moduleTitle: 'Module 1: Your application pack',
+        title: 'Get your documents ready early',
+        content:
+          'Request an official or stamped transcript if required, and check whether it must be translated or sent directly by your institution. Keep a PDF copy of every document in one folder named by deadline. For a CV, keep it to one page: education, experience, projects, skills, and two lines explaining your role in each activity.',
+        duration: '5 min',
+      },
+      {
+        id: 'course-docs-l3',
+        moduleTitle: 'Module 1: Your application pack',
+        title: 'Final 48-hour submission check',
+        content:
+          'Check the form in a desktop browser if possible, confirm file types and size limits, and make sure your name matches your ID exactly. Save a screenshot of the confirmation page and email it to yourself. Submit early — portals get slow in the final hours and time zones can surprise you.',
+        duration: '4 min',
+      },
+    ],
+    resources: [],
   },
   {
-    id: 'course-financial',
+    id: 'course-funding',
     category: 'financial',
-    modules: 4,
+    modules: 1,
     free: true,
-    title: 'Admissions Systems & Financial Mastery',
+    title: 'Funding, Travel & Visa Basics',
     description:
-      'Demystify CSS Profile, FAFSA, institutional methodology, fee waivers, scholarship hunting, and financial aid appeal letters.',
-    topics: [
-      'FAFSA Step-by-Step',
-      'CSS Profile Tips',
-      'Scholarship Matrix',
-      'Award Letter Analysis',
-    ],
+      'Understand what accepted applicants need to confirm, organise and budget for before travelling to an opportunity.',
+    topics: ['Acceptance letters', 'Visa documents', 'Budgeting', 'Travel prep'],
     stats: [
-      { icon: 'account_balance', label: '4 Modules' },
-      { icon: 'calculate', label: 'Calculator Tools' },
-      { icon: 'loyalty', label: 'Appeal Templates' },
+      { icon: 'account_balance', label: '3 lessons' },
+      { icon: 'task_alt', label: 'Travel checklist' },
     ],
-    cta: 'Start Pathway',
+    cta: 'Open course',
     ctaIcon: 'arrow_forward',
     gradient: 'from-primary-container to-primary-fixed',
-    icon: 'account_balance',
+    icon: 'flight_takeoff',
+    lessons: [
+      {
+        id: 'course-funding-l1',
+        moduleTitle: 'Module 1: After you are selected',
+        title: 'Read your acceptance and funding letter',
+        content:
+          'Check what the offer covers in writing: tuition or programme fees, accommodation, meals, flights, visa fees, insurance and local transport. If something is unclear, email the organiser and ask for confirmation in writing before paying for anything yourself.',
+        duration: '5 min',
+      },
+      {
+        id: 'course-funding-l2',
+        moduleTitle: 'Module 1: After you are selected',
+        title: 'Visa and travel documents',
+        content:
+          'Start visa preparation as soon as you accept. You will usually need an acceptance letter, proof of funding, accommodation details, a valid passport, photos and sometimes biometrics. Confirm processing times and book appointments early. Keep digital and paper copies of every document.',
+        duration: '6 min',
+      },
+      {
+        id: 'course-funding-l3',
+        moduleTitle: 'Module 1: After you are selected',
+        title: 'Arrive prepared',
+        content:
+          'Share your travel itinerary with your host contact, save offline copies of addresses and emergency numbers, and check what weather and clothing you will need. Know how you will pay for small daily costs before your first stipend arrives. Ask your mentor or host to confirm airport pickup arrangements.',
+        duration: '5 min',
+      },
+    ],
+    resources: [],
   },
 ]
 
@@ -430,82 +478,14 @@ export interface PostReply {
 }
 
 export const communityTags = [
-  '#CommonAppEssays',
-  '#FinancialAid & FAFSA',
-  '#IvyLeague',
-  '#FlyInPrograms',
+  '#Fellowships',
+  '#Funding',
+  '#Applications',
+  '#Essays',
   '#InterviewPrep',
 ]
 
-export const initialPosts: Post[] = [
-  {
-    id: 'post-pinned',
-    pinned: true,
-    guide: true,
-    author: 'u/Jordan_Harvard26',
-    authorInitials: 'JH',
-    avatarTone: 'pine',
-    badge: 'Mentor 🎓',
-    time: '3h ago',
-    tag: '#CommonAppEssays',
-    title:
-      'Common App Prompt #1 Breakdown: How I wrote about my immigrant family bakery without sounding cliché',
-    excerpt:
-      'A lot of students think they need a dramatic life crisis to write a memorable essay. In this guide, I share my breakdown of turning micro-moments into powerful storytelling...',
-    votes: 341,
-    replies: 87,
-    mediaLabel: 'Mentor Breakdown Inside',
-  },
-  {
-    id: 'post-css',
-    author: 'u/Elena_Senior',
-    authorInitials: 'E',
-    avatarTone: 'sage',
-    time: '45m ago',
-    tag: '#FinancialAid',
-    title: 'CSS Profile tax forms when parents are self-employed? Help!',
-    excerpt:
-      'My parents run a small landscaping business and have Schedule C. Does anyone know if institutional methodology counts gross or net revenue for tuition discount?',
-    votes: 128,
-    replies: 14,
-    verifiedAnswers: '3 Answers • 1 Verified Counselor Reply',
-    topAnswer:
-      'Most institutional formulas recalculate Schedule C net income by adding back depreciation and personal vehicle expenses...',
-  },
-  {
-    id: 'post-flyin',
-    author: 'u/Kev_Bio',
-    authorInitials: 'K',
-    avatarTone: 'amber',
-    time: '2h ago',
-    tag: '#FlyInPrograms',
-    title:
-      'Has anyone heard back from Dartmouth Bound or Columbia CEOP round 2 yet?',
-    excerpt:
-      'Applying to both fly-in programs and wondering about timelines. Curious how the community is feeling while waiting.',
-    votes: 95,
-    replies: 42,
-    poll: [
-      { label: 'Still waiting', pct: 68, tone: 'secondary' },
-      { label: 'Accepted!', pct: 24, tone: 'primary' },
-    ],
-    pollVotes: 112,
-  },
-  {
-    id: 'post-interview',
-    author: 'u/Priya_Stanford26',
-    authorInitials: 'P',
-    avatarTone: 'slate',
-    badge: 'Mentor 🎓',
-    time: '5h ago',
-    tag: '#InterviewPrep',
-    title: 'What “Why Us” answers actually sound like (with real examples)',
-    excerpt:
-      'After conducting 40+ mock interviews, here are the three structures that consistently land with admissions officers — and the traps to avoid.',
-    votes: 76,
-    replies: 23,
-  },
-]
+export const initialPosts: Post[] = []
 
 export interface Opportunity {
   id: string
@@ -529,140 +509,147 @@ export interface Opportunity {
   applicationLink?: string
   published?: boolean
   eligibility?: {
-    minGpa?: number
-    majors?: string[]
-    firstGenOnly?: boolean
-    lowIncomeOnly?: boolean
-    urmOnly?: boolean
-    interests?: string[]
-    states?: string[]
-    graduationYears?: number[]
     countries?: string[]
     nationalities?: string[]
     educationLevels?: string[]
-    minActivities?: number
-    requiresLeadership?: boolean
+    gender?: string
+    ageMin?: number | null
+    ageMax?: number | null
+    majors?: string[]
+    interests?: string[]
+    notes?: string[]
   }
 }
 
 export const opportunities: Opportunity[] = [
   {
-    id: 'opp-questbridge',
-    title: 'QuestBridge National College Match',
-    match: 99,
-    tags: ['Full 4-Year', 'First-Gen/Low-Income'],
-    award: '$320,000+ total award',
-    awardIcon: 'monetization_on',
-    summary:
-      'Full four-year scholarship covering tuition, room and board to 50+ top partner colleges including Yale, MIT, Stanford, and Princeton.',
-    deadline: 'Sep 26',
-    daysLeft: 14,
-    fullRide: true,
-    eligibility: {
-      firstGenOnly: true,
-      lowIncomeOnly: true,
-      minGpa: 3.5,
-      graduationYears: [2026, 2027],
-    },
-  },
-  {
-    id: 'opp-amherst',
-    title: 'Amherst College Access to Amherst (A2A) Fly-In',
+    id: 'opp-mwf',
+    title: 'Mandela Washington Fellowship for Young African Leaders',
     match: 96,
-    tags: ['Free Travel & Stay', 'Diversity Fly-In'],
-    award: 'Fully funded travel + fee waiver',
-    awardIcon: 'flight_takeoff',
-    summary:
-      'All-expenses-paid campus visit program for prospective applicants to explore campus, sit in on seminars, and connect with admissions.',
-    deadline: 'Oct 3',
-    daysLeft: 21,
-    flyIn: true,
-  },
-  {
-    id: 'opp-cocacola',
-    title: 'Coca-Cola Scholars Foundation',
-    match: 94,
-    tags: ['Merit Scholarship', 'Leadership'],
-    award: '$20,000 award (150 recipients)',
-    awardIcon: 'military_tech',
-    summary:
-      'Prestigious achievement-based scholarship recognizing students for leadership, service, and significant community commitment.',
-    deadline: 'Oct 2',
-    daysLeft: 20,
-  },
-  {
-    id: 'opp-rsi',
-    title: 'Research Science Institute (RSI) Cohort',
-    match: 91,
-    tags: ['Summer Research', 'STEM Prodigy'],
-    award: 'Cost-free 6-week MIT residency',
-    awardIcon: 'biotech',
-    summary:
-      'Combine on-campus scientific theory course with off-campus work in science and technology research with world-renowned scientists.',
-    deadline: 'Dec 15',
-    daysLeft: 62,
-    eligibility: {
-      majors: ['Biology / Pre-Med', 'Engineering', 'Computer Science'],
-      interests: ['STEM Research'],
-      minGpa: 3.7,
-    },
-  },
-  {
-    id: 'opp-coolidge',
-    title: 'Coolidge Presidential Scholarship',
-    match: 92,
-    tags: ['Merit-Based', 'Full Ride'],
-    award: 'Full undergraduate tuition',
-    awardIcon: 'account_balance',
-    summary:
-      'The most generous merit scholarship in America — awarded to one student per nominating high school, covering tuition, room, and board.',
-    deadline: 'Nov 15',
-    daysLeft: 52,
-    fullRide: true,
-  },
-  {
-    id: 'opp-gates',
-    title: 'Gates Scholarship',
-    match: 95,
-    tags: ['Full-Ride', 'Leadership'],
-    award: '$50,000+ total award',
+    tags: ['Fellowship', 'Leadership', 'Fully Funded'],
+    award: 'Fully funded 6-week leadership programme in the United States',
     awardIcon: 'workspace_premium',
     summary:
-      'Last-dollar scholarship for outstanding minority, low-income, first-generation college students with proven leadership impact.',
-    deadline: 'Sep 30',
-    daysLeft: 18,
+      'A short leadership programme for young African leaders aged 18–35 with a track record in business, civic engagement or public management.',
+    deadline: 'Feb 15, 2027',
+    deadlineDate: '2027-02-15',
+    daysLeft: 61,
     fullRide: true,
+    category: 'Fellowship',
     eligibility: {
-      urmOnly: true,
-      minGpa: 3.3,
-      interests: ['Leadership', 'Community Service'],
+      countries: ['Africa'],
+      nationalities: ['Africa'],
+      educationLevels: ['All Levels'],
+      ageMin: 18,
+      ageMax: 35,
     },
   },
   {
-    id: 'opp-mit-esap',
-    title: 'MIT Engineering Summer Academy (ESAP)',
-    match: 88,
-    tags: ['Summer Program', 'No Essay Required'],
-    award: 'Prestige + MIT certificate',
-    awardIcon: 'science',
+    id: 'opp-youthsummit',
+    title: 'African Youth Climate & Innovation Forum',
+    match: 92,
+    tags: ['Youth Forum', 'Climate', 'Travel Grant'],
+    award: 'Travel grant + accommodation + meals',
+    awardIcon: 'eco',
     summary:
-      'Selective six-week summer program with MIT faculty. Rolling admissions and no personal essay required for the first-round review.',
-    deadline: 'Oct 15',
-    daysLeft: 33,
-    noEssay: true,
+      'A four-day forum bringing together young African innovators working on climate solutions. Open to students and early-career applicants.',
+    deadline: 'Jan 20, 2027',
+    deadlineDate: '2027-01-20',
+    daysLeft: 35,
+    fullRide: true,
+    category: 'Conference',
+    eligibility: {
+      countries: ['Africa'],
+      educationLevels: ['High School', 'Undergraduate', 'Masters', 'Early Career'],
+      ageMax: 30,
+      interests: ['Climate & Environment'],
+    },
   },
   {
-    id: 'opp-dell',
-    title: 'Dell Scholars Program',
+    id: 'opp-womenstem',
+    title: 'African Women in STEM Research Fellowship',
     match: 90,
-    tags: ['Full-Ride Potential', 'No Essay Required'],
-    award: '$20,000 + laptop + textbook credits',
-    awardIcon: 'laptop_mac',
+    tags: ['STEM', 'Women', 'Mentorship'],
+    award: 'Stipend + research mentorship + travel support',
+    awardIcon: 'science',
     summary:
-      'For students who have overcome significant barriers to college access. Includes ongoing mentoring and a laptop for college.',
-    deadline: 'Dec 1',
-    daysLeft: 49,
+      'A funded research mentorship programme for African women studying or working in science, technology, engineering and mathematics.',
+    deadline: 'Mar 1, 2027',
+    deadlineDate: '2027-03-01',
+    daysLeft: 75,
+    fullRide: false,
+    category: 'Fellowship',
+    eligibility: {
+      countries: ['Africa'],
+      educationLevels: ['Undergraduate', 'Masters', 'PhD'],
+      gender: 'female',
+      majors: ['Computer Science', 'Engineering', 'Mathematics / Physics', 'Medicine / Health'],
+      interests: ['STEM Research'],
+    },
+  },
+  {
+    id: 'opp-essaycomp',
+    title: 'Pan-African Youth Essay Competition',
+    match: 84,
+    tags: ['Essay', 'Cash Prize', 'No Fee'],
+    award: '$2,000 prize + publication',
+    awardIcon: 'edit_note',
+    summary:
+      'An essay competition for African students aged 16–24 on the future of education in Africa. No application fee.',
+    deadline: 'Feb 1, 2027',
+    deadlineDate: '2027-02-01',
+    daysLeft: 47,
+    fullRide: false,
+    category: 'Competition',
+    eligibility: {
+      countries: ['Africa'],
+      educationLevels: ['High School', 'Undergraduate'],
+      ageMin: 16,
+      ageMax: 24,
+      interests: ['Writing & Journalism', 'Education'],
+    },
+  },
+  {
+    id: 'opp-exchange',
+    title: 'Global Youth Exchange & Civic Leadership Programme',
+    match: 88,
+    tags: ['Exchange', 'Fully Funded', 'Civic Leadership'],
+    award: 'Tuition + flights + homestay + meals',
+    awardIcon: 'flight_takeoff',
+    summary:
+      'A short international exchange for young people active in their communities. Open to applicants from any country; priority for under-represented regions.',
+    deadline: 'Jan 30, 2027',
+    deadlineDate: '2027-01-30',
+    daysLeft: 45,
     fullRide: true,
-    noEssay: true,
+    category: 'Fellowship',
+    eligibility: {
+      countries: ['Global'],
+      nationalities: ['Global'],
+      educationLevels: ['High School', 'Undergraduate', 'Early Career'],
+      ageMin: 18,
+      ageMax: 26,
+      interests: ['Leadership', 'Community Development'],
+    },
+  },
+  {
+    id: 'opp-research',
+    title: 'Short-Term Research Placement for African Undergraduates',
+    match: 82,
+    tags: ['Research', 'Summer', 'Stipend'],
+    award: 'Monthly stipend + lab placement',
+    awardIcon: 'biotech',
+    summary:
+      'An eight-week research placement for African university students in labs across the continent. Check the official page for eligible countries.',
+    deadline: 'Rolling',
+    daysLeft: 0,
+    fullRide: false,
+    category: 'Internship',
+    eligibility: {
+      countries: ['Africa'],
+      educationLevels: ['Undergraduate'],
+      majors: ['Biology / Pre-Med', 'Medicine / Health', 'Chemistry', 'Environmental Science'],
+      interests: ['STEM Research'],
+    },
   },
 ]

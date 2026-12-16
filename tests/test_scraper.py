@@ -91,7 +91,11 @@ def test_country_aliases():
         "United Kingdom",
         "Türkiye",
     ]
-    assert main.sanitize_countries(None) == ["Global"]
+    # Unknown eligibility stays empty — never defaulted to Global.
+    assert main.sanitize_countries(None) == []
+    assert main.sanitize_countries([]) == []
+    assert main.sanitize_education_levels([]) == []
+    assert main.sanitize_education_levels(["All Levels", "Masters"]) == ["All Levels"]
 
 
 # ------------------------------------------------------------------ auto-publish policy
@@ -103,11 +107,18 @@ def test_auto_publish_policy(monkeypatch):
         "full_ride": True,
         "deadline_date": "2099-01-01",
         "application_link": "https://example.org/scholarships/example",
+        "eligibility": {"countries": ["Global"], "educationLevels": ["All Levels"]},
     }
     assert main.should_auto_publish(base)
     assert not main.should_auto_publish({**base, "full_ride": False})
     assert not main.should_auto_publish({**base, "match": 84})
     assert not main.should_auto_publish({**base, "deadline_date": "2020-01-01"})
+    assert not main.should_auto_publish(
+        {**base, "eligibility": {"countries": [], "educationLevels": ["All Levels"]}}
+    )
+    assert not main.should_auto_publish(
+        {**base, "eligibility": {"countries": ["Global"], "educationLevels": []}}
+    )
     assert not main.should_auto_publish(
         {**base, "application_link": "https://opportunitydesk.org/2026/11/27/foo/"}
     )

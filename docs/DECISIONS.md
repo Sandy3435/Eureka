@@ -158,3 +158,31 @@ Photography is licensed stock (credits in `public/landing/CREDITS.md`).
 what Eureka is. The landing explains the offer before asking for an account, and
 the white base plus one colour band keeps the marketing surface distinct from the
 quieter in-app system without inventing a second design language.
+
+## D-016 — Eligibility-first matching for African students
+
+**Decision:** Eureka is primarily for low-income African students. US-admissions
+concepts (first-gen, URM, FAFSA/CSS Profile, SAT/ACT, US states, GPA gates) are
+removed from profiles, matching, admin forms, seeds and scraper prompts.
+Matching returns an eligibility verdict (Eligible / Check eligibility / Not
+eligible) with reasons, never a misleading percentage. Unknown eligibility is a
+first-class state: missing data is never treated as open to everyone. Profile
+uses canonical country pickers (African countries first) plus optional birth
+year and gender.
+
+**Why:** the previous score displayed high "matches" for incomplete profiles and
+missing eligibility data, and the product language assumed a US audience.
+
+## D-017 — The sprint workspace is the guidance core
+
+**Decision:** Sprints are application-based cohorts. Admins group opportunities
+into a sprint and define editable milestones (default: eligibility check, essay
+deliverable, documents & submission, outcome received). Students apply choosing
+a target opportunity; admins accept/decline up to capacity. Accepted students
+work in a workspace with deliverables, live sessions and mentors. A sprint stays
+active until the student reports their outcome; a daily job follows up about two
+weeks after the sprint ends. Selected students can share their essay as an
+unpublished sample; admins review before publishing it in the Resource Hub.
+
+**Why:** guidance needs a shared loop from application to outcome, and outcomes
+plus winning samples are how Eureka learns what works.
