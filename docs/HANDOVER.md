@@ -8,6 +8,13 @@
 
 > This is a living document. Update it in the same PR as any scraper change
 > (see “Keeping this document current” at the end).
+>
+> **2026-12-26 update:** the pipeline now has a durable candidate queue/rejection
+> memory, verbatim evidence gates, explicit deadline/cycle status, programme-series
+> keys, deterministic hub unpacking and stronger official-link checks. Apply
+> `supabase/migrations/20261226000000_scraper_pipeline_v2.sql` before relying on
+> them. The detailed gap analysis and remaining v3 work are in
+> [`REVIEW-2026-12-26.md`](REVIEW-2026-12-26.md).
 
 ---
 
@@ -18,11 +25,12 @@ African and international students, vets them with an LLM, validates the data,
 deduplicates, and inserts them into Supabase. A priority score (`match`, 35–99)
 ranks fully-funded Global/African opportunities highest.
 
-**Publishing policy (since 2026-12-02):** rows are **auto-published** when they are
-fully funded (`full_ride = true`), high priority (`match >= 85`), still open
-(`deadline_date` null or in the future) and point at an official application link.
-Everything else is saved as a draft for admin review. Configure with
-`AUTO_PUBLISH=0` (disable) and `AUTO_PUBLISH_MIN_MATCH` (default `85`).
+**Publishing policy (updated 2026-12-27):** review is **automated, not a human bottleneck**. Rows are auto-published when they are open to African/global applicants (`match >= AUTO_PUBLISH_MIN_MATCH`, default **75**), have stated countries and study levels, a live official application link, and either:
+- a **fixed future deadline** with verified verbatim quotes for deadline, eligibility, funding and application; or
+- a **rolling** cycle with a verified verbatim quote that applications are currently open (rechecked weekly by `recheck.py`).
+
+A `full_ride` claim must also be substantiated by evidence covering tuition/fees + travel + accommodation + living costs. Everything else is saved as a draft.
+`AUTO_PUBLISH=0` disables autopublish; `AUTO_PUBLISH_MIN_MATCH` tunes the priority floor. Drafts are always sorted to the top of Admin → Opportunities for optional spot-checks. `AUTO_PUBLISH`/`AUTO_PUBLISH_MIN_MATCH` are read from the environment by `main.py`.
 
 **Why the public site can look empty even when the scraper ran:** public pages only
 read `published = true` rows (`getPublishedOpportunities`). Drafts are visible only
@@ -46,7 +54,7 @@ invisible on the public site.
 | Code size | `scraper/main.py` ~2,900 lines · `scraper/webfetch.py` ~520 lines |
 | Lists | 164 queries · 14 RSS feeds · 40 watched sources · 6 sitemaps |
 | Schedule | 06:00 and 14:00 UTC, `--limit 25`, 900 s wall-clock cap |
-| Publishing | Auto-publish fully-funded, `match >= 85`, still-open rows; rest stay drafts |
+| Publishing | Auto-publish verified open rows at `match >= 75` (fixed future deadline or rolling with verified open quote; weekly recheck for rolling); rest stay drafts (drafts first in Admin) |
 | Quota state | TinyFish resets 00:00 UTC; the 00:50 run consumed part of today's allowance |
 
 ---
@@ -75,8 +83,9 @@ invisible on the public site.
  dedup            canonical URL (`dedup_key`) + rapidfuzz title matching
                   (in memory + fresh DB check)
                                          ▼
- insert           auto-publish when fully funded + match >= 85 + open;
-                  otherwise save as a draft
+ insert           automated review: publish verified open rows (fixed future
+                  deadline or rolling with verified open quote) at match >= 75;
+                  otherwise save as a draft (drafts first in Admin)
                                          ▼
  report           `scrape_runs` row · RUN_STATUS line · optional webhook ·
                   GitHub issue if nothing was added or the AI is down
@@ -120,17 +129,19 @@ allowance is spread across runs. `LOCAL_FETCH=0` disables direct fetching.
 | Path | Responsibility |
 |---|---|
 | `scraper/main.py` | Discovery, fetch waterfall, AI vetting, validation, dedup, insert, cleanup, run report |
-| `scraper/webfetch.py` | Local fetch, robots.txt, politeness, trafilatura/BS4 extraction, PDF, Jina Reader, link check |
+| `scraper/quality.py` | Pure gates: evidence quotes, cycle/deadline status, ambiguous multi-cycle rejection, funding coverage, programme-series keys, candidate cooldowns |
+| `scraper/webfetch.py` | Local fetch, robots.txt, politeness, trafilatura/BS4 extraction, PDF, Jina Reader, link check/soft-404 inspection |
 | `scraper/queries.txt` | Search queries (rotated) |
 | `scraper/feeds.txt` | Working RSS feeds (dead ones removed 2026-12-01) |
 | `scraper/sources.txt` | Watched official/aggregator pages (8 per run, rotated) |
 | `scraper/sitemaps.txt` | Official sitemaps for recent funding pages |
-| `scraper/backfill_dedup.py` | Fill `opportunities.dedup_key` + report duplicate URLs |
+| `scraper/backfill_dedup.py` | Fill `opportunities.dedup_key` + `program_key` and report duplicate URLs/series |
+| `scraper/audit_catalog.py` | Read-only catalogue audit (expired, undated, ambiguous cycle, link, full-ride, eligibility issues) |
 | `scraper/requirements.txt` / `requirements-dev.txt` | Runtime / test dependencies |
 | `.opencode/skills/scholarship-vetter/SKILL.md` | Vetting rules, date gate, schema, education levels |
 | `.github/workflows/scrape.yml` | Twice-daily run, secrets, log summary |
 | `.github/workflows/tests.yml` | Pytest on push/PR |
-| `supabase/migrations/*` | Security hardening, `dedup_key`, `scrape_runs` |
+| `supabase/migrations/*` | Security hardening, `dedup_key`, `scrape_runs`, pipeline v2 candidate queue/evidence/programme keys |
 | `src/pages/LandingPage.tsx` | Public marketing page at `/` for signed-out visitors (hero, pastel statement band, catalogue preview, FAQ, black footer) |
 | `src/components/LandingTileField.tsx` | Statement-band tile field: sixteen animated SVG illustrations, tile composition, orange ornaments |
 | `src/App.tsx` | Public/auth/app routing split; production configuration screen |
@@ -157,7 +168,7 @@ GROQ_MODEL=qwen/qwen3.8-27b
 FETCH_BUDGET_PER_RUN=60
 LOCAL_FETCH=1
 AUTO_PUBLISH=1                 # 0 = every scrape goes to the draft queue
-AUTO_PUBLISH_MIN_MATCH=85      # minimum priority for auto-publish (needs full_ride)
+AUTO_PUBLISH_MIN_MATCH=75      # minimum priority for auto-publish (verified open fixed/rolling rows)
 ALERT_WEBHOOK_URL=            # Slack/Discord webhook for empty/timeout/error runs
 ```
 
@@ -190,6 +201,11 @@ Applied migrations:
 - `20261207000000_security_hardening.sql` — role protection, hashed access codes,
   scoped RLS, sprint capacity, notification triggers. **Required for the current
   app build.**
+- `20261226000000_scraper_pipeline_v2.sql` — pipeline v2: `scrape_candidates`
+  queue/rejection memory + `organizer`, `cycle_label`, `program_key`,
+  `deadline_status`, `evidence`, `extraction_confidence`, `verified_at`,
+  `last_checked_at`, `source_url`, `source_name` on opportunities. **Required for
+  durable queue/evidence gates; scraper falls back to compatibility mode without it.**
 - `20261201000000_opportunity_dedup_key.sql` — `dedup_key` column, unique index,
   `pg_trgm` title index, deadline index.
 - `20261201010000_scrape_runs.sql` — run history + admin-only RLS read policy.
@@ -263,17 +279,16 @@ complete).
 **The public site shows nothing new, but the scraper ran.**
 1. Public pages only read `published = true`. Check **Admin → Opportunities** for
    drafts; the tab is not the default (`overview` is).
-2. Rows below the auto-publish bar (`full_ride` false, `match < 85`) stay drafts.
-   Publish from the admin toggle, or lower `AUTO_PUBLISH_MIN_MATCH`.
-3. To publish today’s high-confidence drafts retroactively, run:
+2. Rows below the auto-publish bar (`match < 75` or missing/unverified evidence) stay drafts and are sorted first in Admin. Publish from the admin toggle, or lower `AUTO_PUBLISH_MIN_MATCH`.
+3. To publish verified fixed-deadline drafts retroactively, run:
 
 ```sql
 update public.opportunities
 set published = true
 where published = false
-  and full_ride = true
-  and match >= 85
-  and (deadline_date is null or deadline_date >= current_date);
+  and deadline_status = 'fixed'
+  and match >= 75
+  and deadline_date >= current_date;
 ```
 
 **A scheduled run did not appear.**
@@ -374,6 +389,8 @@ repository description/homepage were updated. The repository is now
 
 | Date | Change |
 |---|---|
+| 2026-12-27 | Owner decisions applied: automated review publishes verified open rows at `match >= 75` (fixed future deadline or verified rolling quote; rolling rechecked weekly); `scraper/recheck.py` + daily workflow for expiry/dead links/rolling; new `20261227000000_automation_analytics.sql` (`next_recheck_at`, `analytics_events`); public `/opportunities` + `/opportunities/:id` pages, dynamic `/sitemap.xml` + `robots.txt`; draft-first Admin ordering; analytics instrumentation; RSS entry links used during discovery to avoid extra HTML fetches. |
+| 2026-12-26 | Pipeline v2: durable `scrape_candidates` queue + rejection memory (apply `20261226000000_scraper_pipeline_v2.sql`); verbatim evidence verification and `deadline_status` cycle gate reject multi-cycle clusters/stale rolling rows before insert; `program_key` series dedup; deterministic aggregator/roundup unpacking; expanded aggregator blocklist; source-page support check + redirect/soft-404 `inspect_url`; `backfill_dedup.py` and `audit_catalog.py`; 7 clearly unsafe live rows unpublished (tests now 37). |
 | 2026-12-14 | Landing “How It Works” rebuilt as five compact blue step cards in one row; previews show icon badge, step number and title, while hover/tap/focus expands the card, turns it white and reveals the description. Mobile stacks vertically; card state is pointer-driven so clicks do not cause a pre-expansion jump. |
 | 2026-12-14 | Landing motion fix: hero photo drift, statement chip float, icon micro-motions and the catalogue marquee now run unconditionally, so devices with reduced-motion enabled still show them (hover/focus still pauses the marquee). |
 | 2026-12-15 | Landing mobile adaptation: mobile menu drawer, stacked hero with readable type, statement chips in a 2-column grid, tap-to-expand How It Works cards, single-column FAQ/footer, larger mobile marquee cards and touch-sized controls. |
@@ -430,3 +447,46 @@ from supabase import create_client; c=create_client(os.getenv('SUPABASE_URL'), o
 r=c.table('opportunities').select('published').execute().data; \
 print(len(r), sum(1 for x in r if x['published']), sum(1 for x in r if not x['published']))"
 ```
+
+---
+
+## Scaling upgrade (2026-12-28)
+
+The scraper now runs as split stages instead of one twice-daily monolithic run:
+
+* `scraper/pipeline.py` — `--mode discover|vet|audit|all`, `--dry-run`, per-source metrics.
+* `scraper/adapters/` + `scraper/platforms.json` — per-platform adapters:
+  WordPress REST (`/wp-json/wp/v2/posts`, 50–100 structured posts/request),
+  public JSON API (Yoma `POST https://api.yoma.world/api/v3/opportunity/search`),
+  sitemap `lastmod` harvesting, RSS, generic HTML/JS fallback.
+* `scraper/http_client.py` — async `httpx` + `curl_cffi` TLS fallback, per-domain
+  concurrency/jitter, conditional `If-None-Match`/`If-Modified-Since` (304).
+* `scraper/source_state.py` — persistent `last_checked_at`/`etag`/`last_modified`
+  /`next_check_at`/cursor per source in `scraper_sources` (or local
+  `scraper/.state/sources.json` before migration).
+* `scraper/queue_store.py` — dedup-before-fetch durable queue with stored clean
+  article text, external ID and normalized title columns (migration
+  `20261228000000_scraper_scaling.sql`; does not alter `opportunities` or
+  `info_sessions`).
+* `scraper/ai_vetter.py` — separate Gemini/Groq throttles, per-model exponential
+  cooldown (no permanent model deletion/provider shutdown), batched vetting
+  5–10 pages/call with single fallback, compact prompt for both providers,
+  opportunity-aware smart truncation, Python-computed `days_left`, and Groq
+  audit moved to a separate batch pass (`--mode audit`, `AUDIT_MODE=batch`).
+* `scraper/content.py` — fast selectolax/lxml extraction and signal-preserving
+  truncation.
+* `scraper/browser.py` — shared Playwright context blocking images/fonts/CSS/
+  analytics, used only for `needs_js`/fallback pages.
+* Backlog fix: callers of `quality.audit_opportunity` now unpack the returned
+  `{"opp", "gate"}` dict correctly (`pipeline.py`, `recheck.py`).
+* Workflows: hourly `discover.yml`, hourly `vet.yml`, 3-hourly `audit.yml`;
+  `scrape.yml` kept as manual all-in-one fallback.
+
+Dry-run verification (writes nothing):
+
+```bash
+python scraper/main.py --mode discover --dry-run --no-search --force-sources --max-seconds 120
+python scraper/main.py --mode all --dry-run --source wp:opportunitydesk --no-search --limit 5 --ignore-queue
+```
+
+See `scraper/README.md` for all flags, adapter config, env vars and `RUN_STATUS` fields.

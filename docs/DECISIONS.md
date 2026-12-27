@@ -186,3 +186,88 @@ unpublished sample; admins review before publishing it in the Resource Hub.
 
 **Why:** guidance needs a shared loop from application to outcome, and outcomes
 plus winning samples are how Eureka learns what works.
+
+## D-018 — Auto-publish requires verified evidence, not a confident model
+
+**Decision:** scraped rows auto-publish only when all of these hold: a specific
+future fixed deadline (`deadline_status = fixed`), stated countries and study
+levels, `full_ride` backed by evidence covering tuition/fees + travel +
+accommodation + living costs, verbatim quotes for deadline/eligibility/funding/
+application that match the fetched page, a live application link linked from the
+official source page, and a `match` score above the threshold. Rolling rows with
+a verified open quote, ambiguous multi-cycle pages and evidence-poor rows are
+rejected or stored as drafts.
+
+**Why:** live rows showed a 2026 scholarship published as "Open now" months after
+its stated deadline, blog links used as application URLs, contradictory
+`Global + [country]` eligibility, and full-ride labels that only covered tuition.
+A confident extraction is not verification.
+
+## D-019 — Rejection memory and resumable queue in Postgres
+
+**Decision:** every discovered URL is recorded in `scrape_candidates` with its
+outcome and next retry time. Rejected directory hubs are remembered (30 days),
+closed cycles 14 days, pay-to-play/not-real 90 days, transient errors 1 day;
+unfinished candidates stay `queued` and are resumed next run. The scraper still
+works without the table (compatibility mode) but the table is required for
+production. Official `sources.txt` pages bypass the cooldown so new info sessions
+and editions are still checked every rotation.
+
+**Why:** 47 of 49 runs hit the 900 s cap and discarded up to 70–80 discovered
+candidates; the same hubs were re-discovered and re-vetted every run. Rejection
+memory is cheaper and more valuable than a bigger LLM budget for noisy leads.
+
+## D-020 — Programmes are series, not one row per edition
+
+**Decision:** opportunities carry `program_key` (organizer + distinctive title
+tokens with years/cycles/generic words removed). Dedup checks `program_key` in
+memory and DB, while organizer-conflict protection keeps same-named fellowships
+from different organizations apart. Ambiguous multi-cycle clusters ("varies by
+partner conference/course") are rejected as `AMBIGUOUS_CYCLE`.
+
+**Why:** recurring annual programmes must be linked/refreshed as one series
+instead of being duplicated as new opportunities or skipped as duplicates; and a
+cluster of partner-specific cycles is not one actionable opportunity.
+
+## D-021 — Glow Up Channel teardown informs distribution, not the trust model
+
+**Decision:** borrow UP's operational mechanics — structured taxonomy, public
+indexable pages, playlists, seeded urgency/diversity ranking, proximity and
+engagement instrumentation, capped promoted inventory — but keep Eureka's
+eligibility-first verdicts (Eligible / Check eligibility / Not eligible with
+reasons, unknown never treated as open) and Eureka's application-to-outcome loop
+as the differentiator. Never display "match percentages" for unknown eligibility
+or allow promoted listings to outrank ineligible ones.
+
+**Why:** UP proves the supply/ranking/distribution playbook works at scale; its
+`100% match` labels and stale "applications open" page show what not to copy.
+See `docs/GLOWUP-TEARDOWN.md` and `docs/REVIEW-2026-12-26.md`.
+
+## D-022 — Owner decisions, 2026-12-27 (build wave 2 constraints)
+
+**Decisions:**
+- **Wedge:** catalogue-first discovery with guidance conversion (sprints are the high-intent
+  layer, not a gate); focus first on low-income African undergraduates and recent graduates.
+  Opportunities include conferences/events; **no jobs vertical yet**.
+- **Resources:** stay **free-tier for now**; maximise quota-free discovery/extraction and
+  determinism before adding any paid infrastructure.
+- **Review is automated, not a human bottleneck:** verified, currently-open rows publish
+  automatically at `match >= 75` (fixed future deadline OR rolling with verified currently-open
+  evidence). Drafts exist only for incomplete/unverified/ambiguous rows and are sorted first in
+  Admin for optional review. A `full_ride` claim still requires all four coverage types.
+- **Rolling policy:** rolling rows with verified open evidence **may publish**, are rechecked
+  weekly by `scraper/recheck.py`, and are auto-unpublished if the open evidence disappears or
+  the link dies.
+- **Public discovery:** `/opportunities` and `/opportunities/:id` are public and indexable;
+  eligibility checking, saving, apply links and guidance require an account. A dynamic
+  `/sitemap.xml` (Vercel function) lists published opportunities.
+- **Monetisation direction:** free sprints will exist alongside paid sprints; organisations
+  (like UP) can post opportunities free subject to automated vetting; revenue will also come
+  from advertising/promoted placement, which must never bypass eligibility or verification.
+- **Playlists:** later. **Location-specific local-language support:** add later.
+- **Metrics:** track all of views, saves, apply clicks, searches and outcomes from day one
+  (`analytics_events` migration + client `trackEvent`).
+
+**Why:** increases verified supply without adding a human review bottleneck while keeping the
+trust gates strict on what gets published; public pages create an acquisition surface before
+login; analytics closes the ranking/impact loop.

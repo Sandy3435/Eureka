@@ -5,6 +5,7 @@ import { getOpportunityInfoSessions, getPublishedOpportunities } from '../lib/st
 import type { OpportunityInfoSession } from '../lib/store'
 import { evaluateMatch, profileNeedsOnboarding } from '../lib/matching'
 import { safeExternalUrl } from '../lib/format'
+import { trackEvent } from '../lib/analytics'
 import {
   getSavedOpportunityIds,
   saveOpportunityForUser,
@@ -38,6 +39,17 @@ export default function OpportunityDetailPage() {
   }, [oppId])
 
   const opp = opps.find((o) => o.id === oppId)
+
+  useEffect(() => {
+    if (opp) {
+      trackEvent('opportunity_view', {
+        entityType: 'opportunity',
+        entityId: opp.id,
+        source: 'app_detail',
+        metadata: { category: opp.category ?? '', full_ride: Boolean(opp.fullRide) },
+      })
+    }
+  }, [opp])
 
   const result = useMemo(
     () =>
@@ -83,9 +95,11 @@ export default function OpportunityDetailPage() {
     if (saved) {
       unsaveOpportunityForUser(user.id, opp.id)
       setSaved(false)
+      trackEvent('opportunity_unsave', { entityType: 'opportunity', entityId: opp.id, source: 'app_detail' })
     } else {
       saveOpportunityForUser(user.id, opp.id)
       setSaved(true)
+      trackEvent('opportunity_save', { entityType: 'opportunity', entityId: opp.id, source: 'app_detail' })
     }
   }
 
@@ -310,6 +324,15 @@ export default function OpportunityDetailPage() {
               href={safeExternalUrl(opp.applicationLink)}
               target="_blank"
               rel="noreferrer"
+              onClick={() =>
+                trackEvent('opportunity_apply_click', {
+                  entityType: 'opportunity',
+                  entityId: opp.id,
+                  source: 'app_detail',
+                  immediate: true,
+                  metadata: { deadline_status: opp.deadlineStatus ?? '' },
+                })
+              }
               className="mt-6 flex h-10 w-full items-center justify-center gap-1.5 rounded-md bg-primary-container px-3 text-center text-[13px] font-semibold text-white transition-opacity hover:opacity-95"
             >
               Open official application

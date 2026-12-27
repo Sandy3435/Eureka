@@ -1,0 +1,1636 @@
+"""Discovery / vetting / audit orchestration for the Eureka scraper.
+
+Split stage design:
+  discover -> cheap async adapters (WordPress REST, JSON/Next.js API, sitemap,
+              RSS, HTML) + optional search -> dedup in memory/queue -> scrape_candidates
+  vet      -> pull queued candidates in batches -> async fetch (stored text first)
+              -> dedup after fetch -> batch LLM vet (5-10/call) -> quality gates
+              -> Supabase insert (opportunities + info_sessions)
+  audit    -> separate Groq second-brain batch pass over draft approvals, then
+              publish if the existing auto-publish gates still pass
+
+`--dry-run` performs all reads/vetting but writes NOTHING to Supabase and
+prints exact throughput stats: discovered, deduped, vetted, approved, rejected,
+elapsed_s (plus per-source metrics).
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import datetime
+import json
+import os
+import re
+import sys
+import time
+from collections import Counter
+from urllib.parse import urlparse
+
+from dotenv import load_dotenv
+
+SCRAPER_DIR = os.path.dirname(os.path.abspath(__file__))
+ROOT_DIR = os.path.dirname(SCRAPER_DIR)
+PLATFORMS_FILE = os.path.join(SCRAPER_DIR, "platforms.json")
+load_dotenv(os.path.join(ROOT_DIR, ".env"))
+load_dotenv(os.path.join(SCRAPER_DIR, ".env"), override=True)
+
+import main as core  # noqa: E402
+import quality  # noqa: E402
+import url_utils  # noqa: E402
+import content  # noqa: E402
+import webfetch  # noqa: E402
+import browser  # noqa: E402
+from ai_vetter import Vetter, VetterUnavailable  # noqa: E402
+from http_client import AsyncFetcher  # noqa: E402
+from queue_store import CandidateStore  # noqa: E402
+from source_state import SourceStateStore  # noqa: E402
+from adapters.base import AdapterContext, AdapterResult, Candidate, SourceSpec  # noqa: E402
+from adapters import registry  # noqa: E402
+
+try:
+    from rapidfuzz import fuzz as _rf_fuzz, process as _rf_process
+except Exception:  # noqa: BLE001
+    _rf_fuzz = None
+    _rf_process = None
+
+MAX_RUN_SECONDS = int(os.getenv("MAX_RUN_SECONDS", "900"))
+DISCOVERY_MAX_SECONDS = int(os.getenv("DISCOVERY_MAX_SECONDS", "300"))
+VET_MAX_SECONDS = int(os.getenv("VET_MAX_SECONDS", "900"))
+MAX_NEW_CANDIDATES = int(os.getenv("MAX_NEW_CANDIDATES", "1500"))
+MAX_QUEUE_LOAD = int(os.getenv("MAX_QUEUE_LOAD", "600"))
+MAX_SOURCES_PER_RUN = int(os.getenv("MAX_SOURCES_PER_RUN", "80"))
+MAX_QUERIES_PER_RUN = int(os.getenv("MAX_QUERIES_PER_RUN", "60"))
+MAX_SITEMAPS_PER_RUN = int(os.getenv("MAX_SITEMAPS_PER_RUN", "20"))
+MAX_SITEMAP_URLS = int(os.getenv("MAX_SITEMAP_URLS", "200"))
+MAX_FEED_ENTRIES = int(os.getenv("MAX_FEED_ENTRIES", "100"))
+SEARCH_INTERVAL_SECONDS = int(os.getenv("SEARCH_INTERVAL_SECONDS", "3600"))
+AUDIT_MODE = os.getenv("AUDIT_MODE", "batch").strip().lower()  # batch | hot | off
+AUTO_AUDIT_LIMIT = int(os.getenv("AUTO_AUDIT_LIMIT", "120"))
+MANAGED_FALLBACK = os.getenv("ENABLE_MANAGED_FALLBACK", "1") != "0"
+SOURCE_CONCURRENCY = int(os.getenv("DOMAIN_CONCURRENCY", "3"))
+DOMAIN_MIN_DELAY = float(os.getenv("DOMAIN_MIN_DELAY", "0.35"))
+
+_ADAPTER_BATCH_LIMITS = {
+    "sitemap": ("max_items", MAX_SITEMAP_URLS),
+    "rss": ("max_items", MAX_FEED_ENTRIES),
+    "feed": ("max_items", MAX_FEED_ENTRIES),
+}
+
+
+# ----------------------------------------------------------------- dedup index
+class DedupIndex:
+    """Existing-opportunity index: canonical URL + program key + fuzzy title."""
+
+    def __init__(self, rows: list[dict] | None = None):
+        self.urls: set[str] = set()
+        self.program_keys: set[str] = set()
+        self.titles: list[tuple[str, str, str, str, str]] = []
+        self._title_norms: list[str] = []
+        for row in rows or []:
+            self.add_row(row)
+
+    def add_row(self, row: dict) -> None:
+        url = str(row.get("application_link") or "")
+        nu = url_utils.normalize_url(url)
+        if nu:
+            self.urls.add(nu)
+        title = str(row.get("title") or "")
+        organizer = str(row.get("organizer") or "")
+        if title:
+            nt = url_utils.normalize_title(title)
+            self._title_norms.append(nt)
+            self.titles.append((nt, title, organizer, str(row.get("id") or ""), url))
+            pk = str(row.get("program_key") or "").strip() or quality.normalize_program_key(title, organizer)
+            if pk:
+                self.program_keys.add(pk)
+        key = str(row.get("dedup_key") or "")
+        if key:
+            self.urls.add(url_utils.normalize_url(key))
+
+    def match(self, title: str, url: str, organizer: str = "", strict: bool = False) -> dict | None:
+        nu = url_utils.normalize_url(url)
+        if nu and nu in self.urls:
+            return {"reason": "url", "id": None}
+        if title:
+            pk = quality.normalize_program_key(title, organizer)
+            if pk and pk in self.program_keys:
+                return {"reason": "program_key", "id": None}
+            nt = url_utils.normalize_title(title)
+            if nt:
+                for norm, t, org, rid, rurl in self.titles:
+                    if norm == nt and not core._organizer_conflict({"organizer": org}, organizer):
+                        return {"reason": "title_exact", "id": rid or None}
+                sim_threshold = 0.85 if strict else 0.8
+                fuzz_cutoff = 96.0 if strict else 93.0
+                if _rf_process is not None and self._title_norms:
+                    try:
+                        short = _rf_process.extract(
+                            nt, self._title_norms, scorer=_rf_fuzz.token_set_ratio,
+                            limit=4, score_cutoff=88.0 if strict else 85.0,
+                        )
+                    except Exception:  # noqa: BLE001
+                        short = []
+                    for _choice, _score, idx in short:
+                        if not isinstance(idx, int) or idx >= len(self.titles):
+                            continue
+                        norm, t, org, rid, _rurl = self.titles[idx]
+                        if core._organizer_conflict({"organizer": org}, organizer):
+                            continue
+                        if not core._similar_title(title, t, threshold=sim_threshold):
+                            continue
+                        try:
+                            if max(_rf_fuzz.token_sort_ratio(nt, norm),
+                                   _rf_fuzz.token_set_ratio(nt, norm)) < fuzz_cutoff:
+                                continue
+                        except Exception:  # noqa: BLE001
+                            pass
+                        return {"reason": "title_fuzzy", "id": rid or None}
+                else:
+                    for _norm, t, org, rid, _rurl in self.titles:
+                        if core._organizer_conflict({"organizer": org}, organizer):
+                            continue
+                        if core._similar_title(title, t, threshold=sim_threshold):
+                            return {"reason": "title_fuzzy", "id": rid or None}
+        return None
+
+
+class DiscoveryDedup:
+    """Pre-fetch dedup for discovery: URL, native external id, normalized/fuzzy title."""
+
+    def __init__(self, existing: list[dict], history: dict[str, dict]):
+        self.existing_index = DedupIndex(existing)
+        self.history = history or {}
+        self.run_urls: set[str] = set()
+        self.run_norm: set[str] = set()
+        self.run_external: set[str] = set()
+        self.run_titles: DedupIndex = DedupIndex([])
+        self.history_external: set[str] = set()
+        self.history_titles = DedupIndex([])
+        for rec in (history or {}).values():
+            if not rec:
+                continue
+            if quality.candidate_skip_reason(rec):
+                ext = str(rec.get("external_id") or "")
+                if ext:
+                    self.history_external.add(ext)
+                if rec.get("title"):
+                    try:
+                        self.history_titles.add_row({
+                            "title": rec.get("title"),
+                            "organizer": (rec.get("meta") or {}).get("organizer") or "",
+                            "application_link": rec.get("url") or rec.get("canonical_url") or "",
+                        })
+                    except Exception:  # noqa: BLE001
+                        pass
+
+    def check(self, cand: Candidate, allow_existing: bool = False) -> str | None:
+        ck = cand.canonical_url
+        nu = url_utils.normalize_url(cand.url)
+        if ck in self.run_urls or nu in self.run_norm:
+            return "url_run"
+        if not allow_existing:
+            if nu and nu in self.existing_index.urls:
+                return "url_existing"
+            if ck in self.history:
+                rec = self.history.get(ck) or {}
+                skip = quality.candidate_skip_reason(rec)
+                if skip:
+                    return f"history:{skip}"[:80]
+            ext = str(cand.external_id or "")
+            if ext and (ext in self.history_external or ext in self.history_external):
+                return "external_id"
+            if ext and ext in self.run_external:
+                return "external_id_run"
+            organizer = str((cand.meta or {}).get("organizer") or "")
+            if cand.title:
+                m = self.run_titles.match(cand.title, "", organizer, strict=True)
+                if m:
+                    return f"title_run:{m['reason']}"
+                m2 = self.history_titles.match(cand.title, "", organizer, strict=True)
+                if m2:
+                    return f"title_history:{m2['reason']}"
+                m3 = self.existing_index.match(cand.title, "", organizer, strict=True)
+                if m3 and m3["reason"].startswith("title"):
+                    return f"title_existing:{m3['reason']}"
+        return None
+
+    def add(self, cand: Candidate) -> None:
+        self.run_urls.add(cand.canonical_url)
+        self.run_norm.add(url_utils.normalize_url(cand.url))
+        if cand.external_id:
+            self.run_external.add(str(cand.external_id))
+        if cand.title:
+            self.run_titles.add_row({
+                "title": cand.title,
+                "organizer": (cand.meta or {}).get("organizer") or "",
+                "application_link": cand.url,
+            })
+
+
+# ------------------------------------------------------------------- helpers
+def _utcnow() -> datetime.datetime:
+    return datetime.datetime.now(datetime.timezone.utc)
+
+
+def _apply_source_limits(spec: SourceSpec) -> SourceSpec:
+    key = spec.adapter
+    if key in _ADAPTER_BATCH_LIMITS:
+        attr, cap = _ADAPTER_BATCH_LIMITS[key]
+        spec.max_items = min(int(spec.max_items or cap), cap)
+    if key in ("wordpress", "wp"):
+        spec.max_items = min(int(spec.max_items or 150), int(os.getenv("MAX_WP_ITEMS_PER_SOURCE", "200")))
+    if key in ("json_api", "json", "next_data"):
+        spec.max_items = min(int(spec.max_items or 250), int(os.getenv("MAX_API_ITEMS_PER_SOURCE", "300")))
+    return spec
+
+
+def _candidate_from_row(row: dict) -> Candidate:
+    return Candidate(
+        url=str(row.get("url") or ""),
+        source=str(row.get("source") or "unknown"),
+        platform=str(row.get("platform") or ""),
+        title=str(row.get("title") or ""),
+        text=str(row.get("text") or ""),
+        published_at=str(row.get("published_at") or ""),
+        external_id=str(row.get("external_id") or ""),
+        score=float(row.get("score") or 0),
+        meta=dict(row.get("meta") or {}),
+    )
+
+
+def _ensure_metric(source_metrics: dict, key: str, *, adapter: str = "", url: str = "") -> dict:
+    if key not in source_metrics:
+        source_metrics[key] = {
+            "source": key,
+            "adapter": adapter,
+            "url": url,
+            "fetched": 0,
+            "candidates": 0,
+            "new_after_dedup": 0,
+            "deduped": 0,
+            "approved": 0,
+            "rejected": 0,
+            "errors": 0,
+            "filtered_out": 0,
+            "duration_s": 0.0,
+        }
+    return source_metrics[key]
+
+
+def _record_stage(stats: dict, stage: str) -> None:
+    stages = stats.setdefault("_stages", Counter())
+    stages[stage or "UNKNOWN"] += 1
+
+
+def _merge_candidate_meta(cand: dict, patch: dict) -> dict:
+    meta = dict(cand.get("meta") or {})
+    meta.update(patch)
+    cand["meta"] = meta
+    return meta
+
+
+# ------------------------------------------------------------- search discovery
+async def _discover_search(
+    args, state: SourceStateStore, supabase, source_metrics: dict, stats: dict,
+    max_queries: int,
+) -> list[Candidate]:
+    if args.no_search:
+        return []
+    search_key = "search:queries"
+    if not state.is_due(search_key, SEARCH_INTERVAL_SECONDS, force=args.force_sources):
+        core.log("Source A (search): not due yet (state-based schedule)")
+        return []
+    now_utc = _utcnow()
+    target_year = str(now_utc.year + (1 if now_utc.month >= 9 else 0))
+    queries = [q.replace("2027", target_year) if target_year != "2027" else q
+               for q in core.read_lines(core.QUERIES_FILE)]
+    if supabase is not None:
+        try:
+            pq = core.generate_profile_queries(supabase)
+            if pq:
+                core.log(f"Generated {len(pq)} query(ies) from user profiles")
+                queries = pq + queries
+        except Exception:  # noqa: BLE001
+            pass
+    if not queries:
+        return []
+    st = state.get(search_key)
+    cursor = st.get("cursor") if isinstance(st.get("cursor"), dict) else {}
+    try:
+        start = int(cursor.get("query_index") or 0) % len(queries)
+    except Exception:  # noqa: BLE001
+        start = 0
+    ordered = queries[start:] + queries[:start]
+    selected = ordered[:max(1, min(max_queries, len(queries)))]
+    metric = _ensure_metric(source_metrics, "search", adapter="search", url="queries.txt")
+    t0 = time.monotonic()
+    # Profile queries are already at the front if generated; the saved index is
+    # relative to the static query list, so only advance it by the number of
+    # static queries consumed.
+    static_count = len(core.read_lines(core.QUERIES_FILE))
+    sem = asyncio.Semaphore(3)
+
+    def _one(q: str):
+        try:
+            urls = core.tinyfish_search(q)
+            if not urls:
+                urls = core.ddg_search(q)
+            return q, urls
+        except Exception as exc:  # noqa: BLE001
+            return q, []
+
+    async def _run(q: str):
+        async with sem:
+            try:
+                return await asyncio.wait_for(asyncio.to_thread(_one, q), 45.0)
+            except Exception:  # noqa: BLE001
+                return q, []
+
+    results = await asyncio.gather(*(_run(q) for q in selected))
+    out: list[Candidate] = []
+    for q, urls in results:
+        for u in urls or []:
+            if not u or not str(u).startswith("http"):
+                continue
+            if not url_utils.is_discoverable_url(u):
+                metric["filtered_out"] += 1
+                continue
+            out.append(Candidate(
+                url=u,
+                source="search",
+                platform="search",
+                title="",
+                text="",
+                meta={"query": q, "content_complete": False, "needs_js": False},
+            ))
+        metric["candidates"] += len(urls or [])
+    metric["fetched"] = len(results)
+    metric["duration_s"] = round(time.monotonic() - t0, 2)
+    # Advance query cursor through static list (profile queries are ephemeral).
+    next_index = (start + min(len(selected), static_count)) % max(1, static_count)
+    state.record(
+        search_key, status="ok", metrics=metric,
+        cursor={"query_index": next_index},
+        interval_seconds=SEARCH_INTERVAL_SECONDS,
+    )
+    core.log(f"Source A (search): {len(selected)} queries -> {len(out)} candidate URL(s)")
+    return out
+
+
+# ------------------------------------------------------------- discovery stage
+async def run_discovery(
+    args, supabase, store: CandidateStore, state: SourceStateStore,
+    existing: list[dict], history: dict[str, dict], fetcher: AsyncFetcher,
+    source_metrics: dict, stats: dict, deadline: float,
+) -> list[dict]:
+    dedup = DiscoveryDedup(existing, history)
+    platform_file = args.platforms_file or PLATFORMS_FILE
+    specs = registry.build_source_specs(
+        platform_file, core.FEEDS_FILE, core.SITEMAPS_FILE, core.SOURCES_FILE
+    )
+    if args.source:
+        pats = [p.lower() for p in args.source]
+        specs = [s for s in specs if any(p in s.id.lower() or p in s.url.lower() for p in pats)]
+        if not specs:
+            core.log(f"WARNING: --source filter matched no specs: {args.source}")
+    specs = [_apply_source_limits(s) for s in specs if s.enabled]
+    due: list[SourceSpec] = []
+    for s in specs:
+        if state.is_due(s.url, s.interval_seconds, force=args.force_sources):
+            due.append(s)
+    due.sort(key=lambda s: (-int(s.priority or 0), str(state.get(s.url).get("last_checked_at") or "")))
+    if len(due) > MAX_SOURCES_PER_RUN:
+        core.log(f"Discovery: {len(due)} sources due; capping at {MAX_SOURCES_PER_RUN} highest priority")
+        due = due[:MAX_SOURCES_PER_RUN]
+    else:
+        core.log(f"Discovery: {len(due)} of {len(specs)} source(s) due (state-based schedule)")
+    for s in specs:
+        m = _ensure_metric(source_metrics, s.id, adapter=s.adapter, url=s.url)
+        if s not in due:
+            m["skipped_not_due"] = int(m.get("skipped_not_due") or 0) + 1
+
+    new_candidates: list[dict] = []
+    max_new = MAX_NEW_CANDIDATES
+    raw_emitted = 0
+
+    async def _run_adapter(spec: SourceSpec):
+        adapter = registry.get_adapter(spec.adapter)
+        if adapter is None:
+            return spec, AdapterResult(status="error", error=f"unknown adapter {spec.adapter}")
+        ctx = AdapterContext(fetcher=fetcher, state=state, log=core.log)
+        t0 = time.monotonic()
+        timeout = float((spec.config.get("timeout") or spec.params.get("timeout") or 90))
+        try:
+            res = await asyncio.wait_for(adapter.discover(spec, ctx), timeout=timeout)
+        except asyncio.TimeoutError:
+            res = AdapterResult(status="error", error=f"timeout after {timeout:.0f}s")
+        except Exception as exc:  # noqa: BLE001
+            res = AdapterResult(status="error", error=str(exc)[:300])
+        res.meta = dict(res.meta or {})
+        res.meta.setdefault("duration_s", round(time.monotonic() - t0, 2))
+        return spec, res
+
+    adapter_runs: list[tuple[SourceSpec, AdapterResult]] = []
+    if due:
+        remaining = max(1.0, deadline - time.monotonic())
+        try:
+            adapter_runs = await asyncio.wait_for(
+                asyncio.gather(*(_run_adapter(s) for s in due)), timeout=min(remaining, 120.0)
+            )
+        except asyncio.TimeoutError:
+            core.log("Discovery: adapter gather timed out; processing completed results not available")
+            adapter_runs = []
+        except Exception as exc:  # noqa: BLE001
+            core.log(f"Discovery: unexpected adapter error {str(exc)[:120]}")
+            adapter_runs = []
+
+    for spec, res in adapter_runs:
+        metric = _ensure_metric(source_metrics, spec.id, adapter=spec.adapter, url=spec.url)
+        metric["fetched"] = int(res.fetched or 0)
+        metric["candidates"] = len(res.candidates or [])
+        metric["duration_s"] = float((res.meta or {}).get("duration_s") or 0.0)
+        if res.status == "error" or res.error:
+            metric["errors"] += 1
+            core.log(f"  [{spec.id}] ERROR {str(res.error)[:120]}")
+        else:
+            core.log(
+                f"  [{spec.id}] {spec.adapter}: fetched={res.fetched} candidates={len(res.candidates)} "
+                f"status={res.status} ({metric['duration_s']:.1f}s)"
+            )
+        for cand in res.candidates or []:
+            raw_emitted += 1
+            stats["discovered"] += 1
+            if not cand.url or not str(cand.url).startswith("http"):
+                metric["filtered_out"] += 1
+                continue
+            allow_existing = bool((cand.meta or {}).get("recheck_existing"))
+            # Trust adapter-filtered types; search already filtered. For html links
+            # (non-page/post) apply the relaxed program/opportunity filter.
+            if not allow_existing and (cand.meta or {}).get("candidate_kind") not in ("post", "page") \
+                    and spec.adapter in ("html", "web"):
+                if not url_utils.is_discoverable_url(cand.url, cand.title):
+                    metric["filtered_out"] += 1
+                    continue
+            reason = dedup.check(cand, allow_existing=allow_existing)
+            if reason:
+                stats["deduped"] += 1
+                metric["deduped"] += 1
+                stats.setdefault("_dedup_reasons", Counter())[reason] += 1
+                continue
+            if len(new_candidates) >= max_new:
+                core.log(f"Discovery: MAX_NEW_CANDIDATES ({max_new}) reached; remaining candidates left for next run")
+                break
+            row = cand.to_row()
+            row["canonical_url"] = cand.canonical_url
+            row["normalized_title"] = url_utils.normalize_title(cand.title)
+            row["token_canonical"] = cand.canonical_url
+            dedup.add(cand)
+            store.enqueue(row)
+            new_candidates.append(row)
+            metric["new_after_dedup"] += 1
+            stats["enqueued"] += 1
+        state.record(
+            spec.url,
+            etag=res.etag,
+            last_modified=res.last_modified,
+            status=res.status,
+            error=res.error,
+            metrics=metric,
+            cursor=res.cursor or None,
+            interval_seconds=spec.interval_seconds,
+            checked_at=_utcnow(),
+        )
+        if res.status == "error":
+            stats["errors"] += 1
+
+    # Search queries (cheap sync search wrapped in threads) if time remains.
+    if not args.no_search and time.monotonic() < deadline:
+        try:
+            search_cands = await asyncio.wait_for(
+                _discover_search(args, state, supabase, source_metrics, stats, MAX_QUERIES_PER_RUN),
+                timeout=max(5.0, min(deadline - time.monotonic(), 90.0)),
+            )
+        except Exception as exc:  # noqa: BLE001
+            core.log(f"Source A (search) skipped/failed: {str(exc)[:100]}")
+            search_cands = []
+        metric = _ensure_metric(source_metrics, "search", adapter="search")
+        for cand in search_cands:
+            stats["discovered"] += 1
+            reason = dedup.check(cand)
+            if reason:
+                stats["deduped"] += 1
+                metric["deduped"] += 1
+                continue
+            if len(new_candidates) >= max_new:
+                break
+            row = cand.to_row()
+            row["canonical_url"] = cand.canonical_url
+            row["normalized_title"] = ""
+            dedup.add(cand)
+            store.enqueue(row)
+            new_candidates.append(row)
+            metric["new_after_dedup"] += 1
+            stats["enqueued"] += 1
+
+    core.log(
+        f"Discovery done: discovered={stats['discovered']} deduped={stats['deduped']} "
+        f"new={len(new_candidates)}"
+    )
+    return new_candidates
+
+
+# ------------------------------------------------------------- fetch for vetting
+async def fetch_candidate_page(fetcher: AsyncFetcher, cand: dict) -> dict:
+    url = str(cand.get("url") or "")
+    meta = dict(cand.get("meta") or {})
+    title = str(cand.get("title") or "")
+    stored = content.clean_page_text(str(cand.get("text") or ""))
+    meta_links = [u for u in (meta.get("page_links") or []) if isinstance(u, str)]
+    if stored and len(stored) >= 250 and meta.get("content_complete"):
+        return {
+            "url": url, "title": title, "text": stored, "links": meta_links,
+            "from_stored": True, "error": None,
+        }
+    if meta.get("needs_js"):
+        r = await asyncio.to_thread(browser.render, url)
+        if not r.get("error") and len(r.get("text") or "") >= 100:
+            return {
+                "url": r.get("url") or url, "title": r.get("title") or title,
+                "text": content.clean_page_text(r.get("text") or ""),
+                "links": list(dict.fromkeys((r.get("links") or []) + meta_links)),
+                "link_pairs": r.get("link_pairs") or [],
+                "from_stored": False, "error": None,
+            }
+    page = None
+    r = await fetcher.fetch(
+        url,
+        headers={"Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"},
+        max_bytes=3_000_000,
+    )
+    if not r.get("error") and r.get("content") and (r.get("status") or 0) < 400:
+        try:
+            final_url = r.get("url") or url
+            body = r.get("content") or b""
+            extracted = await asyncio.to_thread(webfetch.extract_from_html, body, final_url)
+            text = content.clean_page_text(extracted.get("text") or "")
+            if text and len(text) >= 120 and not webfetch.looks_blocked(text, r.get("status")):
+                links = list(dict.fromkeys((extracted.get("links") or []) + meta_links))
+                link_pairs = await asyncio.to_thread(content.extract_links_with_text, body, final_url)
+                page = {
+                    "url": final_url, "title": extracted.get("title") or title,
+                    "text": text, "links": links, "link_pairs": link_pairs,
+                    "from_stored": False, "error": None,
+                }
+        except Exception:  # noqa: BLE001
+            page = None
+    if page is None and MANAGED_FALLBACK:
+        try:
+            fallback = await asyncio.wait_for(asyncio.to_thread(core.scrape, url), 75.0)
+        except Exception as exc:  # noqa: BLE001
+            fallback = {"error": str(exc)[:100]}
+        if fallback and not fallback.get("error") and len(fallback.get("text") or "") >= 100:
+            text = content.clean_page_text(fallback.get("text") or "")
+            page = {
+                "url": fallback.get("url") or url,
+                "title": fallback.get("title") or title,
+                "text": text,
+                "links": list(dict.fromkeys((fallback.get("links") or []) + meta_links)),
+                "from_stored": False, "error": None,
+            }
+    if page is None and stored and len(stored) >= 120:
+        page = {
+            "url": url, "title": title, "text": stored, "links": meta_links,
+            "from_stored": True, "error": None,
+        }
+    if page is None:
+        return {
+            "url": url, "title": title, "text": "", "links": meta_links,
+            "from_stored": False,
+            "error": str(r.get("error") or ("thin content" if r.get("status") else "fetch failed"))[:200],
+        }
+    return page
+
+
+async def _inspect_app_link(app_link: str) -> dict:
+    try:
+        return await asyncio.wait_for(
+            asyncio.to_thread(webfetch.inspect_url, app_link, core.UA), 20.0
+        ) or {"ok": True, "final_url": app_link, "error": "inspect empty"}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": True, "final_url": app_link, "error": f"inspect timeout/error: {str(exc)[:80]}"}
+
+
+# ----------------------------------------------------------------- vetting stage
+async def run_vetting(
+    args, supabase, store: CandidateStore, state: SourceStateStore,
+    existing: list[dict], new_candidates: list[dict], vetter: Vetter,
+    fetcher: AsyncFetcher, source_metrics: dict, stats: dict, deadline: float,
+) -> None:
+    limit = args.limit
+    if limit == 0:
+        stats["stop_reason"] = "target_reached"
+        return
+    queue: list[dict] = []
+    queue_norm: set[str] = set()
+    if store.available and not args.ignore_queue:
+        for rec in store.load_queue(limit=MAX_QUEUE_LOAD):
+            ck = url_utils.canonicalize_url(rec.get("url") or "")
+            if rec.get("url") and ck not in queue_norm:
+                queue_norm.add(ck)
+                queue.append(rec)
+        if queue:
+            core.log(f"Vetting: loaded {len(queue)} persisted queued candidate(s)")
+    for row in new_candidates:
+        ck = url_utils.canonicalize_url(row.get("url") or "")
+        if not ck or ck in queue_norm:
+            continue
+        queue_norm.add(ck)
+        queue.append(dict(row))
+    if not queue:
+        core.log("Vetting: no candidates in queue")
+        stats["stop_reason"] = "queue_exhausted"
+        return
+    db_index = DedupIndex(existing)
+    run_seen_urls: set[str] = set()
+    run_seen_titles: list[tuple[str, str]] = []
+    processed_urls: set[str] = set()
+    rejected_log: list[dict] = []
+    safety_cap = int(os.getenv("VET_CANDIDATE_CAP", str(max(300, (limit or 100) * 4))))
+    approved_this_run = 0
+    vetted_since_check = 0
+    idx = 0
+
+    async def _queue_unpacked(urls: list[str], parent: dict, kind: str) -> int:
+        added = 0
+        parent_url = str(parent.get("url") or "")
+        parent_meta = parent.get("meta") or {}
+        for u in urls or []:
+            if not u or not str(u).startswith("http"):
+                continue
+            if url_utils.host_of(u) and any(b in url_utils.host_of(u) for b in url_utils.BLOCKED_DOMAINS):
+                continue
+            if url_utils.is_known_hub(u):
+                continue
+            ck = url_utils.canonicalize_url(u)
+            if not ck or ck in queue_norm or ck in processed_urls:
+                continue
+            if url_utils.normalize_url(u) in db_index.urls:
+                stats["deduped"] += 1
+                continue
+            if not url_utils.is_discoverable_url(u) and not url_utils.is_program_url(u):
+                continue
+            row = {
+                "url": u, "source": parent.get("source") or "hub",
+                "platform": parent.get("platform") or "hub", "title": "", "text": "",
+                "published_at": "", "external_id": "", "score": 0,
+                "meta": {
+                    "listing_url": parent_url,
+                    "unpacked_from": parent_url,
+                    "content_complete": False,
+                    "needs_js": False,
+                    "candidate_kind": kind,
+                },
+                "canonical_url": ck,
+            }
+            queue_norm.add(ck)
+            queue.append(row)
+            processed_urls.discard(ck)
+            store.enqueue(row)
+            stats["unpacked_links"] = int(stats.get("unpacked_links") or 0) + 1
+            m = _ensure_metric(source_metrics, str(row["source"]), adapter=str(row["platform"]))
+            m["new_after_dedup"] = int(m.get("new_after_dedup") or 0) + 1
+            added += 1
+        return added
+
+    async def _mark(cand: dict, status: str, **kw) -> None:
+        store.mark(cand, status, **kw)
+
+    def _reject(cand: dict, url: str, stage: str, reason: str, kind: str = "",
+                counted: bool = True, title: str = "") -> None:
+        if counted:
+            stats["rejected"] += 1
+        stats["errors"] = int(stats.get("errors") or 0) if stage in ("SCRAPE", "INSERT") else stats["errors"]
+        _record_stage(stats, stage)
+        rejected_log.append({"url": url, "stage": stage, "reason": reason})
+        source_key = str(cand.get("source") or "unknown")
+        m = _ensure_metric(source_metrics, source_key, adapter=str(cand.get("platform") or ""))
+        if counted:
+            m["rejected"] = int(m.get("rejected") or 0) + 1
+        else:
+            m["errors"] = int(m.get("errors") or 0) + 1
+        meta = _merge_candidate_meta(cand, {})
+
+    async def _unpack_hub(cand: dict, page: dict) -> int:
+        url = str(cand.get("url") or "")
+        links = list(dict.fromkeys((page.get("links") or []) + [p for p, _ in (page.get("link_pairs") or []) if p]))
+        path = urlparse(url).path.lower()
+        is_listing = bool(re.search(r"/(category|tag|page|archive)/|/category/?$|/feed/?$", path))
+        stats["hubs_unpacked"] = int(stats.get("hubs_unpacked") or 0) + 1
+        if url_utils.is_aggregator(url) and is_listing:
+            posts = core.aggregator_post_links(url, links)
+            return await _queue_unpacked(posts[:12], cand, "post")
+        if url_utils.is_aggregator(url):
+            cands = core.directory_official_links(url, links, max_links=10) \
+                or core.same_domain_program_links(url, links, max_links=10)
+        else:
+            cands = core.same_domain_program_links(url, links, max_links=10) \
+                or core.directory_official_links(url, links, max_links=10)
+        return await _queue_unpacked(cands, cand, "link")
+
+    async def _process_result(cand: dict, page: dict, result: dict | None) -> None:
+        nonlocal approved_this_run
+        url = str(cand.get("url") or page.get("url") or "")
+        source_url = str((cand.get("meta") or {}).get("listing_url") or url)
+        source_key = str(cand.get("source") or "unknown")
+        metric = _ensure_metric(source_metrics, source_key, adapter=str(cand.get("platform") or ""))
+        if not isinstance(result, dict):
+            stats["vetted"] += 1
+            stats["rejected"] += 1
+            _record_stage(stats, "PARSE")
+            metric["rejected"] = int(metric.get("rejected") or 0) + 1
+            rejected_log.append({"url": url, "stage": "PARSE", "reason": "no valid JSON from vetter"})
+            await _mark(cand, "error", stage="PARSE", reason="no valid JSON from vetter",
+                        title=cand.get("title") or "", meta=_merge_candidate_meta(cand, {}))
+            return
+        # Vetter was called for this item.
+        stats["vetted"] += 1
+        if str(result.get("status") or "").upper() != "APPROVED":
+            stage = result.get("stage") or "REJECTED"
+            kind = result.get("kind") or ""
+            reason = result.get("reason") or "unknown"
+            stats["rejected"] += 1
+            _record_stage(stats, stage)
+            metric["rejected"] = int(metric.get("rejected") or 0) + 1
+            rejected_log.append({"url": url, "stage": stage, "reason": reason})
+            if kind == "DIRECTORY_HUB":
+                await _unpack_hub(cand, page)
+            await _mark(cand, "rejected", stage=stage, kind=kind, reason=reason,
+                        title=cand.get("title") or "", meta=_merge_candidate_meta(cand, {}))
+            return
+
+        opp, schema_err = core.validate_opportunity(result.get("opportunity") or {})
+        if schema_err or not opp:
+            stats["rejected"] += 1
+            _record_stage(stats, "SCHEMA")
+            metric["rejected"] = int(metric.get("rejected") or 0) + 1
+            rejected_log.append({"url": url, "stage": "SCHEMA", "reason": schema_err or "invalid opportunity"})
+            core.log(f"  -> schema rejected: {schema_err}")
+            await _mark(cand, "error", stage="SCHEMA", reason=schema_err or "invalid opportunity",
+                        title=cand.get("title") or "", meta=_merge_candidate_meta(cand, {}))
+            return
+        opp["source_url"] = source_url
+        opp["source_name"] = url_utils.host_of(source_url)
+        page_text = page.get("text") or ""
+        audit_result = quality.audit_opportunity(opp, page_text)
+        opp = audit_result["opp"]
+        gate = audit_result["gate"]
+        if gate["reject_stage"]:
+            stats["rejected"] += 1
+            _record_stage(stats, gate["reject_stage"])
+            metric["rejected"] = int(metric.get("rejected") or 0) + 1
+            rejected_log.append({"url": url, "stage": gate["reject_stage"], "reason": gate["reject_reason"]})
+            core.log(f"  -> cycle gate rejected: {gate['reject_reason']}")
+            await _mark(cand, "rejected", stage=gate["reject_stage"],
+                        kind="NOT_OPEN", reason=gate["reject_reason"],
+                        title=opp.get("title"), meta=_merge_candidate_meta(cand, {}))
+            return
+        if gate.get("notes"):
+            core.log("  -> quality notes: " + "; ".join(gate["notes"])[:180])
+        dd = str(opp.get("deadline_date") or "").strip()
+        if re.match(r"^\d{4}-\d{2}-\d{2}$", dd) and dd < core.today_utc():
+            stats["rejected"] += 1
+            _record_stage(stats, "CLOSED")
+            metric["rejected"] = int(metric.get("rejected") or 0) + 1
+            rejected_log.append({"url": url, "stage": "CLOSED", "reason": f"deadline {dd} passed"})
+            await _mark(cand, "rejected", stage="NOT_OPEN", kind="NOT_OPEN",
+                        reason=f"deadline {dd} passed", title=opp.get("title"),
+                        meta=_merge_candidate_meta(cand, {}))
+            return
+        page_links = list(dict.fromkeys((page.get("links") or []) + [p for p, _ in (page.get("link_pairs") or []) if p]))
+        if url_utils.is_known_hub(opp.get("application_link") or ""):
+            stats["rejected"] += 1
+            _record_stage(stats, "RULE_0")
+            metric["rejected"] = int(metric.get("rejected") or 0) + 1
+            await _unpack_hub(cand, page)
+            await _mark(cand, "rejected", stage="RULE_0", kind="DIRECTORY_HUB",
+                        reason="vetted result resolves to known umbrella hub", title=opp.get("title"),
+                        meta=_merge_candidate_meta(cand, {}))
+            return
+        app_link = opp.get("application_link") or url
+        if url_utils.is_aggregator(app_link) or not str(app_link).startswith("http"):
+            official = vetter.resolve_official(source_url, page_links)
+            if official and not url_utils.is_aggregator(official) and not url_utils.is_known_hub(official):
+                opp["application_link"] = official
+                app_link = official
+                core.log(f"  -> re-pointed application_link to {official[:80]}")
+            else:
+                stats["rejected"] += 1
+                _record_stage(stats, "AGGREGATOR")
+                metric["rejected"] = int(metric.get("rejected") or 0) + 1
+                await _unpack_hub(cand, page)
+                await _mark(cand, "rejected", stage="REJECTED", kind="DIRECTORY_HUB",
+                            reason="application_link is an aggregator", title=opp.get("title"),
+                            meta=_merge_candidate_meta(cand, {}))
+                return
+        if not core.application_link_supported(source_url, app_link, page_links):
+            official = vetter.resolve_official(source_url, page_links)
+            if official and not url_utils.is_aggregator(official) and not url_utils.is_known_hub(official) \
+                    and core.application_link_supported(source_url, official, page_links):
+                opp["application_link"] = official
+                app_link = official
+                core.log(f"  -> application_link not linked from source page; using {official[:80]}")
+            else:
+                stats["rejected"] += 1
+                _record_stage(stats, "BAD_LINK")
+                metric["rejected"] = int(metric.get("rejected") or 0) + 1
+                await _mark(cand, "rejected", stage="BAD_LINK",
+                            reason="application_link not supported by source page",
+                            title=opp.get("title"), meta=_merge_candidate_meta(cand, {}))
+                return
+        inspection = await _inspect_app_link(app_link)
+        if not inspection.get("ok"):
+            official = vetter.resolve_official(source_url, page_links)
+            alt_ok = False
+            if official and not url_utils.is_aggregator(official) and not url_utils.is_known_hub(official) \
+                    and core.application_link_supported(source_url, official, page_links):
+                alt = await _inspect_app_link(official)
+                if alt.get("ok"):
+                    opp["application_link"] = official
+                    app_link = official
+                    inspection = alt
+                    alt_ok = True
+                    core.log(f"  -> dead application link replaced with {official[:80]}")
+            if not alt_ok:
+                stats["rejected"] += 1
+                _record_stage(stats, "BAD_LINK")
+                metric["rejected"] = int(metric.get("rejected") or 0) + 1
+                rejected_log.append({"url": url, "stage": "BAD_LINK", "reason": f"dead application link: {app_link[:100]}"})
+                await _mark(cand, "rejected", stage="BAD_LINK",
+                            reason=f"dead application link: {inspection.get('error')}",
+                            title=opp.get("title"), meta=_merge_candidate_meta(cand, {}))
+                return
+        final_url = str(inspection.get("final_url") or app_link)
+        if final_url and final_url != app_link:
+            if url_utils.is_aggregator(final_url) or url_utils.is_known_hub(final_url):
+                stats["rejected"] += 1
+                _record_stage(stats, "BAD_LINK")
+                metric["rejected"] = int(metric.get("rejected") or 0) + 1
+                await _mark(cand, "rejected", stage="BAD_LINK",
+                            reason="application_link redirects to aggregator/hub", title=opp.get("title"),
+                            meta=_merge_candidate_meta(cand, {}))
+                return
+            if url_utils.host_of(final_url) == url_utils.host_of(app_link) \
+                    or core.application_link_supported(source_url, final_url, page_links):
+                opp["application_link"] = final_url
+        # Final dedup safety net on vetted title / link / organizer.
+        organizer = opp.get("organizer") or ""
+        app_link = opp.get("application_link") or url
+        dup = db_index.match(opp.get("title") or "", app_link, organizer)
+        if dup is None and supabase is not None:
+            try:
+                if core.db_has_duplicate(supabase, opp.get("title") or "", app_link, organizer):
+                    dup = {"reason": "db_duplicate"}
+            except Exception:  # noqa: BLE001
+                pass
+        if dup is not None:
+            if dup.get("reason") in ("url_existing", "url") or True:
+                stats["deduped"] += 1
+                metric["deduped"] = int(metric.get("deduped") or 0) + 1
+            core.log("  -> duplicate detected after vetting; skipping")
+            _record_stage(stats, "DUPLICATE")
+            await _mark(cand, "duplicate", stage="DUPLICATE",
+                        reason=f"duplicate after vetting ({dup.get('reason')})", title=opp.get("title"),
+                        meta=_merge_candidate_meta(cand, {}))
+            return
+        would_publish = bool(core.should_auto_publish(opp))
+        needs_audit = False
+        force_draft = False
+        audited_now = False
+        if AUDIT_MODE == "batch":
+            force_draft = True
+            needs_audit = True
+        elif AUDIT_MODE == "hot":
+            priority = core.compute_priority(opp)
+            if would_publish and (opp.get("full_ride") or priority >= 85):
+                try:
+                    audit = await asyncio.to_thread(vetter.audit_one, source_url, page_text, opp)
+                except Exception as exc:  # noqa: BLE001
+                    core.log(f"  -> hot audit unavailable ({str(exc)[:60]}); deferring to batch")
+                    audit = None
+                if audit and audit.get("verdict") == "REJECTED":
+                    stats["rejected"] += 1
+                    _record_stage(stats, "AUDIT")
+                    metric["rejected"] = int(metric.get("rejected") or 0) + 1
+                    await _mark(cand, "rejected", stage="AUDIT", kind="AUDIT",
+                                reason=audit.get("reason") or "second audit rejected",
+                                title=opp.get("title"), meta=_merge_candidate_meta(cand, {}))
+                    return
+                if audit and audit.get("verdict") == "APPROVED":
+                    audited_now = True
+                    if isinstance(audit.get("corrections"), dict):
+                        opp = _apply_corrections(opp, audit["corrections"], page_text)
+            else:
+                force_draft = True
+                needs_audit = True
+        # Insert (or simulate in dry-run).
+        opp_id = None
+        if args.dry_run:
+            opp_id = None
+            published_sim = bool(would_publish) and not force_draft
+            opp["published"] = published_sim
+        else:
+            try:
+                opp_id = core.insert_opportunity(supabase, opp, force_draft=force_draft)
+            except core.DuplicateOpportunity:
+                stats["deduped"] += 1
+                _record_stage(stats, "DUPLICATE")
+                await _mark(cand, "duplicate", stage="DUPLICATE", reason="dedup key race",
+                            title=opp.get("title"), meta=_merge_candidate_meta(cand, {}))
+                return
+            except Exception as exc:  # noqa: BLE001
+                stats["errors"] = int(stats.get("errors") or 0) + 1
+                metric["errors"] = int(metric.get("errors") or 0) + 1
+                _record_stage(stats, "INSERT")
+                rejected_log.append({"url": url, "stage": "INSERT", "reason": str(exc)[:200]})
+                await _mark(cand, "error", stage="INSERT", reason=str(exc)[:400],
+                            title=opp.get("title"), meta=_merge_candidate_meta(cand, {}))
+                return
+        n_sessions = 0
+        if not args.dry_run and opp_id:
+            try:
+                n_sessions = core.insert_info_sessions(supabase, opp_id, result.get("info_sessions"))
+            except Exception as exc:  # noqa: BLE001
+                core.log(f"  -> info sessions insert failed: {str(exc)[:80]}")
+        else:
+            n_sessions = len(result.get("info_sessions") or []) if isinstance(result.get("info_sessions"), list) else 0
+        stats["sessions_added"] += n_sessions
+        stats["approved"] += 1
+        approved_this_run += 1
+        metric["approved"] = int(metric.get("approved") or 0) + 1
+        published_now = bool(opp.get("published")) if args.dry_run else not force_draft and would_publish
+        if published_now:
+            stats["published"] += 1
+        else:
+            stats["drafts"] += 1
+        meta = _merge_candidate_meta(cand, {
+            "needs_audit": bool(needs_audit),
+            "audited": bool(audited_now or not needs_audit),
+            "would_publish": bool(would_publish),
+            "approved_at": _utcnow().isoformat(),
+        })
+        await _mark(cand, "approved", title=opp.get("title"), opportunity_id=opp_id, meta=meta)
+        row_for_index = {
+            "id": opp_id or f"dry-run-{stats['approved']}",
+            "title": opp.get("title"), "organizer": organizer,
+            "application_link": opp.get("application_link") or url,
+            "program_key": opp.get("program_key") or "",
+            "deadline_date": opp.get("deadline_date"), "published": published_now,
+        }
+        existing.append(row_for_index)
+        db_index.add_row(row_for_index)
+        core.log(
+            f"  -> {'[DRY-RUN] would add' if args.dry_run else 'ADDED'} opportunity "
+            f"{opp_id or '(simulated)'} ({'published' if published_now else 'draft'}) "
+            f"+{n_sessions} session(s)"
+            + (f" :: {opp.get('title')[:70]}" if opp.get("title") else "")
+        )
+
+    while idx < len(queue):
+        if limit is not None and approved_this_run >= limit:
+            stats["stop_reason"] = "target_reached"
+            break
+        if idx >= safety_cap:
+            stats["stop_reason"] = "safety_cap"
+            core.log(f"Vetting: safety cap {safety_cap} candidates reached")
+            break
+        if time.monotonic() >= deadline - 5:
+            stats["stop_reason"] = "time_limit"
+            core.log("Vetting: time limit reached")
+            break
+        if not vetter.available():
+            stats["stop_reason"] = "ai_cooldown"
+            core.log("Vetting: all AI models are cooling down; leaving queue for next run")
+            break
+        # Collect one page-fetch batch.
+        raw_batch: list[dict] = []
+        while len(raw_batch) < vetter.batch_size and idx < len(queue):
+            cand = queue[idx]
+            idx += 1
+            nu = url_utils.normalize_url(str(cand.get("url") or ""))
+            if not nu or nu in processed_urls:
+                continue
+            processed_urls.add(nu)
+            raw_batch.append(cand)
+        if not raw_batch:
+            break
+        t_fetch = time.monotonic()
+        pages = await asyncio.gather(*(fetch_candidate_page(fetcher, c) for c in raw_batch))
+        stats["pages_fetched"] = int(stats.get("pages_fetched") or 0) + sum(
+            0 if p.get("from_stored") else 1 for p in pages
+        )
+        stats["pages_from_stored"] = int(stats.get("pages_from_stored") or 0) + sum(
+            1 if p.get("from_stored") else 0 for p in pages
+        )
+        vet_items: list[dict] = []
+        cand_pages: dict[str, tuple[dict, dict]] = {}
+        for cand, page in zip(raw_batch, pages):
+            url = str(cand.get("url") or "")
+            source_key = str(cand.get("source") or "unknown")
+            metric = _ensure_metric(source_metrics, source_key, adapter=str(cand.get("platform") or ""))
+            if page.get("error") or not (page.get("text") or "").strip():
+                stats["errors"] = int(stats.get("errors") or 0) + 1
+                metric["errors"] = int(metric.get("errors") or 0) + 1
+                _record_stage(stats, "SCRAPE")
+                rejected_log.append({"url": url, "stage": "SCRAPE", "reason": str(page.get("error") or "empty")})
+                await _mark(cand, "error", stage="SCRAPE", reason=str(page.get("error") or "empty"),
+                            title=cand.get("title") or "", meta=_merge_candidate_meta(cand, {}))
+                continue
+            final_url = str(page.get("url") or url)
+            title = str(page.get("title") or cand.get("title") or "")
+            text = str(page.get("text") or "")
+            # Dedup after fetch, before any LLM call.
+            nfinal = url_utils.normalize_url(final_url)
+            ncur = url_utils.normalize_url(url)
+            watched = bool((cand.get("meta") or {}).get("recheck_existing")) or source_key.startswith("source:") or source_key == "official"
+            match = db_index.match(title, final_url, "") or db_index.match(title, url, "")
+            if match is None and nfinal != ncur:
+                match = db_index.match(title, final_url, "")
+            if match is None and nfinal in run_seen_urls:
+                match = {"reason": "url_run", "id": None}
+            if match is None and title:
+                nt = url_utils.normalize_title(title)
+                if any(nt == nt2 for nt2, _ in run_seen_titles):
+                    match = {"reason": "title_run", "id": None}
+            if match is not None:
+                if watched and match.get("id"):
+                    try:
+                        sessions = await asyncio.wait_for(
+                            asyncio.to_thread(vetter.extract_sessions, url, text), 90.0
+                        )
+                    except Exception as exc:  # noqa: BLE001
+                        core.log(f"  session extraction error: {str(exc)[:80]}")
+                        sessions = []
+                    n_new = 0
+                    if sessions:
+                        if args.dry_run:
+                            n_new = len(sessions)
+                        else:
+                            try:
+                                n_new = core.insert_new_sessions(supabase, match["id"], sessions)
+                            except Exception:  # noqa: BLE001
+                                n_new = 0
+                    stats["sessions_added"] += n_new
+                    if n_new:
+                        core.log(f"  -> {n_new} new info session(s) for existing opportunity {match['id']}")
+                stats["deduped"] += 1
+                metric["deduped"] = int(metric.get("deduped") or 0) + 1
+                _record_stage(stats, "DUPLICATE")
+                await _mark(cand, "duplicate", stage="EXISTING" if watched else "DUPLICATE",
+                            reason=f"existing opportunity ({match.get('reason')})", title=title,
+                            meta=_merge_candidate_meta(cand, {}))
+                continue
+            # Hub / aggregator / roundup unpack (no LLM call).
+            if url_utils.is_known_hub(final_url) or url_utils.is_known_hub(url) \
+                    or url_utils.is_aggregator(final_url) or url_utils.is_aggregator(url) \
+                    or core.looks_like_roundup(title, text):
+                uploaded = await _unpack_hub(cand, page)
+                metric["rejected"] = int(metric.get("rejected") or 0) + 1
+                _record_stage(stats, "RULE_0")
+                rejected_log.append({"url": url, "stage": "RULE_0", "reason": f"hub/aggregator unpacked ({uploaded} links)"})
+                await _mark(cand, "rejected", stage="RULE_0", kind="DIRECTORY_HUB",
+                            reason=f"hub/aggregator unpacked into {uploaded} link(s)", title=title,
+                            meta=_merge_candidate_meta(cand, {}))
+                core.log(f"  -> HUB/AGGREGATOR: queued {uploaded} link(s); not vetting hub")
+                continue
+            if len(text.strip()) < 100:
+                stats["errors"] = int(stats.get("errors") or 0) + 1
+                metric["errors"] = int(metric.get("errors") or 0) + 1
+                _record_stage(stats, "SCRAPE")
+                await _mark(cand, "error", stage="SCRAPE", reason="thin page text",
+                            title=title, meta=_merge_candidate_meta(cand, {}))
+                continue
+            run_seen_urls.add(normalize_url_safe(final_url))
+            if title:
+                run_seen_titles.append((url_utils.normalize_title(title), title))
+            vid = str(len(vet_items))
+            vet_items.append({"id": vid, "url": final_url, "text": text})
+            cand_pages[vid] = (cand, page)
+        if not vet_items:
+            continue
+        t_vet = time.monotonic()
+        try:
+            results = await asyncio.to_thread(vetter.vet_batch, vet_items)
+        except VetterUnavailable as exc:
+            core.log(f"Vetting: AI unavailable/cooldown ({str(exc)[:80]}); stopping and leaving queue queued")
+            stats["stop_reason"] = "ai_cooldown"
+            break
+        except Exception as exc:  # noqa: BLE001
+            core.log(f"Vetting: batch error ({str(exc)[:100]}); leaving queue for next run")
+            stats["errors"] = int(stats.get("errors") or 0) + 1
+            stats["stop_reason"] = "ai_error"
+            # Mark candidates error? No: transient batch error -> leave queued.
+            break
+        core.log(
+            f"  [batch] fetched {len(raw_batch)} page(s) in {time.monotonic() - t_fetch:.1f}s; "
+            f"vetted {len(vet_items)} in {time.monotonic() - t_vet:.1f}s"
+        )
+        for vid, (cand, page) in cand_pages.items():
+            if vid not in results:
+                # Deadline/timeout hit inside a batch fallback: leave this
+                # candidate queued for the next run rather than marking an error.
+                continue
+            await _process_result(cand, page, results[vid])
+        vetted_since_check += len(vet_items)
+        if limit is not None and approved_this_run >= limit:
+            stats["stop_reason"] = "target_reached"
+            break
+
+    stats["rejected_log"] = rejected_log[:50]
+    stats["hubs_unpacked"] = int(stats.get("hubs_unpacked") or 0)
+    stats["unpacked_links"] = int(stats.get("unpacked_links") or 0)
+
+
+def normalize_url_safe(url: str) -> str:
+    return url_utils.normalize_url(url)
+
+
+def _apply_corrections(opp: dict, corrections: dict, page_text: str) -> dict:
+    """Apply safe flat field corrections from the Groq auditor."""
+    protected = {
+        "published", "dedup_key", "program_key", "evidence", "source_url", "source_name",
+        "verified_at", "last_checked_at", "next_recheck_at",
+    }
+    patch = {k: v for k, v in (corrections or {}).items() if k in core.OPP_COLUMNS and k not in protected}
+    if not patch:
+        return opp
+    merged = dict(opp)
+    merged.update(patch)
+    try:
+        new_opp, err = core.validate_opportunity(merged)
+        if err or not new_opp:
+            return opp
+        new_opp["source_url"] = opp.get("source_url") or ""
+        new_opp["source_name"] = opp.get("source_name") or ""
+        new_opp["evidence"] = opp.get("evidence") or {}
+        audit_result = quality.audit_opportunity(new_opp, page_text)
+        if audit_result["gate"].get("reject_stage"):
+            return opp
+        return audit_result["opp"]
+    except Exception:  # noqa: BLE001
+        return opp
+
+
+# ------------------------------------------------------------------ audit stage
+async def run_audit(
+    args, supabase, store: CandidateStore, vetter: Vetter | None, fetcher: AsyncFetcher,
+    stats: dict, deadline: float,
+) -> None:
+    if supabase is None:
+        core.log("Audit: no Supabase client configured")
+        stats["stop_reason"] = "no_supabase"
+        return
+    if not store.available:
+        core.log("Audit: scrape_candidates table not available; nothing to audit")
+        stats["stop_reason"] = "no_queue_table"
+        return
+    if vetter is None or not vetter.available():
+        stats["stop_reason"] = "ai_cooldown"
+        core.log("Audit: no AI provider available")
+        return
+    limit = args.limit or 100
+    pending = store.load_pending_audit(limit=limit)
+    core.log(f"Audit: {len(pending)} approved candidate(s) awaiting Groq second-brain audit")
+    if not pending:
+        stats["stop_reason"] = "queue_exhausted"
+        return
+    # Load corresponding opportunity rows in chunks.
+    opp_ids = [str(p.get("opportunity_id")) for p in pending if p.get("opportunity_id")]
+    opp_by_id: dict[str, dict] = {}
+    for i in range(0, len(opp_ids), 100):
+        chunk = opp_ids[i:i + 100]
+        try:
+            res = supabase.table("opportunities").select("*").in_("id", chunk).execute()
+            for row in (res.data or []):
+                opp_by_id[str(row.get("id"))] = row
+        except Exception as exc:  # noqa: BLE001
+            core.log(f"Audit: could not load opportunities: {str(exc)[:100]}")
+            return
+    work = [p for p in pending if str(p.get("opportunity_id")) in opp_by_id]
+    core.log(f"Audit: {len(work)} opportunity row(s) are live in opportunities table")
+    idx = 0
+    audited = 0
+    while idx < len(work):
+        if time.monotonic() >= deadline - 5:
+            stats["stop_reason"] = "time_limit"
+            break
+        if not vetter.available():
+            stats["stop_reason"] = "ai_cooldown"
+            break
+        chunk = work[idx:idx + 8]
+        idx += len(chunk)
+        # Fetch page text (stored candidate content first, else fetch).
+        async def _get_text(rec: dict) -> tuple[dict, dict, str]:
+            opp = opp_by_id[str(rec.get("opportunity_id"))]
+            cand = {
+                "url": rec.get("url") or opp.get("source_url") or opp.get("application_link") or "",
+                "title": rec.get("title") or opp.get("title") or "",
+                "text": rec.get("text") or "",
+                "meta": rec.get("meta") or {},
+            }
+            if not (cand["text"] and (cand["meta"] or {}).get("content_complete")):
+                page = await fetch_candidate_page(
+                    fetcher, {**cand, "meta": {**(cand["meta"] or {}), "content_complete": False}}
+                )
+                text = page.get("text") or cand["text"] or ""
+            else:
+                text = cand["text"]
+            return rec, opp, text
+        texts = await asyncio.gather(*(_get_text(r) for r in chunk))
+        audit_items = []
+        item_map: dict[str, tuple[dict, dict, str]] = {}
+        for rec, opp, text in texts:
+            if not text or len(text.strip()) < 80:
+                core.log(f"Audit: skipping {rec.get('url')} (no page text)")
+                continue
+            aid = str(rec.get("opportunity_id"))
+            item_map[aid] = (rec, opp, text)
+            audit_items.append({
+                "id": aid,
+                "url": rec.get("url") or opp.get("source_url") or opp.get("application_link") or "",
+                "text": text,
+                "opportunity": opp,
+            })
+        if not audit_items:
+            continue
+        try:
+            audit_results = await asyncio.to_thread(vetter.audit_batch, audit_items)
+        except VetterUnavailable as exc:
+            core.log(f"Audit: AI unavailable ({str(exc)[:80]}); stopping")
+            stats["stop_reason"] = "ai_cooldown"
+            break
+        except Exception as exc:  # noqa: BLE001
+            core.log(f"Audit: batch error ({str(exc)[:100]}); stopping")
+            stats["stop_reason"] = "ai_error"
+            break
+        for aid, (rec, opp, text) in item_map.items():
+            result = audit_results.get(aid)
+            if not result:
+                continue
+            audited += 1
+            now = _utcnow()
+            verdict = str(result.get("verdict") or "").upper()
+            meta = dict(rec.get("meta") or {})
+            if verdict == "REJECTED":
+                stats["rejected"] += 1
+                _record_stage(stats, "AUDIT")
+                core.log(f"Audit: REJECTED {str(opp.get('title'))[:70]} :: {str(result.get('reason'))[:80]}")
+                if not args.dry_run:
+                    try:
+                        supabase.table("opportunities").update({
+                            "published": False,
+                            "last_checked_at": now.isoformat(),
+                        }).eq("id", aid).execute()
+                    except Exception as exc:  # noqa: BLE001
+                        core.log(f"Audit: update failed: {str(exc)[:80]}")
+                meta.update({
+                    "needs_audit": False, "audited": True, "audit_verdict": "REJECTED",
+                    "audit_reason": str(result.get("reason") or "")[:300],
+                    "audited_at": now.isoformat(),
+                })
+                store.patch_meta(rec.get("url") or "", rec.get("source") or "", meta)
+                continue
+            # APPROVED: apply corrections, then publish only if auto-publish gates pass.
+            opp_new = dict(opp)
+            if isinstance(result.get("corrections"), dict) and result["corrections"]:
+                opp_new = _apply_corrections(opp_new, result["corrections"], text)
+            opp_new["match"] = core.compute_priority(opp_new)
+            can_publish = bool(core.should_auto_publish(opp_new))
+            meta.update({
+                "needs_audit": False, "audited": True, "audit_verdict": "APPROVED",
+                "audit_reason": str(result.get("reason") or "")[:300],
+                "audited_at": now.isoformat(),
+            })
+            if can_publish:
+                stats["published"] = int(stats.get("published") or 0) + 1
+                if not args.dry_run:
+                    patch = {
+                        "published": True,
+                        "verified_at": now.isoformat(),
+                        "last_checked_at": now.isoformat(),
+                        "next_recheck_at": (
+                            now + datetime.timedelta(
+                                days=7 if str(opp_new.get("deadline_status") or "").lower() == "rolling" else 14
+                            )
+                        ).isoformat(),
+                        "match": opp_new.get("match"),
+                        "eligibility": opp_new.get("eligibility"),
+                        "evidence": opp_new.get("evidence"),
+                        "deadline": opp_new.get("deadline") or opp.get("deadline") or "",
+                        "deadline_date": opp_new.get("deadline_date"),
+                        "deadline_status": opp_new.get("deadline_status") or opp.get("deadline_status") or "",
+                        "award": opp_new.get("award") or opp.get("award") or "",
+                        "summary": opp_new.get("summary") or opp.get("summary") or "",
+                        "full_ride": bool(opp_new.get("full_ride")),
+                        "fly_in": bool(opp_new.get("fly_in")),
+                    }
+                    try:
+                        supabase.table("opportunities").update(patch).eq("id", aid).execute()
+                    except Exception as exc:  # noqa: BLE001
+                        core.log(f"Audit: publish update failed: {str(exc)[:80]}")
+                core.log(f"Audit: APPROVED + published {str(opp_new.get('title'))[:70]}")
+            else:
+                stats["drafts"] = int(stats.get("drafts") or 0) + 1
+                core.log(f"Audit: APPROVED (kept draft, gates not met) {str(opp_new.get('title'))[:70]}")
+            store.patch_meta(rec.get("url") or "", rec.get("source") or "", meta)
+    stats["audited"] = audited
+    if stats.get("stop_reason") == "queue_exhausted":
+        pass
+
+
+# ------------------------------------------------------------------------- CLI
+def _build_arg_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description="Eureka 3-in-1 opportunity scraper (scaled pipeline)")
+    p.add_argument("--mode", choices=["all", "discover", "vet", "audit"], default="all",
+                   help="Pipeline stage to run. 'all' = discover + vet; use separate discover/vet/audit jobs for scale.")
+    p.add_argument("--discover-only", action="store_true", help="Alias for --mode discover")
+    p.add_argument("--vet-only", action="store_true", help="Alias for --mode vet")
+    p.add_argument("--audit-only", action="store_true", help="Alias for --mode audit")
+    p.add_argument("--limit", type=int, default=None,
+                   help="Target number of new opportunities/audits for vet/audit mode")
+    p.add_argument("--max-seconds", type=int, default=None,
+                   help=f"Hard wall-clock budget for the run (default: {MAX_RUN_SECONDS}s)")
+    p.add_argument("--dry-run", action="store_true",
+                   help="Do all reads/fetch/AI work but write NOTHING to Supabase or local state")
+    p.add_argument("--source", action="append", default=[],
+                   help="Only run source specs whose id/url contains this text (repeatable)")
+    p.add_argument("--platforms-file", default=PLATFORMS_FILE, help="Path to platforms.json")
+    p.add_argument("--no-search", action="store_true", help="Skip query-based search discovery")
+    p.add_argument("--force-sources", action="store_true", help="Ignore last_checked_at/next_check_at schedule")
+    p.add_argument("--ignore-queue", action="store_true", help="Do not load persisted queued candidates")
+    return p
+
+
+async def _async_main(args) -> int:
+    mode = args.mode
+    if args.discover_only:
+        mode = "discover"
+    elif args.vet_only:
+        mode = "vet"
+    elif args.audit_only:
+        mode = "audit"
+    args.mode = mode
+    run_start = time.monotonic()
+    run_started_at = _utcnow()
+    max_seconds = args.max_seconds or MAX_RUN_SECONDS
+    overall_deadline = run_start + max(30, max_seconds)
+    core.log(
+        f"Eureka scraper starting (mode={mode}, dry_run={bool(args.dry_run)}, "
+        f"limit={args.limit}, max_seconds={max_seconds}, audit_mode={AUDIT_MODE})"
+    )
+    supabase = None
+    if core.SUPABASE_URL and core.SUPABASE_SERVICE_ROLE_KEY:
+        try:
+            supabase = core.get_supabase()
+        except SystemExit:
+            supabase = None
+    if supabase is None and not args.dry_run:
+        core.log("ERROR: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set.")
+        return 1
+    if supabase is None and args.dry_run:
+        core.log("Dry-run: no Supabase credentials; using empty local state and in-memory queue")
+
+    # Vetter is only needed for vet/audit (and for sessions/hot audit).
+    vetter = None
+    if mode in ("all", "vet", "audit"):
+        if core.GEMINI_API_KEY or core.GROQ_API_KEY:
+            vetter = Vetter(core.GEMINI_API_KEY, core.GROQ_API_KEY, core.GEMINI_MODEL, core.load_skill())
+            core.log("Probing AI providers/models (per-model cooldowns, no permanent deletion)...")
+            vetter.probe()
+            core.log(
+                "AI: available=" + str(vetter.available())
+                + f" gemini_models={vetter.model_chain} groq_models={vetter.groq_models}"
+                + f" batch_size={vetter.batch_size}"
+            )
+        elif mode != "discover":
+            core.log("ERROR: GEMINI_API_KEY or GROQ_API_KEY must be set for vet/audit mode.")
+            return 1
+    if mode in ("all", "vet") and (vetter is None or not vetter.available()):
+        # Do not abort permanently: models may recover after their cooldown. In
+        # vet mode with no provider at all we exit cleanly; all-mode still discovers.
+        if mode == "vet":
+            core.log("ERROR: all AI models are cooling down or unavailable; try again after cooldown.")
+            return 1
+
+    # Cleanup only on real write runs.
+    if supabase is not None and not args.dry_run and mode in ("all", "vet"):
+        try:
+            core.cleanup(supabase)
+        except Exception as exc:  # noqa: BLE001
+            core.log(f"Cleanup skipped: {str(exc)[:100]}")
+
+    existing: list[dict] = []
+    history: dict[str, dict] = {}
+    store = CandidateStore(supabase, dry_run=bool(args.dry_run))
+    state = SourceStateStore(supabase, dry_run=bool(args.dry_run))
+    if supabase is not None:
+        existing = core.load_existing(supabase)
+        if store.available:
+            history = store.load_history(days=200, limit=12000)
+        core.log(
+            f"Loaded {len(existing)} existing opportunity row(s); "
+            f"{len(history)} candidate history record(s); "
+            f"{0 if not store.available else 'queue table ready'}"
+            f"{' (legacy columns)' if store.available and not store.new_columns else ''}"
+        )
+    stats: dict = {
+        "mode": mode, "dry_run": bool(args.dry_run),
+        "discovered": 0, "deduped": 0, "enqueued": 0, "vetted": 0,
+        "approved": 0, "rejected": 0, "published": 0, "drafts": 0,
+        "sessions_added": 0, "errors": 0, "hubs_unpacked": 0,
+        "unpacked_links": 0, "pages_fetched": 0, "pages_from_stored": 0,
+        "audited": 0, "stop_reason": "queue_exhausted",
+        "_stages": Counter(), "_dedup_reasons": Counter(),
+    }
+    source_metrics: dict[str, dict] = {}
+
+    fetcher = AsyncFetcher(
+        max_per_host=SOURCE_CONCURRENCY, min_delay=DOMAIN_MIN_DELAY,
+        prefer_curl=True, check_robots=True,
+    )
+    try:
+        new_candidates: list[dict] = []
+        if mode in ("all", "discover"):
+            disc_budget = DISCOVERY_MAX_SECONDS if mode == "all" else max_seconds
+            if args.max_seconds:
+                disc_budget = min(disc_budget, args.max_seconds) if mode == "all" else args.max_seconds
+            disc_deadline = min(overall_deadline, time.monotonic() + max(20, disc_budget))
+            new_candidates = await run_discovery(
+                args, supabase, store, state, existing, history, fetcher,
+                source_metrics, stats, disc_deadline,
+            )
+            if mode == "all":
+                # Stats/reset: discovery stats stay, vetting stats accumulate.
+                pass
+        if mode in ("all", "vet"):
+            if mode == "vet" and vetter is None:
+                vetter = Vetter(core.GEMINI_API_KEY, core.GROQ_API_KEY, core.GEMINI_MODEL, core.load_skill())
+                vetter.probe()
+            vet_budget = VET_MAX_SECONDS if mode == "all" else max_seconds
+            if args.max_seconds and mode != "all":
+                vet_budget = args.max_seconds
+            vet_deadline = min(overall_deadline, time.monotonic() + max(20, vet_budget))
+            if mode == "all":
+                vet_deadline = min(overall_deadline, vet_deadline)
+            if vetter is None or not vetter.available():
+                core.log("Vetting skipped: all AI models cooling down; discovered candidates remain queued.")
+                stats["stop_reason"] = "ai_cooldown"
+            else:
+                vetter.deadline = vet_deadline
+                await run_vetting(
+                    args, supabase, store, state, existing, new_candidates, vetter,
+                    fetcher, source_metrics, stats, vet_deadline,
+                )
+        if mode == "audit":
+            if vetter is not None:
+                vetter.deadline = overall_deadline
+            await run_audit(args, supabase, store, vetter, fetcher, stats, overall_deadline)
+    finally:
+        await fetcher.close()
+        try:
+            browser.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+    elapsed = round(time.monotonic() - run_start, 2)
+    stats["elapsed_s"] = elapsed
+    stages = dict(stats.pop("_stages", Counter()))
+    dedup_reasons = dict(stats.pop("_dedup_reasons", Counter()))
+    rejected_log = stats.pop("rejected_log", [])
+    status = "ok"
+    if stats["approved"] == 0 and mode in ("all", "vet"):
+        status = "empty"
+    if stats.get("stop_reason") == "time_limit":
+        status = "timeout"
+    if stats.get("stop_reason") in ("ai_cooldown", "ai_error"):
+        status = "error" if stats["approved"] == 0 else "ok"
+    if mode == "audit" and stats.get("audited", 0) == 0:
+        status = "empty" if not stats["rejected"] else "ok"
+    stats["status"] = status
+    stats["dup_reasons"] = dedup_reasons
+
+    core.log("=" * 64)
+    core.log("RUN SUMMARY")
+    core.log(f"  Mode / dry-run:          {mode} / {bool(args.dry_run)}")
+    core.log(f"  Discovered:              {stats['discovered']}")
+    core.log(f"  Deduped:                 {stats['deduped']}")
+    core.log(f"  Enqueued new:            {stats['enqueued']}")
+    core.log(f"  Vetted:                  {stats['vetted']}")
+    core.log(f"  Approved:                {stats['approved']} (published={stats['published']}, drafts={stats['drafts']})")
+    core.log(f"  Rejected (vet/gate):     {stats['rejected']}")
+    core.log(f"  Errors:                  {stats['errors']}")
+    core.log(f"  Hubs unpacked/links:     {stats['hubs_unpacked']} / {stats['unpacked_links']}")
+    core.log(f"  Pages fetched/stored:    {stats['pages_fetched']} / {stats['pages_from_stored']}")
+    core.log(f"  New info sessions:       {stats['sessions_added']}")
+    if mode == "audit":
+        core.log(f"  Audited:                 {stats.get('audited', 0)}")
+    core.log(f"  Rejected by stage:       {json.dumps(stages)}")
+    core.log(f"  Stop reason:             {stats['stop_reason']}")
+    core.log(f"  Elapsed:                 {elapsed}s")
+    # Per-source table (only rows that did any work or had errors).
+    active_sources = {
+        k: v for k, v in source_metrics.items()
+        if v.get("fetched") or v.get("candidates") or v.get("new_after_dedup")
+        or v.get("approved") or v.get("rejected") or v.get("errors") or v.get("deduped")
+    }
+    if active_sources:
+        core.log("  Per-source metrics:")
+        for k, m in sorted(active_sources.items(), key=lambda kv: -(kv[1].get("approved") or 0)):
+            core.log(
+                f"    - {k}: fetched={m.get('fetched')} new={m.get('new_after_dedup')} "
+                f"deduped={m.get('deduped')} approved={m.get('approved')} "
+                f"rejected={m.get('rejected')} errors={m.get('errors')}"
+            )
+    for r in rejected_log[:12]:
+        core.log(f"    reject [{r.get('stage')}] {str(r.get('reason'))[:90]} :: {str(r.get('url'))[:70]}")
+    core.log("Done.")
+
+    machine = {
+        "status": status,
+        "mode": mode,
+        "dry_run": bool(args.dry_run),
+        "discovered": stats["discovered"],
+        "deduped": stats["deduped"],
+        "enqueued": stats["enqueued"],
+        "vetted": stats["vetted"],
+        "approved": stats["approved"],
+        "rejected": stats["rejected"],
+        "published": stats["published"],
+        "drafts": stats["drafts"],
+        "audited": stats.get("audited", 0),
+        "errors": stats["errors"],
+        "elapsed_s": elapsed,
+        "duration_seconds": int(elapsed),
+        "target": args.limit,
+        "stop_reason": stats["stop_reason"],
+        "rejected_by_stage": stages,
+        "dedup_reasons": dedup_reasons,
+        "per_source": {
+            k: {
+                "fetched": v.get("fetched", 0),
+                "new_after_dedup": v.get("new_after_dedup", 0),
+                "deduped": v.get("deduped", 0),
+                "approved": v.get("approved", 0),
+                "rejected": v.get("rejected", 0),
+                "errors": v.get("errors", 0),
+            }
+            for k, v in source_metrics.items()
+        },
+        "gemini_models": getattr(vetter, "model_chain", []),
+        "groq_models": getattr(vetter, "groq_models", []),
+    }
+    # Keep the backward-compatible `added` key used by the GitHub alert script.
+    machine["added"] = stats["approved"]
+    core.log("RUN_STATUS " + json.dumps(machine))
+    if active_sources:
+        core.log("SOURCE_METRICS " + json.dumps(machine["per_source"]))
+
+    if supabase is not None and not args.dry_run:
+        store.record_run({
+            "started_at": run_started_at.isoformat(),
+            "finished_at": _utcnow().isoformat(),
+            "duration_seconds": int(elapsed),
+            "target": args.limit,
+            "discovered": stats["discovered"],
+            "vetted": stats["vetted"],
+            "added": stats["approved"],
+            "sessions_added": stats["sessions_added"],
+            "rejected": stats["rejected"],
+            "rejected_by_stage": stages,
+            "gemini_model": (getattr(vetter, "model_chain", [""])[0] if vetter else ""),
+            "fetch_mode": f"async(managed_fallback={MANAGED_FALLBACK})",
+            "stop_reason": stats["stop_reason"],
+            "status": status,
+            "notes": (
+                f"mode={mode};deduped={stats['deduped']};enqueued={stats['enqueued']};"
+                f"elapsed_s={elapsed};audit_mode={AUDIT_MODE}"
+            ),
+        })
+    if status in ("empty", "timeout", "error") and not args.dry_run:
+        core.send_alert(
+            f"Eureka scraper ({mode}): {status.upper()} — approved {stats['approved']} "
+            f"(discovered {stats['discovered']}, deduped {stats['deduped']}, vetted {stats['vetted']}, "
+            f"rejected {stats['rejected']}, stopped: {stats['stop_reason']}, {elapsed}s)."
+        )
+    return 0
+
+
+def cli(argv: list[str] | None = None) -> None:
+    parser = _build_arg_parser()
+    args = parser.parse_args(argv)
+    try:
+        rc = asyncio.run(_async_main(args))
+    except KeyboardInterrupt:
+        rc = 130
+    if rc:
+        sys.exit(rc)

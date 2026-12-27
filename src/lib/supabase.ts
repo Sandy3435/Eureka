@@ -5,6 +5,10 @@ const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() as string | undef
 
 export const isSupabaseConfigured = Boolean(url && anonKey)
 
+/** Exposed for lightweight REST calls such as keepalive analytics beacons. */
+export const supabaseUrl = (url || '').trim()
+export const supabaseAnonKey = (anonKey || '').trim()
+
 /*
  * Production builds must talk to Supabase. The old fallback silently started a
  * localStorage demo, so a missing Vercel env var looked like "No account found

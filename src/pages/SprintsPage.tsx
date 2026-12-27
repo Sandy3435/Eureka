@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { getPublishedSessions, getSprints } from '../lib/platformStore'
+import { getSprints } from '../lib/platformStore'
 import { getPublishedOpportunities } from '../lib/store'
 import { evaluateMatch } from '../lib/matching'
+import { formatDateLabel, safeImageSrc } from '../lib/format'
 import type { SprintWithEnrollment } from '../lib/platformStore'
-import type { LiveSession, Opportunity } from '../data/mockData'
+import type { Opportunity } from '../data/mockData'
 import {
   defaultMilestones,
   getMyEnrollments,
@@ -35,7 +36,6 @@ export default function SprintsPage() {
   const navigate = useNavigate()
   const [tab, setTab] = useState<SprintTab>('active')
   const [sprints, setSprints] = useState<SprintWithEnrollment[]>([])
-  const [sessions, setSessions] = useState<LiveSession[]>([])
   const [enrollments, setEnrollments] = useState<SprintEnrollment[]>([])
   const [opps, setOpps] = useState<Opportunity[]>([])
   const [loading, setLoading] = useState(true)
@@ -44,9 +44,7 @@ export default function SprintsPage() {
 
   const reload = async () => {
     if (!user) return
-    const today = new Date().toISOString().slice(0, 10)
     setSprints(getSprints())
-    setSessions(getPublishedSessions().filter((s) => !s.date || s.date >= today))
     const enrs = await getMyEnrollments(user.id)
     setEnrollments(enrs)
     setLoading(false)
@@ -192,7 +190,6 @@ export default function SprintsPage() {
                   <SprintCard
                     key={sprint.id}
                     sprint={sprint}
-                    sessions={sessions}
                     opps={opps}
                     enrollment={enr}
                     onOpen={() => navigate(`/sprints/${sprint.id}`)}
@@ -221,7 +218,6 @@ export default function SprintsPage() {
                 <SprintCard
                   key={sprint.id}
                   sprint={sprint}
-                  sessions={sessions}
                   opps={opps}
                   enrollment={enrollmentFor(sprint.id)}
                   onOpen={() => navigate(`/sprints/${sprint.id}`)}
@@ -253,7 +249,6 @@ export default function SprintsPage() {
                   <SprintCard
                     key={sprint.id}
                     sprint={sprint}
-                    sessions={sessions}
                     opps={opps}
                     enrollment={enr}
                     full={full}
@@ -274,7 +269,6 @@ export default function SprintsPage() {
 
 function SprintCard({
   sprint,
-  sessions,
   opps,
   enrollment,
   full = false,
@@ -285,7 +279,6 @@ function SprintCard({
   onLeave,
 }: {
   sprint: SprintWithEnrollment
-  sessions: LiveSession[]
   opps: Opportunity[]
   enrollment: SprintEnrollment | null
   full?: boolean
@@ -303,7 +296,8 @@ function SprintCard({
   const pct = hasCapacity
     ? Math.min(100, (sprint.enrolledCount / (sprint.capacity ?? 1)) * 100)
     : 0
-  const sprintSessions = sessions.filter((s) => (sprint.liveSessionIds ?? []).includes(s.id))
+  const masterClasses = sprint.masterClasses ?? []
+  const sprintImage = safeImageSrc(sprint.imageUrl)
   const milestones = sprint.milestones && sprint.milestones.length > 0 ? sprint.milestones : defaultMilestones()
   const linkedOpps = opps.filter((o) => (sprint.opportunityIds ?? []).includes(o.id))
   const targetOpp = linkedOpps.find((o) => o.id === enrollment?.opportunityId) ?? linkedOpps[0] ?? null
@@ -312,7 +306,12 @@ function SprintCard({
   const declined = enrollment?.status === 'declined'
 
   return (
-    <article className={`flex flex-col border bg-surface-container-lowest ${accepted ? 'border-primary-container' : 'border-line'}`}>
+    <article className={`flex flex-col overflow-hidden border bg-surface-container-lowest ${accepted ? 'border-primary-container' : 'border-line'}`}>
+      {sprintImage && (
+        <div className="h-36 w-full overflow-hidden border-b border-line bg-surface-container-low">
+          <img src={sprintImage} alt="" className="h-full w-full object-cover" />
+        </div>
+      )}
       <div className="flex flex-col gap-3 p-5">
         <div className="flex items-center justify-between gap-3">
           <span className="flex items-center gap-1.5 text-[11px] font-semibold text-primary-container">
@@ -386,16 +385,30 @@ function SprintCard({
           </ul>
         </div>
 
-        {sprintSessions.length > 0 && (
+        {masterClasses.length > 0 && (
           <div>
-            <p className="text-[11px] font-medium text-on-surface-variant">Live sessions</p>
+            <p className="text-[11px] font-medium text-on-surface-variant">Sprint master classes</p>
             <div className="mt-1 border-t border-line">
-              {sprintSessions.map((session) => (
-                <div key={session.id} className="flex items-center justify-between gap-3 border-b border-line py-2 last:border-0">
-                  <span className="min-w-0 truncate text-[12px] text-on-surface">{session.title}</span>
-                  <span className="shrink-0 text-[11px] text-on-surface-variant">{session.date || session.timeBadge}</span>
-                </div>
-              ))}
+              {masterClasses.map((mc) => {
+                const mcImage = safeImageSrc(mc.imageUrl)
+                return (
+                  <div key={mc.id} className="flex items-center gap-3 border-b border-line py-2 last:border-0">
+                    {mcImage ? (
+                      <img src={mcImage} alt="" className="h-10 w-14 shrink-0 rounded-md border border-line object-cover" />
+                    ) : (
+                      <span className="flex h-10 w-14 shrink-0 items-center justify-center rounded-md bg-surface-container-low text-on-surface-variant" aria-hidden="true">
+                        <span className="material-symbols-outlined text-[18px]">school</span>
+                      </span>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[12px] font-medium text-on-surface">{mc.title}</p>
+                      <p className="truncate text-[11px] text-on-surface-variant">
+                        {[formatDateLabel(mc.date), mc.speaker ? `with ${mc.speaker}` : ''].filter(Boolean).join(' · ')}
+                      </p>
+                    </div>
+                  </div>
+                )
+              })}
             </div>
           </div>
         )}

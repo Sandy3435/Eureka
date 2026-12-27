@@ -544,23 +544,84 @@ def fetch_raw(
         r.close()
 
 
-def check_url(url: str, ua: str = DEFAULT_UA, timeout: tuple[float, float] = (8, 12)) -> bool:
-    """Cheap liveness check for an application link.
+_SOFT_404_MARKERS = (
+    "page not found",
+    "404 not found",
+    "404 error",
+    "this page does not exist",
+    "this page doesn't exist",
+    "the page you requested could not be found",
+    "the page you are looking for does not exist",
+    "sorry, this page isn't available",
+    "sorry, we couldn't find that page",
+    "no longer available or has been moved",
+)
 
-    Returns False only for clear 'gone' responses (404/410) so slightly protected
-    pages (401/403/429) are still treated as valid.
+
+def inspect_url(url: str, ua: str = DEFAULT_UA, timeout: tuple[float, float] = (8, 12)) -> dict:
+    """Check liveness and basic content sanity for an application link.
+
+    Returns {ok, final_url, status, title, soft_404, error}. Clear gone responses
+    (404/410) and soft-404 pages are not ok; protected/transient responses
+    (401/403/429/5xx) are treated as ok-but-unverified so we do not reject real
+    opportunities behind bot protection.
     """
+    out = {"ok": False, "final_url": url, "status": None, "title": "", "soft_404": False, "error": None}
     if not is_safe_public_url(url):
-        return False
+        out["error"] = "unsafe URL"
+        return out
     if not robots_allowed(url, ua):
-        return True  # do not judge a link by robots rules
+        out["ok"] = True
+        out["error"] = "robots_disallowed"
+        return out
     polite_wait(url)
+    r = None
     try:
-        r, _ = _get(url, {"User-Agent": ua, "Accept": "text/html,*/*;q=0.8"}, timeout, 5)
-        status = r.status_code
-        r.close()
-        if status in (404, 410):
-            return False
-        return True
-    except Exception:  # noqa: BLE001
-        return True  # transient; don't reject the opportunity
+        r, final_url = _get(url, {"User-Agent": ua, "Accept": "text/html,*/*;q=0.8"}, timeout, 5)
+        out["final_url"] = final_url or url
+        out["status"] = r.status_code
+        if r.status_code in (404, 410):
+            out["error"] = f"HTTP {r.status_code}"
+            return out
+        if r.status_code >= 500 or r.status_code in (401, 403, 429):
+            out["ok"] = True
+            out["error"] = f"unverified HTTP {r.status_code}"
+            return out
+        ctype = (r.headers.get("content-type") or "").lower()
+        if "html" not in ctype and "text" not in ctype:
+            out["ok"] = True
+            return out
+        body = b""
+        for chunk in r.iter_content(65536):
+            body += chunk
+            if len(body) >= 220_000:
+                break
+        extracted = extract_from_html(body[:220_000], out["final_url"])
+        out["title"] = (extracted.get("title") or "")[:300]
+        text = (extracted.get("text") or "")[:8000].lower()
+        title_low = out["title"].lower()
+        not_found = any(m in title_low or m in text[:2500] for m in _SOFT_404_MARKERS)
+        # Soft-404 pages are normally short; a long legitimate page that happens
+        # to mention "404 not found" in a help article should not be rejected.
+        if not_found and len(extracted.get("text") or "") < 2500:
+            out["soft_404"] = True
+            out["error"] = "soft 404 / page-not-found content"
+            return out
+        out["ok"] = True
+        return out
+    except Exception as exc:  # noqa: BLE001
+        # Transient network failures should not reject an opportunity outright.
+        out["ok"] = True
+        out["error"] = str(exc)[:120]
+        return out
+    finally:
+        if r is not None:
+            try:
+                r.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+
+def check_url(url: str, ua: str = DEFAULT_UA, timeout: tuple[float, float] = (8, 12)) -> bool:
+    """Backward-compatible boolean wrapper around inspect_url."""
+    return bool(inspect_url(url, ua, timeout).get("ok"))

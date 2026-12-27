@@ -153,6 +153,8 @@ function mapSprint(r: Row): Sprint & { enrolledUsers: string[] } {
     mentorNames: (r.mentor_names as string[]) ?? d.mentorNames ?? [],
     liveSessionIds: (r.live_session_ids as string[]) ?? d.liveSessionIds ?? [],
     opportunityIds: (r.opportunity_ids as string[]) ?? d.opportunityIds ?? [],
+    imageUrl: d.imageUrl ?? '',
+    masterClasses: d.masterClasses ?? [],
     enrolledUsers: [],
   }
 }

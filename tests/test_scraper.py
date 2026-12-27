@@ -99,20 +99,57 @@ def test_country_aliases():
 
 
 # ------------------------------------------------------------------ auto-publish policy
+def _verified(quote="q"):
+    return {"quote": quote, "verified": True}
+
+
 def test_auto_publish_policy(monkeypatch):
     monkeypatch.setenv("AUTO_PUBLISH", "1")
-    monkeypatch.setenv("AUTO_PUBLISH_MIN_MATCH", "85")
+    monkeypatch.setenv("AUTO_PUBLISH_MIN_MATCH", "75")
     base = {
         "match": 99,
         "full_ride": True,
+        "deadline_status": "fixed",
         "deadline_date": "2099-01-01",
+        "award": "Full tuition, return airfare, accommodation and monthly stipend",
+        "summary": "Fully funded programme.",
         "application_link": "https://example.org/scholarships/example",
         "eligibility": {"countries": ["Global"], "educationLevels": ["All Levels"]},
+        "evidence": {
+            "deadline": _verified("Applications close 1 January 2099."),
+            "eligibility": _verified("Open to all international students."),
+            "funding": _verified("Covers full tuition, return airfare, accommodation and a monthly stipend."),
+            "application": _verified("Apply online through the official portal."),
+        },
     }
     assert main.should_auto_publish(base)
-    assert not main.should_auto_publish({**base, "full_ride": False})
-    assert not main.should_auto_publish({**base, "match": 84})
+    # Verified partial-funding rows are also publishable automatically now.
+    assert main.should_auto_publish({**base, "full_ride": False})
+    assert not main.should_auto_publish({**base, "match": 74})
     assert not main.should_auto_publish({**base, "deadline_date": "2020-01-01"})
+    assert not main.should_auto_publish({**base, "deadline_date": None})
+    # Rolling is allowed only with a verified, currently-open quote.
+    rolling = {
+        **base,
+        "match": 80,
+        "full_ride": False,
+        "deadline_status": "rolling",
+        "deadline_date": None,
+        "evidence": {
+            **base["evidence"],
+            "deadline": {"quote": "", "verified": False},
+            "open_status": _verified("Applications are accepted on a rolling basis."),
+        },
+    }
+    assert main.should_auto_publish(rolling)
+    assert not main.should_auto_publish(
+        {**rolling, "evidence": {**rolling["evidence"], "open_status": {"quote": "x", "verified": False}}}
+    )
+    # Verified partial-funding rows are also publishable automatically now.
+    partial = {**base, "match": 80, "full_ride": False}
+    assert main.should_auto_publish(partial)
+    # ...but low-priority (e.g. restricted non-African) rows stay drafts.
+    assert not main.should_auto_publish({**partial, "match": 74})
     assert not main.should_auto_publish(
         {**base, "eligibility": {"countries": [], "educationLevels": ["All Levels"]}}
     )
@@ -122,6 +159,24 @@ def test_auto_publish_policy(monkeypatch):
     assert not main.should_auto_publish(
         {**base, "application_link": "https://opportunitydesk.org/2026/11/27/foo/"}
     )
+    # Evidence gate: a missing/unverified quote blocks auto-publish.
+    weak_evidence = dict(base["evidence"])
+    weak_evidence.pop("eligibility")
+    assert not main.should_auto_publish({**base, "evidence": weak_evidence})
+    assert not main.should_auto_publish(
+        {**base, "evidence": {**base["evidence"], "deadline": {"quote": "x", "verified": False}}}
+    )
+    # Funding gate: tuition-only cannot be labelled a full ride.
+    tuition_only = {
+        **base,
+        "award": "Full tuition only",
+        "summary": "Tuition waiver.",
+        "evidence": {
+            **base["evidence"],
+            "funding": _verified("Covers full tuition only."),
+        },
+    }
+    assert not main.should_auto_publish(tuition_only)
     monkeypatch.setenv("AUTO_PUBLISH", "0")
     assert not main.should_auto_publish(base)
 

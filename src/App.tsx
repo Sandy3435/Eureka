@@ -17,6 +17,8 @@ const CoursesPage = lazy(() => import('./pages/CoursesPage'))
 const CourseDetailPage = lazy(() => import('./pages/CourseDetailPage'))
 const OpportunitiesPage = lazy(() => import('./pages/OpportunitiesPage'))
 const OpportunityDetailPage = lazy(() => import('./pages/OpportunityDetailPage'))
+const PublicOpportunitiesPage = lazy(() => import('./pages/PublicOpportunitiesPage'))
+const PublicOpportunityDetailPage = lazy(() => import('./pages/PublicOpportunityDetailPage'))
 const LoginPage = lazy(() => import('./pages/LoginPage'))
 const SignupPage = lazy(() => import('./pages/SignupPage'))
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'))
@@ -68,6 +70,8 @@ function PublicRoutes() {
     <Suspense fallback={<FullPageLoading />}>
       <Routes>
         <Route path="/" element={<LandingPage />} />
+        <Route path="/opportunities" element={<PublicOpportunitiesPage />} />
+        <Route path="/opportunities/:oppId" element={<PublicOpportunityDetailPage />} />
         <Route
           path="/login"
           element={

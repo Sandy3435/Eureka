@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { getPublishedSessions, getSprints } from '../lib/platformStore'
+import { getSprints } from '../lib/platformStore'
 import { getPublishedOpportunities } from '../lib/store'
 import { evaluateMatch } from '../lib/matching'
-import { safeExternalUrl } from '../lib/format'
+import { formatDateLabel, safeExternalUrl, safeImageSrc } from '../lib/format'
 import type { Opportunity, SprintMilestone } from '../data/mockData'
 import {
   defaultMilestones,
@@ -126,7 +126,8 @@ export default function SprintWorkspacePage() {
   const pct = milestones.length ? Math.round((doneCount / milestones.length) * 100) : 0
   const linkedOpps = opps.filter((o) => (sprint.opportunityIds ?? []).includes(o.id))
   const targetOpp = opps.find((o) => o.id === activeEnrollment.opportunityId) ?? linkedOpps[0] ?? null
-  const sessions = getPublishedSessions().filter((s) => (sprint.liveSessionIds ?? []).includes(s.id))
+  const sprintImage = safeImageSrc(sprint.imageUrl)
+  const masterClasses = sprint.masterClasses ?? []
   const completed = Boolean(activeEnrollment.outcome)
 
   const updateProgress = async (
@@ -245,6 +246,12 @@ export default function SprintWorkspacePage() {
           )}
         </div>
 
+        {sprintImage && (
+          <div className="mt-5 overflow-hidden rounded-lg border border-line bg-surface-container-low">
+            <img src={sprintImage} alt="" className="h-44 w-full object-cover sm:h-56" />
+          </div>
+        )}
+
         <div className="mt-5 flex flex-col gap-1.5 border border-line bg-surface-container-lowest p-4">
           <div className="flex items-center justify-between text-[12px]">
             <span className="font-semibold text-on-surface">Sprint progress</span>
@@ -319,7 +326,7 @@ export default function SprintWorkspacePage() {
               </div>
             ) : (
               <p className="mt-3 text-[13px] text-on-surface-variant">
-                No opportunity details are linked yet. Ask your mentor in the next live session.
+                No opportunity details are linked yet. Ask your mentor in the next master class.
               </p>
             )}
             {linkedOpps.length > 1 && (
@@ -387,30 +394,40 @@ export default function SprintWorkspacePage() {
           </div>
 
           <div className="border-t border-line pt-4">
-            <h3 className="text-[13px] font-semibold text-on-surface">Live sessions</h3>
-            {sessions.length === 0 ? (
-              <p className="mt-1 text-[12px] text-on-surface-variant">No live sessions scheduled for this sprint yet.</p>
+            <h3 className="text-[13px] font-semibold text-on-surface">Sprint master classes</h3>
+            {masterClasses.length === 0 ? (
+              <p className="mt-1 text-[12px] text-on-surface-variant">No master classes scheduled for this sprint yet.</p>
             ) : (
               <div className="mt-2 flex flex-col gap-3">
-                {sessions.map((s) => (
-                  <div key={s.id} className="border border-line bg-surface-container-lowest p-3">
-                    <p className="text-[12px] font-medium leading-5 text-on-surface">{s.title}</p>
-                    <p className="mt-0.5 text-[11px] text-tertiary">
-                      {[s.date || s.timeBadge, s.time].filter(Boolean).join(' · ')}
-                    </p>
-                    {safeExternalUrl(s.meetingLink) && (
-                      <a
-                        href={safeExternalUrl(s.meetingLink)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="mt-2 flex h-8 w-max items-center gap-1 rounded-md bg-primary-container px-3 text-[11px] font-semibold text-white hover:opacity-95"
-                      >
-                        Join session
-                        <span className="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span>
-                      </a>
-                    )}
-                  </div>
-                ))}
+                {masterClasses.map((mc) => {
+                  const mcImage = safeImageSrc(mc.imageUrl)
+                  const joinLink = safeExternalUrl(mc.joinLink)
+                  return (
+                    <div key={mc.id} className="overflow-hidden border border-line bg-surface-container-lowest">
+                      {mcImage && (
+                        <img src={mcImage} alt="" className="h-28 w-full object-cover" />
+                      )}
+                      <div className="p-3">
+                        <p className="text-[12px] font-semibold leading-5 text-on-surface">{mc.title}</p>
+                        <p className="mt-0.5 text-[11px] text-tertiary">{formatDateLabel(mc.date)}</p>
+                        {mc.speaker && (
+                          <p className="mt-0.5 text-[11px] text-on-surface-variant">Speaker: {mc.speaker}</p>
+                        )}
+                        {joinLink && (
+                          <a
+                            href={joinLink}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="mt-2 flex h-8 w-max items-center gap-1 rounded-md bg-primary-container px-3 text-[11px] font-semibold text-white hover:opacity-95"
+                          >
+                            Join master class
+                            <span className="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span>
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
             )}
           </div>

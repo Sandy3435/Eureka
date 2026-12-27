@@ -154,10 +154,16 @@ function mapOpportunity(r: Record<string, unknown>): Opportunity {
     flyIn: (r.fly_in as boolean) ?? false,
     noEssay: (r.no_essay as boolean) ?? false,
     category: (r.category as string) ?? 'Scholarship',
+    organizer: (r.organizer as string) ?? '',
     requiredDocuments: (r.required_documents as string[]) ?? [],
     instructions: (r.instructions as string) ?? '',
     applicationLink: (r.application_link as string) ?? '',
     published: (r.published as boolean) ?? true,
+    deadlineStatus: (r.deadline_status as string) ?? undefined,
+    verifiedAt: (r.verified_at as string) ?? undefined,
+    lastCheckedAt: (r.last_checked_at as string) ?? undefined,
+    sourceName: (r.source_name as string) ?? undefined,
+    sourceUrl: (r.source_url as string) ?? undefined,
     eligibility: (r.eligibility as Opportunity['eligibility']) ?? {},
   }
 }

@@ -1,0 +1,248 @@
+{
+  "summary": {
+    "today": "2026-12-26",
+    "rows": 53,
+    "published": 26,
+    "issues": 25,
+    "by_code": {
+      "full_ride_unsubstantiated": 8,
+      "ambiguous_cycle": 7,
+      "published_without_deadline": 5,
+      "mixed_global_countries": 1,
+      "aggregator_or_hub_link": 2,
+      "expired": 2
+    },
+    "by_severity": {
+      "P1": 11,
+      "P2": 10,
+      "P3": 4
+    }
+  },
+  "issues": [
+    {
+      "id": "ed0ea21c-3fc2-4a53-ba7c-b0a98cd27bdf",
+      "title": "France Excellence Eiffel Scholarship Program",
+      "published": true,
+      "severity": "P1",
+      "code": "full_ride_unsubstantiated",
+      "detail": "award/summary missing coverage: tuition, accommodation",
+      "application_link": "https://www.campusfrance.org/en/eiffel-scholarship-program-of-excellence"
+    },
+    {
+      "id": "ef73a5e4-1494-4e49-acbc-e4a032b6cdf8",
+      "title": "Yenching Global Symposium 2027",
+      "published": false,
+      "severity": "P2",
+      "code": "ambiguous_cycle",
+      "detail": "deadline='Rolling / Open 2027'",
+      "application_link": "https://www.yenchingglobalsymposium.com/apply27"
+    },
+    {
+      "id": "030a8f6d-ff8c-4789-b06a-84d6e914d442",
+      "title": "Gates Cambridge Scholarship for Postgraduate Study",
+      "published": false,
+      "severity": "P2",
+      "code": "ambiguous_cycle",
+      "detail": "deadline='Varies by course (Dec/Jan)'",
+      "application_link": "https://www.gatescambridge.org/apply/how-to-apply/"
+    },
+    {
+      "id": "030a8f6d-ff8c-4789-b06a-84d6e914d442",
+      "title": "Gates Cambridge Scholarship for Postgraduate Study",
+      "published": false,
+      "severity": "P3",
+      "code": "full_ride_unsubstantiated",
+      "detail": "award/summary missing coverage: accommodation",
+      "application_link": "https://www.gatescambridge.org/apply/how-to-apply/"
+    },
+    {
+      "id": "34eae9c0-21cb-4dcb-9cdb-13219a0a29dd",
+      "title": "Stanford University Summer Undergraduate Research Fellowship (SURF) 2027",
+      "published": true,
+      "severity": "P1",
+      "code": "published_without_deadline",
+      "detail": "deadline='Rolling'",
+      "application_link": "https://surf.stanford.edu/"
+    },
+    {
+      "id": "34eae9c0-21cb-4dcb-9cdb-13219a0a29dd",
+      "title": "Stanford University Summer Undergraduate Research Fellowship (SURF) 2027",
+      "published": true,
+      "severity": "P2",
+      "code": "mixed_global_countries",
+      "detail": "countries=['United States', 'Global']",
+      "application_link": "https://surf.stanford.edu/"
+    },
+    {
+      "id": "dae3d4c9-07c8-4910-9e17-d38d226d964a",
+      "title": "World Health Organization (WHO) Internship Programme",
+      "published": true,
+      "severity": "P1",
+      "code": "published_without_deadline",
+      "detail": "deadline='Rolling'",
+      "application_link": "https://www.who.int/careers/internship-programme"
+    },
+    {
+      "id": "32691930-8133-4f32-8906-7e7ef2abff51",
+      "title": "Mercedes-Benz beVisioneers Fellowship Program 2027",
+      "published": false,
+      "severity": "P2",
+      "code": "aggregator_or_hub_link",
+      "detail": "https://scholarships.co.zw/scholarships/mercedes-benz-bevisioneers-fellowship-program-2027-fully-funded-environmental-in",
+      "application_link": "https://scholarships.co.zw/scholarships/mercedes-benz-bevisioneers-fellowship-program-2027-fully-funded-environmental-innovation-fellowship"
+    },
+    {
+      "id": "78fc6e8f-6e18-495d-bbda-0cc00efcac6e",
+      "title": "Max Planck Institutes Computer Science Research Internships",
+      "published": true,
+      "severity": "P1",
+      "code": "published_without_deadline",
+      "detail": "deadline='Rolling (Summer deadline: Nov 1)'",
+      "application_link": "https://apply.cis.mpg.de/register/internship"
+    },
+    {
+      "id": "174a698e-fb29-4cd8-bbb5-bafb5171fb33",
+      "title": "Kochi Institute of Technology Special Scholarship Program (SSP)",
+      "published": true,
+      "severity": "P1",
+      "code": "published_without_deadline",
+      "detail": "deadline='Rolling'",
+      "application_link": "https://irc-admission.kochi-tech.ac.jp/application_form/PreApplication/Index/ssp"
+    },
+    {
+      "id": "38b44b0d-3e14-409d-aa00-84f84434d0b3",
+      "title": "Amgen Scholars Programme at the University of Cambridge",
+      "published": true,
+      "severity": "P1",
+      "code": "full_ride_unsubstantiated",
+      "detail": "award/summary missing coverage: living",
+      "application_link": "https://amgenscholars.bio.cam.ac.uk/cambridge-programme/guide-applying"
+    },
+    {
+      "id": "267dd452-7a36-4db2-a1a7-806da36e08c4",
+      "title": "Jefferson Scholars Foundation National Fellowship",
+      "published": true,
+      "severity": "P1",
+      "code": "full_ride_unsubstantiated",
+      "detail": "award/summary missing coverage: accommodation",
+      "application_link": "https://www.jeffersonscholars.org/fellowships/national/apply"
+    },
+    {
+      "id": "74b3e07c-8d65-4949-ad10-849534e8e635",
+      "title": "FASPE (Fellowships at Auschwitz for the Study of Professional Ethics) 2027",
+      "published": true,
+      "severity": "P1",
+      "code": "full_ride_unsubstantiated",
+      "detail": "award/summary missing coverage: living",
+      "application_link": "https://www.faspe-ethics.org/how-to-apply/"
+    },
+    {
+      "id": "e5f3d416-672a-4389-a527-58844894ae5b",
+      "title": "University of Rochester iScholar Program",
+      "published": false,
+      "severity": "P2",
+      "code": "ambiguous_cycle",
+      "detail": "deadline='Rolling / Application Open'",
+      "application_link": "https://www.sas.rochester.edu/chm/undergraduate/i-scholar.html"
+    },
+    {
+      "id": "7c4d5c5b-5c86-4ab4-bff6-0ab64e0c154f",
+      "title": "MEXT Scholarship for Teacher Training Student (Embassy Recommendation)",
+      "published": true,
+      "severity": "P1",
+      "code": "full_ride_unsubstantiated",
+      "detail": "award/summary missing coverage: accommodation",
+      "application_link": "https://www.studyinjapan.go.jp/en/smap-stopj-applications-teacher.html"
+    },
+    {
+      "id": "3a838147-7793-46eb-8641-d9e29a44a50a",
+      "title": "WMG Excellence Scholarship",
+      "published": true,
+      "severity": "P1",
+      "code": "published_without_deadline",
+      "detail": "deadline='Rolling (Upon course application)'",
+      "application_link": "https://warwick.ac.uk/fac/sci/wmg/study/masters-degrees/how-to-apply/scholarships/wmg_excellence_scholarship/"
+    },
+    {
+      "id": "5b1034de-0d03-4c1f-9326-bff479d076c9",
+      "title": "Simon Fraser University Undergraduate Scholars Entrance Scholarships (USES)",
+      "published": false,
+      "severity": "P3",
+      "code": "expired",
+      "detail": "deadline 2026-12-20 is before 2026-12-26",
+      "application_link": "https://www.sfu.ca/students/financial-aid/entrance/highschool/uses.html"
+    },
+    {
+      "id": "a1e75153-23ca-4a49-aa98-1446b9ca858c",
+      "title": "Sustainability and Conservation Science Postdoctoral Fellowship at the University of Pennsylvania",
+      "published": true,
+      "severity": "P1",
+      "code": "full_ride_unsubstantiated",
+      "detail": "award/summary missing coverage: tuition, accommodation",
+      "application_link": "https://thenatureconservancy.smapply.us/prog/penntnc/"
+    },
+    {
+      "id": "3b0ac7c8-cdcb-4f8f-82d3-9680a1ca6bac",
+      "title": "Fortis Fellowship 2027",
+      "published": false,
+      "severity": "P2",
+      "code": "ambiguous_cycle",
+      "detail": "deadline='Rolling / Application window open'",
+      "application_link": "https://menterprise.africa/opportunities/fortis-fellowship-2027/"
+    },
+    {
+      "id": "3b0ac7c8-cdcb-4f8f-82d3-9680a1ca6bac",
+      "title": "Fortis Fellowship 2027",
+      "published": false,
+      "severity": "P2",
+      "code": "aggregator_or_hub_link",
+      "detail": "https://menterprise.africa/opportunities/fortis-fellowship-2027/",
+      "application_link": "https://menterprise.africa/opportunities/fortis-fellowship-2027/"
+    },
+    {
+      "id": "3b0ac7c8-cdcb-4f8f-82d3-9680a1ca6bac",
+      "title": "Fortis Fellowship 2027",
+      "published": false,
+      "severity": "P3",
+      "code": "full_ride_unsubstantiated",
+      "detail": "award/summary missing coverage: accommodation, living",
+      "application_link": "https://menterprise.africa/opportunities/fortis-fellowship-2027/"
+    },
+    {
+      "id": "e504c3af-f474-4402-8879-fa45aa3882db",
+      "title": "Bocconi University PhD Programs (43rd Cycle, 2027/2028)",
+      "published": false,
+      "severity": "P2",
+      "code": "ambiguous_cycle",
+      "detail": "deadline='Rolling / Check official portal'",
+      "application_link": "https://www.unibocconi.it/en/programs/phd/admission-phd-programs/preparing-apply"
+    },
+    {
+      "id": "6736e82c-0dbb-4f79-a6e1-018fc68e9815",
+      "title": "Green RISE West Africa Fellowship",
+      "published": false,
+      "severity": "P3",
+      "code": "expired",
+      "detail": "deadline 2026-12-22 is before 2026-12-26",
+      "application_link": "https://fellowship.acumenacademy.org/green-rise-west-africa-fellowship"
+    },
+    {
+      "id": "e12741af-7433-4177-879c-0fc2e4f6bbc7",
+      "title": "Tulane Community Service Fellows Program",
+      "published": false,
+      "severity": "P2",
+      "code": "ambiguous_cycle",
+      "detail": "deadline='Aligns with Tulane admission deadlines'",
+      "application_link": "https://cps.tulane.edu/programs/community-service-fellows"
+    },
+    {
+      "id": "fc53f891-6bb9-48e8-8a8a-1a098c9f6584",
+      "title": "The Resolution Project Social Venture Challenge & Fellowship",
+      "published": false,
+      "severity": "P2",
+      "code": "ambiguous_cycle",
+      "detail": "deadline='Rolling / Varies by Partner Conference'",
+      "application_link": "https://resolutionproject.org/become-a-resolution-fellow/"
+    }
+  ]
+}

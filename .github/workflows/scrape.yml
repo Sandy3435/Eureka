@@ -1,10 +1,9 @@
 name: Scrape Opportunities
 
 on:
-  schedule:
-    - cron: '0 6 * * *'    # 06:00 UTC (GitHub may delay scheduled runs)
-    - cron: '0 14 * * *'   # 14:00 UTC
-  workflow_dispatch: {}    # manual run
+  # Manual all-in-one fallback. Production scheduling is split into
+  # hourly discover.yml + vet.yml and 3-hourly audit.yml for scale.
+  workflow_dispatch: {}
 
 permissions:
   contents: read
@@ -17,7 +16,7 @@ concurrency:
 jobs:
   scrape:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -43,7 +42,7 @@ jobs:
           ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
         run: |
           set -o pipefail
-          python scraper/main.py --limit 25 2>&1 | tee scraper_run.log
+          python scraper/main.py --mode all --limit 100 --max-seconds 1800 2>&1 | tee scraper_run.log
 
       - name: Publish run summary
         if: always()

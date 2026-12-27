@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { getPublishedOpportunities } from '../lib/store'
 import { evaluateMatch, profileNeedsOnboarding } from '../lib/matching'
 import { shortDeadline } from '../lib/format'
+import { trackEvent } from '../lib/analytics'
 import {
   getSavedOpportunityIds,
   saveOpportunityForUser,
@@ -61,6 +62,20 @@ export default function OpportunitiesPage() {
     if (user) setSavedIds(getSavedOpportunityIds(user.id))
   }, [user])
 
+  useEffect(() => {
+    const q = query.trim()
+    if (q.length < 2) return
+    const timer = window.setTimeout(() => {
+      trackEvent('opportunity_search', {
+        entityType: 'search',
+        entityId: q.slice(0, 80).toLowerCase(),
+        source: 'app_catalogue',
+        metadata: { filter },
+      })
+    }, 900)
+    return () => window.clearTimeout(timer)
+  }, [query, filter])
+
   const scored = useMemo(
     () =>
       opps.map((opp) => ({
@@ -102,9 +117,11 @@ export default function OpportunitiesPage() {
     if (savedIds.includes(id)) {
       unsaveOpportunityForUser(user.id, id)
       setSavedIds((prev) => prev.filter((x) => x !== id))
+      trackEvent('opportunity_unsave', { entityType: 'opportunity', entityId: id, source: 'app_catalogue' })
     } else {
       saveOpportunityForUser(user.id, id)
       setSavedIds((prev) => [...prev, id])
+      trackEvent('opportunity_save', { entityType: 'opportunity', entityId: id, source: 'app_catalogue' })
     }
   }
 
@@ -161,7 +178,16 @@ export default function OpportunitiesPage() {
           <button
             key={f.id}
             type="button"
-            onClick={() => setFilter(f.id)}
+            onClick={() => {
+              setFilter(f.id)
+              if (f.id !== filter) {
+                trackEvent('opportunity_filter', {
+                  entityType: 'search',
+                  entityId: f.id,
+                  source: 'app_catalogue',
+                })
+              }
+            }}
             className={`shrink-0 rounded-md px-2.5 py-1.5 text-[12px] font-semibold transition-colors ${
               filter === f.id
                 ? 'bg-primary-fixed text-on-primary-fixed-variant'
@@ -240,7 +266,17 @@ export default function OpportunitiesPage() {
                   </button>
                 </div>
 
-                <Link to={`/opportunities/${opp.id}`} className="mt-2 block">
+                <Link
+                  to={`/opportunities/${opp.id}`}
+                  onClick={() =>
+                    trackEvent('opportunity_open', {
+                      entityType: 'opportunity',
+                      entityId: opp.id,
+                      source: 'app_catalogue',
+                    })
+                  }
+                  className="mt-2 block"
+                >
                   <h2 className="text-[18px] font-bold leading-6 tracking-[-0.02em] text-on-surface text-balance">
                     {opp.title}
                   </h2>

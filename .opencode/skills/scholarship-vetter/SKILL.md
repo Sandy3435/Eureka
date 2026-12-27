@@ -19,7 +19,9 @@ Evaluate every scraped opportunity in order. If it fails **Rule 0**, Stage 1, or
 
 Before any other check, confirm the page describes **one** specific opportunity whose application cycle is **currently open**.
 
-**Current-date gate (strict, overrides everything else):** Every vetting call includes `TODAY'S DATE (UTC): YYYY-MM-DD`. If the application window is closed, OR the extracted `deadline_date` is earlier than that date, OR the page says applications have ended/are not yet open, the opportunity is **REJECTED** with `"kind": "NOT_OPEN"` — no exceptions. A rolling/undated deadline is allowed only when the page clearly states applications are currently open. Never approve an expired or not-yet-open cycle.
+**Current-date gate (strict, overrides everything else):** Every vetting call includes `TODAY'S DATE (UTC): YYYY-MM-DD`. If the application window is closed, OR the extracted `deadline_date` is earlier than that date, OR the page says applications have ended/are not yet open, the opportunity is **REJECTED** with `"kind": "NOT_OPEN"` — no exceptions. Never approve an expired or not-yet-open cycle.
+
+**A rolling/undated deadline is allowed ONLY when the page explicitly states that applications are currently open or accepted on a rolling basis.** Set `deadline_status` to `"rolling"` and put the exact sentence in `evidence.open_status`. "Rolling / check the portal", "aligns with admission deadlines", "varies by partner" and pages that merely describe a programme are **not** confirmation that applications are open now. Reject them as `NOT_OPEN`.
 
 Reject (return `REJECTED`) when the page is any of the following:
 
@@ -27,12 +29,14 @@ Reject (return `REJECTED`) when the page is any of the following:
 2. **Umbrella / Multi-Partner Hub** — a fund or programme delivered through many *separate partner universities*, each running its **own** application cycle and application route (e.g., the general *"Mastercard Foundation Scholars Program"* hub). Reject with `"kind": "DIRECTORY_HUB"` UNLESS the page is a single, specific partner's open portal (e.g., *"Mastercard Foundation Scholars Program at the University of Cambridge"*), which is a normal single opportunity.
 3. **Multiple study levels are still ONE opportunity (APPROVE)** — a single official programme that covers Bachelor's, Master's, and PhD (or many subjects) under **one** official body with **one** application route — e.g., the *DAAD scholarships* or the *France Excellence Eiffel* programme — is a SINGLE opportunity, **not** an umbrella hub. **APPROVE it.** Only reject true multi-university partner hubs and multi-program blog listicles.
 4. **Closed / Not-Yet-Open Cycle** — a single programme whose current application window is closed or has not yet opened. It is not actionable right now. Reject with `"kind": "NOT_OPEN"`.
+5. **Multi-Cycle Cluster / Ambiguous Deadlines** — a competition, challenge or fellowship that is applied to through separate partner conferences, cohorts, courses, tracks or institutions with different deadlines (e.g., a "Social Venture Challenge" that says *"deadlines vary by partner conference"*, or a scholarship whose deadline *"varies by course"*). It is not one actionable opportunity with one current cycle. Reject with `"kind": "AMBIGUOUS_CYCLE"` even if one edition looks open.
 
 Rule 0 rejection shape (include the `kind` field so the scraper can act on it):
 
 ```json
 { "status": "REJECTED", "stage": "RULE_0", "reason": "<why>", "kind": "DIRECTORY_HUB" }
 { "status": "REJECTED", "stage": "RULE_0", "reason": "<why>", "kind": "NOT_OPEN" }
+{ "status": "REJECTED", "stage": "RULE_0", "reason": "<why>", "kind": "AMBIGUOUS_CYCLE" }
 ```
 
 ### Stage 1: Pay-to-Play & Merit Filter (Auto-Reject)
@@ -100,6 +104,17 @@ The platform ranks **fully-funded opportunities open to African / global applica
 * Populate `eligibility.countries` / `eligibility.nationalities` precisely. Use `["Global"]` only when genuinely open worldwide; do not list only the host country when others are eligible, and do not mark a region-restricted programme as Global.
 * Point `application_link` at the specific scholarship/application page, not a programme overview or homepage.
 
+
+### 6. Verbatim Evidence (Required for Auto-Publish)
+Every approved opportunity MUST include an `evidence` object with **exact quotes copied character-for-character from the page text** (not summaries or paraphrases):
+* `deadline` - the sentence or table row that states the current deadline.
+* `open_status` - only for rolling cycles: the sentence proving applications are currently open. Otherwise `""`.
+* `eligibility` - the sentence listing who may apply (nationality, level, age, gender, residency).
+* `funding` - the sentence(s) describing what is covered. If `full_ride` is `true`, this quote must support tuition/fees + travel + accommodation + living costs.
+* `application` - the sentence or table row pointing to the application route/link.
+
+If a fact is not stated, use `""` for that quote and leave the structured field empty/unknown. Do not invent a quote. The scraper verifies every quote against the fetched page text; rows with missing/unverified quotes are saved as drafts for admin review (never auto-published). Set `deadline_status` to `"fixed"` for a specific dated cycle, `"rolling"` only with a verified `open_status` quote, or reject as `NOT_OPEN`/`AMBIGUOUS_CYCLE` otherwise.
+
 ---
 
 ## Step 3: Exact Supabase Schema Mapping
@@ -111,6 +126,7 @@ Output valid JSON with three top-level keys: `"status": "APPROVED"`, `"opportuni
   "status": "APPROVED",
   "opportunity": {
     "title": "string (not null) - Official name of the opportunity",
+    "organizer": "string - Organization/university/foundation running it",
     "category": "string - One of: 'Scholarship', 'Fellowship', 'Internship', 'Competition', 'Conference', 'Grant'",
     "match": 80,
     "tags": ["text[] - e.g., 'STEM', 'Leadership', 'Fully Funded', 'Undergrad'"],
@@ -119,6 +135,8 @@ Output valid JSON with three top-level keys: `"status": "APPROVED"`, `"opportuni
     "summary": "string - 2-3 crisp sentences summarizing the opportunity + any major funding caveat",
     "deadline": "string - Standardized date e.g. 'Jan 15, 2027' or 'Rolling'",
     "deadline_date": "YYYY-MM-DD or null - Machine-readable deadline; null when rolling/no fixed deadline",
+    "deadline_status": "fixed | rolling - only fixed (with date) or rolling (with verified open_status evidence) may be approved",
+    "cycle_label": "string - e.g. '2027', '2026/27', 'Rolling'",
     "days_left": 30,
     "full_ride": false,
     "fly_in": false,
@@ -126,7 +144,7 @@ Output valid JSON with three top-level keys: `"status": "APPROVED"`, `"opportuni
     "eligibility": {
       "countries": ["Global"],
       "nationalities": ["Global"],
-      "educationLevels": ["All Levels"],
+      "educationLevels": ["High School"],
       "gender": "any",
       "ageMin": null,
       "ageMax": null,
@@ -136,7 +154,15 @@ Output valid JSON with three top-level keys: `"status": "APPROVED"`, `"opportuni
     },
     "required_documents": ["text[] - e.g., 'Transcript', '2 Recommendation Letters', 'Personal Statement'"],
     "instructions": "string - Step-by-step application guidance + 'Hidden Caveats & Costs' section + 'Upcoming Info Sessions & Webinars' section",
-    "application_link": "string - The most specific official application/scholarship page URL (never an aggregator, a university homepage, or a generic programme/MBA overview page)"
+    "application_link": "string - The most specific official application/scholarship page URL (never an aggregator, a university homepage, or a generic programme/MBA overview page)",
+    "evidence": {
+      "deadline": "exact verbatim quote from the page",
+      "open_status": "exact quote proving currently open (rolling only, else '')",
+      "eligibility": "exact verbatim quote from the page",
+      "funding": "exact verbatim quote from the page",
+      "application": "exact verbatim quote from the page"
+    },
+    "extraction_confidence": 80
   },
   "info_sessions": [
     {
@@ -164,6 +190,11 @@ Output valid JSON with three top-level keys: `"status": "APPROVED"`, `"opportuni
 | `summary` | `summary` | text | |
 | `deadline` | `deadline` | text | human-readable (e.g. `'Jan 15, 2027'` or `'Rolling'`) |
 | `deadline_date` | `deadline_date` | text \| null | `YYYY-MM-DD`; `null` for rolling/no fixed deadline |
+| `organizer` | `organizer` | text | Organization/university/foundation running it |
+| `deadline_status` | `deadline_status` | text | `fixed` or `rolling` (rolling requires verified `open_status` evidence and stays a draft) |
+| `cycle_label` | `cycle_label` | text | e.g. `2027`, `2026/27`, `Rolling` |
+| `evidence` | `evidence` | jsonb | `{deadline, open_status, eligibility, funding, application}` verbatim quotes |
+| `extraction_confidence` | `extraction_confidence` | int | 0-100 self-assessment; not a substitute for evidence |
 | `days_left` | `days_left` | int | default `30` |
 | `full_ride` | `full_ride` | boolean | default `false` |
 | `fly_in` | `fly_in` | boolean | default `false` |

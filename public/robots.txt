@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+Allow: /opportunities
+Disallow: /admin
+Disallow: /mentor
+Disallow: /profile
+Disallow: /notifications
+Disallow: /onboarding
+Disallow: /sprints
+Disallow: /courses
+Disallow: /services
+Disallow: /reset-password
+Disallow: /login
+Disallow: /signup

@@ -1,75 +1,175 @@
-# Eureka scraper
+# Eureka opportunity scraper (scaled pipeline)
 
-Discovers, vets and inserts scholarship/fellowship/internship opportunities into
-Supabase. High-confidence, fully-funded, still-open opportunities are
-auto-published; everything else is saved as a draft for admin review.
+Discovers, vets and inserts scholarship/fellowship/internship/competition
+opportunities into Supabase. High-confidence rows are auto-published after the
+verification gates pass; everything else lands as a draft for admin review.
+Opportunities and info sessions still map 1:1 to the existing `opportunities`
+and `info_sessions` schemas and follow `.opencode/skills/scholarship-vetter/SKILL.md`.
 
-> Operations, architecture, pitfalls and the runbook live in
-> [`docs/HANDOVER.md`](../docs/HANDOVER.md). Update it with any scraper change.
-
-```bash
-python scraper/main.py --limit 25          # target 25 new opportunities
-python scraper/main.py --limit 5 --max-seconds 420
-```
+> Operations, architecture and the runbook live in
+> [`docs/HANDOVER.md`](../docs/HANDOVER.md).
 
 ## Pipeline
 
 ```
-discovery ──► fetch ──► vet ──► validate ──► dedup ──► insert (auto-publish or draft)
+discover (cheap HTTP/API/RSS/sitemap) -> dedup -> scrape_candidates queue
+vet      (queue -> async fetch -> dedup -> batch LLM 5-10/call -> gates -> Supabase)
+audit    (separate Groq second-brain batch pass -> publish drafts that still pass)
 ```
 
-1. **Discovery**
-   * `queries.txt` — search queries (TinyFish Search, DuckDuckGo fallback)
-   * `feeds.txt` — RSS feeds
-   * `sitemaps.txt` — official sitemaps; only funding/application-looking slugs are queued, newest first
-   * `sources.txt` — watched official/aggregator pages (rotated, 8 per run)
-   * user profiles → generated queries
-2. **Fetch** — a free-first waterfall:
-   1. PDF → `pypdf` text extraction (blank/scanned PDFs are skipped)
-   2. local `requests` + `trafilatura` (BeautifulSoup `<main>`/`<body>` fallback
-      when trafilatura returns under 250 chars, so short announcements survive)
-   3. `Jina Reader` after a 3s pause (free)
-   4. TinyFish / Context.dev (small daily quotas; saved for tough sites)
-   5. Playwright (local browser)
-3. **Vet** — Gemini extracts and applies the 3-stage funnel in
-   `.opencode/skills/scholarship-vetter/SKILL.md`; Groq independently audits
-   approvals and is the fallback vetter.
-4. **Validate** — Pydantic schema, deadline normalisation, application-link
-   liveness check, country/education normalisation.
-5. **Dedup** — canonical URL key (`dedup_key`) + fuzzy title matching, checked in
-   memory and against the database.
-6. **Insert** — auto-publish when fully funded, `match >= AUTO_PUBLISH_MIN_MATCH`
-   (default 85), still open, and eligibility is stated (countries + study level);
-   otherwise `published = false` for admin review. Unknown eligibility is stored
-   empty — never defaulted to Global / All Levels. `match` stores the priority
-   score (fully-funded + Global/African highest).
-7. **Report** — one `scrape_runs` row per run; optional webhook alert when a run
-   adds nothing, times out, or the AI is unavailable.
+Discovery and vetting are separate modes, so cheap ingestion never waits on LLM
+rate limits. Source state (`last_checked_at`, `etag`, `last_modified`,
+`next_check_at`, cursor, metrics) replaces the old 12-hour rotation slot.
 
-## Outcome follow-ups
+### Adapters (`scraper/adapters/`)
 
-`python scraper/followups.py` calls the `sprint_outcome_followups()` SQL function to
-notify accepted sprint students who have not reported an outcome (scheduled daily
-by `.github/workflows/followups.yml`).
+Each platform declares its best ingestion method in `scraper/platforms.json`;
+legacy `feeds.txt`, `sitemaps.txt` and `sources.txt` are merged automatically
+(hosts already covered by a WordPress platform are skipped to avoid duplicates).
 
-## Providers and limits
+| Adapter | What it does | Cost / request pattern |
+|---|---|---|
+| `wordpress` | `GET /wp-json/wp/v2/posts?per_page=100&_fields=...`, paginates, resolves category slugs, extracts the official application link embedded in post content | one JSON request per 50–100 posts (no HTML scraping) |
+| `json_api` | Public JSON/XHR endpoint (`GET` or `POST` JSON body) with pagination + field mappings; also supports `next_data` (`__NEXT_DATA__`) and `jsonld` | Yoma: `POST https://api.yoma.world/api/v3/opportunity/search` `{pageNumber,pageSize:100,publishedStates}` -> 100 structured items/request |
+| `sitemap` | Parses `sitemap_index.xml` + `post-sitemap*.xml` with `lastmod` filtering and funding-slug scoring | conditional GET; 304 skips work |
+| `rss` | Feedparser on conditional GET, resolves embedded official links without extra fetches | one request per feed |
+| `html` | Listing/watch pages; optional `needs_js` Playwright fallback (shared browser context, blocks images/fonts/CSS/analytics) | last resort |
 
-| Provider | Role | Free-tier limit | Failure behaviour |
-|---|---|---|---|
-| Local fetch (`requests` + `trafilatura`) | Primary page fetch | none | Jina Reader, then managed fetchers |
-| Jina Reader (`r.jina.ai`) | Free fallback renderer | fair-use | managed fetchers |
-| TinyFish Search | Query → URLs | generous / day | DuckDuckGo fallback |
-| TinyFish Fetch | Managed page render | ~150 fetches/day (`429`, resets 00:00 UTC) | marked exhausted → Context.dev → Playwright |
-| Context.dev | Second managed fetcher (markdown + links) | 2 concurrent, free credits (`402` when spent) | 429 retried; 402 disables → Playwright |
-| Gemini (`gemini-3.5-flash-lite`) | Primary vetter/extractor | free tier, intermittent 503 | probe picks a live model; Groq fallback |
-| Groq (`qwen/qwen3.8-27b`) | Second-opinion auditor + fallback | 7k tokens/min | honours `Retry-After` |
-| Playwright (local Chromium) | Last-resort rendering | none (CPU) | page rejected if it fails |
-| Supabase | Storage (`opportunities`, `info_sessions`, `sourcing`) | project limits | insert failure rejects the row |
+WordPress-based aggregators configured in `platforms.json`: Opportunity Desk,
+Opportunities for Africans, Scholars4Dev, AfterSchoolAfrica, OYAOP,
+ScholarshipRoar, Opportunities Corners, GreatYOP, Opportunities for Youth,
+Opportunities Circle, Global South Opportunities. Yoma uses its public search
+API. Add a new platform with a config block — see the disabled template
+`api:example-next-data-platform` (supports `next_data` / `jsonld` / `json`).
 
-`FETCH_BUDGET_PER_RUN` (default 60) caps managed fetches per run so the daily
-allowance is spread across scheduled runs.
+### AI layer (`scraper/ai_vetter.py`)
 
-## Environment
+* **Decoupled throttles:** Gemini and Groq have separate rate limiters
+  (`GEMINI_THROTTLE_SECONDS`, `GROQ_THROTTLE_SECONDS`).
+* **Per-model cooldowns:** a 429/503 cools only that model down
+  (`COOLDOWN_BASE_SECONDS=60`, exponential, capped at `COOLDOWN_MAX_SECONDS`);
+  models are never permanently deleted from the chain and a provider is never
+  disabled for the whole run. Invalid/retired model IDs cool down for an hour.
+* **Batching:** `VET_BATCH_SIZE=5` (up to 10) pre-filtered pages per LLM call
+  returning a JSON array; a batch that fails validation falls back to
+  single-item extraction. Both providers receive the compact prompt
+  (`COMPACT_SKILL`, synced with `SKILL.md`), not the full 4k-token file.
+* **Smart text:** `content.prepare_page_text` strips HTML/nav boilerplate and
+  keeps deadline / eligibility / fee / funding / apply paragraphs within the
+  character budget instead of a naive `[:3000]` slice. WordPress/API adapters
+  supply already-clean article text in the queue, so many batches skip page
+  fetches entirely (`pages_from_stored`).
+* **Deadline math:** `days_left` is always computed in Python from
+  `deadline_date`; the model is told not to output it.
+* **Audit off the hot path:** `AUDIT_MODE=batch` (default) inserts approvals as
+  drafts (`published=false`) and flags `needs_audit` in `scrape_candidates.meta`;
+  the separate `--mode audit` pass runs Groq in batches and publishes only if
+  the existing auto-publish gates still pass. `AUDIT_MODE=hot` immediately
+  audits only `full_ride` / high-priority rows; `AUDIT_MODE=off` restores direct
+  auto-publish without Groq audit.
+
+### Dedup before fetch and before LLM
+
+* Canonical URL (tracking params/fragments/trailing slash normalised)
+* Native external ID (WordPress post ID, Yoma ID, RSS guid)
+* Normalised title + strict fuzzy title match with organizer-conflict protection
+* Programme-series key (`quality.normalize_program_key`)
+
+Discovery dedups before full pages are fetched; vetting dedups again after
+fetch and after extraction (`db_index` + fresh `db_has_duplicate` check +
+unique `dedup_key`/`program_key`). Most WordPress/Yoma candidates already carry
+structured text so no extra page fetch is needed.
+
+## Commands
+
+```bash
+pip install -r scraper/requirements.txt
+python -m playwright install chromium   # only needed for needs_js/fallback sites
+
+# Full split pipeline (discover + vet)
+python scraper/main.py --mode all --limit 100 --max-seconds 1800
+
+# Run stages independently (recommended for scheduled jobs)
+python scraper/main.py --mode discover --max-seconds 420
+python scraper/main.py --mode vet --limit 150 --max-seconds 1800
+python scraper/main.py --mode audit --limit 200 --max-seconds 900
+
+# Filter one platform while testing
+python scraper/main.py --mode discover --source yoma --no-search --dry-run
+python scraper/main.py --mode all --source wp:opportunitydesk --no-search --limit 5 --dry-run
+```
+
+Useful flags: `--dry-run`, `--source <substring>` (repeatable), `--no-search`,
+`--force-sources`, `--ignore-queue`, `--platforms-file`, `--discover-only`,
+`--vet-only`, `--audit-only`.
+
+## Dry-run verification (no production writes)
+
+`--dry-run` reads existing rows for dedup and runs the full fetch/AI/gate logic,
+but writes **nothing**: no cleanup, no `scrape_candidates` upserts/marks, no
+`opportunities`/`info_sessions` inserts, no `scrape_runs`, no source-state
+updates, no alerts.
+
+```bash
+# 1) Discovery only: cheap, no AI keys needed
+python scraper/main.py --mode discover --dry-run --no-search --force-sources --max-seconds 120
+
+# 2) End-to-end discovery + batched AI vet on one source
+python scraper/main.py --mode all --dry-run --source wp:opportunitydesk --no-search --limit 5 --ignore-queue --max-seconds 180
+
+# 3) Vet existing queue only
+python scraper/main.py --mode vet --dry-run --limit 20 --max-seconds 300
+```
+
+Every run ends with a human summary and machine-readable lines:
+
+```
+RUN_STATUS {"status":"ok","mode":"all","dry_run":true,"discovered":150,"deduped":14,
+ "enqueued":136,"vetted":5,"approved":3,"rejected":2,"published":0,"drafts":3,
+ "elapsed_s":22.02,"stop_reason":"target_reached",
+ "rejected_by_stage":{"WRONG_LEVEL":2},"per_source":{...}}
+SOURCE_METRICS {"wp:opportunitydesk":{"fetched":200,"new_after_dedup":136,
+ "deduped":14,"approved":3,"rejected":2,"errors":0}}
+```
+
+Key throughput fields: `discovered`, `deduped`, `vetted`, `approved`,
+`rejected`, `elapsed_s`, plus per-source `fetched`, `new_after_dedup`,
+`approved`, `rejected`, `errors`. `vetted = approved + rejected` (excluding
+pre-vet dedup/hub/error skips, which have their own counters).
+
+## Database setup
+
+Apply the existing scraper migrations in order, then the scaling migration:
+
+```sql
+-- supabase/migrations/20261207000000_security_hardening.sql
+-- supabase/migrations/20261201000000_opportunity_dedup_key.sql
+-- supabase/migrations/20261201010000_scrape_runs.sql
+-- supabase/migrations/20261226000000_scraper_pipeline_v2.sql
+-- supabase/migrations/20261227000000_automation_analytics.sql
+-- supabase/migrations/20261228000000_scraper_scaling.sql   <-- new: queue columns + scraper_sources state
+```
+
+The new migration only extends `scrape_candidates` and adds `scraper_sources`;
+it does **not** change `opportunities` or `info_sessions`. Without it the
+scraper still runs in compatibility mode using the original v2 columns and a
+local JSON state file (`scraper/.state/sources.json`, gitignored).
+
+```bash
+python scraper/backfill_dedup.py     # fills dedup_key + program_key, reports dupes
+python scraper/audit_catalog.py      # read-only quality audit of live catalogue
+```
+
+## Scheduling (`.github/workflows/`)
+
+* `discover.yml` — hourly at `:05` (`--mode discover --max-seconds 420`)
+* `vet.yml` — hourly at `:25` (`--mode vet --limit 150 --max-seconds 1800`)
+* `audit.yml` — every 3 hours at `:40` (`--mode audit --limit 200 --max-seconds 900`)
+* `scrape.yml` — manual all-in-one fallback (`--mode all --limit 100`)
+* `recheck.yml` — daily expiry/link/rolling recheck (unchanged)
+* `followups.yml` — daily sprint follow-ups (unchanged)
+
+## Environment variables
 
 ```
 SUPABASE_URL=
@@ -78,32 +178,53 @@ GEMINI_API_KEY=
 GROQ_API_KEY=
 TINYFISH_API_KEY=
 CONTEXT_API_KEY=
-# optional
-GEMINI_MODEL=gemini-3.5-flash-lite
-GROQ_MODEL=qwen/qwen3.8-27b
-FETCH_BUDGET_PER_RUN=60
-LOCAL_FETCH=1          # set 0 to disable direct fetching
-AUTO_PUBLISH=1         # 0 = keep every scrape as a draft
-AUTO_PUBLISH_MIN_MATCH=85
-ALERT_WEBHOOK_URL=     # optional Slack/Discord webhook for empty/timeout runs
+
+GEMINI_MODEL=gemini-3.5-flash-lite       # verified 2026-12: 3.5-flash-lite / 3.1-flash-lite / 3.8-flash
+GROQ_MODEL=qwen/qwen3.8-27b              # fallback chain: openai/gpt-oss-120b, openai/gpt-oss-20b
+
+VET_BATCH_SIZE=5                         # 5-10 pages per LLM call
+VET_BATCH_ITEM_CHARS=3500
+VET_SINGLE_ITEM_CHARS=9000
+GROQ_BATCH_SIZE=2
+GROQ_ITEM_CHARS=2200
+AUDIT_BATCH_SIZE=3
+AUDIT_ITEM_CHARS=2600
+AUDIT_MODE=batch                         # batch | hot | off
+GEMINI_THROTTLE_SECONDS=6
+GROQ_THROTTLE_SECONDS=8
+COOLDOWN_BASE_SECONDS=60
+COOLDOWN_MAX_SECONDS=900
+
+MAX_RUN_SECONDS=900
+DISCOVERY_MAX_SECONDS=300
+VET_MAX_SECONDS=900
+MAX_NEW_CANDIDATES=1500
+MAX_SOURCES_PER_RUN=80
+MAX_QUERIES_PER_RUN=60
+MAX_SITEMAPS_PER_RUN=20
+MAX_SITEMAP_URLS=200
+MAX_FEED_ENTRIES=100
+MAX_WP_ITEMS_PER_SOURCE=200
+MAX_API_ITEMS_PER_SOURCE=300
+MAX_QUEUE_LOAD=600
+VET_CANDIDATE_CAP=                               # default max(300, limit*4)
+DOMAIN_CONCURRENCY=3
+DOMAIN_MIN_DELAY=0.35
+ENABLE_MANAGED_FALLBACK=1                 # Jina/TinyFish/Context/Playwright fallback in vet
+LOCAL_FETCH=1
+AUTO_PUBLISH=1
+AUTO_PUBLISH_MIN_MATCH=75
+ALERT_WEBHOOK_URL=
 ```
 
-## Database setup
+## Fetch safety
 
-Apply the scraper migrations in the Supabase SQL editor, then backfill existing rows.
-The platform security migration should already be applied (see the root README):
-
-```bash
-# in Supabase SQL editor
-#   supabase/migrations/20261207000000_security_hardening.sql
-#   supabase/migrations/20261201000000_opportunity_dedup_key.sql
-#   supabase/migrations/20261201010000_scrape_runs.sql
-
-python scraper/backfill_dedup.py
-```
-
-Without the migrations the scraper still runs; it falls back to in-memory dedup
-and skips the run-history insert.
+Every HTTP hop is checked before it leaves the runner: only `http(s)`, only
+ports 80/443, only public IPs (loopback/RFC1918/link-local/metadata/private
+hostnames rejected, including redirects). `robots.txt` is honoured with a
+per-origin cache. Async discovery uses per-domain concurrency limits and
+jittered delays; Playwright is reused via one shared context with images,
+fonts, stylesheets and analytics blocked.
 
 ## Tests
 
@@ -112,19 +233,4 @@ pip install -r scraper/requirements-dev.txt
 python -m pytest -q
 ```
 
-Pure functions (URL canonicalisation, title similarity, schema validation, HTML
-extraction, robots/block heuristics) are covered offline. CI runs them on every
-push (`.github/workflows/tests.yml`).
-
-## Scheduling
-
-`.github/workflows/scrape.yml` runs twice daily (06:00 and 14:00 UTC) with
-`--limit 25` and a 900-second (15-minute) wall-clock cap inside a 30-minute job.
-
-## Fetch safety
-
-The scraper follows links from untrusted pages, so every fetch is checked before
-it leaves the runner: only `http(s)`, only ports 80/443, and only public IPs.
-Loopback, RFC1918, link-local, cloud metadata hosts and private hostnames are
-rejected, including after redirects. Fetched page text is delimited and marked as
-untrusted in every AI prompt to reduce prompt-injection risk.
+CI runs the offline suite on every push (`.github/workflows/tests.yml`).

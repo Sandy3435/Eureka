@@ -1,0 +1,105 @@
+name: Vet Opportunities
+
+on:
+  schedule:
+    - cron: '25 * * * *'   # hourly batched AI vetting + Supabase upsert
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: vet-opportunities
+  cancel-in-progress: false
+
+jobs:
+  vet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          pip install -r scraper/requirements.txt
+          python -m playwright install --with-deps chromium
+
+      - name: Vet queued candidates in batches
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          TINYFISH_API_KEY: ${{ secrets.TINYFISH_API_KEY }}
+          CONTEXT_API_KEY: ${{ secrets.CONTEXT_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+        run: |
+          set -o pipefail
+          python scraper/main.py --mode vet --limit 150 --max-seconds 1800 2>&1 | tee vet_run.log
+
+      - name: Publish run summary
+        if: always()
+        run: |
+          {
+            echo "## Eureka vetting run"
+            echo ''
+            echo '```'
+            tail -n 100 vet_run.log || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Alert on empty or failed run
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const path = 'vet_run.log';
+            if (!fs.existsSync(path)) {
+              core.warning('No vet log found; skipping alert.');
+              return;
+            }
+            const log = fs.readFileSync(path, 'utf8');
+            const match = log.match(/RUN_STATUS (\{.*\})/);
+            if (!match) {
+              core.warning('No RUN_STATUS line in the vet log.');
+              return;
+            }
+            let s;
+            try { s = JSON.parse(match[1]); } catch (e) {
+              core.warning('Could not parse RUN_STATUS.');
+              return;
+            }
+            core.info(`status=${s.status} approved=${s.approved} vetted=${s.vetted} stop=${s.stop_reason}`);
+            if (!(s.status === 'error' || s.approved === 0)) return;
+            const title = 'Scraper needs attention';
+            const body = [
+              `**Mode:** ${s.mode} (dry_run=${s.dry_run})`,
+              `**Status:** ${s.status}`,
+              `**Approved:** ${s.approved} (published ${s.published}, drafts ${s.drafts})`,
+              `**Vetted:** ${s.vetted} of ${s.discovered} discovered / ${s.deduped} deduped`,
+              `**Stop reason:** ${s.stop_reason}`,
+              `**Rejected by stage:** ${JSON.stringify(s.rejected_by_stage || {})}`,
+              `**Per source:** ${JSON.stringify(s.per_source || {})}`,
+              '',
+              'If this is a quota outage, models cool down automatically for 60s+ and the queue is preserved for the next run.',
+            ].join('\n');
+            const { owner, repo } = context.repo;
+            const open = await github.rest.issues.listForRepo({
+              owner, repo, state: 'open', per_page: 50,
+            });
+            const existing = open.data.find((i) => i.title === title);
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner, repo, issue_number: existing.number, body,
+              });
+            } else {
+              await github.rest.issues.create({ owner, repo, title, body });
+            }

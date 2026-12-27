@@ -1,0 +1,204 @@
+{
+  "version": 1,
+  "_comment": "High-yield platform adapters. Legacy feeds.txt/sitemaps.txt/sources.txt are still merged automatically by adapters/registry.py; hosts already covered here by WordPress are skipped there to avoid duplicate work.",
+  "sources": [
+    {
+      "id": "wp:opportunitydesk",
+      "adapter": "wordpress",
+      "url": "https://opportunitydesk.org",
+      "method": "wp_rest",
+      "enabled": true,
+      "interval_seconds": 1800,
+      "max_items": 150,
+      "priority": 9,
+      "params": {"per_page": 100, "max_pages": 2},
+      "tags": ["wordpress", "aggregator"]
+    },
+    {
+      "id": "wp:opportunitiesforafricans",
+      "adapter": "wordpress",
+      "url": "https://opportunitiesforafricans.com",
+      "method": "wp_rest",
+      "enabled": true,
+      "interval_seconds": 1800,
+      "max_items": 150,
+      "priority": 9,
+      "params": {"per_page": 100, "max_pages": 2},
+      "tags": ["wordpress", "aggregator"]
+    },
+    {
+      "id": "wp:scholars4dev",
+      "adapter": "wordpress",
+      "url": "https://www.scholars4dev.com",
+      "method": "wp_rest",
+      "enabled": true,
+      "interval_seconds": 3600,
+      "max_items": 100,
+      "priority": 8,
+      "params": {"per_page": 100, "max_pages": 1},
+      "tags": ["wordpress", "aggregator"]
+    },
+    {
+      "id": "wp:afterschoolafrica",
+      "adapter": "wordpress",
+      "url": "https://www.afterschoolafrica.com",
+      "method": "wp_rest",
+      "enabled": true,
+      "interval_seconds": 3600,
+      "max_items": 100,
+      "priority": 8,
+      "params": {"per_page": 100, "max_pages": 1},
+      "tags": ["wordpress", "aggregator"]
+    },
+    {
+      "id": "wp:oyaop",
+      "adapter": "wordpress",
+      "url": "https://oyaop.com",
+      "method": "wp_rest",
+      "enabled": true,
+      "interval_seconds": 3600,
+      "max_items": 100,
+      "priority": 7,
+      "params": {"per_page": 100, "max_pages": 1},
+      "tags": ["wordpress", "aggregator"]
+    },
+    {
+      "id": "wp:scholarshiproar",
+      "adapter": "wordpress",
+      "url": "https://scholarshiproar.com",
+      "method": "wp_rest",
+      "enabled": true,
+      "interval_seconds": 3600,
+      "max_items": 100,
+      "priority": 7,
+      "params": {"per_page": 100, "max_pages": 1},
+      "tags": ["wordpress", "aggregator"]
+    },
+    {
+      "id": "wp:opportunitiescorners",
+      "adapter": "wordpress",
+      "url": "https://opportunitiescorners.com",
+      "method": "wp_rest",
+      "enabled": true,
+      "interval_seconds": 3600,
+      "max_items": 100,
+      "priority": 7,
+      "params": {"per_page": 100, "max_pages": 1},
+      "tags": ["wordpress", "aggregator"]
+    },
+    {
+      "id": "wp:greatyop",
+      "adapter": "wordpress",
+      "url": "https://greatyop.com",
+      "method": "wp_rest",
+      "enabled": true,
+      "interval_seconds": 3600,
+      "max_items": 100,
+      "priority": 7,
+      "params": {"per_page": 100, "max_pages": 1},
+      "tags": ["wordpress", "aggregator"]
+    },
+    {
+      "id": "wp:opportunitiesforyouth",
+      "adapter": "wordpress",
+      "url": "https://opportunitiesforyouth.org",
+      "method": "wp_rest",
+      "enabled": true,
+      "interval_seconds": 3600,
+      "max_items": 100,
+      "priority": 7,
+      "params": {"per_page": 100, "max_pages": 1},
+      "tags": ["wordpress", "aggregator"]
+    },
+    {
+      "id": "wp:opportunitiescircle",
+      "adapter": "wordpress",
+      "url": "https://www.opportunitiescircle.com",
+      "method": "wp_rest",
+      "enabled": true,
+      "interval_seconds": 3600,
+      "max_items": 100,
+      "priority": 6,
+      "params": {"per_page": 100, "max_pages": 1},
+      "tags": ["wordpress", "aggregator"]
+    },
+    {
+      "id": "wp:globalsouthopportunities",
+      "adapter": "wordpress",
+      "url": "https://www.globalsouthopportunities.com",
+      "method": "wp_rest",
+      "enabled": true,
+      "interval_seconds": 3600,
+      "max_items": 100,
+      "priority": 6,
+      "params": {"per_page": 100, "max_pages": 1},
+      "tags": ["wordpress", "aggregator"]
+    },
+    {
+      "id": "yoma",
+      "adapter": "json_api",
+      "url": "https://api.yoma.world/api/v3/opportunity/search",
+      "method": "json",
+      "enabled": true,
+      "interval_seconds": 1800,
+      "max_items": 250,
+      "priority": 8,
+      "params": {
+        "request_method": "POST",
+        "headers": {
+          "Origin": "https://yoma.world",
+          "Referer": "https://yoma.world/opportunities"
+        },
+        "json_body": {
+          "pageNumber": 1,
+          "pageSize": 100,
+          "publishedStates": ["Active", "NotStarted"]
+        },
+        "page_param": "pageNumber",
+        "page_size_param": "pageSize",
+        "page_size": 100,
+        "page_start": 1,
+        "max_pages": 3,
+        "items_path": "items",
+        "url_field": "url",
+        "fallback_url_template": "https://yoma.world/opportunities/{id}",
+        "external_id_field": "id",
+        "title_field": "title",
+        "organizer_field": "organizationName",
+        "published_at_field": "dateStart",
+        "text_fields": [
+          {"path": "organizationName", "label": "Organization"},
+          {"path": "type", "label": "Type"},
+          {"path": "summary", "label": "Summary"},
+          {"path": "description", "label": "Description"},
+          {"path": "instructions", "label": "Instructions"},
+          {"path": "dateStart", "label": "Start date"},
+          {"path": "dateEnd", "label": "End date"},
+          {"path": "countries", "label": "Countries"},
+          {"path": "keywords", "label": "Keywords"}
+        ],
+        "min_stored_chars": 350
+      },
+      "tags": ["api", "youth"]
+    },
+    {
+      "id": "api:example-next-data-platform",
+      "adapter": "json_api",
+      "url": "https://example.org/opportunities",
+      "method": "next_data",
+      "enabled": false,
+      "_comment": "Template: set enabled=true and fill items_path/fields. Use method=next_data for embedded __NEXT_DATA__, or method=jsonlp/jsonld for JSON-LD. Use json with request_method=GET/POST + json_body for XHR APIs.",
+      "interval_seconds": 3600,
+      "max_items": 100,
+      "params": {
+        "items_path": "props.pageProps.opportunities",
+        "url_field": "url",
+        "external_id_field": "id",
+        "title_field": "title",
+        "published_at_field": "publishedAt",
+        "text_fields": ["organization", "description", "eligibility", "deadline", "fees"]
+      },
+      "tags": ["template"]
+    }
+  ]
+}

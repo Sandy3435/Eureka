@@ -64,6 +64,8 @@ Run these in the Supabase SQL editor, in order:
    - `supabase/migrations/20261216000140_fn_booking_notify.sql`
    - `supabase/migrations/20261216000150_fn_outcome_followups.sql`
 7. `supabase/migrations/20261216000200_sprint_direct_join.sql` — allows direct sprint joining while application approval is disabled.
+8. `supabase/migrations/20261226000000_scraper_pipeline_v2.sql` — durable candidate queue/rejection memory, programme-series keys, deadline status, verbatim evidence and source provenance on opportunities.
+9. `supabase/migrations/20261227000000_automation_analytics.sql` — `next_recheck_at` recheck scheduling and public `analytics_events` (view/save/apply/search) for automated review and ranking.
 
 The first three are idempotent. The security migration is also idempotent and is **required**: it closes the old self-admin path and replaces plaintext access codes. The sprint workspace schema and function files are required for the guided sprint flow.
 
@@ -72,8 +74,15 @@ Then apply the scraper migrations if you run the scraper:
 ```bash
 # supabase/migrations/20261201000000_opportunity_dedup_key.sql
 # supabase/migrations/20261201010000_scrape_runs.sql
-python scraper/backfill_dedup.py
+# supabase/migrations/20261226000000_scraper_pipeline_v2.sql   # required for queue/evidence gates
+# supabase/migrations/20261227000000_automation_analytics.sql  # recheck schedule + analytics events
+python scraper/backfill_dedup.py     # fills dedup_key + program_key and reports series duplicates
+python scraper/audit_catalog.py      # read-only catalogue quality audit
 ```
+
+Automation: `.github/workflows/scrape.yml` runs discovery/vetting twice daily and `.github/workflows/recheck.yml` runs `python scraper/recheck.py` daily (deadline expiry, dead-link takedown, rolling-cycle weekly re-verification).
+
+Until `20261226000000_scraper_pipeline_v2.sql` is applied, the scraper still runs in compatibility mode but loses the durable queue, rejection memory and evidence columns.
 
 ## Roles & access codes
 
@@ -90,10 +99,13 @@ The old `EUREKA-ADMIN-2026` / `EUREKA-MENTOR-2026` codes have been retired. Afte
 ## Feature map
 
 - **Public landing** — signed-out visitors get a marketing page at `/` (white base, photographic hero, pastel statement band, live catalogue preview, FAQ) with clear routes into sign-up and sign-in.
+- **Public discovery** — `/opportunities` and `/opportunities/:id` are browsable and indexable without an account (search, category, fully-funded filter, eligibility snapshot, deadline); checking personal eligibility, saving, applications and guidance require login. A Vercel function serves a dynamic `/sitemap.xml` of published opportunities, with `robots.txt` allowing discovery pages.
+- **Automated review & recheck** — scraped rows publish automatically only with verified verbatim evidence and an explicit open cycle; `.github/workflows/recheck.yml` runs `scraper/recheck.py` daily for expiry, dead-link takedown and weekly rolling re-verification. Admin drafts are sorted first.
+- **Analytics** — `analytics_events` + `src/lib/analytics.ts` record views, searches, saves, outbound apply clicks and public discovery prompts for ranking and impact reporting.
 - **Onboarding & Profile** — guided setup after signup (stage, country of residence/origin/nationality, field, interests, optional birth year and gender), plus academic institutions, activities (CSV import), schools, and a private mentor/admin access code.
 - **Opportunities** — browse, search, **eligibility-first filtering** (Eligible / Check eligibility / Not eligible with reasons — no misleading match percentages), save, and detailed eligibility/document guidance. Expired rows are hidden; countdowns are computed from the machine-readable deadline.
 - **Resource Hub** — courses with modules and lessons, downloadable resources, a standalone resource library, and **Winning samples** shared by selected sprint students (reviewed by admins before publishing).
-- **Sprints** — application-based cohorts: admin groups opportunities into a sprint and defines editable milestones (defaults: eligibility check, essay deliverable, documents & submission, outcome received). Students apply choosing their target opportunity, admins accept/decline up to capacity, and accepted students get a **sprint workspace** with milestone deliverables, live sessions, and an outcome report that completes the sprint. The sprint stays live until the outcome is received; a daily follow-up job asks students "Have you heard back?" about two weeks after the sprint ends.
+- **Sprints** — cohort workspace: admin groups opportunities into a sprint, sets a sprint picture, defines editable milestones (defaults: eligibility check, essay deliverable, documents & submission, outcome received), and adds **sprint master classes** (name, date, optional speaker, picture and join link — private to the sprint, separate from general Live Sessions). Students join a sprint and get a workspace with milestone deliverables, sprint master classes, and an outcome report that completes the sprint. The sprint stays live until the outcome is received; a daily follow-up job asks students "Have you heard back?" about two weeks after the sprint ends.
 - **Services** — mentor service catalogue with booking requests; mentors can confirm/complete/cancel from the mentor dashboard; status and assignment changes notify both sides server-side.
 - **Mentor dashboard** — assigned sprints, bookings with actions, and specialisation tracks.
 - **Admin dashboard** — CRUD for opportunities, sourcing URLs, courses, sprints, live sessions, mentors, services, bookings, and students.
@@ -108,6 +120,7 @@ The old `EUREKA-ADMIN-2026` / `EUREKA-MENTOR-2026` codes have been retired. Afte
 - Sprint enrollment is capacity-locked; booking/reply notifications are written by database triggers, not by other users' browsers.
 - Only `http(s)` links from the database are rendered as clickable links.
 - The scraper refuses private/loopback/link-local URLs and validates every redirect (SSRF guard), and treats fetched page text as untrusted data in AI prompts.
+- Scraped rows only auto-publish when the cycle is a specific future deadline (`deadline_status = fixed`), countries and study levels are stated, all four critical claims have verbatim quotes that matched the official page, the funding claim covers tuition + travel + accommodation + living costs, and the application link is live and on/linked from the official source. Everything else is saved as a draft.
 
 ## Scripts
 
@@ -124,4 +137,6 @@ npm run preview  # preview the production build
 - Scraper operations live in [`docs/HANDOVER.md`](docs/HANDOVER.md).
 - Design rules live in [`docs/DESIGN.md`](docs/DESIGN.md).
 - The 2026-12-07 platform review and fix log lives in [`docs/AUDIT-2026-12-07.md`](docs/AUDIT-2026-12-07.md).
+- The 2026-12-26 Glow Up Channel teardown lives in [`docs/GLOWUP-TEARDOWN.md`](docs/GLOWUP-TEARDOWN.md).
+- The 2026-12-26 review, scraper verdict, fix log and owner decision questions live in [`docs/REVIEW-2026-12-26.md`](docs/REVIEW-2026-12-26.md).
 - Architecture/product decisions are tracked in [`docs/DECISIONS.md`](docs/DECISIONS.md).

@@ -1,0 +1,53 @@
+name: Audit Pending Approvals
+
+on:
+  schedule:
+    - cron: '40 */3 * * *'   # every 3 hours: Groq second-brain audit off the hot path
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audit-opportunities
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install -r scraper/requirements.txt
+
+      - name: Audit approved drafts and publish if gates still pass
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          TINYFISH_API_KEY: ${{ secrets.TINYFISH_API_KEY }}
+          CONTEXT_API_KEY: ${{ secrets.CONTEXT_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+        run: |
+          set -o pipefail
+          python scraper/main.py --mode audit --limit 200 --max-seconds 900 2>&1 | tee audit_run.log
+
+      - name: Publish run summary
+        if: always()
+        run: |
+          {
+            echo "## Eureka audit run"
+            echo ''
+            echo '```'
+            tail -n 80 audit_run.log || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -157,6 +157,15 @@ export interface SprintMilestone {
   kind?: 'check' | 'deliverable' | 'submission' | 'outcome' | string
 }
 
+export interface SprintMasterClass {
+  id: string
+  title: string
+  date: string
+  speaker?: string
+  imageUrl?: string
+  joinLink: string
+}
+
 export interface Sprint {
   id: string
   badge: string
@@ -179,6 +188,10 @@ export interface Sprint {
   milestones?: SprintMilestone[]
   liveSessionIds?: string[]
   opportunityIds?: string[]
+  /** Sprint card / workspace banner image (uploaded data URL or https URL). */
+  imageUrl?: string
+  /** Live master classes that belong only to this sprint. */
+  masterClasses?: SprintMasterClass[]
   published?: boolean
 }
 
@@ -504,10 +517,17 @@ export interface Opportunity {
   noEssay?: boolean
   /* V1.0 opportunity administration fields */
   category?: string
+  organizer?: string
   requiredDocuments?: string[]
   instructions?: string
   applicationLink?: string
   published?: boolean
+  /* Pipeline v2 provenance / verification fields */
+  deadlineStatus?: 'fixed' | 'rolling' | 'upcoming' | 'closed' | 'unknown' | string
+  verifiedAt?: string
+  lastCheckedAt?: string
+  sourceName?: string
+  sourceUrl?: string
   eligibility?: {
     countries?: string[]
     nationalities?: string[]

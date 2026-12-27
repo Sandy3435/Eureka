@@ -40,3 +40,28 @@ export function safeExternalUrl(value?: string | null): string | undefined {
     return undefined
   }
 }
+
+/** Allow uploaded raster data URLs or http(s) image URLs in an <img src>. */
+export function safeImageSrc(value?: string | null): string | undefined {
+  if (!value) return undefined
+  const raw = value.trim()
+  if (!raw) return undefined
+  if (/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(raw)) return raw
+  return safeExternalUrl(raw)
+}
+
+/** Human-readable label for a YYYY-MM-DD date, falling back to the raw value. */
+export function formatDateLabel(value?: string | null): string {
+  if (!value) return ''
+  const raw = value.trim()
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw)
+  if (!match) return raw
+  const date = new Date(`${raw}T00:00:00Z`)
+  if (Number.isNaN(date.getTime())) return raw
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+}

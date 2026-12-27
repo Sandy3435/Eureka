@@ -643,7 +643,7 @@ function ClosingSoon() {
         <div className="flex items-end justify-between gap-4 xl:gap-[clamp(8px,2.5vw,32px)]">
           <SectionIntro eyebrow="Live catalogue" title="Open right now." />
           <Link
-            to="/login"
+            to="/opportunities"
             className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap pb-1 text-[13px] font-semibold text-[#0061EF] underline-offset-4 hover:underline xl:gap-[clamp(2px,0.4vw,6px)] xl:pb-0 xl:text-[clamp(9px,0.92vw,13px)]"
           >
             Browse all
@@ -687,7 +687,7 @@ function ClosingSoon() {
                   return (
                     <Link
                       key={`${copy}-${opp.id}`}
-                      to="/login"
+                      to={`/opportunities/${opp.id}`}
                       tabIndex={copy === 1 ? -1 : undefined}
                       className="group flex h-[190px] w-[280px] shrink-0 flex-col justify-between rounded-2xl border border-black/[0.07] bg-white p-4 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-black/[0.14] hover:shadow-[0_18px_40px_-28px_rgba(20,22,28,0.35)] xl:h-[clamp(170px,15vw,200px)] xl:w-[clamp(240px,23vw,310px)] xl:rounded-[clamp(8px,1.33vw,16px)] xl:p-[clamp(12px,1.5vw,20px)]"
                     >

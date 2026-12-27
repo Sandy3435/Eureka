@@ -48,7 +48,7 @@ import {
   type SprintEnrollment,
   type WinningSample,
 } from '../lib/sprintWorkspace'
-import { safeExternalUrl } from '../lib/format'
+import { safeExternalUrl, safeImageSrc } from '../lib/format'
 import type {
   Course,
   CourseLesson,
@@ -57,6 +57,8 @@ import type {
   Opportunity,
   Service,
   Sprint,
+  SprintMasterClass,
+  SprintMilestone,
 } from '../data/mockData'
 import { SectionHeader, Toggle } from '../components/ui'
 
@@ -199,7 +201,6 @@ export default function AdminPage() {
         <SprintsAdmin
           sprints={sprints}
           mentors={mentors}
-          sessions={sessions}
           users={users}
           opps={opps}
           onChange={reload}
@@ -465,10 +466,25 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
     onChange()
   }
 
+  // Drafts always stay at the top of the admin list so review never requires
+  // sorting. JavaScript's stable sort preserves the existing order within each
+  // group.
+  const orderedOpps = [...opps].sort(
+    (a, b) => Number(a.published !== false) - Number(b.published !== false),
+  )
+  const draftCount = opps.filter((o) => o.published === false).length
+
   return (
     <div className="flex flex-col gap-space-md">
       <div className="flex items-center justify-between">
-        <SectionHeader icon="explore" title={`Opportunities (${opps.length})`} />
+        <div className="flex items-center gap-2">
+          <SectionHeader icon="explore" title={`Opportunities (${opps.length})`} />
+          {draftCount > 0 && (
+            <span className="rounded-full bg-tertiary-container px-2 py-0.5 font-label-xs text-[10px] font-bold text-on-tertiary-container">
+              {draftCount} draft{draftCount === 1 ? '' : 's'} first
+            </span>
+          )}
+        </div>
         <button type="button" onClick={openCreate} className="flex h-9 items-center gap-1.5 rounded-lg bg-primary-container px-3 font-label-sm text-label-sm font-bold text-on-primary">
           <span className="material-symbols-outlined text-[18px]">add</span>
           Add
@@ -594,7 +610,7 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
       )}
 
       <div className="flex flex-col gap-2">
-        {opps.map((opp) => (
+        {orderedOpps.map((opp) => (
           <div key={opp.id} className="flex items-start justify-between gap-2 rounded-lg border border-line bg-surface-container-lowest p-space-md">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -939,34 +955,46 @@ function CoursesAdmin({ courses, onChange }: { courses: Course[]; onChange: () =
 
 /* -------------------------------- Sprints -------------------------------- */
 
+function inferMilestoneKind(title: string): string {
+  if (/eligib/i.test(title)) return 'check'
+  if (/essay|statement|draft/i.test(title)) return 'deliverable'
+  if (/submit|document/i.test(title)) return 'submission'
+  if (/outcome/i.test(title)) return 'outcome'
+  return 'check'
+}
+
 function SprintsAdmin({
   sprints,
   mentors,
-  sessions,
   users,
   opps,
   onChange,
 }: {
   sprints: ReturnType<typeof getSprints>
   mentors: AuthUser[]
-  sessions: LiveSession[]
   users: AuthUser[]
   opps: Opportunity[]
   onChange: () => void
 }) {
   const [draft, setDraft] = useState<Sprint | null>(null)
   const [objectives, setObjectives] = useState('')
-  const [milestones, setMilestones] = useState('')
+  const [milestones, setMilestones] = useState<SprintMilestone[]>([])
+  const [masterClasses, setMasterClasses] = useState<SprintMasterClass[]>([])
+  const [oppSearch, setOppSearch] = useState('')
   const [expanded, setExpanded] = useState<string | null>(null)
   const [roster, setRoster] = useState<SprintEnrollment[]>([])
   const [error, setError] = useState('')
-  const [originalMilestones, setOriginalMilestones] = useState<Sprint['milestones']>([])
 
   const open = (sprint?: Sprint) => {
     setError('')
-    setOriginalMilestones(sprint?.milestones ?? [])
+    setOppSearch('')
     const next: Sprint = sprint
-      ? { ...sprint }
+      ? {
+          ...sprint,
+          imageUrl: sprint.imageUrl ?? '',
+          masterClasses: sprint.masterClasses ?? [],
+          milestones: sprint.milestones ?? [],
+        }
       : {
           id: newContentId('sprint'),
           badge: 'Free Cohort',
@@ -974,6 +1002,7 @@ function SprintsAdmin({
           title: '',
           meta: '',
           description: '',
+          // Kept internally for legacy rows; the admin form no longer exposes it.
           icon: 'school',
           spots: 'Open enrollment',
           spotsTone: 'secondary',
@@ -981,6 +1010,8 @@ function SprintsAdmin({
           objectives: [],
           capacity: 30,
           milestones: defaultMilestones(),
+          masterClasses: [],
+          imageUrl: '',
           mentorIds: [],
           mentorNames: [],
           liveSessionIds: [],
@@ -989,9 +1020,65 @@ function SprintsAdmin({
         }
     setDraft(next)
     setObjectives((next.objectives ?? []).join('\n'))
-    setMilestones((next.milestones ?? []).map((m) => `${m.title} | ${m.date}`).join('\n'))
+    setMilestones(
+      (next.milestones ?? []).map((m, index) => ({
+        ...m,
+        id: m.id || newContentId('ms'),
+        title: m.title ?? '',
+        date: m.date ?? '',
+        description: m.description ?? '',
+        kind: m.kind ?? inferMilestoneKind(m.title ?? `Milestone ${index + 1}`),
+      })),
+    )
+    setMasterClasses(
+      (next.masterClasses ?? []).map((mc) => ({
+        ...mc,
+        id: mc.id || newContentId('mc'),
+        title: mc.title ?? '',
+        date: mc.date ?? '',
+        speaker: mc.speaker ?? '',
+        imageUrl: mc.imageUrl ?? '',
+        joinLink: mc.joinLink ?? '',
+      })),
+    )
   }
   const patch = (p: Partial<Sprint>) => setDraft((d) => (d ? { ...d, ...p } : d))
+
+  const addMilestone = () => {
+    setMilestones((prev) => [
+      ...prev,
+      { id: newContentId('ms'), title: '', date: '', description: '', kind: 'check' },
+    ])
+  }
+  const updateMilestone = (id: string, p: Partial<SprintMilestone>) => {
+    setMilestones((prev) => prev.map((m) => (m.id === id ? { ...m, ...p } : m)))
+  }
+  const removeMilestone = (id: string) => {
+    setMilestones((prev) => prev.filter((m) => m.id !== id))
+  }
+  const moveMilestone = (id: string, direction: -1 | 1) => {
+    setMilestones((prev) => {
+      const index = prev.findIndex((m) => m.id === id)
+      const target = index + direction
+      if (index < 0 || target < 0 || target >= prev.length) return prev
+      const next = [...prev]
+      ;[next[index], next[target]] = [next[target], next[index]]
+      return next
+    })
+  }
+
+  const addMasterClass = () => {
+    setMasterClasses((prev) => [
+      ...prev,
+      { id: newContentId('mc'), title: '', date: '', speaker: '', imageUrl: '', joinLink: '' },
+    ])
+  }
+  const updateMasterClass = (id: string, p: Partial<SprintMasterClass>) => {
+    setMasterClasses((prev) => prev.map((mc) => (mc.id === id ? { ...mc, ...p } : mc)))
+  }
+  const removeMasterClass = (id: string) => {
+    setMasterClasses((prev) => prev.filter((mc) => mc.id !== id))
+  }
 
   const toggleOpportunity = (id: string) => {
     if (!draft) return
@@ -1020,49 +1107,85 @@ function SprintsAdmin({
       mentorNames: mentors.filter((m) => nextIds.includes(m.id)).map((m) => m.name),
     })
   }
-  const toggleSession = (id: string) => {
-    if (!draft) return
-    const ids = draft.liveSessionIds ?? []
-    patch({ liveSessionIds: ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id] })
-  }
-
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!draft || !draft.title.trim()) return
     setError('')
-    const oldMs = originalMilestones ?? []
-    const ms = splitLines(milestones)
-      .map((line, index) => {
-        const [title, date] = line.split('|').map((x) => x.trim())
-        const label = title || `Milestone ${index + 1}`
-        const kind = /eligib/i.test(label)
-          ? 'check'
-          : /essay|statement|draft/i.test(label)
-            ? 'deliverable'
-            : /submit|document/i.test(label)
-              ? 'submission'
-              : /outcome/i.test(label)
-                ? 'outcome'
-                : 'check'
-        // Reuse the existing id when the milestone title is unchanged so
-        // students' saved progress is not orphaned by an edit.
-        const existing = oldMs.find((m) => m.title.toLowerCase() === label.toLowerCase())
-        const fallback = defaultMilestones().find((d) => d.kind === kind)
+
+    const sprintImage = draft.imageUrl?.trim() ?? ''
+    if (sprintImage && !safeImageSrc(sprintImage)) {
+      setError('Add the sprint picture by uploading an image or using a valid http(s) image URL.')
+      return
+    }
+
+    const ms: SprintMilestone[] = milestones
+      .filter(
+        (m) =>
+          m.title.trim() ||
+          m.date.trim() ||
+          (m.description ?? '').trim(),
+      )
+      .map((m) => {
+        const title = m.title.trim() || 'Untitled milestone'
         return {
-          id: existing?.id ?? `ms_${kind}_${Date.now()}_${index}`,
-          title: label,
-          date: date || '',
-          kind: existing?.kind ?? kind,
-          description: existing?.description ?? fallback?.description,
+          id: m.id || newContentId('ms'),
+          title,
+          date: m.date.trim(),
+          description: (m.description ?? '').trim(),
+          kind: inferMilestoneKind(title),
         }
       })
+
+    const classesToSave = masterClasses.filter(
+      (mc) =>
+        mc.title.trim() ||
+        mc.date.trim() ||
+        (mc.speaker ?? '').trim() ||
+        (mc.imageUrl ?? '').trim() ||
+        mc.joinLink.trim(),
+    )
+    const cleanedClasses: SprintMasterClass[] = []
+    for (let i = 0; i < classesToSave.length; i += 1) {
+      const mc = classesToSave[i]
+      const title = mc.title.trim()
+      const date = mc.date.trim()
+      const image = (mc.imageUrl ?? '').trim()
+      if (!title) {
+        setError(`Master class ${i + 1} needs a name.`)
+        return
+      }
+      if (!date) {
+        setError(`Master class ${i + 1} needs a date.`)
+        return
+      }
+      const joinLink = safeExternalUrl(mc.joinLink)
+      if (!joinLink) {
+        setError(`Master class ${i + 1} needs a valid http(s) join link (Zoom, Google Meet, etc.).`)
+        return
+      }
+      if (image && !safeImageSrc(image)) {
+        setError(`Master class ${i + 1} picture must be an uploaded image or a valid http(s) image URL.`)
+        return
+      }
+      cleanedClasses.push({
+        id: mc.id || newContentId('mc'),
+        title,
+        date,
+        speaker: (mc.speaker ?? '').trim(),
+        imageUrl: image || undefined,
+        joinLink,
+      })
+    }
+
     const enrolled = sprints.find((s) => s.id === draft.id)?.enrolledCount ?? 0
     const capacity = draft.capacity ?? 50
     const res = await saveSprint({
       ...draft,
       title: draft.title.trim(),
+      imageUrl: sprintImage || undefined,
       objectives: splitLines(objectives),
       milestones: ms,
+      masterClasses: cleanedClasses,
       opportunityIds: draft.opportunityIds ?? [],
       spots: `${Math.max(0, capacity - enrolled)} spots remaining`,
       spotsTone: capacity - enrolled === 0 ? 'tertiary' : 'secondary',
@@ -1086,6 +1209,17 @@ function SprintsAdmin({
     onChange()
   }
 
+  const oppQuery = oppSearch.trim().toLowerCase()
+  const selectedOppIds = new Set(draft?.opportunityIds ?? [])
+  const filteredOpps = opps.filter((o) => {
+    if (!oppQuery) return true
+    return [o.title, o.category, o.award, o.summary, ...(o.tags ?? [])]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+      .includes(oppQuery)
+  })
+
   return (
     <div className="flex flex-col gap-space-md">
       <div className="flex items-center justify-between">
@@ -1108,29 +1242,132 @@ function SprintsAdmin({
           </div>
           <AdminField label="Title" value={draft.title} onChange={(v) => patch({ title: v })} required />
           <AdminField label="Description" value={draft.description} onChange={(v) => patch({ description: v })} textarea />
+          <div className="rounded-md border border-line bg-surface-container-low p-space-md">
+            <ImageField
+              label="Sprint picture"
+              value={draft.imageUrl ?? ''}
+              onChange={(v) => patch({ imageUrl: v })}
+              help="Shown on the sprint card and inside the student workspace."
+            />
+          </div>
           <div className="grid grid-cols-2 gap-2">
             <AdminField label="Dates / duration" value={draft.meta} onChange={(v) => patch({ meta: v })} placeholder="5 days • Oct 1–Oct 5" />
             <AdminField label="Capacity" value={String(draft.capacity ?? 50)} onChange={(v) => patch({ capacity: Number(v) || 0 })} type="number" />
             <AdminField label="Badge" value={draft.badge} onChange={(v) => patch({ badge: v })} />
-            <AdminField label="Icon" value={draft.icon} onChange={(v) => patch({ icon: v })} placeholder="school" />
             <AdminField label="Start date" value={draft.startDate ?? ''} onChange={(v) => patch({ startDate: v })} type="date" />
             <AdminField label="End date" value={draft.endDate ?? ''} onChange={(v) => patch({ endDate: v })} type="date" />
           </div>
           <AdminField label="Objectives (one per line)" value={objectives} onChange={setObjectives} textarea />
-          <AdminField label="Milestones (Title | Target date, one per line)" value={milestones} onChange={setMilestones} textarea placeholder={'Eligibility check | Day 2\nEssay deliverable | Day 10\nDocuments & submission | Day 18\nOutcome received | After deadline'} />
-          <Toggle label="Published to students" checked={draft.published !== false} onChange={(v) => patch({ published: v })} size="sm" />
 
           <div className="rounded-md border border-line bg-surface-container-low p-space-md">
-            <p className="mb-2 font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
-              Opportunities in this sprint
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
+                  Milestones ({milestones.length})
+                </p>
+                <p className="mt-0.5 font-label-xs text-label-xs text-on-surface-variant">
+                  Students work through these in order inside the sprint workspace.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={addMilestone}
+                className="flex h-7 items-center gap-1 rounded-lg bg-primary-container px-2 font-label-xs text-label-xs font-bold text-on-primary"
+              >
+                <span className="material-symbols-outlined text-[15px]">add</span>
+                Add milestone
+              </button>
+            </div>
+            {milestones.length === 0 && (
+              <p className="mt-2 font-label-xs text-label-xs text-on-surface-variant">
+                No milestones yet. Add the first step students should complete.
+              </p>
+            )}
+            <div className="mt-2 flex flex-col gap-2">
+              {milestones.map((m, index) => (
+                <div key={m.id} className="flex flex-col gap-2 rounded-md border border-line bg-surface-container-lowest p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
+                      Milestone {index + 1}
+                    </span>
+                    <div className="flex items-center gap-0.5">
+                      {index > 0 && (
+                        <IconButton icon="arrow_upward" label="Move milestone up" onClick={() => moveMilestone(m.id, -1)} />
+                      )}
+                      {index < milestones.length - 1 && (
+                        <IconButton icon="arrow_downward" label="Move milestone down" onClick={() => moveMilestone(m.id, 1)} />
+                      )}
+                      <IconButton icon="delete" label="Remove milestone" danger onClick={() => removeMilestone(m.id)} />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 md:grid-cols-[minmax(0,1.5fr)_minmax(0,0.8fr)]">
+                    <AdminField
+                      label="Title"
+                      value={m.title}
+                      onChange={(v) => updateMilestone(m.id, { title: v })}
+                      placeholder="e.g. Eligibility check"
+                    />
+                    <AdminField
+                      label="Target date / day"
+                      value={m.date}
+                      onChange={(v) => updateMilestone(m.id, { date: v })}
+                      placeholder="e.g. Day 3 or 2026-12-30"
+                    />
+                  </div>
+                  <AdminField
+                    label="Description (optional)"
+                    value={m.description ?? ''}
+                    onChange={(v) => updateMilestone(m.id, { description: v })}
+                    placeholder="What should the student do for this step?"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-md border border-line bg-surface-container-low p-space-md">
+            <p className="font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
+              Opportunities in this sprint ({selectedOppIds.size} selected)
+            </p>
+            <div className="mt-2 flex items-center gap-2 rounded-md border border-line bg-white px-2.5">
+              <span className="material-symbols-outlined text-[17px] text-on-surface-variant" aria-hidden="true">search</span>
+              <input
+                type="search"
+                value={oppSearch}
+                onChange={(e) => setOppSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') e.preventDefault()
+                }}
+                placeholder="Quick search opportunities by title, award, category or tag"
+                aria-label="Search opportunities to add to this sprint"
+                className="h-9 min-w-0 flex-1 bg-transparent font-body-sm text-body-sm text-on-surface outline-none placeholder:text-on-surface-variant"
+              />
+              {oppSearch && (
+                <button
+                  type="button"
+                  onClick={() => setOppSearch('')}
+                  aria-label="Clear opportunity search"
+                  className="text-on-surface-variant hover:text-on-surface"
+                >
+                  <span className="material-symbols-outlined text-[17px]">close</span>
+                </button>
+              )}
+            </div>
+            <p className="mb-2 mt-1 font-label-xs text-label-xs text-on-surface-variant">
+              {oppQuery ? `${filteredOpps.length} of ${opps.length} shown` : `${opps.length} available`}
             </p>
             {opps.length === 0 && <p className="font-label-xs text-label-xs text-on-surface-variant">No opportunities yet. Add one in the Opportunities tab first.</p>}
-            <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
-              {opps.map((o) => (
+            {opps.length > 0 && filteredOpps.length === 0 && (
+              <p className="font-label-xs text-label-xs text-on-surface-variant">
+                No opportunities match “{oppSearch.trim()}”.
+              </p>
+            )}
+            <div className="flex max-h-56 flex-col gap-1 overflow-y-auto">
+              {filteredOpps.map((o) => (
                 <Toggle
                   key={o.id}
                   label={`${o.title}${o.published === false ? ' (draft)' : ''}`}
-                  checked={(draft.opportunityIds ?? []).includes(o.id)}
+                  checked={selectedOppIds.has(o.id)}
                   onChange={() => toggleOpportunity(o.id)}
                   size="sm"
                 />
@@ -1149,11 +1386,71 @@ function SprintsAdmin({
           </div>
 
           <div className="rounded-md border border-line bg-surface-container-low p-space-md">
-            <p className="mb-2 font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">Scheduled live sessions</p>
-            {sessions.length === 0 && <p className="font-label-xs text-label-xs text-on-surface-variant">Create live sessions first.</p>}
-            <div className="flex flex-col gap-1">
-              {sessions.map((s) => (
-                <Toggle key={s.id} label={`${s.title} (${s.timeBadge})`} checked={(draft.liveSessionIds ?? []).includes(s.id)} onChange={() => toggleSession(s.id)} size="sm" />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
+                  Sprint master classes ({masterClasses.length})
+                </p>
+                <p className="mt-0.5 font-label-xs text-label-xs text-on-surface-variant">
+                  Live sessions only for this sprint — these are not listed under general Live Sessions.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={addMasterClass}
+                className="flex h-7 items-center gap-1 rounded-lg bg-primary-container px-2 font-label-xs text-label-xs font-bold text-on-primary"
+              >
+                <span className="material-symbols-outlined text-[15px]">add</span>
+                Add master class
+              </button>
+            </div>
+            {masterClasses.length === 0 && (
+              <p className="mt-2 font-label-xs text-label-xs text-on-surface-variant">
+                No master classes yet. Add a live class with a name, date, speaker, picture and join link.
+              </p>
+            )}
+            <div className="mt-2 flex flex-col gap-2">
+              {masterClasses.map((mc, index) => (
+                <div key={mc.id} className="flex flex-col gap-2 rounded-md border border-line bg-surface-container-lowest p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
+                      Master class {index + 1}
+                    </span>
+                    <IconButton icon="delete" label="Remove master class" danger onClick={() => removeMasterClass(mc.id)} />
+                  </div>
+                  <AdminField
+                    label="Name"
+                    value={mc.title}
+                    onChange={(v) => updateMasterClass(mc.id, { title: v })}
+                    placeholder="e.g. Writing a winning motivation statement"
+                  />
+                  <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                    <AdminField
+                      label="Date"
+                      value={mc.date}
+                      onChange={(v) => updateMasterClass(mc.id, { date: v })}
+                      type="date"
+                    />
+                    <AdminField
+                      label="Speaker name (optional)"
+                      value={mc.speaker ?? ''}
+                      onChange={(v) => updateMasterClass(mc.id, { speaker: v })}
+                      placeholder="e.g. Dr. Amina Bello"
+                    />
+                  </div>
+                  <AdminField
+                    label="Link to join"
+                    value={mc.joinLink}
+                    onChange={(v) => updateMasterClass(mc.id, { joinLink: v })}
+                    placeholder="https://zoom.us/... or https://meet.google.com/..."
+                  />
+                  <ImageField
+                    label="Picture"
+                    value={mc.imageUrl ?? ''}
+                    onChange={(v) => updateMasterClass(mc.id, { imageUrl: v })}
+                    help="Shown on the master class card in the sprint workspace."
+                  />
+                </div>
               ))}
             </div>
           </div>
@@ -1178,9 +1475,17 @@ function SprintsAdmin({
 
       <div className="flex flex-col gap-2">
         {sprints.map((s) => {
+          const thumb = safeImageSrc(s.imageUrl)
           return (
             <div key={s.id} className="flex flex-col gap-2 rounded-lg border border-line bg-surface-container-lowest p-space-md">
               <div className="flex items-start justify-between gap-2">
+                {thumb && (
+                  <img
+                    src={thumb}
+                    alt=""
+                    className="h-16 w-24 shrink-0 rounded-md border border-line bg-surface-container-low object-cover"
+                  />
+                )}
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <p className="truncate font-label-md text-label-md font-bold text-on-surface">{s.title}</p>
@@ -1192,6 +1497,7 @@ function SprintsAdmin({
                   </div>
                   <p className="truncate font-label-xs text-label-xs text-on-surface-variant">
                     {s.meta} • {s.enrolledCount}/{s.capacity} enrolled
+                    {s.masterClasses && s.masterClasses.length > 0 ? ` • ${s.masterClasses.length} master ${s.masterClasses.length === 1 ? 'class' : 'classes'}` : ''}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
@@ -1951,6 +2257,131 @@ function AdminField({
           className="h-11 w-full rounded-md border border-line bg-white px-3 font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/40"
         />
       )}
+    </div>
+  )
+}
+
+async function imageFileToDataUrl(file: File): Promise<string> {
+  const raw = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result ?? ''))
+    reader.onerror = () => reject(reader.error ?? new Error('Could not read image'))
+    reader.readAsDataURL(file)
+  })
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image()
+      el.onload = () => resolve(el)
+      el.onerror = () => reject(new Error('Could not load image'))
+      el.src = raw
+    })
+    const maxDim = 1200
+    const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1))
+    const width = Math.max(1, Math.round((img.width || 1) * scale))
+    const height = Math.max(1, Math.round((img.height || 1) * scale))
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return raw
+    ctx.drawImage(img, 0, 0, width, height)
+    return canvas.toDataURL('image/jpeg', 0.8)
+  } catch {
+    return raw
+  }
+}
+
+function ImageField({
+  label,
+  value,
+  onChange,
+  help,
+}: {
+  label: string
+  value: string
+  onChange: (v: string) => void
+  help?: string
+}) {
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const preview = safeImageSrc(value)
+  const isUpload = value.trim().startsWith('data:')
+
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setError('')
+    if (!file.type.startsWith('image/')) {
+      setError('Choose an image file.')
+      return
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setError('Choose an image under 8 MB.')
+      return
+    }
+    setBusy(true)
+    try {
+      onChange(await imageFileToDataUrl(file))
+    } catch {
+      setError('Could not read that image. Try another file.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <label className="font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">
+        {label}
+      </label>
+      {preview ? (
+        <div className="overflow-hidden rounded-md border border-line bg-surface-container-low">
+          <img src={preview} alt="" className="h-36 w-full object-cover" />
+        </div>
+      ) : (
+        <div className="flex h-20 items-center justify-center gap-2 rounded-md border border-dashed border-line bg-surface-container-lowest font-label-xs text-label-xs text-on-surface-variant">
+          <span className="material-symbols-outlined text-[20px]" aria-hidden="true">image</span>
+          {value.trim() ? 'No preview — check the image URL' : 'No picture added yet'}
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-line bg-white px-2.5 font-label-xs text-label-xs font-semibold text-on-surface hover:border-outline-variant">
+          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">upload</span>
+          {busy ? 'Reading…' : preview ? 'Replace image' : 'Upload image'}
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            className="hidden"
+            onChange={handleFile}
+            disabled={busy}
+          />
+        </label>
+        {value.trim() !== '' && (
+          <button
+            type="button"
+            onClick={() => {
+              setError('')
+              onChange('')
+            }}
+            className="flex h-8 items-center rounded-md border border-line px-2.5 font-label-xs text-label-xs font-semibold text-error hover:bg-error-container"
+          >
+            Remove
+          </button>
+        )}
+        <input
+          type="url"
+          value={isUpload ? '' : value}
+          onChange={(e) => {
+            setError('')
+            onChange(e.target.value)
+          }}
+          placeholder={isUpload ? 'Uploaded image (paste a URL to replace)' : 'or paste an image URL (https://...)'}
+          className="h-8 min-w-[200px] flex-1 rounded-md border border-line bg-white px-2.5 font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary/40"
+        />
+      </div>
+      {help && <p className="font-label-xs text-label-xs text-on-surface-variant">{help}</p>}
+      {error && <p className="font-label-xs text-label-xs text-error">{error}</p>}
     </div>
   )
 }
