@@ -74,7 +74,7 @@ MANAGED_FALLBACK = os.getenv("ENABLE_MANAGED_FALLBACK", "1") != "0"
 SOURCE_CONCURRENCY = int(os.getenv("DOMAIN_CONCURRENCY", "3"))
 DOMAIN_MIN_DELAY = float(os.getenv("DOMAIN_MIN_DELAY", "0.35"))
 MEDIA_ENABLED = os.getenv("MEDIA_ENABLED", "1").strip().lower() not in ("0", "false", "no", "off")
-MEDIA_TIMEOUT_S = float(os.getenv("MEDIA_TIMEOUT_S", "30"))
+MEDIA_TIMEOUT_S = float(os.getenv("MEDIA_TIMEOUT_S", "60"))
 
 _MEDIA_RESOLVER = None
 _MEDIA_RESOLVER_LOCK = threading.Lock()

@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import io
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -221,8 +222,10 @@ def test_tiny_tracking_pixels_and_junk_names_are_rejected_by_resolver(tmp_path):
     res = resolver.resolve(row())
     reasons = {r["reason"] for r in res.report["rejected"]}
     assert "tracking_pixel" in reasons or "logo_or_icon_name" in reasons or "too_small" in reasons
-    assert res.fields["image_source"] == "logo_card"
-    assert res.report["tier"] == "logo_card"
+    # No valid people/infrastructure photo and no stock tier in this unit test ->
+    # deterministic monogram fallback (logo cards are no longer used as covers).
+    assert res.fields["image_source"] == "monogram"
+    assert res.report["tier"] == "monogram"
     assert res.fields["image_status"] == "fallback"
     assert (tmp_path / "cards").exists()
 
@@ -384,10 +387,13 @@ def test_generic_site_default_image_is_rejected_and_reused_as_logo_card(tmp_path
     assert first.fields["image_source"] == "og_image"
 
     # Second unrelated page on the same host serving the identical default OG
-    # image must not reuse it as a hero -> routes to the official logo card.
+    # image must not reuse it as a hero -> deterministic monogram fallback, while
+    # the organiser's own logo is still resolved and stored for its chip.
     second = resolver.resolve(row(id="r2", title="Another Programme", application_link="https://example.org/programme-two"))
-    assert second.fields["image_source"] == "logo_card"
-    assert second.report["tier"] == "logo_card"
+    assert second.fields["image_source"] == "monogram"
+    assert second.report["tier"] == "monogram"
+    assert second.fields["logo_source"] == "apple_touch_icon"
+    assert second.fields["organizer_logo_url"].startswith("/opportunity-media/logos/")
     reasons = {r["reason"] for r in second.report["rejected"]}
     assert "generic_site_default" in reasons or "generic_site_default_hash" in reasons
     # Domain logo cache is reused (image_fetcher called for touch.png only once).
@@ -408,7 +414,7 @@ def test_og_image_equal_to_logo_candidate_is_not_used_as_hero(tmp_path):
         page_fetcher=FakePageFetcher({"https://example.org/fellowship/apply": page(html)}),
     )
     res = resolver.resolve(row())
-    assert res.fields["image_source"] == "logo_card"
+    assert res.fields["image_source"] == "monogram"
     assert any(
         r["reason"] in ("same_as_site_logo", "logo_or_icon_name")
         for r in res.report["rejected"]
@@ -477,15 +483,16 @@ def test_logo_prefers_svg_then_large_icons_and_rejects_tiny_rasters(tmp_path):
         page_fetcher=FakePageFetcher({"https://example.org/fellowship/apply": page(html)}),
     )
     res = resolver.resolve(row())
-    assert res.fields["image_source"] == "logo_card"
+    assert res.fields["image_source"] == "monogram"
     assert res.fields["logo_source"] == "svg_logo"
     assert res.fields["organizer_logo_url"].endswith(".svg")
     assert res.fields["organizer_logo_url"].startswith("/opportunity-media/logos/")
-    # Card SVG embeds the sanitized logo as a data URI and is deterministic.
-    card_path = tmp_path / res.fields["image_url"].removeprefix("/opportunity-media/")
-    svg = card_path.read_text(encoding="utf-8")
-    assert "<image" in svg and "data:image/svg+xml;base64," in svg
-    assert "<script" not in svg.lower()
+    # The stored logo is the sanitized official SVG; the cover fallback is safe.
+    logo_path = tmp_path / res.fields["organizer_logo_url"].removeprefix("/opportunity-media/")
+    svg = logo_path.read_text(encoding="utf-8")
+    assert "<svg" in svg and "<script" not in svg.lower()
+    cover_path = tmp_path / res.fields["image_url"].removeprefix("/opportunity-media/")
+    assert "<svg" in cover_path.read_text(encoding="utf-8")
     # Tiny 32px favicon alone is rejected -> monogram, no blurry upscale.
     resolver2 = media.MediaResolver(
         uploader=media.LocalMediaStorage(str(tmp_path / "b")), dry_run=False,
@@ -954,3 +961,302 @@ def test_backfill_skips_existing_and_removed_skips_and_patches_bridge(tmp_path):
     assert out3["status"] == "updated_columns" and len(client3.patches) == 1
     payload = client3.patches[0][1]
     assert "image_attribution" in payload and "image_variants" in payload and "evidence" in payload
+
+
+# ------------------------------------------- people / infrastructure policy
+def test_flyer_hero_is_rejected_and_next_people_photo_wins(tmp_path):
+    flyer = make_image(1600, 900, color=(240, 220, 160))
+    team = make_image(1400, 800, color=(40, 90, 140))
+    html = """
+    <html><head>
+      <meta property="og:image" content="https://example.org/summer-info.jpg">
+    </head><body>
+      <main><img src="https://example.org/lab-team.jpg" alt="Research team" width="1400" height="800"></main>
+    </body></html>
+    """
+
+    def classify(img, *, url="", alt="", title="", organizer=""):
+        if "summer-info" in url:
+            return {"accepted": False, "kind": "reject", "reason": "poster with text", "source": "test"}
+        return {"accepted": True, "kind": "people", "reason": "real people", "source": "test"}
+
+    resolver = media.MediaResolver(
+        uploader=media.LocalMediaStorage(str(tmp_path)), dry_run=False,
+        image_fetcher=FakeImageFetcher({
+            "https://example.org/summer-info.jpg": fetched(flyer, "image/jpeg"),
+            "https://example.org/lab-team.jpg": fetched(team, "image/jpeg"),
+        }),
+        page_fetcher=FakePageFetcher({"https://example.org/fellowship/apply": page(html)}),
+        content_classifier=classify,
+    )
+    res = resolver.resolve(row())
+    assert res.report["tier"] == "hero"
+    assert res.fields["image_source"] == "content_img"
+    assert res.fields["image_original_url"].endswith("/lab-team.jpg")
+    assert res.report["content_kind"] == "people"
+    reasons = {r["reason"] for r in res.report["rejected"]}
+    assert "not_people_or_infrastructure:reject" in reasons
+
+
+def test_official_flyer_routes_to_stock_before_logo_fallback_and_keeps_logo(tmp_path):
+    stock_img = Image.open(io.BytesIO(make_image(1600, 900, color=(80, 140, 90))))
+    flyer = make_image(1600, 900, color=(250, 210, 120))
+    html = """
+    <html><head>
+      <meta property="og:image" content="https://example.org/announcement.jpg">
+      <link rel="apple-touch-icon" sizes="256x256" href="https://example.org/touch.png">
+    </head></html>
+    """
+
+    def classify(img, *, url="", alt="", title="", organizer=""):
+        return {"accepted": False, "kind": "reject", "reason": "flyer"}
+
+    def fake_stock(category, title):
+        return {
+            "data": make_image(1600, 900, color=(80, 140, 90)), "img": stock_img,
+            "url": "https://commons.wikimedia.org/wiki/File:Students_campus.jpg",
+            "attribution": "Photo: Ada / Wikimedia Commons (CC BY 4.0)",
+            "provider": "wikimedia_commons", "content_kind": "people",
+        }
+
+    resolver = media.MediaResolver(
+        uploader=media.LocalMediaStorage(str(tmp_path)), dry_run=False,
+        image_fetcher=FakeImageFetcher({
+            "https://example.org/announcement.jpg": fetched(flyer, "image/jpeg"),
+            "https://example.org/touch.png": fetched(
+                make_image(256, 256, mode="RGBA", color=(20, 40, 80, 255)), "image/png"),
+        }),
+        page_fetcher=FakePageFetcher({"https://example.org/fellowship/apply": page(html)}),
+        stock_fetcher=fake_stock, content_classifier=classify,
+    )
+    res = resolver.resolve(row())
+    assert res.report["tier"] == "stock"
+    assert res.fields["image_source"] == "stock"
+    assert res.fields["image_status"] == "ready"
+    assert res.fields["image_attribution"].startswith("Photo: Ada / Wikimedia Commons")
+    # The organiser's own logo is still stored even when the stock tier wins.
+    assert res.fields["logo_source"] == "apple_touch_icon"
+    assert res.fields["organizer_logo_url"].startswith("/opportunity-media/logos/")
+
+
+def test_content_metadata_rejects_flyer_sharecards_and_accepts_people_photos():
+    photo = Image.open(io.BytesIO(make_image(1200, 630)))
+    verdict = media.classify_photo_content(
+        photo, url="https://law-ai.org/wp-content/uploads/LAWAI_sharecard.jpeg",
+        use_ai=False,
+    )
+    assert verdict["accepted"] is False and verdict["reason"] == "graphic_metadata"
+    flyer = media.classify_photo_content(
+        photo, url="https://example.org/uploads/summer-program-flyer.png",
+        use_ai=False,
+    )
+    assert flyer["accepted"] is False
+    people = media.classify_photo_content(
+        photo, url="https://example.org/campus.jpg",
+        alt="Students on campus", title="Scholarship", use_ai=False,
+    )
+    assert people["accepted"] is True and people["kind"] == "people"
+    infra = media.classify_photo_content(
+        photo, url="https://example.org/solar-lab.jpg",
+        alt="Solar panels and research laboratory building", use_ai=False,
+    )
+    assert infra["accepted"] is True and infra["kind"] == "infrastructure"
+
+
+def test_vision_photo_classifier_uses_ai_and_caches_results(tmp_path, monkeypatch):
+    monkeypatch.setenv("MEDIA_VISION", "1")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setenv("MEDIA_VISION_CACHE", str(tmp_path / "vision.json"))
+    media.reset_vision_state()
+    calls = []
+
+    def fake_generate(jpeg, prompt):
+        calls.append(prompt)
+        return {"accept": True, "kind": "infrastructure", "reason": "campus building"}
+
+    monkeypatch.setattr(media, "_vision_generate_json", fake_generate)
+    img = Image.open(io.BytesIO(make_image(1200, 630, color=(60, 90, 130))))
+    first = media.classify_photo_content(img, url="https://example.org/campus.jpg", title="T", organizer="O")
+    assert first["accepted"] is True and first["kind"] == "infrastructure" and first["source"] == "ai"
+    second = media.classify_photo_content(img, url="https://example.org/campus.jpg", title="T", organizer="O")
+    assert second["kind"] == "infrastructure"
+    assert len(calls) == 1  # cached by image content hash
+    # Rejected AI verdict is respected too.
+    monkeypatch.setattr(media, "_vision_generate_json", lambda jpeg, prompt: {
+        "accept": False, "kind": "reject", "reason": "illustrated flyer",
+    })
+    flyer = media.classify_photo_content(
+        Image.open(io.BytesIO(make_image(1200, 630, color=(240, 230, 170)))),
+        url="https://example.org/poster.jpg",
+    )
+    assert flyer["accepted"] is False
+    media.reset_vision_state()
+
+
+def test_stock_queries_include_people_and_infrastructure_terms():
+    queries = media.stock_queries("Fellowship", "Youth Climate Leadership Fellowship 2027")
+    assert any("campus" in q or "building" in q for q in queries)
+    assert any("solar panels" in q or "wind turbines" in q for q in queries)
+    assert any("leaders meeting" in q for q in queries)
+
+
+def test_extract_candidates_ignores_body_sponsor_logos_and_reads_header_logo():
+    html = """
+    <html><body>
+      <header><div class="header-inner"><h1 id="logoImage"><a href="/">
+        <img src="/brand/MIT+CEP+Logo_White.png" alt="MIT Climate & Energy Prize">
+      </a></h1></div></header>
+      <main>
+        <img src="/partners/mintz-logo-social-share.png" alt="Mintz">
+        <img src="/partners/acme-logo.png" class="partner-logo" alt="">
+      </main>
+    </body></html>
+    """
+    extracted = media.extract_candidates(html, "https://cep.mit.edu/")
+    logo_urls = [c.url for c in extracted.logos]
+    assert "https://cep.mit.edu/brand/MIT+CEP+Logo_White.png" in logo_urls
+    assert all("mintz" not in u and "acme" not in u for u in logo_urls)
+
+
+def test_logo_identity_validator_rejects_sponsor_logo_and_falls_back(tmp_path):
+    html = """
+    <html><body>
+      <header><img src="https://example.org/header-logo.png" alt="Org logo" class="site-logo"></header>
+    </body></html>
+    """
+    images = {
+        "https://example.org/header-logo.png": fetched(
+            make_image(256, 256, mode="RGBA", color=(20, 100, 80, 255)), "image/png"),
+        "https://www.google.com/s2/favicons?domain=example.org&sz=256": fetched(
+            make_image(192, 192, color=(30, 60, 120)), "image/png"),
+        "https://icons.duckduckgo.com/ip3/example.org.ico": None,
+    }
+
+    def validate(logo, *, organizer="", domain=""):
+        if "header-logo" in str(logo.get("origin_url") or ""):
+            return {"match": False, "reason": "sponsor logo, not the organiser", "source": "test"}
+        return {"match": True, "reason": "organiser logo", "source": "test"}
+
+    resolver = media.MediaResolver(
+        uploader=media.LocalMediaStorage(str(tmp_path)), dry_run=False,
+        image_fetcher=FakeImageFetcher(images),
+        page_fetcher=FakePageFetcher({"https://example.org/fellowship/apply": page(html)}),
+        logo_validator=validate,
+    )
+    res = resolver.resolve(row())
+    assert res.fields["image_source"] == "monogram"
+    assert res.fields["logo_source"] == "google_s2"
+    assert res.fields["organizer_logo_url"].startswith("/opportunity-media/logos/")
+    reasons = {r["reason"] for r in res.report["rejected"]}
+    assert "logo_identity_mismatch" in reasons
+
+
+def test_registrable_domain_handles_subdomains_and_multipart_suffixes():
+    assert media._registrable_domain("cep.mit.edu") == "mit.edu"
+    assert media._registrable_domain("www.ox.ac.uk") == "ox.ac.uk"
+    assert media._registrable_domain("example.org") == "example.org"
+
+
+def test_official_site_tier_finds_photo_when_announcement_has_no_picture(tmp_path):
+    # Announcement page only has a logo; the organisation's homepage has a
+    # relevant people photo. Tier 2 should source the official-site photo.
+    hero = make_image(1600, 900, color=(40, 90, 140))
+    html_announcement = """
+    <html><head>
+      <link rel="apple-touch-icon" sizes="256x256" href="https://example.org/touch.png">
+      <link rel="icon" href="https://example.org/logo.svg">
+    </head><body><main><h1>Example Fellowship</h1></main></body></html>
+    """
+    html_home = """
+    <html><head>
+      <meta property="og:image" content="https://example.org/students-campus.jpg">
+      <meta property="og:image:alt" content="Students on campus at Example University">
+    </head><body><header><img src="/logo.svg" alt="Example logo"></header></body></html>
+    """
+    fetcher = FakeImageFetcher({
+        "https://example.org/students-campus.jpg": fetched(hero, "image/jpeg"),
+        "https://example.org/touch.png": fetched(
+            make_image(256, 256, mode="RGBA", color=(20, 30, 60, 255)), "image/png"),
+    })
+    resolver = media.MediaResolver(
+        uploader=media.LocalMediaStorage(str(tmp_path)), dry_run=False,
+        image_fetcher=fetcher,
+        page_fetcher=FakePageFetcher({
+            "https://example.org/fellowship/apply": page(html_announcement),
+            "https://example.org/": page(html_home, "https://example.org/"),
+        }),
+    )
+    res = resolver.resolve(row(title="Example Fellowship", organizer="Example University"))
+    assert res.report["tier"] == "official_site"
+    assert res.fields["image_source"] in ("og_image", "content_img")
+    assert res.fields["image_original_url"].endswith("/students-campus.jpg")
+
+
+def test_stock_provider_skips_unrelated_alt_and_picks_thematic_photo(monkeypatch):
+    import stock_web
+
+    media.reset_stock_state()
+    img = Image.open(io.BytesIO(make_image(1600, 900, color=(60, 120, 160))))
+    calls = []
+
+    def fake_items(query, **kwargs):
+        if "conference" not in query.lower():
+            return []
+        return [
+            {"id": "101", "alt": "Red sports car parked on a street",
+             "hd_url": "https://images.pexels.com/photos/101/pexels-photo-101.jpeg",
+             "landing": "https://www.pexels.com/photo/101/"},
+            {"id": "102", "alt": "Conference audience listening to a speaker in an auditorium",
+             "hd_url": "https://images.pexels.com/photos/102/pexels-photo-102.jpeg",
+             "landing": "https://www.pexels.com/photo/102/"},
+        ]
+
+    colourful = Image.new("RGB", (1600, 900), (40, 140, 200))
+    draw = ImageDraw.Draw(colourful)
+    for i in range(0, 900, 60):
+        draw.rectangle([0, i, 1600, i + 30], fill=(250, 190, 30))
+    colour_buf = io.BytesIO()
+    colourful.save(colour_buf, format="JPEG")
+    colour_bytes = colour_buf.getvalue()
+
+    def fake_fetch(url, **kwargs):
+        calls.append(url)
+        return {"data": colour_bytes, "mime": "image/jpeg", "kind": "raster",
+                "final_url": url, "bytes": len(colour_bytes)}
+
+    monkeypatch.setattr(stock_web, "get_query_items", fake_items)
+    monkeypatch.setattr(media, "fetch_image", fake_fetch)
+    result = media._fetch_pexels_web_stock(
+        "Conference", "Global Youth Conference",
+        context={"title": "Global Youth Conference", "organizer": "Example",
+                 "category": "Conference", "summary": "", "location": ""},
+    )
+    assert result and result["provider"] == "pexels_web"
+    assert result["url"].endswith("/102/")
+    assert all("/101/" not in u for u in calls)
+    assert "pexels" in result["attribution"].lower()
+    media.reset_stock_state()
+
+
+def test_vision_unavailable_falls_back_to_metadata_relevance(monkeypatch):
+    monkeypatch.setenv("MEDIA_VISION", "1")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setenv("MEDIA_VISION_CACHE", ":memory:")
+    media.reset_vision_state()
+    monkeypatch.setattr(media, "_vision_generate_json", lambda jpeg, prompt: None)
+    photo = Image.open(io.BytesIO(make_image(1200, 630)))
+    verdict = media.classify_photo_content(
+        photo, url="https://example.org/campus.jpg", alt="Students on campus",
+        title="Scholarship", category="Scholarship", context_kind="official_announcement",
+    )
+    assert verdict["accepted"] is True
+    assert verdict["source"] == "heuristic"
+    media.reset_vision_state()
+
+
+def test_stock_query_plan_uses_title_topic_before_summary_topic():
+    qs = media.stock_queries(
+        "Fellowship", "FASPE Journalism Fellowship 2027",
+        summary="Professional ethics program for journalists, lawyers and doctors",
+    )
+    assert any("art" in q or "film" in q or "photography" in q or "design" in q for q in qs[:5])

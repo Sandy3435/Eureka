@@ -76,11 +76,6 @@ export default function OpportunityImage({
           onError={() => setFailedSrc(src)}
           className={`block h-full w-full object-cover ${imageClassName}`}
         />
-        {image.attribution && (
-          <span className="pointer-events-none absolute bottom-1.5 right-1.5 z-[1] max-w-[72%] truncate rounded bg-black/60 px-1.5 py-0.5 text-[9px] font-medium leading-none text-white/95 backdrop-blur-sm">
-            {image.attribution}
-          </span>
-        )}
       </div>
     )
   }

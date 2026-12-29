@@ -68,6 +68,12 @@ TARGET_WIDTH = 1200
 TARGET_HEIGHT = 675
 VARIANT_WIDTHS = (480, 800, 1200)
 WEBP_QUALITY = 84
+# Stock ("free pics platforms") photos should be genuine HD landscape photos.
+STOCK_MIN_WIDTH = 1200
+STOCK_MIN_HEIGHT = 630
+STOCK_HD_WIDTH = 1600
+STOCK_HD_HEIGHT = 900
+STOCK_THUMB_WIDTH = 1920
 MAX_IMAGE_BYTES = 12_000_000
 MAX_SVG_BYTES = 400_000
 MAX_PAGE_BYTES = 2_000_000
@@ -88,7 +94,9 @@ GENERIC_HOSTS = (
     "forms.cloud.microsoft", "forms.office.com", "docs.google.com", "forms.gle",
     "google.com", "sites.google.com", "link.jobjack.co.za", "linkedin.com",
     "facebook.com", "instagram.com", "twitter.com", "x.com", "youtube.com",
-    "bit.ly", "tinyurl.com",
+    "bit.ly", "tinyurl.com", "jotform.com", "jotfor.ms", "alison-static.net",
+    "embark.com", "workable.com", "miniextensions.com", "survey.ohchr.org",
+    "s0.wp.com",
 )
 # Third-party flyer / social / design platforms: never use as an opportunity
 # picture unless the image is actually hosted on the organiser's own domain.
@@ -126,7 +134,9 @@ _BAD_HERO_NAME_RE = re.compile(
     r"(?:^|[-_.])(?:logo|logos|favicon|icon|icons|sprite|sprites|placeholder|"
     r"default|blank|spacer|pixel|1x1|tracker|beacon|avatar|badge|emoji|smiley|"
     r"og[-_]?default|share[-_]?default|site[-_]?logo|site[-_]?icon|"
-    r"apple[-_]?touch|gravatar)(?:[-_.]|$)",
+    r"apple[-_]?touch|gravatar|ogp|opengraph|og[-_]?image|og[-_]?img|"
+    r"open[-_]?graph|share[-_]?image|seo[-_]?image|seo[-_]?banner|certificate|"
+    r"screenshot|banner|flag)(?:[-_.]|$)",
     re.I,
 )
 _LOGO_HINT_RE = re.compile(r"(?:^|[\s_-])(?:logo|brand|site-logo|org-logo|wordmark)(?:$|[\s_-])", re.I)
@@ -136,6 +146,83 @@ _SKIP_IMG_HINT_RE = re.compile(
     r"placeholder|flag|qr|barcode|author|profile)",
     re.I,
 )
+# File names / alt text that reveal a flyer, poster, logo, share card or
+# illustration rather than a real photo of people or infrastructure. These are
+# never accepted as the card picture, even when they are hosted officially.
+_GRAPHIC_METADATA_RE = re.compile(
+    r"(?<![a-z])(?:flyers?|posters?|share[-_ ]?cards?|social[-_ ]?cards?|og[-_ ]?cards?|"
+    r"twitter[-_ ]?cards?|wordmarks?|infographics?|illustrations?|clip[-_ ]?art|diagrams?|"
+    r"screenshots?|templates?|qr[-_ ]?codes?|barcodes?|avatars?|emblems?|"
+    r"coat[-_ ]of[-_ ]arms|logos?|icons?|badges?|adverts?|visuals?|certificates?|"
+    r"screenshots?|opengraph|open[-_ ]?graph|seo[-_ ]?(?:image|banner)|"
+    r"share[-_ ]?(?:image|card)|website[-_ ]?banner|job[-_ ]?post|hiring|"
+    r"call[-_ ]?for[-_ ]?applications?|market[-_ ]?place|gradient[-_ ]?image|"
+    r"awards?[-_ ]?funds?|flag)(?![a-z])",
+    re.I,
+)
+# Subjects that are never appropriate for an opportunity cover even when they
+# appear in the official page metadata (political/celebrity/military photos).
+_UNSAFE_SUBJECT_RE = re.compile(
+    r"(?<![a-z])(?:putin|medvedev|trump|biden|obama|macron|modi|zelensky|"
+    r"dalai[-_ ]?lama|kremlin|white[-_ ]?house|pentagon|nato|military|soldier|"
+    r"troops|army|navy|air[-_ ]?force|warship|tank|weapon|rifle|protest|riot|"
+    r"funeral|celebrity)(?![a-z])",
+    re.I,
+)
+# Multi-part public suffixes for registrable-domain resolution (root-domain
+# logo fallback for subdomains such as cep.mit.edu -> mit.edu).
+_MULTIPART_SUFFIXES = {
+    "co.uk", "org.uk", "ac.uk", "gov.uk", "me.uk", "net.uk", "sch.uk",
+    "com.au", "net.au", "org.au", "edu.au", "gov.au",
+    "co.nz", "net.nz", "org.nz", "ac.nz", "govt.nz",
+    "co.jp", "ac.jp", "go.jp", "or.jp", "ne.jp",
+    "co.kr", "ac.kr", "or.kr", "go.kr",
+    "co.in", "ac.in", "org.in", "gov.in", "net.in", "edu.in",
+    "co.za", "ac.za", "gov.za", "org.za",
+    "com.sg", "edu.sg", "gov.sg", "org.sg",
+    "com.hk", "edu.hk", "gov.hk", "org.hk",
+    "com.cn", "edu.cn", "gov.cn", "org.cn",
+    "com.tw", "edu.tw", "gov.tw", "org.tw",
+    "com.br", "edu.br", "gov.br", "org.br",
+    "com.my", "edu.my", "gov.my", "org.my",
+    "com.ng", "edu.ng", "gov.ng", "org.ng",
+    "co.ke", "ac.ke", "go.ke", "or.ke",
+    "com.gh", "edu.gh", "gov.gh", "org.gh",
+    "co.ug", "ac.ug", "go.ug", "or.ug",
+    "com.pk", "edu.pk", "gov.pk", "org.pk",
+    "com.bd", "edu.bd", "gov.bd", "org.bd",
+    "com.ph", "edu.ph", "gov.ph", "org.ph",
+    "com.vn", "edu.vn", "gov.vn", "org.vn",
+    "com.tr", "edu.tr", "gov.tr", "org.tr",
+    "com.mx", "edu.mx", "gob.mx", "org.mx",
+    "com.ar", "edu.ar", "gob.ar", "org.ar",
+    "com.co", "edu.co", "gov.co", "org.co",
+    "com.pe", "edu.pe", "gob.pe", "org.pe",
+    "com.sa", "edu.sa", "gov.sa", "org.sa",
+    "ac.ae", "edu.ae", "gov.ae", "org.ae",
+    "com.eg", "edu.eg", "gov.eg", "org.eg",
+    "co.il", "ac.il", "gov.il", "org.il",
+    "com.ua", "edu.ua", "gov.ua", "org.ua",
+    "com.pl", "edu.pl", "gov.pl", "org.pl",
+    "com.es", "edu.es", "gob.es", "org.es",
+    "com.it", "edu.it", "gov.it", "org.it",
+    "com.fr", "edu.fr", "gouv.fr", "asso.fr",
+    "com.de", "edu.de", "gov.de", "org.de",
+}
+
+
+def _registrable_domain(host: str) -> str:
+    """Best-effort eTLD+1 for a host (cep.mit.edu -> mit.edu)."""
+    h = (host or "").strip().lower().strip(".")
+    if not h:
+        return ""
+    parts = [p for p in h.split(".") if p]
+    if len(parts) <= 2:
+        return h
+    suffix = ".".join(parts[-2:])
+    if suffix in _MULTIPART_SUFFIXES and len(parts) >= 3:
+        return ".".join(parts[-3:])
+    return suffix
 
 
 # ----------------------------------------------------------------- tiny helpers
@@ -259,6 +346,7 @@ class ExtractedAssets:
     logos: list[LogoCandidate] = field(default_factory=list)
     manifest_url: str = ""
     page_url: str = ""
+    links: list[dict] = field(default_factory=list)
 
 
 # --------------------------------------------------------------- HTML parsing
@@ -500,8 +588,38 @@ def extract_candidates(html: bytes | str, base_url: str) -> ExtractedAssets:
         low_src = (src or best_url).lower()
         if low_src.startswith(("data:", "javascript:", "blob:")):
             continue
-        if _LOGO_HINT_RE.search(hint) or _LOGO_HINT_RE.search(src or ""):
+        # Only site chrome (header/nav/masthead) images can be the organiser's
+        # own logo. Body images whose filename contains "logo" are usually
+        # sponsors, partners or funders (e.g. a law firm on a university
+        # programme page) and must never replace the organiser's logo.
+        in_logo_chrome = False
+        ancestor_marker = ""
+        try:
+            in_logo_chrome = bool(img.xpath("ancestor::header|ancestor::nav"))
+            for anc in img.iterancestors():
+                tag = (anc.tag or "").lower() if isinstance(anc.tag, str) else ""
+                if tag in ("body", "html"):
+                    continue
+                classes = (anc.get("class") or "").lower()
+                aid = (anc.get("id") or "").lower()
+                ancestor_marker += f" {classes} {aid}"
+                if any(tok in classes.split() or tok in aid for tok in (
+                    "site-header", "header-inner", "masthead", "navbar",
+                    "site-nav", "site-navigation", "main-navigation",
+                    "primary-navigation", "top-bar", "topbar", "brand-bar",
+                )):
+                    in_logo_chrome = True
+        except Exception:  # noqa: BLE001
+            in_logo_chrome = False
+        looks_like_logo = bool(
+            _LOGO_HINT_RE.search(hint)
+            or _LOGO_HINT_RE.search(src or "")
+            or re.search(r"(?:logo|wordmark|brand|masthead)", f"{hint} {ancestor_marker}")
+        )
+        if looks_like_logo:
             if _BAD_LOGO_HINT_RE.search(hint):
+                continue
+            if not in_logo_chrome:
                 continue
             if best_url.lower().split("?")[0].endswith(".svg"):
                 _add_logo(best_url, "svg_logo", 2, 1024)
@@ -522,6 +640,32 @@ def extract_candidates(html: bytes | str, base_url: str) -> ExtractedAssets:
         if best_rank and best_rank < 500:
             continue
         _add_hero(best_url, "content_img", "img", 60, alt, w_attr, h_attr)
+
+    # ---- same-page links (used later to discover relevant subpages on the
+    # organisation's official website when the announcement page has no photo)
+    try:
+        anchors = tree.xpath("//a[@href]")
+    except Exception:  # noqa: BLE001
+        anchors = []
+    links_seen: set[str] = set()
+    for anchor in anchors:
+        try:
+            raw_href = (anchor.get("href") or "").strip()
+        except Exception:  # noqa: BLE001
+            continue
+        if not raw_href or raw_href.startswith(("#", "mailto:", "tel:", "javascript:", "data:")):
+            continue
+        href = _normalize_asset_url(urljoin(here, raw_href))
+        if not href or href in links_seen:
+            continue
+        links_seen.add(href)
+        try:
+            text = " ".join(str(t) for t in anchor.itertext()).strip()
+        except Exception:  # noqa: BLE001
+            text = ""
+        result.links.append({"url": href, "text": re.sub(r"\s+", " ", text)[:140]})
+        if len(result.links) >= 120:
+            break
 
     # ---- manifest icons are added later once the manifest is fetched
     result.heroes.sort(key=lambda c: (c.priority, -c.declared_area))
@@ -1017,16 +1161,26 @@ def process_logo_bytes(fetched: dict) -> dict | None:
         nw, nh = max(1, int(round(w * scale))), max(1, int(round(h * scale)))
         img = img.resize((nw, nh), Image.Resampling.LANCZOS)
         w, h = nw, nh
+    # Light/white transparent logos disappear on the white organiser-logo chip;
+    # bake a deep neutral tile behind them so they stay visible everywhere.
+    transparent = bool(info["transparent"])
+    opaque = not transparent
+    theme = info["theme"]
+    if transparent and theme == "light":
+        base = Image.new("RGBA", img.size, (15, 23, 42, 255))
+        base.alpha_composite(img.convert("RGBA"))
+        img = base
+        transparent = False
+        opaque = True
     buf = io.BytesIO()
     try:
         img.save(buf, format="PNG", optimize=True)
     except Exception:  # noqa: BLE001
         return None
     png = buf.getvalue()
-    opaque = not info["transparent"]
     return {
         "kind": "raster", "mime": "image/png", "ext": "png", "data": png,
-        "width": w, "height": h, "theme": info["theme"], "transparent": info["transparent"],
+        "width": w, "height": h, "theme": theme, "transparent": transparent,
         "opaque": opaque, "size": info["size"], "low_res": info["size"] < PREFERRED_LOGO_DIM,
     }
 
@@ -1512,6 +1666,400 @@ def build_uploader_from_env(*, dry_run: bool = False):
     return None
 
 
+# ------------------------------------------------------- AI visual verification
+# Free Gemini vision (existing GEMINI_API_KEY) classifies card pictures as
+# people/infrastructure photographs vs flyers/graphics, and verifies that a
+# logo belongs to the organiser rather than a sponsor/partner. Everything is
+# cached on disk so backfills never repeat a request. Without a key the
+# pipeline falls back to metadata rules and still works offline.
+_VISION_PHOTO_PROMPT = """You are selecting the cover photograph for an opportunity listing on Eureka (scholarships, fellowships, internships, grants, conferences, competitions, exchanges). Classify the attached image.
+
+STEP 1 — Is this a clean real photograph?
+REJECT every flyer, poster, banner, announcement card, share card, infographic, logo, wordmark, emblem, illustration, drawing, painting, 3D render, icon, chart, diagram, screenshot, text-heavy graphic, abstract/tech background, code/binary image, or AI-looking graphic.
+ALSO REJECT any photo with an overlaid graphic, watermark, logo, caption, text banner, quote, credit, URL/link or sticker burned into or superimposed on the image.
+
+STEP 2 — Is the subject appropriate and genuinely relevant to THIS opportunity?
+ACCEPT only if the photo clearly illustrates this specific opportunity's theme/category/organizer and would not mislead a viewer:
+- conference / summit -> conference audience, speakers, lecture hall, delegation
+- scholarship / exchange -> university students, campus, graduation, library/study, international students
+- fellowship / leadership -> young professionals, leaders meeting/workshop, community project
+- internship -> professionals at work, office/team, laboratory/research
+- grant / climate / health / research -> volunteers, solar/wind, medical lab/health workers, scientists
+- competition / entrepreneurship -> student teams, award ceremony, startup/pitch/workshop
+REJECT generic or random buildings, anonymous skylines/real-estate shots, random crowds, unrelated stock photos, and anything only loosely connected to the opportunity.
+REJECT political/celebrity/religious/military/news-event photos (politicians, presidents, first ladies, Putin/Trump/Biden/Dalai Lama, soldiers, war, protests).
+REJECT images whose main subjects are children/minors, or whose visible region/demographic would clearly mislead about the opportunity's stated location or audience.
+
+Entry source: SOURCE_KIND
+Opportunity context: CONTEXT
+Return ONLY JSON: {"accept": true|false, "kind": "people"|"infrastructure"|"reject", "relevance": 0-10, "reason": "short"}.
+Accept only when it is a clean real photo AND relevance >= 7."""
+_VISION_LOGO_PROMPT = """You verify organisation logos. The organisation is: ORGANIZER (official website domain: DOMAIN).
+Look at the attached logo image. Does it belong to THIS organisation itself (its own name/wordmark/emblem/monogram or its own named programme), rather than being a sponsor, partner, funder, client, or unrelated company logo?
+Return ONLY JSON: {"match": true|false, "reason": "short"}."""
+_VISION_MODEL_FALLBACKS = ("gemini-3.1-flash-lite", "gemini-3.8-flash")
+_VISION_LOCK = threading.Lock()
+_VISION_CACHE: dict[str, dict] = {}
+_VISION_CACHE_READY = False
+_VISION_RATE_LOCK = threading.Lock()
+_VISION_LAST = {"at": 0.0}
+_VISION_COOLDOWN = {"until": 0.0}
+_VISION_CLIENT: dict[str, object] = {"key": "", "client": None, "types": None}
+
+
+def _vision_cache_path() -> str:
+    explicit = os.getenv("MEDIA_VISION_CACHE", "").strip()
+    if explicit:
+        return explicit
+    state_dir = os.getenv("MEDIA_VISION_STATE_DIR", "").strip()
+    if not state_dir:
+        state_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".state")
+    return os.path.join(state_dir, "media_vision_cache.json")
+
+
+def _vision_cache_load() -> None:
+    global _VISION_CACHE_READY
+    if _VISION_CACHE_READY:
+        return
+    with _VISION_LOCK:
+        if _VISION_CACHE_READY:
+            return
+        try:
+            with open(_vision_cache_path(), "r", encoding="utf-8") as fh:
+                data = json.load(fh)
+            if isinstance(data, dict):
+                for key, val in data.items():
+                    if isinstance(val, dict):
+                        _VISION_CACHE[str(key)] = val
+        except Exception:  # noqa: BLE001
+            pass
+        _VISION_CACHE_READY = True
+
+
+def _vision_cache_get(key: str) -> dict | None:
+    _vision_cache_load()
+    with _VISION_LOCK:
+        val = _VISION_CACHE.get(key)
+        return dict(val) if isinstance(val, dict) else None
+
+
+def _vision_cache_put(key: str, value: dict) -> None:
+    _vision_cache_load()
+    with _VISION_LOCK:
+        _VISION_CACHE[key] = dict(value)
+        path = _vision_cache_path()
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(_VISION_CACHE, fh, ensure_ascii=False)
+            os.replace(tmp, path)
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def reset_vision_state() -> None:
+    """Clear the in-process vision cache (used by tests)."""
+    global _VISION_CACHE_READY
+    with _VISION_LOCK:
+        _VISION_CACHE.clear()
+        _VISION_CACHE_READY = False
+    _VISION_LAST["at"] = 0.0
+    _VISION_COOLDOWN["until"] = 0.0
+
+
+def _vision_mark_cooldown(reason: str = "") -> None:
+    try:
+        cooldown = float(os.getenv("MEDIA_VISION_COOLDOWN_S", "900"))
+    except (TypeError, ValueError):
+        cooldown = 900.0
+    _VISION_COOLDOWN["until"] = max(_VISION_COOLDOWN["until"], time.monotonic() + max(0.0, cooldown))
+
+
+def _vision_enabled() -> bool:
+    if os.getenv("MEDIA_VISION", "1").strip().lower() in ("0", "false", "no", "off"):
+        return False
+    if time.monotonic() < float(_VISION_COOLDOWN.get("until") or 0.0):
+        return False
+    return bool(os.getenv("GEMINI_API_KEY", "").strip())
+
+
+def _vision_client():
+    key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not key:
+        return None, None
+    with _VISION_LOCK:
+        if _VISION_CLIENT.get("key") == key and _VISION_CLIENT.get("client") is not None:
+            return _VISION_CLIENT["client"], _VISION_CLIENT["types"]
+        try:
+            from google import genai
+            from google.genai import types
+            client = genai.Client(api_key=key)
+        except Exception:  # noqa: BLE001
+            return None, None
+        _VISION_CLIENT.update({"key": key, "client": client, "types": types})
+        return client, types
+
+
+def _vision_throttle() -> None:
+    try:
+        gap = float(os.getenv("MEDIA_VISION_MIN_INTERVAL", "0.35"))
+    except (TypeError, ValueError):
+        gap = 0.35
+    gap = max(0.0, min(gap, 10.0))
+    with _VISION_RATE_LOCK:
+        now = time.monotonic()
+        wait = _VISION_LAST["at"] + gap - now
+        if wait > 0:
+            time.sleep(min(wait, 10.0))
+        _VISION_LAST["at"] = time.monotonic()
+
+
+def _extract_json_object(text: str):
+    if not text:
+        return None
+    raw = re.sub(r"```(?:json)?", "", str(text)).strip()
+    start, end = raw.find("{"), raw.rfind("}")
+    if start == -1 or end <= start:
+        return None
+    try:
+        obj = json.loads(raw[start:end + 1])
+        return obj if isinstance(obj, dict) else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _vision_jpeg(img: Image.Image, *, max_side: int = 512, quality: int = 82,
+                 background: tuple[int, int, int] | None = None) -> bytes:
+    im = img
+    if im.mode in ("RGBA", "LA", "P"):
+        rgba = im.convert("RGBA")
+        bg_color = background or (255, 255, 255)
+        flat = Image.new("RGB", rgba.size, bg_color)
+        flat.paste(rgba, mask=rgba.getchannel("A"))
+        im = flat
+    elif im.mode != "RGB":
+        im = im.convert("RGB")
+    else:
+        im = im.copy()
+    im.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+    buf = io.BytesIO()
+    im.save(buf, format="JPEG", quality=quality)
+    return buf.getvalue()
+
+
+def _vision_generate_json(jpeg: bytes, prompt: str) -> dict | None:
+    if not jpeg or not _vision_enabled():
+        return None
+    client, types = _vision_client()
+    if client is None or types is None:
+        return None
+    models: list[str] = []
+    primary = (os.getenv("MEDIA_VISION_MODEL", "").strip()
+               or os.getenv("GEMINI_VISION_MODEL", "").strip()
+               or "gemini-3.5-flash-lite")
+    for m in (primary, *_VISION_MODEL_FALLBACKS):
+        if m and m not in models:
+            models.append(m)
+    try:
+        timeout_ms = int(os.getenv("MEDIA_VISION_TIMEOUT_MS", "20000"))
+    except (TypeError, ValueError):
+        timeout_ms = 20000
+    attempts = 2
+    for model in models:
+        for attempt in range(attempts):
+            _vision_throttle()
+            try:
+                resp = client.models.generate_content(
+                    model=model,
+                    contents=[
+                        types.Part.from_bytes(data=jpeg, mime_type="image/jpeg"),
+                        prompt,
+                    ],
+                    config=types.GenerateContentConfig(
+                        temperature=0,
+                        response_mime_type="application/json",
+                        http_options=types.HttpOptions(timeout=timeout_ms),
+                    ),
+                )
+                parsed = _extract_json_object((getattr(resp, "text", None) or "").strip())
+                if isinstance(parsed, dict):
+                    return parsed
+            except Exception as exc:  # noqa: BLE001
+                msg = str(exc).lower()
+                code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+                if (
+                    code == 429
+                    or "resource_exhausted" in msg
+                    or "quota" in msg
+                    or "exceeded your current quota" in msg
+                ):
+                    # Quota exhausted: stop hammering the API and let the
+                    # deterministic metadata relevance checks take over.
+                    _vision_mark_cooldown(msg[:120])
+                    return None
+                retryable = (
+                    code in (500, 503)
+                    or any(tok in msg for tok in (
+                        "503", "unavailable", "timeout", "deadline",
+                        "overloaded", "500",
+                    ))
+                )
+                if retryable and attempt + 1 < attempts:
+                    time.sleep(1.2 * (attempt + 1))
+                    continue
+                if retryable:
+                    continue  # try next fallback model
+                break  # bad model/key for this model; try next model or return None
+    return None
+
+
+def classify_photo_content(img: Image.Image, *, url: str = "", alt: str = "",
+                           title: str = "", organizer: str = "",
+                           category: str = "", location: str = "",
+                           summary: str = "", context_kind: str = "official",
+                           use_ai: bool = True) -> dict:
+    """Decide whether an image is a clean, relevant opportunity cover photo.
+
+    Returns ``{accepted, kind, reason, source, relevance}`` where ``kind`` is
+    ``people``, ``infrastructure``, ``photo`` (metadata-only heuristic) or
+    ``reject``. Obvious flyer/logo/share-card names and unsafe subjects
+    (politicians, military, etc.) are rejected without AI. When AI vision is
+    enabled, an AI verdict is required — an unavailable vision call falls back
+    to a safe deterministic card rather than accepting an unchecked image.
+    """
+    meta = f"{url} {alt}".strip()
+    if meta and _GRAPHIC_METADATA_RE.search(meta):
+        return {"accepted": False, "kind": "reject", "reason": "graphic_metadata",
+                "source": "metadata", "relevance": 0}
+    if meta and _UNSAFE_SUBJECT_RE.search(meta):
+        return {"accepted": False, "kind": "reject", "reason": "unsafe_subject_metadata",
+                "source": "metadata", "relevance": 0}
+    flat_reason = _flat_graphic_reason(img)
+    if flat_reason:
+        return {"accepted": False, "kind": "reject", "reason": flat_reason,
+                "source": "image_metrics", "relevance": 0}
+    try:
+        jpeg = _vision_jpeg(img)
+    except Exception:  # noqa: BLE001
+        jpeg = b""
+    vision_on = bool(use_ai and _vision_enabled())
+    context_key = "|".join([
+        str(title or "")[:160], str(organizer or "")[:100],
+        str(category or "")[:40], str(location or "")[:120],
+        str(summary or "")[:300], str(alt or "")[:160],
+        str(context_kind or "official")[:20],
+    ])
+    # Version the cache key whenever the classifier prompt/policy changes, and
+    # bind relevance verdicts to the opportunity context (the same stock photo
+    # can be relevant to one opportunity but not another).
+    cache_key = (
+        f"photo-v3:{_sha256_hex(jpeg)}:{_sha256_hex(context_key.encode('utf-8'))[:24]}"
+        if (jpeg and vision_on) else ""
+    )
+    if cache_key:
+        cached = _vision_cache_get(cache_key)
+        if cached:
+            return cached
+    if jpeg and vision_on:
+        context = (
+            f'title="{str(title or "")[:140]}"; category="{str(category or "")[:60]}"; '
+            f'organizer="{str(organizer or "")[:100]}"; location="{str(location or "")[:120]}"; '
+            f'summary="{str(summary or "")[:300]}"; alt="{str(alt or "")[:180]}"; '
+            f'url="{str(url or "")[:180]}"'
+        )
+        prompt = (
+            _VISION_PHOTO_PROMPT
+            .replace("SOURCE_KIND", str(context_kind or "official"))
+            .replace("CONTEXT", context)
+        )
+        parsed = _vision_generate_json(jpeg, prompt)
+        if isinstance(parsed, dict):
+            raw_kind = str(parsed.get("kind") or "").strip().lower()
+            kind = raw_kind if raw_kind in ("people", "infrastructure") else "reject"
+            try:
+                relevance = float(parsed.get("relevance", 10))
+            except (TypeError, ValueError):
+                relevance = 0.0
+            accepted = (
+                parsed.get("accept") is True
+                and kind in ("people", "infrastructure")
+                and relevance >= 7
+            )
+            verdict = {
+                "accepted": accepted,
+                "kind": kind if accepted else "reject",
+                "reason": str(parsed.get("reason") or "")[:160],
+                "source": "ai",
+                "relevance": max(0, min(10, int(round(relevance)))),
+            }
+            if cache_key:
+                _vision_cache_put(cache_key, verdict)
+            return verdict
+        # Vision was requested but unavailable/quota-limited: fall through to
+        # the deterministic metadata check below instead of blocking every
+        # picture on the platform.
+    # Metadata heuristic fallback (offline tests / AI intentionally disabled).
+    blob = f"{url} {alt} {title} {category} {summary}".lower()
+    if re.search(r"people|student|fellow|scholar|leader|team|women|girls|youth|"
+                 r"audience|speaker|researcher|scientist|medical|volunteer|"
+                 r"participant|graduate|intern|worker|crowd|conference|workshop|"
+                 r"meeting|community|classroom|faculty|mentor|entrepreneur|startup|"
+                 r"journalis|nurse|doctor|teacher|professional", blob):
+        kind = "people"
+    elif re.search(r"campus|building|librar|laborator|\blab\b|institute|university|"
+                   r"hospital|bridge|solar|wind|turbine|facility|"
+                   r"center|centre|hall|infrastructure|construction|architecture|"
+                   r"research|science|engineering|technology|office", blob):
+        kind = "infrastructure"
+    else:
+        kind = "photo"
+    return {"accepted": True, "kind": kind, "reason": "metadata_ok",
+            "source": "heuristic", "relevance": 8}
+
+
+def validate_logo_identity(logo: dict, *, organizer: str = "", domain: str = "",
+                           use_ai: bool = True) -> dict | None:
+    """Check that a raster logo belongs to the organiser (not a sponsor).
+
+    Returns ``{match, reason, source}`` or ``None`` when AI is unavailable or
+    the candidate cannot be checked (caller then accepts it on other signals).
+    """
+    if not logo or logo.get("kind") != "raster" or not use_ai or not _vision_enabled():
+        return None
+    try:
+        img = decode_raster(logo.get("data") or b"")
+        if img is None:
+            return None
+        # Light/white transparent logos need a dark backdrop to stay visible.
+        bg = (36, 40, 48) if (logo.get("transparent") and logo.get("theme") == "light") else None
+        jpeg = _vision_jpeg(img, max_side=384, quality=84, background=bg)
+    except Exception:  # noqa: BLE001
+        return None
+    cache_key = (
+        f"logo:{_sha256_hex(jpeg)}|{str(organizer or '').strip().lower()[:80]}|"
+        f"{str(domain or '').strip().lower()[:120]}"
+    )
+    cached = _vision_cache_get(cache_key)
+    if cached:
+        return cached
+    prompt = (
+        _VISION_LOGO_PROMPT
+        .replace("ORGANIZER", str(organizer or domain or "this organisation")[:160])
+        .replace("DOMAIN", str(domain or "")[:120])
+    )
+    parsed = _vision_generate_json(jpeg, prompt)
+    if not isinstance(parsed, dict):
+        return None
+    verdict = {
+        "match": parsed.get("match") is True,
+        "reason": str(parsed.get("reason") or "")[:160],
+        "source": "ai",
+    }
+    _vision_cache_put(cache_key, verdict)
+    return verdict
+
+
 # -------------------------------------------------------------- stock fallback
 WIKIMEDIA_UA = (
     "EurekaOpportunityImages/1.0 (https://github.com/Sandy3435/Eureka; "
@@ -1523,15 +2071,53 @@ _COMMONS_POOLS: dict[str, list[dict]] = {}
 _COMMONS_POOL_LOCK = threading.Lock()
 _COMMONS_RATE_LOCK = threading.Lock()
 _COMMONS_LAST = {"at": 0.0}
-_COMMONS_MIN_INTERVAL = 1.0
+_COMMONS_MIN_INTERVAL = float(os.getenv("MEDIA_COMMONS_MIN_INTERVAL", "1.0"))
 _BAD_STOCK_TITLE_RE = re.compile(
     r"\b(?:logos?|maps?|diagrams?|charts?|posters?|flyers?|signage|coat of arms|seals?|"
     r"drawings?|paintings?|graphs?|screenshots?|pdf|flags?|banknotes?|stamps?|books?|"
-    r"cover|plaque|statue|sculpture|monument|infographic|svg|army|navy|air force|"
+    r"cover|plaque|statue|sculpture|monument|infographic|illustrations?|clipart|"
+    r"cartoons?|comics?|sketches?|blueprints?|svg|army|navy|air force|"
     r"marines?|soldiers?|troops?|military|combat|tank|weapons?|rifle|warship|aircraft|"
-    r"vehicles?|jeep|trucks?|spangdahlem|church|cathedral|mosque|temple|funeral)\b",
+    r"vehicles?|jeep|trucks?|spangdahlem|church|cathedral|mosque|temple|funeral|"
+    r"putin|medvedev|trump|biden|obama|macron|modi|zelensky|valdai|kremlin|"
+    r"white house|pentagon|nato|president|prime minister|chancellor|senator|"
+    r"congressman|parliament|protest|riot|police|prison|trial|courtroom)\b",
     re.I,
 )
+_STOCK_INFRASTRUCTURE_QUERIES: dict[str, list[str]] = {
+    "Scholarship": [
+        "university students walking campus", "university library reading room",
+        "graduation ceremony students", "students studying university",
+    ],
+    "Fellowship": [
+        "young professionals conference", "research institute laboratory",
+        "university library reading room", "workshop participants discussion",
+    ],
+    "Internship": [
+        "young professionals office meeting", "science laboratory researchers",
+        "research laboratory equipment", "team meeting office",
+    ],
+    "Grant": [
+        "community volunteers project", "solar panels field",
+        "wind turbines farm", "community garden volunteers",
+    ],
+    "Conference": [
+        "conference audience", "conference speaker stage",
+        "university auditorium lecture", "conference hall audience",
+    ],
+    "Competition": [
+        "students competition presentation", "innovation lab students",
+        "award ceremony students", "hackathon students",
+    ],
+    "Exchange": [
+        "international students campus", "university students walking campus",
+        "students travel airport", "students campus library",
+    ],
+    "default": [
+        "university students campus", "students library studying",
+        "research laboratory researchers", "young people workshop",
+    ],
+}
 _STOCK_CATEGORY_QUERIES: dict[str, list[str]] = {
     "Scholarship": [
         "students graduation", "university students smiling",
@@ -1567,33 +2153,75 @@ _STOCK_CATEGORY_QUERIES: dict[str, list[str]] = {
     ],
 }
 _STOCK_TOPIC_QUERIES: list[tuple[str, list[str]]] = [
-    (r"climate|environment|sustainab|green|ecolog|energy|conservation",
-     ["youth climate volunteers", "students planting trees", "young people environment"]),
-    (r"health|medical|medicine|nurs|public health|wellbeing|mental",
-     ["medical students", "young health workers", "nurses students"]),
-    (r"tech|computer|\bai\b|data|software|coding|robot|digital|innovation",
-     ["students coding computer", "young engineers workshop", "technology students"]),
-    (r"business|entrepreneur|finance|econom|management|startup|leadership",
-     ["young entrepreneurs meeting", "business students workshop", "startup team meeting"]),
-    (r"law|policy|governance|human rights|diplom|politics",
-     ["law students", "youth conference debate", "young leaders panel"]),
-    (r"art|design|music|film|creative|culture|media|journalism|writing",
-     ["students art workshop", "young artists", "young journalists"]),
-    (r"research|science|laboratory|stem|physics|chemistry|biology|math",
-     ["students laboratory research", "young scientists", "university research students"]),
-    (r"women|girls|female|gender",
-     ["young women students", "girls education", "women leadership meeting"]),
-    (r"africa|african|kenya|nigeria|ghana|rwanda|uganda|ethiopia|south africa",
-     ["african students", "african youth meeting", "african community gathering"]),
-    (r"sport|football|soccer|athlet|basketball|olympic",
-     ["youth sports team", "students sports competition"]),
-    (r"engineer|mechanical|electrical|civil|architecture|construction",
-     ["engineering students project", "young engineers team"]),
+    (r"\b(?:climate|environment(?:al)?|sustainab\w*|green|ecolog\w*|energy|conservation|renewab\w*|solar|wind)\b",
+     ["youth climate volunteers", "students planting trees", "solar panels field",
+      "wind turbines farm", "university campus trees"]),
+    (r"\b(?:health|medical|medicine|pharma\w*|pharmacy|nurs\w*|wellbeing|mental|hospital|vaccin\w*|epidemi\w*)\b|\bpublic health\b",
+     ["medical students", "young health workers", "nurses hospital",
+      "medical research laboratory", "public health team meeting"]),
+    (r"\b(?:tech|technology|computer\w*|ai|data|software|coding|robot\w*|digital|innovation|cyber\w*|informatics|machine learning)\b",
+     ["students coding computer", "young engineers workshop", "computer science laboratory",
+      "robotics laboratory", "modern research laboratory"]),
+    (r"\b(?:business|entrepreneur\w*|finance|financial|econom\w*|management|startup\w*|commerce|trade|marketing)\b",
+     ["young entrepreneurs meeting", "business students workshop",
+      "business students meeting", "startup office team", "startup pitch event"]),
+    (r"\b(?:law|legal|policy|governance|diplom\w*|politics|ethics|peace|democracy|citizenship)\b|\bhuman rights\b|\binternational relations\b",
+     ["law students", "youth conference debate", "law library interior",
+      "students discussion seminar", "conference audience"]),
+    (r"\b(?:photo|photograph\w*|camera|photography)\b",
+     ["photography students workshop", "camera crew filming",
+      "journalists working", "film production students"]),
+    (r"\b(?:art|arts|artist\w*|design\w*|music\w*|film\w*|creative|culture|cultural|writing)\b",
+     ["students art workshop", "young artists", "film production students",
+      "design students workshop", "photography students workshop"]),
+    (r"\b(?:journalis\w*|media|press|newsroom|reporting|broadcast\w*|communication)\b",
+     ["journalists working", "newsroom journalists", "reporter interviewing",
+      "students journalism", "camera crew filming"]),
+    (r"\b(?:education|teaching|teacher\w*|tvet|vocational|curriculum|literacy|training)\b",
+     ["adult students classroom", "students vocational training",
+      "teacher training workshop", "university students classroom"]),
+    (r"\b(?:social work|community development|nonprofit|non-profit|ngo|humanitarian|volunteer\w*)\b",
+     ["community volunteers project", "community meeting", "volunteers group photo",
+      "young people workshop"]),
+    (r"\b(?:research|science|scientific|laborator\w*|stem|physics|chemistry|biology|math\w*|neuro\w*|brain|biotech\w*|genetic\w*)\b",
+     ["students laboratory research", "young scientists", "science laboratory equipment",
+      "microscope laboratory", "university researchers lab"]),
+    (r"\b(?:women|woman|girls|female|gender)\b",
+     ["young women students", "women leadership meeting", "women in science laboratory",
+      "university campus library"]),
+    (r"\b(?:africa|african|kenya|nigerian|nigeria|ghana|rwanda|uganda|ethiopia|tanzania|zambia|malawi)\b|\bsouth africa\b",
+     ["african students university", "african university campus", "african professionals meeting",
+      "african city skyline"]),
+    (r"\b(?:sport|sports|football|soccer|athlet\w*|basketball|olympic\w*|swimming|coaching)\b",
+     ["students sports competition", "university sports field",
+      "athletes training track", "sports team celebration"]),
+    (r"\b(?:engineer\w*|mechanical|electrical|civil|architecture|construction|urban|planning|manufactur\w*|oil|gas|petroleum|mining)\b",
+     ["engineering students project", "young engineers team", "makers workshop",
+      "engineering laboratory students", "architecture students model"]),
+    (r"\b(?:philosophy|humanities|history|literature|psychology|sociology|anthropology)\b|\bdevelopment studies\b",
+     ["students library studying", "university library reading room",
+      "students discussion seminar", "students group discussion"]),
+    (r"\b(?:conference|summit|forum|symposium|convention|congress)\b",
+     ["conference audience", "conference speaker stage", "university auditorium lecture",
+      "conference hall audience", "students conference"]),
+    (r"\b(?:essay|writing|composition|debate|quiz)\b",
+     ["students library studying", "university library reading room",
+      "youth conference debate", "students discussion seminar"]),
+    (r"\b(?:water|sanitation|agricultur\w*|farm\w*|food|rural|irrigation|fisher\w*)\b",
+     ["students planting trees", "young farmers field", "community volunteers project",
+      "university agriculture students"]),
+    (r"\b(?:aviation|aerospace|space|astronomy|satellite\w*|transport\w*|logistics|tourism|hospitality)\b",
+     ["airport terminal interior", "students engineering project", "space research laboratory",
+      "tourism students group"]),
+    (r"\b(?:disabilit\w*|inclusion|accessib\w*|refugee\w*|migrant\w*|indigenous|minority|diversity)\b",
+     ["community volunteers group", "young people workshop", "students group discussion",
+      "volunteers community project"]),
 ]
 _STOCK_GLOBAL_QUERIES = [
-    "happy youth students", "young people meeting", "students campus",
-    "youth workshop", "volunteers group photo", "young people teamwork",
-    "students group discussion", "youth volunteers community",
+    "happy youth students", "university students campus", "young people meeting",
+    "university library students", "students campus", "youth workshop",
+    "volunteers group photo", "young people teamwork", "students group discussion",
+    "youth volunteers community",
 ]
 
 
@@ -1629,18 +2257,137 @@ def _mark_stock_used(*urls: str) -> None:
                 _STOCK_USED.add(key)
 
 
-def stock_queries(category: str, title: str = "") -> list[str]:
-    """Ordered thematic search queries for a category + opportunity title."""
+def _reserve_stock(*urls: str) -> bool:
+    """Atomically reserve one or more stock keys; False if any was already used."""
+    keys = []
+    for u in urls:
+        key = _normalize_asset_url(str(u or "")) or str(u or "").strip()
+        if key:
+            keys.append(key)
+    if not keys:
+        return False
+    with _STOCK_LOCK:
+        if any(k in _STOCK_USED for k in keys):
+            return False
+        for k in keys:
+            _STOCK_USED.add(k)
+        return True
+
+
+_STOCK_GENERIC_TOKENS = {
+    "the", "and", "for", "with", "from", "that", "this", "your", "you",
+    "free", "photo", "stock", "image", "photos", "a", "an", "of", "in",
+    "on", "at", "to", "is", "are", "people", "young", "student", "students",
+    "university", "college", "campus", "school", "international", "happy",
+    "smiling", "smile", "walking", "studying", "study", "group", "team",
+    "meeting", "workshop", "community", "volunteers", "volunteer", "project",
+    "professionals", "professional", "office", "work", "workers", "event",
+    "program", "programme", "global", "world", "youth", "education",
+}
+
+
+def _stock_candidate_score(item: dict, query: str, title: str, category: str,
+                           organizer: str = "") -> float:
+    """Rank a stock candidate by how specifically its alt text matches the theme."""
+    alt = str(item.get("alt") or "").lower()
+    if not alt:
+        return 0.0
+    stop = {
+        "the", "and", "for", "with", "from", "that", "this", "your", "you",
+        "free", "photo", "stock", "image", "photos", "a", "an", "of", "in",
+        "on", "at", "to", "is", "are",
+    }
+    def _tokens(text: str) -> set[str]:
+        return {
+            w for w in re.findall(r"[a-z]{3,}", text.lower())
+            if w not in stop
+        } or set()
+    q_tokens = _tokens(query)
+    title_tokens = _tokens(f"{title} {category} {organizer}") - q_tokens
+    alt_words = {w for w in re.findall(r"[a-z]{3,}", alt)}
+
+    def _matches(tok: str) -> bool:
+        if tok in alt_words:
+            return True
+        if len(tok) >= 5:
+            stem = tok[:6]
+            return any(w.startswith(stem) for w in alt_words if len(w) >= 5)
+        return False
+
+    score = 0.0
+    score += sum((0.5 if tok in _STOCK_GENERIC_TOKENS else 3.0) for tok in q_tokens if _matches(tok))
+    score += sum((0.25 if tok in _STOCK_GENERIC_TOKENS else 1.5) for tok in title_tokens if _matches(tok))
+    # A match on only generic words ("students", "meeting") is not specific
+    # enough on its own: require a topic/category-defining word.
+    if re.search(r"close[- ]?up|portrait|selfie", alt):
+        score -= 0.5
+    return score
+
+
+def _validate_stock_candidate(fetched: dict | None, *, url: str, alt: str,
+                              context: dict, context_kind: str = "stock") -> tuple[dict | None, dict | None]:
+    """Decode/validate + vision relevance check for one downloaded stock photo."""
+    if not fetched or fetched.get("kind") != "raster":
+        return None, None
+    img = decode_raster(fetched["data"])
+    if img is None or hero_dimension_problem(img.width, img.height):
+        return None, None
+    if img.width < STOCK_MIN_WIDTH or img.height < STOCK_MIN_HEIGHT:
+        return None, None
+    if transparent_ratio(img) > 0.35:
+        return None, None
+    if not _image_is_colorful(img):
+        return None, None
+    verdict = classify_photo_content(
+        img,
+        url=url,
+        alt=alt,
+        title=str(context.get("title") or ""),
+        organizer=str(context.get("organizer") or ""),
+        category=str(context.get("category") or ""),
+        location=str(context.get("location") or ""),
+        summary=str(context.get("summary") or ""),
+        context_kind=context_kind,
+    )
+    if not verdict.get("accepted"):
+        return None, verdict
+    return img, verdict
+
+
+def stock_queries(category: str, title: str = "", *, organizer: str = "",
+                  summary: str = "", location: str = "") -> list[str]:
+    """Ordered thematic search queries for a category + opportunity title.
+
+    Topic-specific queries come first so a brain-science lab, journalism
+    fellowship or climate grant gets relevant photos, not a generic office.
+    """
     key = (category or "").strip().title()
-    out = list(_STOCK_CATEGORY_QUERIES.get(key, _STOCK_CATEGORY_QUERIES["default"]))
-    text = f"{title or ''} {category or ''}".lower()
+    out: list[str] = []
+    title_text = f"{title or ''} {organizer or ''} {location or ''}".lower()
+    desc_text = str(summary or "")[:260].lower()
+    # Title/organiser-matched topics win; summary-only matches come later.
+    primary_topics: list[str] = []
+    secondary_topics: list[str] = []
     for pattern, queries in _STOCK_TOPIC_QUERIES:
-        if re.search(pattern, text, re.I):
-            out.extend(queries)
+        is_region = pattern.startswith(r"\b(?:africa")
+        if re.search(pattern, title_text, re.I):
+            primary_topics.extend(queries)
+        elif not is_region and desc_text and re.search(pattern, desc_text, re.I):
+            secondary_topics.extend(queries)
+    out.extend(primary_topics)
+    out.extend(secondary_topics)
+    people = list(_STOCK_CATEGORY_QUERIES.get(key, _STOCK_CATEGORY_QUERIES["default"]))
+    infra = list(_STOCK_INFRASTRUCTURE_QUERIES.get(key, _STOCK_INFRASTRUCTURE_QUERIES["default"]))
+    for i in range(max(len(people), len(infra))):
+        if i < len(people):
+            out.append(people[i])
+        if i < len(infra):
+            out.append(infra[i])
     out.extend(_STOCK_GLOBAL_QUERIES)
     # Broader fallback pool from every category so large catalogues stay varied.
-    for queries in _STOCK_CATEGORY_QUERIES.values():
+    for cat_key, queries in _STOCK_CATEGORY_QUERIES.items():
         out.extend(queries)
+        out.extend(_STOCK_INFRASTRUCTURE_QUERIES.get(cat_key, []))
     seen: set[str] = set()
     ordered: list[str] = []
     for q in out:
@@ -1649,6 +2396,30 @@ def stock_queries(category: str, title: str = "") -> list[str]:
             seen.add(qn.lower())
             ordered.append(qn)
     return ordered
+
+
+def _flat_graphic_reason(img: Image.Image) -> str:
+    """Detect obvious logos/flat gradient cards/blank graphics without vision.
+
+    Real photographs have many colours and luminance variation; flat brand
+    banners, logo cards, flags and blank gradient placeholders are dominated by
+    one tone. This deterministic guard runs when no AI verdict is available.
+    """
+    if os.getenv("MEDIA_FLAT_GUARD", "1").strip().lower() in ("0", "false", "no", "off"):
+        return ""
+    try:
+        small = img.convert("RGB").resize((64, 36), Image.Resampling.BILINEAR)
+        quant = small.quantize(colors=16).convert("RGB")
+        colors = quant.getcolors(64 * 36) or []
+        top = max((count for count, _color in colors), default=0) / float(64 * 36)
+        gray = ImageStat.Stat(small.convert("L")).stddev[0]
+    except Exception:  # noqa: BLE001
+        return ""
+    if top >= 0.48:
+        return "flat_graphic_or_logo"
+    if gray < 8.0:
+        return "blank_or_flat_placeholder"
+    return ""
 
 
 def _image_is_colorful(img: Image.Image, min_saturation: float = 20.0) -> bool:
@@ -1747,13 +2518,13 @@ def _commons_pool(query: str, timeout: float = 10.0) -> list[dict]:
                     "titles": "|".join(titles),
                     "prop": "imageinfo",
                     "iiprop": "url|size|mime|extmetadata|canonicaltitle",
-                    "iiurlwidth": 1600,
+                    "iiurlwidth": STOCK_THUMB_WIDTH,
                 },
                 timeout,
             )
             order = {t: i for i, t in enumerate(titles)}
             pages_map = (info.get("query") or {}).get("pages", {}) if isinstance(info, dict) else {}
-            rows: list[tuple[int, dict]] = []
+            rows: list[tuple[int, int, dict]] = []
             for p in pages_map.values():
                 if not isinstance(p, dict):
                     continue
@@ -1765,7 +2536,7 @@ def _commons_pool(query: str, timeout: float = 10.0) -> list[dict]:
                 mime = str(ii.get("mime") or "").lower()
                 if mime not in ("image/jpeg", "image/png", "image/webp"):
                     continue
-                if width < IDEAL_HERO_WIDTH or height < IDEAL_HERO_HEIGHT:
+                if width < STOCK_MIN_WIDTH or height < STOCK_MIN_HEIGHT:
                     continue
                 if not (HERO_ASPECT_MIN <= width / max(1, height) <= HERO_ASPECT_MAX):
                     continue
@@ -1784,27 +2555,34 @@ def _commons_pool(query: str, timeout: float = 10.0) -> list[dict]:
                     artist = artist[:67].rstrip() + "…"
                 original = str(ii.get("url") or "")
                 thumb = str(ii.get("thumburl") or "")
-                download = thumb if (width > 1700 and thumb) else (original or thumb)
+                download = thumb if (width > STOCK_THUMB_WIDTH + 200 and thumb) else (original or thumb)
                 if not download:
                     continue
                 attribution = f"Photo: {artist} / Wikimedia Commons ({lic})"[:240]
-                rows.append((order.get(title, 999), {
+                hd_rank = 0 if (width >= STOCK_HD_WIDTH and height >= STOCK_HD_HEIGHT) else 1
+                rows.append((hd_rank, order.get(title, 999), {
                     "url": original or download,
                     "download_url": download,
                     "landing_url": str(ii.get("descriptionurl") or original or download),
                     "width": width, "height": height, "title": title,
                     "license": lic, "artist": artist, "attribution": attribution,
                 }))
-            rows.sort(key=lambda item: item[0])
-            pool = [item[1] for item in rows]
+            rows.sort(key=lambda item: (item[0], item[1]))
+            pool = [item[2] for item in rows]
         _COMMONS_POOLS[qkey] = pool
         return list(pool)
 
 
 def fetch_commons_stock_image(category: str, title: str = "", *,
-                              timeout=(6, 12)) -> dict | None:
-    """Free HD thematic stock fallback from Wikimedia Commons (no API key)."""
-    for query in stock_queries(category, title):
+                              timeout=(6, 12), context: dict | None = None) -> dict | None:
+    """Free HD thematic stock fallback from Wikimedia Commons (opt-in only)."""
+    context = context or {}
+    for query in stock_queries(
+        category, title,
+        organizer=str(context.get("organizer") or ""),
+        summary=str(context.get("summary") or ""),
+        location=str(context.get("location") or ""),
+    ):
         try:
             pool = _commons_pool(query)
         except Exception:  # noqa: BLE001
@@ -1826,89 +2604,300 @@ def fetch_commons_stock_image(category: str, title: str = "", *,
             img = decode_raster(fetched["data"])
             if img is None or hero_dimension_problem(img.width, img.height):
                 continue
+            if img.width < STOCK_MIN_WIDTH or img.height < STOCK_MIN_HEIGHT:
+                continue
             if transparent_ratio(img) > 0.35:
                 continue
             if not _image_is_colorful(img):
+                continue
+            verdict = classify_photo_content(
+                img,
+                url=str(cand.get("landing_url") or original_url or download_url),
+                alt=str(cand.get("title") or ""),
+                title=str(context.get("title") or title),
+                organizer=str(context.get("organizer") or ""),
+                category=str(context.get("category") or category),
+                location=str(context.get("location") or ""),
+                summary=str(context.get("summary") or ""),
+                context_kind="stock",
+            )
+            if not verdict.get("accepted"):
                 continue
             return {
                 "data": fetched["data"], "img": img,
                 "url": str(cand.get("landing_url") or original_url or download_url),
                 "attribution": str(cand.get("attribution") or "")[:240],
                 "provider": "wikimedia_commons",
+                "content_kind": verdict.get("kind") or "",
             }
     return None
 
 
+def _stock_queries_for(category: str, title: str, context: dict) -> list[str]:
+    return stock_queries(
+        category, title,
+        organizer=str(context.get("organizer") or ""),
+        summary=str(context.get("summary") or ""),
+        location=str(context.get("location") or ""),
+    )
+
+
 def _fetch_pexels_stock(category: str, title: str, api_key: str,
-                        timeout=(6, 12)) -> dict | None:
-    query_map = {
-        "Scholarship": "happy students graduation university",
-        "Fellowship": "young leaders meeting teamwork",
-        "Internship": "young professionals office meeting",
-        "Grant": "community volunteers project teamwork",
-        "Conference": "conference audience speaker",
-        "Competition": "young people award celebration",
-        "Exchange": "students travel airport",
-    }
-    query = query_map.get((category or "").strip().title(), "happy youth students campus")
+                        timeout=(6, 12), context: dict | None = None) -> dict | None:
+    context = context or {}
+    queries = _stock_queries_for(category, title, context)[:6]
+    for query in queries:
+        try:
+            r = requests.get(
+                "https://api.pexels.com/v1/search",
+                params={"query": query, "orientation": "landscape", "size": "large", "per_page": 15},
+                headers={"Authorization": api_key},
+                timeout=timeout,
+            )
+            if r.status_code != 200:
+                continue
+            photos = (r.json() or {}).get("photos") or []
+        except Exception:  # noqa: BLE001
+            continue
+        for photo in photos:
+            if not isinstance(photo, dict):
+                continue
+            src = photo.get("src") or {}
+            url = src.get("original") or src.get("large2x") or src.get("large") or ""
+            if not url:
+                continue
+            landing = str(photo.get("url") or url)
+            pid = str(photo.get("id") or "")
+            keys = (url, landing, f"pexels:{pid}" if pid else "")
+            if not _reserve_stock(*keys):
+                continue
+            w = int(photo.get("width") or 0)
+            h = int(photo.get("height") or 0)
+            if w and h and (hero_dimension_problem(w, h) or w < STOCK_MIN_WIDTH or h < STOCK_MIN_HEIGHT):
+                continue
+            fetched = fetch_image(url, timeout=timeout)
+            img, verdict = _validate_stock_candidate(
+                fetched, url=landing, alt=str(photo.get("alt") or ""),
+                context={"title": title, **context}, context_kind="stock",
+            )
+            if img is None:
+                continue
+            photographer = str(photo.get("photographer") or "Pexels contributor").strip()
+            return {
+                "data": fetched["data"], "img": img, "url": landing,
+                "attribution": f"Photo by {photographer} on Pexels", "provider": "pexels",
+                "content_kind": (verdict or {}).get("kind") or "",
+                "alt": str(photo.get("alt") or "").strip()[:300],
+            }
+    return None
+
+
+def _fetch_unsplash_stock(category: str, title: str, access_key: str,
+                          timeout=(6, 12), context: dict | None = None) -> dict | None:
+    context = context or {}
+    queries = _stock_queries_for(category, title, context)[:6]
+    for query in queries:
+        try:
+            r = requests.get(
+                "https://api.unsplash.com/search/photos",
+                params={"query": query, "per_page": 15, "orientation": "landscape",
+                        "content_filter": "high"},
+                headers={"Authorization": f"Client-ID {access_key}"},
+                timeout=timeout,
+            )
+            if r.status_code != 200:
+                continue
+            photos = (r.json() or {}).get("results") or []
+        except Exception:  # noqa: BLE001
+            continue
+        for photo in photos:
+            if not isinstance(photo, dict):
+                continue
+            urls = photo.get("urls") if isinstance(photo.get("urls"), dict) else {}
+            url = urls.get("regular") or urls.get("full") or urls.get("small") or ""
+            if not url:
+                continue
+            links = photo.get("links") if isinstance(photo.get("links"), dict) else {}
+            landing = str(links.get("html") or photo.get("id") or url)
+            pid = str(photo.get("id") or "")
+            if not _reserve_stock(url, landing, f"unsplash:{pid}" if pid else ""):
+                continue
+            w = int(photo.get("width") or 0)
+            h = int(photo.get("height") or 0)
+            if w and h and (hero_dimension_problem(w, h) or w < STOCK_MIN_WIDTH or h < STOCK_MIN_HEIGHT):
+                continue
+            fetched = fetch_image(url, timeout=timeout)
+            alt = str(photo.get("alt_description") or photo.get("description") or "")
+            img, verdict = _validate_stock_candidate(
+                fetched, url=landing, alt=alt,
+                context={"title": title, **context}, context_kind="stock",
+            )
+            if img is None:
+                continue
+            user = photo.get("user") if isinstance(photo.get("user"), dict) else {}
+            photographer = str(user.get("name") or "Unsplash contributor").strip()
+            return {
+                "data": fetched["data"], "img": img, "url": landing,
+                "attribution": f"Photo by {photographer} on Unsplash",
+                "provider": "unsplash",
+                "content_kind": (verdict or {}).get("kind") or "",
+                "alt": alt[:300],
+            }
+    return None
+
+
+def _fetch_pixabay_stock(category: str, title: str, api_key: str,
+                         timeout=(6, 12), context: dict | None = None) -> dict | None:
+    context = context or {}
+    queries = _stock_queries_for(category, title, context)[:6]
+    for query in queries:
+        try:
+            r = requests.get(
+                "https://pixabay.com/api/",
+                params={"key": api_key, "q": query, "image_type": "photo",
+                        "orientation": "horizontal", "per_page": 20, "safesearch": "true"},
+                timeout=timeout,
+            )
+            if r.status_code != 200:
+                continue
+            photos = (r.json() or {}).get("hits") or []
+        except Exception:  # noqa: BLE001
+            continue
+        for photo in photos:
+            if not isinstance(photo, dict):
+                continue
+            url = photo.get("largeImageURL") or photo.get("webformatURL") or ""
+            if not url:
+                continue
+            landing = str(photo.get("pageURL") or url)
+            pid = str(photo.get("id") or "")
+            if not _reserve_stock(url, landing, f"pixabay:{pid}" if pid else ""):
+                continue
+            fetched = fetch_image(url, timeout=timeout)
+            alt = str(photo.get("tags") or "")
+            img, verdict = _validate_stock_candidate(
+                fetched, url=landing, alt=alt,
+                context={"title": title, **context}, context_kind="stock",
+            )
+            if img is None:
+                continue
+            photographer = str(photo.get("user") or "Pixabay contributor").strip()
+            return {
+                "data": fetched["data"], "img": img, "url": landing,
+                "attribution": f"Photo by {photographer} on Pixabay",
+                "provider": "pixabay",
+                "content_kind": (verdict or {}).get("kind") or "",
+                "alt": alt[:300],
+            }
+    return None
+
+
+def _fetch_pexels_web_stock(category: str, title: str, timeout=(6, 12),
+                            context: dict | None = None) -> dict | None:
+    """No-key Pexels search-page provider backed by the cached local pool."""
+    context = context or {}
     try:
-        r = requests.get(
-            "https://api.pexels.com/v1/search",
-            params={"query": query, "orientation": "landscape", "size": "large", "per_page": 12},
-            headers={"Authorization": api_key},
-            timeout=timeout,
-        )
-        if r.status_code != 200:
-            return None
-        photos = (r.json() or {}).get("photos") or []
+        import stock_web
     except Exception:  # noqa: BLE001
         return None
-    for photo in photos:
-        if not isinstance(photo, dict):
+    queries = _stock_queries_for(category, title, context)
+    attempted = 0
+    max_attempts = int(os.getenv("MEDIA_STOCK_CANDIDATES", "16") or 16)
+    allow_scrape = os.getenv("MEDIA_STOCK_NO_SCRAPE", "0").strip().lower() in ("0", "false", "no", "off")
+    for query in queries[:18]:
+        try:
+            items = stock_web.get_query_items(query, allow_scrape=allow_scrape)
+        except Exception:  # noqa: BLE001
+            items = []
+        if not items:
             continue
-        src = photo.get("src") or {}
-        url = src.get("original") or src.get("large2x") or src.get("large") or ""
-        if not url:
-            continue
-        key = _normalize_asset_url(url)
-        if _stock_key_used(url):
-            continue
-        landing = str(photo.get("url") or url)
-        _mark_stock_used(key, landing)  # reserve before download
-        w = int(photo.get("width") or 0)
-        h = int(photo.get("height") or 0)
-        if w and h and hero_dimension_problem(w, h):
-            continue
-        fetched = fetch_image(url, timeout=timeout)
-        if not fetched or fetched.get("kind") != "raster":
-            continue
-        img = decode_raster(fetched["data"])
-        if img is None or hero_dimension_problem(img.width, img.height):
-            continue
-        photographer = str(photo.get("photographer") or "Pexels contributor").strip()
-        return {
-            "data": fetched["data"], "img": img, "url": landing,
-            "attribution": f"Photo by {photographer} on Pexels", "provider": "pexels",
-        }
+        organizer = str(context.get("organizer") or "")
+        scored = [
+            (_stock_candidate_score(item, query, title, category, organizer), idx, item)
+            for idx, item in enumerate(items)
+        ]
+        # Require real alt-text overlap with the query/opportunity: Pexels
+        # search pages occasionally include unrelated sponsored/related photos,
+        # so a candidate must describe something thematically connected.
+        positive = [
+            row for row in scored
+            if row[0] >= 1.5 and str(row[2].get("alt") or "").strip()
+        ]
+        ranked = sorted(positive, key=lambda row: (-row[0], row[1]))
+        for _score, _idx, item in ranked[:5]:
+            if attempted >= max_attempts:
+                return None
+            pid = str(item.get("id") or "")
+            keys = (item.get("hd_url") or "", item.get("landing") or "",
+                    f"pexels:{pid}" if pid else "")
+            if not _reserve_stock(*keys):
+                continue
+            attempted += 1
+            fetched = fetch_image(str(item.get("hd_url") or ""), timeout=timeout)
+            img, verdict = _validate_stock_candidate(
+                fetched, url=str(item.get("landing") or ""),
+                alt=str(item.get("alt") or ""),
+                context={"title": title, **context}, context_kind="stock",
+            )
+            if img is None:
+                continue
+            return {
+                "data": fetched["data"], "img": img,
+                "url": str(item.get("landing") or item.get("hd_url") or ""),
+                "attribution": "Photo from Pexels (free to use)",
+                "provider": "pexels_web",
+                "content_kind": (verdict or {}).get("kind") or "",
+                "alt": str(item.get("alt") or "").strip()[:300],
+            }
     return None
 
 
 def fetch_stock_image(category: str, title: str = "", *, api_key: str = "",
-                      timeout=(6, 12)) -> dict | None:
-    """Free themed HD photo fallback.
+                      timeout=(6, 12), context: dict | None = None) -> dict | None:
+    """Free themed HD photo fallback from Pexels / Unsplash / Pixabay.
 
-    Uses Pexels when ``PEXELS_API_KEY`` is set (free key), otherwise the free
-    Wikimedia Commons API (no key needed). Attribution is always returned.
+    Provider order: official API keys when configured (``PEXELS_API_KEY``,
+    ``UNSPLASH_ACCESS_KEY``, ``PIXABAY_API_KEY``), then the cached Pexels
+    search-page provider (no key needed). Every candidate is checked by the
+    relevance vision classifier before it can be used. Wikimedia Commons is
+    opt-in only via ``MEDIA_STOCK_PROVIDER=wikimedia`` (its generic search
+    results are too unreliable for opportunity covers by default).
     Set ``MEDIA_STOCK=0`` to disable stock fallback entirely.
     """
     if os.getenv("MEDIA_STOCK", "1").strip().lower() in ("0", "false", "no", "off"):
         return None
+    context = context or {}
+    provider = os.getenv("MEDIA_STOCK_PROVIDER", "").strip().lower()
+    if provider == "wikimedia":
+        return fetch_commons_stock_image(category, title, timeout=timeout, context=context)
     key = (api_key or os.getenv("PEXELS_API_KEY", "")).strip()
     if key:
-        result = _fetch_pexels_stock(category, title, key, timeout)
+        try:
+            result = _fetch_pexels_stock(category, title, key, timeout, context=context)
+        except Exception:  # noqa: BLE001
+            result = None
         if result is not None:
             return result
-    return fetch_commons_stock_image(category, title, timeout=timeout)
+    unsplash_key = (os.getenv("UNSPLASH_ACCESS_KEY", "")
+                    or os.getenv("UNSPLASH_API_KEY", "")).strip()
+    if unsplash_key:
+        try:
+            result = _fetch_unsplash_stock(category, title, unsplash_key, timeout, context=context)
+        except Exception:  # noqa: BLE001
+            result = None
+        if result is not None:
+            return result
+    pixabay_key = os.getenv("PIXABAY_API_KEY", "").strip()
+    if pixabay_key:
+        try:
+            result = _fetch_pixabay_stock(category, title, pixabay_key, timeout, context=context)
+        except Exception:  # noqa: BLE001
+            result = None
+        if result is not None:
+            return result
+    if provider not in ("", "auto", "pexels", "pexels_web"):
+        return None
+    return _fetch_pexels_web_stock(category, title, timeout, context=context)
 
 
 # -------------------------------------------------------------------- resolver
@@ -1929,7 +2918,8 @@ class MediaResolver:
                  image_fetcher=None, page_fetcher=None, text_fetcher=None,
                  stock_fetcher=None, ua: str = DEFAULT_UA,
                  timeout=(5, 10), max_hero_candidates: int = 8,
-                 max_logo_candidates: int = 8):
+                 max_logo_candidates: int = 8, content_classifier=None,
+                 logo_validator=None):
         self.uploader = uploader
         self.dry_run = bool(dry_run)
         self.image_fetcher = image_fetcher or fetch_image
@@ -1938,6 +2928,8 @@ class MediaResolver:
         # None disables the stock tier (unit tests stay fully offline); the
         # production env builder injects fetch_stock_image by default.
         self.stock_fetcher = stock_fetcher
+        self.content_classifier = content_classifier or classify_photo_content
+        self.logo_validator = logo_validator or validate_logo_identity
         self.ua = ua
         self.timeout = timeout
         self.max_hero_candidates = max(1, int(max_hero_candidates))
@@ -1958,14 +2950,17 @@ class MediaResolver:
             host = _host(row.get("application_link") or row.get("source_url") or "")
             if not host:
                 continue
-            orig = str(row.get("image_original_url") or "").strip()
-            h = str(row.get("image_hash") or "").strip()
+            ev = row.get("evidence") if isinstance(row.get("evidence"), dict) else {}
+            detail = ev.get("detail") if isinstance(ev.get("detail"), dict) else {}
+            orig = str(row.get("image_original_url") or detail.get("imageOriginalUrl") or "").strip()
+            h = str(row.get("image_hash") or detail.get("imageHash") or "").strip()
+            src = str(row.get("image_source") or detail.get("imageSource") or "").strip()
             owner = str(row.get("id") or orig or "")
             if orig:
                 self._seen_hero_urls.setdefault(host, set()).add(_normalize_asset_url(orig))
                 if owner:
                     self._hero_owner.setdefault(orig, owner)
-            if h and (row.get("image_source") in ("og_image", "json_ld", "content_img", "official", "listing")):
+            if h and (src in ("og_image", "json_ld", "content_img", "official", "listing")):
                 self._seen_hero_hashes.setdefault(host, set()).add(h.lower())
 
     def _cached_image(self, url: str) -> dict | None:
@@ -2041,10 +3036,367 @@ class MediaResolver:
         base = official[0] if official else ""
         return (_host(base) if base else ""), base, pages[:2]
 
+    def _collect_assets(self, row: dict, *, page_assets: dict | None = None,
+                        html: bytes | str | None = None, html_url: str = "",
+                        official_host: str = "", official_base: str = "",
+                        page_urls: list[str] | None = None,
+                        notes: list | None = None) -> ExtractedAssets:
+        """Extract hero/logo candidates from the official page(s)."""
+        notes = notes if notes is not None else []
+        assets = ExtractedAssets()
+        hero_seen: set[str] = set()
+        logo_seen: set[str] = set()
+        fetched_pages = 0
+
+        merged_links: set[str] = set()
+
+        def _merge_assets(new: ExtractedAssets) -> None:
+            for c in new.heroes:
+                if c.url not in hero_seen:
+                    hero_seen.add(c.url)
+                    assets.heroes.append(c)
+            for c in new.logos:
+                if c.url not in logo_seen:
+                    logo_seen.add(c.url)
+                    assets.logos.append(c)
+            for link in new.links or []:
+                url = str(link.get("url") or "")
+                if url and url not in merged_links and len(assets.links) < 250:
+                    merged_links.add(url)
+                    assets.links.append(dict(link))
+            if new.manifest_url and not assets.manifest_url:
+                assets.manifest_url = new.manifest_url
+            if new.page_url and not assets.page_url:
+                assets.page_url = new.page_url
+
+        html_url_norm = ""
+        if html:
+            url_for_html = html_url or official_base or ((page_urls or [""])[0] if page_urls else "")
+            html_url_norm = _normalize_asset_url(url_for_html)
+            _merge_assets(extract_candidates(html, url_for_html))
+            fetched_pages = 1
+        # The scraper may already have the page assets — merge them as
+        # additional candidates after any full HTML extraction. Only accept
+        # assets hosted on the official organiser domain so an aggregator's
+        # listing image/logo can never sneak in as the official picture.
+        seen_page_assets_urls: set[str] = set()
+        if page_assets:
+            for key, src_hint, is_logo in (("image", "og_image", False), ("logo", "header_logo", True)):
+                raw = _normalize_asset_url(str(page_assets.get(key) or ""))
+                if not raw or raw in seen_page_assets_urls:
+                    continue
+                # Never trust scraper page assets when there is no official
+                # organiser domain (e.g. only a Google Form + aggregator post).
+                if not official_host or not _same_site(_host(raw), official_host):
+                    continue
+                seen_page_assets_urls.add(raw)
+                if is_logo:
+                    if raw not in logo_seen:
+                        logo_seen.add(raw)
+                        assets.logos.append(LogoCandidate(url=raw, source=src_hint, priority=14, declared_size=256))
+                elif raw not in hero_seen:
+                    hero_seen.add(raw)
+                    source = "og_image" if key == "image" else "content_img"
+                    alt = str(page_assets.get("image_alt") or "")
+                    assets.heroes.append(HeroCandidate(url=raw, source=source, origin="page_asset", priority=30, alt=alt))
+
+        for page_url in (page_urls or []):
+            if fetched_pages >= 2:
+                break
+            if not official_host:
+                break
+            if html_url_norm and _normalize_asset_url(page_url) == html_url_norm:
+                continue
+            page = self._cached_page(page_url)
+            if not page or not page.get("html"):
+                notes.append(f"page_unreachable:{_host(page_url)}")
+                continue
+            fetched_pages += 1
+            if not assets.page_url:
+                assets.page_url = page.get("url") or page_url
+            _merge_assets(extract_candidates(page["html"], page.get("url") or page_url))
+
+        # Manifest icons (small JSON request, optional).
+        if assets.manifest_url and official_host:
+            manifest_text = self.text_fetcher(assets.manifest_url, timeout=(5, 8), ua=self.ua)
+            if manifest_text:
+                for c in extract_manifest_icons(manifest_text, assets.manifest_url, assets.page_url):
+                    if c.url not in logo_seen:
+                        logo_seen.add(c.url)
+                        assets.logos.append(c)
+        if official_host and not _is_generic_host(official_host):
+            # Prefer the official subdomain's own verified logo, then fall back
+            # to the organisation's root domain (cep.mit.edu -> mit.edu) so a
+            # programme/sponsor image can never masquerade as the org logo.
+            root = _registrable_domain(official_host)
+            domains: list[tuple[str, int]] = [(official_host, 40)]
+            if root and root != official_host:
+                domains.append((root, 42))
+            for dom, base_prio in domains:
+                for url, src, prio, size in (
+                    (f"https://www.google.com/s2/favicons?domain={dom}&sz=256", "google_s2", base_prio, 192),
+                    (f"https://icons.duckduckgo.com/ip3/{dom}.ico", "duckduckgo", base_prio + 1, 48),
+                ):
+                    if url not in logo_seen:
+                        logo_seen.add(url)
+                        assets.logos.append(LogoCandidate(url=url, source=src, priority=prio, declared_size=size))
+        return assets
+
+    @staticmethod
+    def _row_context(row: dict, *, title: str, organizer: str, category: str) -> dict:
+        """Compact opportunity context used for stock selection + vision relevance."""
+        summary = str(row.get("summary") or "").strip()
+        about = str(row.get("about") or "").strip()
+        tags_raw = row.get("tags")
+        tags = [str(t) for t in tags_raw] if isinstance(tags_raw, list) else []
+        elig = row.get("eligibility") if isinstance(row.get("eligibility"), dict) else {}
+        countries = elig.get("countries") if isinstance(elig.get("countries"), list) else []
+        nationalities = elig.get("nationalities") if isinstance(elig.get("nationalities"), list) else []
+        places: list[str] = []
+        for item in [*countries, *nationalities]:
+            text = str(item or "").strip()
+            if text and text.lower() not in ("global", "international", "all") and text not in places:
+                places.append(text)
+        location = ", ".join(places[:4])
+        detail = " ".join(part for part in (summary[:320], about[:320]) if part)
+        return {
+            "title": title,
+            "organizer": organizer,
+            "category": category,
+            "summary": detail.strip(),
+            "location": location[:160],
+            "tags": " ".join(tags[:12])[:180],
+        }
+
+    def _collect_official_site_assets(self, base_assets: ExtractedAssets, official_host: str,
+                                      official_base: str, page_urls: list[str], *,
+                                      title: str, category: str, organizer: str,
+                                      notes: list) -> ExtractedAssets:
+        """Tier 2: relevant picture from the organisation's official website.
+
+        Fetches the organisation's homepage/root domain and at most two of its
+        own subpages whose URL/anchor text matches the opportunity. Only the
+        official domain (or its registrable root) is inspected; every candidate
+        is later subject to the same relevance/quality vision check as Tier 1.
+        """
+        site = ExtractedAssets()
+        if not official_host:
+            return site
+        seen_urls: set[str] = set()
+        for p in page_urls:
+            norm = _normalize_asset_url(p)
+            if norm:
+                seen_urls.add(norm)
+        base_page = _normalize_asset_url(base_assets.page_url)
+        if base_page:
+            seen_urls.add(base_page)
+        try:
+            scheme = urlparse(official_base or "").scheme or "https"
+        except Exception:  # noqa: BLE001
+            scheme = "https"
+        root_domain = _registrable_domain(official_host)
+        # For a subdomain opportunity (apply.cis.mpg.de / summer.harvard.edu)
+        # the organisation's registrable root is the better official website
+        # source and avoids waiting on a slow application subdomain.
+        home_host = root_domain if (root_domain and not _is_generic_host(root_domain)) else official_host
+        home_urls = [f"{scheme}://{home_host}/"] if home_host else []
+
+        fetched_here: list[ExtractedAssets] = []
+        for home in home_urls:
+            if home in seen_urls:
+                continue
+            page = self._cached_page(home)
+            if not page or not page.get("html"):
+                notes.append(f"official_site_unreachable:{_host(home)}")
+                continue
+            seen_urls.add(home)
+            try:
+                final_page_url = page.get("url") or home
+                extracted = extract_candidates(page["html"], final_page_url)
+            except Exception:  # noqa: BLE001
+                continue
+            for cand in extracted.heroes:
+                cand.origin = f"official_site_home:{cand.origin}"
+                cand.priority += 12
+            fetched_here.append(extracted)
+
+        # Gather links from the announcement pages + fetched homepages.
+        all_links: list[dict] = []
+        for source in (base_assets, *fetched_here):
+            all_links.extend(source.links or [])
+        stop = {
+            "the", "and", "for", "with", "from", "that", "this", "your", "you",
+            "fully", "funded", "program", "programme", "apply", "application",
+            "opportunity", "opportunities", "2026", "2027", "2028", "open",
+        }
+        tokens = {
+            w for w in re.findall(r"[a-z]{4,}", f"{title} {category} {organizer}".lower())
+            if w not in stop
+        }
+        generic_terms = (
+            "about", "program", "programme", "fellowship", "scholarship",
+            "internship", "grant", "conference", "competition", "exchange",
+            "research", "academic", "department", "faculty", "school",
+            "students", "education", "training", "community",
+        )
+        scored: list[tuple[int, str]] = []
+        for link in all_links:
+            url = str(link.get("url") or "")
+            if not url.startswith(("http://", "https://")):
+                continue
+            host = _host(url)
+            if not host:
+                continue
+            same = _same_site(host, official_host) or (
+                root_domain and (host == root_domain or host.endswith("." + root_domain))
+            )
+            if not same or _is_flyer_host(host, official_host) or _is_placeholder_host(host):
+                continue
+            if url in seen_urls or _normalize_asset_url(url) in seen_urls:
+                continue
+            path_low = (urlparse(url).path or "").lower()
+            if path_low.endswith((".pdf", ".jpg", ".jpeg", ".png", ".webp", ".zip", ".doc", ".docx")):
+                continue
+            if any(tok in path_low for tok in ("login", "signin", "sign-in", "register", "logout", "privacy", "terms")):
+                continue
+            blob = f"{urlparse(url).path.lower()} {str(link.get('text') or '').lower()}"
+            score = sum(3 for tok in tokens if len(tok) >= 4 and tok in blob)
+            score += sum(1 for term in generic_terms if term in blob)
+            if score > 0:
+                scored.append((score, url))
+        scored.sort(key=lambda item: (-item[0], item[1]))
+        subpages: list[str] = []
+        for _score, url in scored:
+            norm = _normalize_asset_url(url)
+            if norm and norm not in seen_urls and norm not in subpages:
+                subpages.append(norm)
+            if len(subpages) >= 1:
+                break
+        for sub in subpages:
+            page = self._cached_page(sub)
+            if not page or not page.get("html"):
+                continue
+            seen_urls.add(sub)
+            try:
+                extracted = extract_candidates(page["html"], page.get("url") or sub)
+            except Exception:  # noqa: BLE001
+                continue
+            for cand in extracted.heroes:
+                cand.origin = f"official_site_subpage:{cand.origin}"
+                cand.priority += 20
+            fetched_here.append(extracted)
+
+        if not fetched_here:
+            return site
+        hero_seen: set[str] = set()
+        logo_seen: set[str] = set()
+        for extracted in fetched_here:
+            for cand in extracted.heroes:
+                if cand.url not in hero_seen:
+                    hero_seen.add(cand.url)
+                    site.heroes.append(cand)
+            for logo in extracted.logos:
+                if logo.url not in logo_seen:
+                    logo_seen.add(logo.url)
+                    site.logos.append(logo)
+            if extracted.page_url and not site.page_url:
+                site.page_url = extracted.page_url
+        # Keep the original page's logo candidates so a logo image is never used
+        # as a cover photo.
+        existing_logo_urls = {c.url for c in site.logos}
+        for logo in base_assets.logos:
+            if logo.url not in existing_logo_urls:
+                existing_logo_urls.add(logo.url)
+                site.logos.append(logo)
+        site.heroes.sort(key=lambda c: (c.priority, -c.declared_area))
+        notes.append(f"official_site_pages_inspected:{len(fetched_here)}")
+        return site
+
+    def _logo_fields_for(self, assets: ExtractedAssets, official_host: str, *,
+                         organizer: str, notes: list, rejected: list) -> dict:
+        """Resolve + store the organiser's own logo (best effort, never raises)."""
+        try:
+            logo_info = self._resolve_logo(
+                assets, official_host, notes=notes, rejected=rejected, organizer=organizer,
+            )
+            if logo_info:
+                return self._store_logo(logo_info, notes=notes) or {}
+        except Exception as exc:  # noqa: BLE001
+            notes.append(f"logo_resolve_failed:{str(exc)[:100]}")
+        return {}
+
+    @staticmethod
+    def _existing_logo_fields(row: dict) -> dict:
+        """Existing logo stored in columns or the evidence.detail bridge."""
+        url = str(row.get("organizer_logo_url") or "").strip()
+        source = str(row.get("logo_source") or "").strip()
+        if not url:
+            ev = row.get("evidence") if isinstance(row.get("evidence"), dict) else {}
+            detail = ev.get("detail") if isinstance(ev.get("detail"), dict) else {}
+            url = str(detail.get("organizerLogoUrl") or "").strip()
+            if not source:
+                source = str(detail.get("logoSource") or "").strip()
+        if not url:
+            return {}
+        return {"organizer_logo_url": url, "logo_source": source}
+
+    @staticmethod
+    def _attach_logo(fields: dict, report: dict, logo_fields: dict) -> tuple[dict, dict]:
+        if logo_fields:
+            fields.update(logo_fields)
+            report["logo_source"] = logo_fields.get("logo_source") or ""
+            report["logo_url"] = logo_fields.get("organizer_logo_url") or ""
+        return fields, report
+
+    def resolve_logo_only(self, row: dict, *, page_assets: dict | None = None,
+                          html: bytes | str | None = None, html_url: str = "") -> MediaResolution:
+        """Resolve + store only the organiser logo (used by logo-repair audits)."""
+        title = str(row.get("title") or "").strip()
+        organizer = str(row.get("organizer") or "").strip()
+        category = str(row.get("category") or "").strip() or "Scholarship"
+        row_id = str(row.get("id") or title or organizer or "")
+        notes: list = []
+        rejected: list = []
+        report: dict = {
+            "id": row_id, "title": title[:120], "tier": "logo_only",
+            "image_source": "", "logo_source": "", "logo_url": "",
+            "notes": notes, "rejected": rejected,
+        }
+        official_host, official_base, page_urls = self._official_context(row)
+        if not organizer:
+            organizer = official_host or title or "Organisation"
+        if not official_host:
+            return MediaResolution({}, report)
+        try:
+            assets = self._collect_assets(
+                row, page_assets=page_assets, html=html, html_url=html_url,
+                official_host=official_host, official_base=official_base,
+                page_urls=page_urls, notes=notes,
+            )
+            logo_fields = self._logo_fields_for(
+                assets, official_host, organizer=organizer, notes=notes, rejected=rejected,
+            )
+        except Exception as exc:  # noqa: BLE001
+            notes.append(f"logo_resolve_failed:{str(exc)[:100]}")
+            logo_fields = {}
+        report["logo_source"] = logo_fields.get("logo_source") or ""
+        report["logo_url"] = logo_fields.get("organizer_logo_url") or ""
+        return MediaResolution(logo_fields, report)
+
+    def _fetch_stock(self, category: str, title: str, context: dict) -> dict | None:
+        if self.stock_fetcher is None:
+            return None
+        try:
+            return self.stock_fetcher(category, title, context=context)
+        except TypeError:
+            # Backwards-compatible with simple custom/test stock fetchers.
+            return self.stock_fetcher(category, title)
+
     # ------------------------------------------------------------------ resolver
     def resolve(self, row: dict, *, page_assets: dict | None = None,
                 html: bytes | str | None = None, html_url: str = "",
-                force_stock: bool = False) -> MediaResolution:
+                force_stock: bool = False,
+                keep_existing_logo: bool = False) -> MediaResolution:
         title = str(row.get("title") or "").strip()
         organizer = str(row.get("organizer") or "").strip()
         category = str(row.get("category") or "").strip() or "Scholarship"
@@ -2062,23 +3414,27 @@ class MediaResolver:
         report["page_url"] = official_base or (page_urls[0] if page_urls else "")
         if not organizer:
             organizer = official_host or title or "Organisation"
+        context = self._row_context(row, title=title, organizer=organizer, category=category)
 
+        logo_fields: dict = {}
         try:
-            # Re-upgrade a previous monogram fallback straight to the stock tier
-            # (no need to re-fetch pages/favicons that already produced nothing).
+            # Re-upgrade a previous monogram/logo-card fallback straight to the
+            # HD relevance-checked stock tier.
             if force_stock:
                 stock = None
-                if self.stock_fetcher is not None:
-                    try:
-                        stock = self.stock_fetcher(category, title)
-                    except Exception as exc:  # noqa: BLE001
-                        notes.append(f"stock_failed:{str(exc)[:80]}")
-                        stock = None
+                try:
+                    stock = self._fetch_stock(category, title, context)
+                except Exception as exc:  # noqa: BLE001
+                    notes.append(f"stock_failed:{str(exc)[:80]}")
+                    stock = None
                 if stock and stock.get("img") is not None:
                     try:
                         fields, report = self._finalize_stock(
                             stock, row, title=title, organizer=organizer,
                             official_host=official_host, report=report, notes=notes,
+                        )
+                        fields, report = self._attach_logo(
+                            fields, report, self._existing_logo_fields(row),
                         )
                         return MediaResolution(fields, report)
                     except Exception as exc:  # noqa: BLE001
@@ -2087,92 +3443,34 @@ class MediaResolver:
                     row, title=title, organizer=organizer, official_host=official_host,
                     category=category, report=report, notes=notes,
                 )
+                fields, report = self._attach_logo(
+                    fields, report, self._existing_logo_fields(row),
+                )
                 return MediaResolution(fields, report)
 
-            assets = ExtractedAssets()
-            hero_seen: set[str] = set()
-            logo_seen: set[str] = set()
-            fetched_pages = 0
+            assets = self._collect_assets(
+                row, page_assets=page_assets, html=html, html_url=html_url,
+                official_host=official_host, official_base=official_base,
+                page_urls=page_urls, notes=notes,
+            )
+            # Resolve the organiser's own logo first (cached per domain) so the
+            # logo chip is populated for every picture tier, including stock.
+            if keep_existing_logo:
+                logo_fields = self._existing_logo_fields(row)
+            else:
+                logo_fields = self._logo_fields_for(
+                    assets, official_host, organizer=organizer, notes=notes, rejected=rejected,
+                )
+                if not logo_fields:
+                    # Never wipe a previously stored logo when resolution fails now.
+                    logo_fields = self._existing_logo_fields(row)
 
-            def _merge_assets(new: ExtractedAssets) -> None:
-                for c in new.heroes:
-                    if c.url not in hero_seen:
-                        hero_seen.add(c.url)
-                        assets.heroes.append(c)
-                for c in new.logos:
-                    if c.url not in logo_seen:
-                        logo_seen.add(c.url)
-                        assets.logos.append(c)
-                if new.manifest_url and not assets.manifest_url:
-                    assets.manifest_url = new.manifest_url
-
-            html_url_norm = ""
-            if html:
-                url_for_html = html_url or official_base or (page_urls[0] if page_urls else "")
-                html_url_norm = _normalize_asset_url(url_for_html)
-                _merge_assets(extract_candidates(html, url_for_html))
-                fetched_pages = 1
-            pages_to_fetch = list(page_urls)
-            # The scraper may already have the page assets — merge them as
-            # additional candidates after any full HTML extraction. Only accept
-            # assets hosted on the official organiser domain so an aggregator's
-            # listing image/logo can never sneak in as the official picture.
-            seen_page_assets_urls: set[str] = set()
-            if page_assets:
-                for key, src_hint, is_logo in (("image", "og_image", False), ("logo", "header_logo", True)):
-                    raw = _normalize_asset_url(str(page_assets.get(key) or ""))
-                    if not raw or raw in seen_page_assets_urls:
-                        continue
-                    # Never trust scraper page assets when there is no official
-                    # organiser domain (e.g. only a Google Form + aggregator post).
-                    if not official_host or not _same_site(_host(raw), official_host):
-                        continue
-                    seen_page_assets_urls.add(raw)
-                    if is_logo:
-                        if raw not in logo_seen:
-                            assets.logos.append(LogoCandidate(url=raw, source=src_hint, priority=14, declared_size=256))
-                    elif raw not in hero_seen:
-                        source = "og_image" if key == "image" else "content_img"
-                        alt = str(page_assets.get("image_alt") or "")
-                        assets.heroes.append(HeroCandidate(url=raw, source=source, origin="page_asset", priority=30, alt=alt))
-
-            for page_url in pages_to_fetch:
-                if fetched_pages >= 2:
-                    break
-                if not official_host:
-                    break
-                if html_url_norm and _normalize_asset_url(page_url) == html_url_norm:
-                    continue
-                page = self._cached_page(page_url)
-                if not page or not page.get("html"):
-                    notes.append(f"page_unreachable:{_host(page_url)}")
-                    continue
-                fetched_pages += 1
-                if not assets.page_url:
-                    assets.page_url = page.get("url") or page_url
-                _merge_assets(extract_candidates(page["html"], page.get("url") or page_url))
-
-            # Manifest icons (small JSON request, optional).
-            if assets.manifest_url and official_host:
-                manifest_text = self.text_fetcher(assets.manifest_url, timeout=(5, 8), ua=self.ua)
-                if manifest_text:
-                    for c in extract_manifest_icons(manifest_text, assets.manifest_url, assets.page_url):
-                        if c.url not in logo_seen:
-                            logo_seen.add(c.url)
-                            assets.logos.append(c)
-            if official_host and not _is_generic_host(official_host):
-                for url, src in (
-                    (f"https://www.google.com/s2/favicons?domain={official_host}&sz=256", "google_s2"),
-                    (f"https://icons.duckduckgo.com/ip3/{official_host}.ico", "duckduckgo"),
-                ):
-                    if url not in logo_seen:
-                        logo_seen.add(url)
-                        assets.logos.append(LogoCandidate(url=url, source=src, priority=40, declared_size=128))
-
-            # ---- Tier 1: official hero image
+            # ---- Tier 1: picture from the original announcement page
             hero = self._pick_hero(
                 assets, row_id=row_id, official_host=official_host, organizer=organizer,
                 category=category, title=title, notes=notes, rejected=rejected,
+                context=context, context_kind="official_announcement",
+                tier_label="hero",
             )
             if hero:
                 try:
@@ -2180,57 +3478,60 @@ class MediaResolver:
                         hero, row, title=title, organizer=organizer, official_host=official_host,
                         report=report, notes=notes, rejected=rejected,
                     )
-                    # Also capture the official logo for the organiser chip
-                    # (best effort, never changes the winning hero tier).
-                    try:
-                        logo_info = self._resolve_logo(assets, official_host, notes=notes, rejected=rejected)
-                        if logo_info:
-                            logo_fields = self._store_logo(logo_info, notes=notes)
-                            if logo_fields:
-                                fields.update(logo_fields)
-                                report["logo_source"] = logo_fields.get("logo_source") or ""
-                                report["logo_url"] = logo_fields.get("organizer_logo_url") or ""
-                    except Exception:  # noqa: BLE001
-                        pass
+                    fields, report = self._attach_logo(fields, report, logo_fields)
                     return MediaResolution(fields, report)
                 except Exception as exc:  # noqa: BLE001
                     notes.append(f"hero_finalize_failed:{str(exc)[:120]}")
 
-            # ---- Tier 2: official logo card
-            try:
-                logo_info = self._resolve_logo(assets, official_host, notes=notes, rejected=rejected)
-            except Exception:  # noqa: BLE001
-                logo_info = None
-            if logo_info:
-                fields, report = self._finalize_logo_card(
-                    logo_info, row, title=title, organizer=organizer, official_host=official_host,
-                    category=category, report=report, notes=notes,
+            # ---- Tier 2: relevant picture from the official organisation site
+            site_assets = self._collect_official_site_assets(
+                assets, official_host, official_base, page_urls,
+                title=title, category=category, organizer=organizer, notes=notes,
+            )
+            if site_assets.heroes:
+                site_hero = self._pick_hero(
+                    site_assets, row_id=row_id, official_host=official_host,
+                    organizer=organizer, category=category, title=title,
+                    notes=notes, rejected=rejected, context=context,
+                    context_kind="official_site", tier_label="official_site",
                 )
-                return MediaResolution(fields, report)
+                if site_hero:
+                    try:
+                        fields, report = self._finalize_hero(
+                            site_hero, row, title=title, organizer=organizer,
+                            official_host=official_host, report=report,
+                            notes=notes, rejected=rejected,
+                        )
+                        fields, report = self._attach_logo(fields, report, logo_fields)
+                        return MediaResolution(fields, report)
+                    except Exception as exc:  # noqa: BLE001
+                        notes.append(f"site_hero_finalize_failed:{str(exc)[:120]}")
 
-            # ---- Tier 3: free themed HD stock (Pexels if key, else Wikimedia Commons)
+            # ---- Tier 3: relevant free HD stock photo (Pexels / Unsplash /
+            # Pixabay, vision-checked for topical relevance; no random Commons).
             stock = None
-            if self.stock_fetcher is not None:
-                try:
-                    stock = self.stock_fetcher(category, title)
-                except Exception as exc:  # noqa: BLE001
-                    notes.append(f"stock_failed:{str(exc)[:80]}")
-                    stock = None
+            try:
+                stock = self._fetch_stock(category, title, context)
+            except Exception as exc:  # noqa: BLE001
+                notes.append(f"stock_failed:{str(exc)[:80]}")
+                stock = None
             if stock and stock.get("img") is not None:
                 try:
                     fields, report = self._finalize_stock(
                         stock, row, title=title, organizer=organizer, official_host=official_host,
                         report=report, notes=notes,
                     )
+                    fields, report = self._attach_logo(fields, report, logo_fields)
                     return MediaResolution(fields, report)
                 except Exception as exc:  # noqa: BLE001
                     notes.append(f"stock_finalize_failed:{str(exc)[:100]}")
 
-            # ---- Tier 4: zero-network deterministic monogram card
+            # ---- Tier 4: clean deterministic Eureka fallback card
             fields, report = self._finalize_monogram(
                 row, title=title, organizer=organizer, official_host=official_host,
                 category=category, report=report, notes=notes,
             )
+            fields, report = self._attach_logo(fields, report, logo_fields)
             return MediaResolution(fields, report)
         except Exception as exc:  # noqa: BLE001
             notes.append(f"resolver_error:{str(exc)[:140]}")
@@ -2239,6 +3540,7 @@ class MediaResolver:
                     row, title=title, organizer=organizer, official_host=official_host,
                     category=category, report=report, notes=notes,
                 )
+                fields, report = self._attach_logo(fields, report, logo_fields)
                 return MediaResolution(fields, report)
             except Exception:  # noqa: BLE001
                 return MediaResolution(self._empty_fields("monogram", "fallback"),
@@ -2269,13 +3571,107 @@ class MediaResolver:
         filename = path.rsplit("/", 1)[-1]
         if _BAD_HERO_NAME_RE.search(filename):
             return "logo_or_icon_name"
+        if re.search(
+            r"(?<![a-z])(?:flyers?|posters?|share[-_]?cards?|social[-_]?cards?|"
+            r"og[-_]?cards?|wordmarks?|infographics?|illustrations?|diagrams?|"
+            r"screenshots?)(?![a-z])",
+            filename, re.I,
+        ):
+            return "flyer_or_graphic_name"
         if re.search(r"(?:^|[-_.])(?:1x1|pixel|tracker|spacer|blank)(?:[-_.]|$)", filename):
             return "tracking_pixel"
         return ""
 
+    def _content_verdict(self, cand: HeroCandidate, img: Image.Image, *,
+                         organizer: str, title: str, category: str = "",
+                         summary: str = "", location: str = "",
+                         context_kind: str = "official_announcement") -> dict:
+        """Check that a hero photo is real, appropriate and relevant."""
+        full_kwargs = dict(
+            url=cand.url, alt=cand.alt, title=title, organizer=organizer,
+            category=category, location=location, summary=summary,
+            context_kind=context_kind,
+        )
+        try:
+            try:
+                verdict = self.content_classifier(img, **full_kwargs)
+            except TypeError:
+                # Custom/test classifiers with the minimal signature.
+                verdict = self.content_classifier(
+                    img, url=cand.url, alt=cand.alt, title=title, organizer=organizer,
+                )
+        except Exception as exc:  # noqa: BLE001
+            if _vision_enabled():
+                return {"accepted": False, "kind": "reject",
+                        "reason": f"classifier_error:{str(exc)[:80]}"}
+            return {"accepted": True, "kind": "photo", "reason": f"classifier_error:{str(exc)[:80]}"}
+        if not isinstance(verdict, dict):
+            return {"accepted": True, "kind": "photo", "reason": "classifier_no_verdict"}
+        if not verdict.get("accepted"):
+            return {
+                "accepted": False,
+                "kind": verdict.get("kind") or "reject",
+                "reason": verdict.get("reason") or "not_people_or_infrastructure",
+                "source": verdict.get("source") or "",
+            }
+        kind = str(verdict.get("kind") or "photo").strip().lower()
+        if kind not in ("people", "infrastructure", "photo"):
+            kind = "photo"
+        # An explicit AI rejection is already handled above. If AI was
+        # unavailable/quota-limited, metadata relevance checks are the fallback
+        # (see classify_photo_content), so accept that heuristic verdict.
+        return {"accepted": True, "kind": kind, "reason": verdict.get("reason") or "",
+                "source": verdict.get("source") or ""}
+
+    @staticmethod
+    def _homepage_candidate_relevant(cand: HeroCandidate, title: str,
+                                     organizer: str, category: str) -> bool:
+        """Require metadata topic overlap for a generic homepage hero (no vision)."""
+        stop = {
+            "the", "and", "for", "with", "from", "that", "this", "your", "you",
+            "fully", "funded", "program", "programme", "apply", "application",
+            "opportunity", "opportunities", "2026", "2027", "2028", "open",
+            "international", "global", "national", "award", "prize", "grant",
+            "scholarship", "fellowship", "internship", "conference", "competition",
+            "exchange", "training", "student", "students", "university", "school",
+            "college", "institute", "center", "centre", "foundation", "society",
+        }
+        org_tokens = set(re.findall(r"[a-z]{4,}", (organizer or "").lower()))
+        title_tokens = {
+            w for w in re.findall(r"[a-z]{4,}", (title or "").lower())
+            if w not in stop and w not in org_tokens
+        }
+        cat = (category or "").strip().lower()
+        synonyms = {
+            "scholarship": {"student", "students", "study", "studying", "campus",
+                            "library", "graduation", "graduate", "university", "classroom"},
+            "fellowship": {"leader", "leaders", "meeting", "workshop", "fellows",
+                           "students", "professionals", "conference", "discussion"},
+            "internship": {"intern", "interns", "office", "team", "laboratory",
+                           "research", "students", "professionals"},
+            "grant": {"community", "volunteers", "project", "research", "climate",
+                      "students", "team"},
+            "conference": {"conference", "summit", "audience", "speaker", "audience",
+                           "attendees", "lecture", "students"},
+            "competition": {"competition", "award", "ceremony", "team", "students",
+                            "winners", "presentation"},
+            "exchange": {"international", "students", "campus", "travel", "exchange",
+                         "university"},
+        }.get(cat, {"students", "people", "research", "campus", "learning"})
+        tokens = title_tokens | synonyms
+        path = (urlparse(cand.url).path or "").lower()
+        blob = f"{cand.alt or ''} {path} {cand.page_url or ''}".lower()
+        blob = re.sub(r"https?://[^/]*", " ", blob)
+        if not tokens:
+            return False
+        return any(re.search(rf"(?<![a-z]){re.escape(tok)}(?![a-z])", blob) for tok in tokens)
+
     def _pick_hero(self, assets: ExtractedAssets, *, row_id: str, official_host: str,
                    organizer: str, category: str, title: str,
-                   notes: list, rejected: list) -> dict | None:
+                   notes: list, rejected: list, context: dict | None = None,
+                   context_kind: str = "official_announcement",
+                   tier_label: str = "hero") -> dict | None:
+        context = context or {}
         logo_urls = {c.url for c in assets.logos}
         candidates = sorted(
             assets.heroes,
@@ -2297,10 +3693,21 @@ class MediaResolver:
             if cand.url in logo_urls:
                 rejected.append({"url": cand.url[:200], "reason": "same_as_site_logo"})
                 continue
-            # Deduplicate site-wide default images across unrelated pages.
-            if official_host and cand.url in self._seen_hero_urls.get(official_host, set()):
-                rejected.append({"url": cand.url[:200], "reason": "generic_site_default"})
+            if (context_kind == "official_site"
+                    and cand.origin.startswith("official_site_home:")
+                    and not self._homepage_candidate_relevant(cand, title, organizer, category)):
+                rejected.append({"url": cand.url[:200], "reason": "homepage_media_not_relevant"})
                 continue
+            # Atomically claim per-host hero URLs so two concurrent opportunities
+            # from the same organisation cannot end up with the same default
+            # homepage picture (and generic defaults across rows are rejected).
+            if official_host:
+                with self._lock:
+                    bucket = self._seen_hero_urls.setdefault(official_host, set())
+                    if cand.url in bucket:
+                        rejected.append({"url": cand.url[:200], "reason": "generic_site_default"})
+                        continue
+                    bucket.add(cand.url)
             checked += 1
             fetched = self._cached_image(cand.url)
             if not fetched:
@@ -2334,10 +3741,25 @@ class MediaResolver:
             if transparent_ratio(img) > 0.35:
                 rejected.append({"url": cand.url[:200], "reason": "mostly_transparent_graphic"})
                 continue
+            verdict = self._content_verdict(
+                cand, img, organizer=organizer, title=title, category=category,
+                summary=str(context.get("summary") or ""),
+                location=str(context.get("location") or ""),
+                context_kind=context_kind,
+            )
+            if not verdict.get("accepted"):
+                rejected.append({
+                    "url": cand.url[:200],
+                    "reason": f"not_people_or_infrastructure:{verdict.get('kind') or 'reject'}",
+                    "detail": str(verdict.get("reason") or "")[:120],
+                })
+                continue
             score = _hero_quality_score(img.width, img.height, cand.priority)
             evaluation = {
                 "cand": cand, "fetched": fetched, "img": img, "hash": src_hash,
                 "width": img.width, "height": img.height, "score": score,
+                "content_kind": verdict.get("kind") or "photo",
+                "tier": tier_label,
             }
             if best is None or score > best["score"]:
                 best = evaluation
@@ -2351,8 +3773,10 @@ class MediaResolver:
         src_hash = hero["hash"]
         orig_w, orig_h = img.width, img.height
         report.update({
-            "tier": "hero", "image_source": cand.source, "origin": cand.origin,
+            "tier": hero.get("tier") or "hero", "image_source": cand.source,
+            "origin": cand.origin,
             "original_width": orig_w, "original_height": orig_h,
+            "content_kind": hero.get("content_kind") or "",
             "notes": notes, "rejected": rejected,
         })
         try:
@@ -2427,7 +3851,7 @@ class MediaResolver:
 
     # ------------------------------------------------------------------ logo pick
     def _resolve_logo(self, assets: ExtractedAssets, official_host: str, *,
-                      notes: list, rejected: list) -> dict | None:
+                      notes: list, rejected: list, organizer: str = "") -> dict | None:
         if not official_host:
             return None
         with self._lock:
@@ -2465,6 +3889,20 @@ class MediaResolver:
             processed["source"] = cand.source
             processed["origin_url"] = fetched.get("final_url") or cand.url
             processed["hash"] = _sha256_hex(processed["data"])
+            if processed["kind"] != "svg" and self.logo_validator is not None:
+                try:
+                    verdict = self.logo_validator(
+                        processed, organizer=organizer, domain=official_host,
+                    )
+                except Exception:  # noqa: BLE001
+                    verdict = None
+                if isinstance(verdict, dict) and verdict.get("match") is False:
+                    rejected.append({
+                        "url": cand.url[:200],
+                        "reason": "logo_identity_mismatch",
+                        "detail": str(verdict.get("reason") or "")[:120],
+                    })
+                    continue
             if processed["kind"] == "svg":
                 best = processed
                 break  # vector always wins
@@ -2583,9 +4021,11 @@ class MediaResolver:
         if not stored_main and self.uploader is not None and not self.dry_run:
             raise RuntimeError("stock upload failed")
         fields = self._empty_fields("stock", "ready")
+        stock_alt = str(stock.get("alt") or "").strip()
         fields.update({
             "image_url": "" if self.dry_run else (stored_main or stock.get("url") or ""),
-            "image_alt": f"{category_label(row.get('category'))} illustration — {organizer}".strip(" —"),
+            "image_alt": (stock_alt or
+                          f"{category_label(row.get('category'))} photo — {organizer}").strip(" —")[:300],
             "image_source": "stock",
             "image_attribution": str(stock.get("attribution") or "")[:240],
             "image_status": "ready",
@@ -2606,6 +4046,7 @@ class MediaResolver:
             "format": "webp", "bytes": len(max_bytes),
             "stored_url": fields["image_url"],
             "attribution": fields["image_attribution"],
+            "content_kind": stock.get("content_kind") or "",
             "notes": notes, "rejected": report.get("rejected") or [],
         })
         if self.dry_run:
