@@ -12,6 +12,7 @@ export type CategoryId =
   | 'Fellowship'
   | 'Internship'
   | 'Grant'
+  | 'Awards'
   | 'Conference'
   | 'Competition'
   | 'Exchange'
@@ -56,6 +57,7 @@ export const CATEGORY_OPTIONS: DiscoveryOption<CategoryId>[] = [
   { id: 'Fellowship', label: 'Fellowships' },
   { id: 'Internship', label: 'Internships' },
   { id: 'Grant', label: 'Grants' },
+  { id: 'Awards', label: 'Awards' },
   { id: 'Conference', label: 'Conferences' },
   { id: 'Competition', label: 'Competitions' },
   { id: 'Exchange', label: 'Exchanges' },
@@ -66,6 +68,7 @@ export const QUICK_CATEGORY_IDS: CategoryId[] = [
   'Fellowship',
   'Internship',
   'Grant',
+  'Awards',
   'Conference',
 ]
 
@@ -305,6 +308,8 @@ const CATEGORY_BY_KEY: Record<string, CategoryId> = {
   internships: 'Internship',
   grant: 'Grant',
   grants: 'Grant',
+  award: 'Awards',
+  awards: 'Awards',
   conference: 'Conference',
   conferences: 'Conference',
   competition: 'Competition',
@@ -314,10 +319,16 @@ const CATEGORY_BY_KEY: Record<string, CategoryId> = {
 }
 
 const EXCHANGE_WORD = /\bexchanges?\b/i
+const AWARD_WORD = /\b(?:awards?|prizes?)\b/i
 
 function mentionsExchange(opp: DiscoveryOpportunity): boolean {
   const text = `${str(opp.title)} ${nonEmptyStrings(opp.tags).join(' ')}`
   return EXCHANGE_WORD.test(text)
+}
+
+function mentionsAward(opp: DiscoveryOpportunity): boolean {
+  const text = `${str(opp.title)} ${nonEmptyStrings(opp.tags).join(' ')}`
+  return AWARD_WORD.test(text)
 }
 
 export function effectiveCategory(opp: Opportunity): CategoryId | null {
@@ -337,6 +348,9 @@ export function matchesCategory(opp: Opportunity, id: CategoryId): boolean {
   const effective = effectiveCategory(opp)
   if (id === 'Exchange') {
     return effective === 'Exchange' || mentionsExchange(entry)
+  }
+  if (id === 'Awards') {
+    return effective === 'Awards' || mentionsAward(entry)
   }
   return effective === id
 }

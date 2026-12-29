@@ -90,6 +90,7 @@ test('constants and option labels match the public discovery configuration', () 
       ['Fellowship', 'Fellowships'],
       ['Internship', 'Internships'],
       ['Grant', 'Grants'],
+      ['Awards', 'Awards'],
       ['Conference', 'Conferences'],
       ['Competition', 'Competitions'],
       ['Exchange', 'Exchanges'],
@@ -100,6 +101,7 @@ test('constants and option labels match the public discovery configuration', () 
     'Fellowship',
     'Internship',
     'Grant',
+    'Awards',
     'Conference',
   ])
   assert.deepEqual(FUNDING_OPTIONS.map((o) => o.label), [
@@ -266,6 +268,13 @@ test('effectiveCategory and matchesCategory normalize plurals and handle Exchang
   const tagExchange = makeOpp({ id: 'te', title: 'Global leadership', tags: ['Exchange'] })
   assert.equal(matchesCategory(tagExchange, 'Exchange'), true)
   assert.equal(effectiveCategory(tagExchange), 'Exchange')
+
+  // Awards category + award/prize mentions (title or tag) both match Awards.
+  assert.equal(effectiveCategory(makeOpp({ category: 'Awards' })), 'Awards')
+  assert.equal(effectiveCategory(makeOpp({ category: 'award' })), 'Awards')
+  assert.equal(matchesCategory(makeOpp({ category: 'Competition', title: 'Commonwealth Youth Awards' }), 'Awards'), true)
+  assert.equal(matchesCategory(makeOpp({ category: 'Grant', tags: ['Awards'] }), 'Awards'), true)
+  assert.equal(matchesCategory(makeOpp({ category: 'Competition', title: 'Essay Contest' }), 'Awards'), false)
 })
 
 test('matchesAudience covers education levels, youth age, and women', () => {

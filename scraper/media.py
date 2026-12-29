@@ -1317,6 +1317,7 @@ _CATEGORY_HUE = {
     "Fellowship": 252,
     "Internship": 192,
     "Grant": 162,
+    "Awards": 42,
     "Conference": 24,
     "Competition": 286,
     "Exchange": 198,
@@ -1326,6 +1327,7 @@ _CATEGORY_ICON_PATHS = {
     "Fellowship": "M12 2l2.9 6.26L21.5 9.3l-4.9 4.6 1.3 6.7L12 17.3 6.1 20.6l1.3-6.7L2.5 9.3l6.6-1.04L12 2z",
     "Internship": "M9 3h6a2 2 0 0 1 2 2v2h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h3V5a2 2 0 0 1 2-2zm0 4h6V5H9v2zm-5 4v2h16v-2H4zm7 2h2v2h-2v-2z",
     "Grant": "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15.9V19h-2v-1.1a4 4 0 0 1-3-3.9h2a2 2 0 0 0 4 0c0-1.1-.9-2-2-2-2.2 0-4-1.8-4-4a4 4 0 0 1 3-3.9V3h2v1.1a4 4 0 0 1 3 3.9h-2a2 2 0 0 0-4 0c0 1.1.9 2 2 2 2.2 0 4 1.8 4 4a4 4 0 0 1-3 3.9z",
+    "Awards": "M7 3h10v2h4v4a5 5 0 0 1-4.6 5A6 6 0 0 1 13 16.9V19h3v2H8v-2h3v-2.1A6 6 0 0 1 7.6 14 5 5 0 0 1 3 9V5h4V3zm0 4H5v2a3 3 0 0 0 2 2.8V7zm10 0v4.8A3 3 0 0 0 19 9V7h-2z",
     "Conference": "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 6h-3a15.7 15.7 0 0 0-1.4-3.1A8 8 0 0 1 18.9 8zM12 4c.8 1 1.4 2.3 1.8 4h-3.6C10.6 6.3 11.2 5 12 4zM4.3 14a8 8 0 0 1 0-4h3.4a16.6 16.6 0 0 0 0 4H4.3zm.8 2h3a15.7 15.7 0 0 0 1.4 3.1A8 8 0 0 1 5.1 16zm3.5-2a14.7 14.7 0 0 1 0-4h6.8a14.7 14.7 0 0 1 0 4H8.6zm3.4 6c-.8-1-1.4-2.3-1.8-4h3.6c-.4 1.7-1 3-1.8 4zm1.5-2.2A15.7 15.7 0 0 0 15.1 16h3a8 8 0 0 1-5.4 3.1zM16.3 12a16.6 16.6 0 0 0 0-4h3.4a8 8 0 0 1 0 4h-3.4zm-.6-8.1c.6.9 1.1 2 1.4 3.1h3a8 8 0 0 0-4.4-3.1z",
     "Competition": "M7 3h10v2h4v4a5 5 0 0 1-4.6 5A6 6 0 0 1 13 16.9V19h3v2H8v-2h3v-2.1A6 6 0 0 1 7.6 14 5 5 0 0 1 3 9V5h4V3zm0 4H5v2a3 3 0 0 0 2 2.8V7zm10 0v4.8A3 3 0 0 0 19 9V7h-2z",
     "Exchange": "M21 3 3 10.5l7.2 2.3L12.5 20 21 3zM9.6 11.8l7.4-5-5 7.4-.5 2.8-1.9-5.2z",
@@ -1494,6 +1496,7 @@ def build_monogram_card_svg(*, organizer: str, title: str, domain: str, category
         "Fellowship": "LEADERSHIP PROGRAMME",
         "Internship": "CAREER EXPERIENCE",
         "Grant": "PROJECT FUNDING",
+        "Awards": "AWARD & RECOGNITION",
         "Conference": "GLOBAL GATHERING",
         "Competition": "CHALLENGE & PRIZE",
         "Exchange": "INTERNATIONAL EXCHANGE",
@@ -2101,6 +2104,10 @@ _STOCK_INFRASTRUCTURE_QUERIES: dict[str, list[str]] = {
         "community volunteers project", "solar panels field",
         "wind turbines farm", "community garden volunteers",
     ],
+    "Awards": [
+        "students award ceremony", "award ceremony students",
+        "conference speaker stage", "young people celebration",
+    ],
     "Conference": [
         "conference audience", "conference speaker stage",
         "university auditorium lecture", "conference hall audience",
@@ -2134,6 +2141,10 @@ _STOCK_CATEGORY_QUERIES: dict[str, list[str]] = {
     "Grant": [
         "community volunteers project", "young people teamwork",
         "community meeting", "volunteers group photo",
+    ],
+    "Awards": [
+        "award ceremony students", "competition winners students",
+        "team celebration trophy", "young people celebration",
     ],
     "Conference": [
         "conference audience", "youth forum speaker",

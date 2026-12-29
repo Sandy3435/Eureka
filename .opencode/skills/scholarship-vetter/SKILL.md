@@ -137,7 +137,7 @@ Output valid JSON with three top-level keys: `"status": "APPROVED"`, `"opportuni
   "opportunity": {
     "title": "string (not null) - Official name of the opportunity",
     "organizer": "string - Organization/university/foundation running it",
-    "category": "string - One of: 'Scholarship', 'Fellowship', 'Internship', 'Competition', 'Conference', 'Grant'",
+    "category": "string - One of: 'Scholarship', 'Fellowship', 'Internship', 'Competition', 'Conference', 'Grant', 'Awards' (use Awards for prize/award/recognition programmes and include tag 'Awards')",
     "match": 80,
     "tags": ["text[] - e.g., 'STEM', 'Leadership', 'Fully Funded', 'Undergrad'"],
     "award": "string - e.g., 'Full Tuition + Stipend', '$5,000 Grant', 'Paid Internship'",
