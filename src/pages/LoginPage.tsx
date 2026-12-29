@@ -1,11 +1,14 @@
 import { useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import Logo from '../components/Logo'
+import { postAuthPath, withNext } from '../lib/navigation'
 
 export default function LoginPage() {
   const { user, login, requestPasswordReset } = useAuth()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const next = postAuthPath('login', searchParams.get('next'))
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -13,7 +16,7 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false)
   const [resetBusy, setResetBusy] = useState(false)
 
-  if (user) return <Navigate to="/" replace />
+  if (user) return <Navigate to={next} replace />
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -22,7 +25,7 @@ export default function LoginPage() {
     setSubmitting(true)
     const res = await login(email, password)
     setSubmitting(false)
-    if (res.ok) navigate('/')
+    if (res.ok) navigate(next, { replace: true })
     else setError(res.error ?? 'Login failed.')
   }
 
@@ -123,7 +126,10 @@ export default function LoginPage() {
 
       <p className="mt-5 text-[12px] text-on-surface-variant">
         New here?{' '}
-        <Link to="/signup" className="font-medium text-primary-container hover:text-primary">
+        <Link
+          to={withNext('/signup', next !== '/' ? next : undefined)}
+          className="font-medium text-primary-container hover:text-primary"
+        >
           Create an account
         </Link>
       </p>

@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { COUNTRY_OPTIONS } from '../lib/countries'
+import { safeNextPath } from '../lib/navigation'
 
 const FIELDS = [
   'Undecided',
@@ -54,6 +55,8 @@ const FIELD_CLASS =
 export default function OnboardingPage() {
   const { profile, updateProfile } = useAuth()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const nextPath = safeNextPath(searchParams.get('next'), '/')
 
   const [educationLevel, setEducationLevel] = useState(profile?.educationLevel ?? '')
   const [countryOfResidence, setCountryOfResidence] = useState(profile?.countryOfResidence ?? '')
@@ -111,7 +114,7 @@ export default function OnboardingPage() {
       setError(res.error ?? 'Could not save your profile. Please try again.')
       return
     }
-    navigate('/', { replace: true })
+    navigate(nextPath, { replace: true })
   }
 
   return (
@@ -279,7 +282,7 @@ export default function OnboardingPage() {
           </button>
           <button
             type="button"
-            onClick={() => navigate('/')}
+            onClick={() => navigate(nextPath, { replace: true })}
             className="text-[12px] font-medium text-on-surface-variant hover:text-on-surface"
           >
             I&apos;ll do this later

@@ -12,8 +12,9 @@ import {
   opportunities as seedOpportunities,
   services as seedServices,
 } from '../data/mockData'
-import type { Course, Opportunity, Service } from '../data/mockData'
+import type { Course, Opportunity, OpportunityDetailBridge, OpportunityKeyDate, Service } from '../data/mockData'
 import { daysUntil, isExpired } from './format'
+import { formatValueLedTitle } from './valueTitle'
 
 const OPPS_KEY = 'eureka_opps'
 const COURSES_KEY = 'eureka_courses'
@@ -138,7 +139,46 @@ function writeLocalRow<T extends { id: string }>(key: string, row: T): void {
 }
 
 // ---------- Opportunities ----------
+function stringList(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    : []
+}
+
 function mapOpportunity(r: Record<string, unknown>): Opportunity {
+  const evidence = (r.evidence as Opportunity['evidence']) ?? undefined
+  const bridge =
+    evidence && typeof evidence === 'object' && evidence.detail && typeof evidence.detail === 'object'
+      ? (evidence.detail as OpportunityDetailBridge)
+      : undefined
+
+  // New columns are authoritative when the detail migration has been applied;
+  // the evidence.detail bridge keeps live data readable before that migration.
+  const text = (column: unknown, legacy: unknown): string =>
+    typeof column === 'string' && column.trim() ? column : typeof legacy === 'string' ? legacy : ''
+  const list = (column: unknown, legacy: unknown): string[] => {
+    const direct = stringList(column)
+    return direct.length ? direct : stringList(legacy)
+  }
+  const keyDatesSource = Array.isArray(r.key_dates)
+    ? r.key_dates
+    : Array.isArray(bridge?.keyDates)
+      ? bridge.keyDates
+      : []
+  const numberOrNull = (column: unknown, legacy: unknown): number | null => {
+    const pick = typeof column === 'number' && Number.isFinite(column) ? column : legacy
+    return typeof pick === 'number' && Number.isFinite(pick) ? pick : null
+  }
+  const variantsSource = r.image_variants ?? bridge?.imageVariants
+  const imageVariants: Record<string, string> | undefined =
+    variantsSource && typeof variantsSource === 'object' && !Array.isArray(variantsSource)
+      ? Object.fromEntries(
+          Object.entries(variantsSource as Record<string, unknown>).filter(
+            (entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1].trim().length > 0,
+          ),
+        )
+      : undefined
+
   return {
     id: r.id as string,
     title: (r.title as string) ?? '',
@@ -166,15 +206,40 @@ function mapOpportunity(r: Record<string, unknown>): Opportunity {
     sourceUrl: (r.source_url as string) ?? undefined,
     featured: Boolean(r.featured),
     createdAt: (r.created_at as string) ?? undefined,
-    evidence: (r.evidence as Opportunity['evidence']) ?? undefined,
+    evidence,
     eligibility: (r.eligibility as Opportunity['eligibility']) ?? {},
+    about: text(r.about, bridge?.about),
+    benefits: list(r.benefits, bridge?.benefits),
+    activities: list(r.activities, bridge?.activities),
+    keyDates: keyDatesSource as OpportunityKeyDate[],
+    notes: list(r.notes, bridge?.notes),
+    contactEmail: text(r.contact_email, bridge?.contactEmail),
+    imageUrl: text(r.image_url, bridge?.imageUrl),
+    imageAlt: text(r.image_alt, bridge?.imageAlt),
+    imageSource: text(r.image_source, bridge?.imageSource),
+    imageAttribution: text(r.image_attribution, bridge?.imageAttribution),
+    imageStatus: text(r.image_status, bridge?.imageStatus),
+    imageCheckedAt: text(r.image_checked_at, bridge?.imageCheckedAt),
+    imageHash: text(r.image_hash, bridge?.imageHash),
+    imageWidth: numberOrNull(r.image_width, bridge?.imageWidth),
+    imageHeight: numberOrNull(r.image_height, bridge?.imageHeight),
+    imageBytes: numberOrNull(r.image_bytes, bridge?.imageBytes),
+    imageFormat: text(r.image_format, bridge?.imageFormat),
+    imageVariants,
+    imageOriginalUrl: text(r.image_original_url, bridge?.imageOriginalUrl),
+    organizerLogoUrl: text(r.organizer_logo_url, bridge?.organizerLogoUrl),
+    logoSource: text(r.logo_source, bridge?.logoSource),
   }
 }
 
 /** Keep the displayed countdown accurate even when the stored value is stale. */
 function normalizeOpportunity(opp: Opportunity): Opportunity {
   const computed = daysUntil(opp.deadlineDate)
-  return computed === null ? opp : { ...opp, daysLeft: Math.max(computed, 0) }
+  return {
+    ...opp,
+    title: formatValueLedTitle(opp.title, opp),
+    daysLeft: computed === null ? opp.daysLeft : Math.max(computed, 0),
+  }
 }
 
 export async function getOpportunities(): Promise<Opportunity[]> {
@@ -214,13 +279,44 @@ export async function saveOpportunity(
   opp: Opportunity,
   options?: { requireFeatured?: boolean },
 ): Promise<{ ok: boolean; error?: string }> {
+  const title = formatValueLedTitle(opp.title, opp)
+  const titledOpp = { ...opp, title }
   if (isSupabaseConfigured) {
     const { data: u } = await supabase.auth.getUser()
     const dbId = dbIdFor('opps', opp.id)
     const createdBy = u.user?.id ?? null
+    const detailBridge: OpportunityDetailBridge = {
+      ...(opp.about ? { about: opp.about } : {}),
+      ...(opp.benefits?.length ? { benefits: opp.benefits } : {}),
+      ...(opp.activities?.length ? { activities: opp.activities } : {}),
+      ...(opp.keyDates?.length ? { keyDates: opp.keyDates } : {}),
+      ...(opp.notes?.length ? { notes: opp.notes } : {}),
+      ...(opp.contactEmail ? { contactEmail: opp.contactEmail } : {}),
+      ...(opp.imageUrl ? { imageUrl: opp.imageUrl } : {}),
+      ...(opp.imageAlt ? { imageAlt: opp.imageAlt } : {}),
+      ...(opp.imageSource ? { imageSource: opp.imageSource } : {}),
+      ...(opp.imageAttribution ? { imageAttribution: opp.imageAttribution } : {}),
+      ...(opp.imageStatus ? { imageStatus: opp.imageStatus } : {}),
+      ...(opp.imageCheckedAt ? { imageCheckedAt: opp.imageCheckedAt } : {}),
+      ...(opp.imageHash ? { imageHash: opp.imageHash } : {}),
+      ...(typeof opp.imageWidth === 'number' ? { imageWidth: opp.imageWidth } : {}),
+      ...(typeof opp.imageHeight === 'number' ? { imageHeight: opp.imageHeight } : {}),
+      ...(typeof opp.imageBytes === 'number' ? { imageBytes: opp.imageBytes } : {}),
+      ...(opp.imageFormat ? { imageFormat: opp.imageFormat } : {}),
+      ...(opp.imageVariants && Object.keys(opp.imageVariants).length
+        ? { imageVariants: opp.imageVariants }
+        : {}),
+      ...(opp.imageOriginalUrl ? { imageOriginalUrl: opp.imageOriginalUrl } : {}),
+      ...(opp.organizerLogoUrl ? { organizerLogoUrl: opp.organizerLogoUrl } : {}),
+      ...(opp.logoSource ? { logoSource: opp.logoSource } : {}),
+    }
+    const mergedEvidence = {
+      ...(opp.evidence ?? {}),
+      ...(Object.keys(detailBridge).length ? { detail: detailBridge } : {}),
+    }
     const core = {
       id: dbId,
-      title: opp.title,
+      title,
       match: opp.match,
       tags: opp.tags,
       award: opp.award,
@@ -232,6 +328,7 @@ export async function saveOpportunity(
       fly_in: opp.flyIn ?? false,
       no_essay: opp.noEssay ?? false,
       eligibility: opp.eligibility ?? {},
+      evidence: mergedEvidence,
       created_by: createdBy,
     }
     const featured = opp.featured ?? false
@@ -250,6 +347,28 @@ export async function saveOpportunity(
         // Keep the machine-readable deadline in sync with admin edits. It lives
         // in the extended schema, so it is not part of the fallback `core` row.
         deadline_date: opp.deadlineDate || null,
+        // Detail redesign columns (optional until the detail-content migration runs).
+        about: opp.about ?? '',
+        benefits: opp.benefits ?? [],
+        activities: opp.activities ?? [],
+        key_dates: opp.keyDates ?? [],
+        notes: opp.notes ?? [],
+        contact_email: opp.contactEmail ?? '',
+        image_url: opp.imageUrl ?? '',
+        image_alt: opp.imageAlt ?? '',
+        image_source: opp.imageSource ?? '',
+        image_attribution: opp.imageAttribution ?? '',
+        image_status: opp.imageStatus ?? '',
+        image_checked_at: opp.imageCheckedAt ?? '',
+        image_hash: opp.imageHash ?? '',
+        image_width: opp.imageWidth ?? null,
+        image_height: opp.imageHeight ?? null,
+        image_bytes: opp.imageBytes ?? null,
+        image_format: opp.imageFormat ?? '',
+        image_variants: opp.imageVariants ?? {},
+        image_original_url: opp.imageOriginalUrl ?? '',
+        organizer_logo_url: opp.organizerLogoUrl ?? '',
+        logo_source: opp.logoSource ?? '',
       },
       core,
     )
@@ -261,7 +380,7 @@ export async function saveOpportunity(
           'Featured status is unavailable until the featured-opportunities migration is applied. Run supabase/migrations/20261229000000_featured_opportunities.sql in Supabase, then try again.',
       }
     }
-    writeLocalRow(OPPS_KEY, { ...opp, id: dbId, featured })
+    writeLocalRow(OPPS_KEY, { ...titledOpp, id: dbId, featured })
     return { ok: true }
   }
   const list = readLocal(OPPS_KEY, seedOpportunities)
@@ -269,13 +388,13 @@ export async function saveOpportunity(
   const featured = opp.featured ?? false
   if (idx >= 0) {
     list[idx] = {
-      ...opp,
+      ...titledOpp,
       featured,
       createdAt: opp.createdAt ?? list[idx].createdAt,
     }
   } else {
     list.unshift({
-      ...opp,
+      ...titledOpp,
       featured,
       createdAt: opp.createdAt ?? new Date().toISOString(),
     })

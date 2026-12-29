@@ -140,8 +140,17 @@ Page titles and card titles are bold (700); body copy stays 400. Do not use 800.
   Fees are arranged with the mentor; the platform collects no payment in this version.
 - **Notifications:** 30px title with an unread count pill, one list inside a bordered container.
   Unread rows use the blue tint and a bold title; icons are tinted by notification type.
-- **Detail:** back/save bar, 32px/700 title, 14px summary, two-column body + deadline rail,
-  sections separated by hairlines. Long copy capped at ~68ch.
+- **Detail:** white editorial hero card on the `#f7f8fa` surface — Back / Share / Save utility
+  bar, organiser logo + name + checked badge, large 32–40px/700 title, direct **Apply now**
+  action and a 4:3 hero image (official image, or a branded category/pattern fallback). Below
+  the title sits a five-cell hairline indicator strip: type, funding, location, deadline and
+  age (missing values read “Not specified”). Sections follow inside hairline cards: About
+  this opportunity (≤70 words), a two-column What you get / What you’ll do pair, Key dates as
+  compact cards plus linked info sessions, Who can apply? with optional signed-in eligibility
+  verdict, and Notes (caveats, documents, collapsible How to apply, contact email). More like
+  this uses the existing opportunity card grid (4-up desktop). A quiet disclaimer line sits
+  above the full-width blue application-mentorship CTA, which pairs a dynamic verified-benefit
+  headline with a 3-step sprint preview. Long copy capped at ~68ch.
 
 ---
 

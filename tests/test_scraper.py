@@ -64,7 +64,7 @@ def test_validate_opportunity_coerces_defaults():
         }
     )
     assert err is None
-    assert opp["title"] == "Test Scholarship"
+    assert opp["title"] == "Fully Funded Test Scholarship"
     assert opp["deadline_date"] == "2027-01-15"
     assert opp["full_ride"] is True
     assert opp["eligibility"]["countries"] == ["United States", "Kenya"]
@@ -75,6 +75,18 @@ def test_validate_opportunity_coerces_defaults():
 def test_validate_opportunity_rejects_missing_title():
     opp, err = main.validate_opportunity({"title": "   "})
     assert opp is None and err
+
+
+def test_validate_opportunity_leads_title_with_known_value():
+    opp, err = main.validate_opportunity(
+        {"title": "University of Rwanda Scholarship", "award": "Up to $10,000 award"}
+    )
+    assert err is None
+    assert opp["title"] == "Up to 10,000 USD University of Rwanda Scholarship"
+
+    again, err = main.validate_opportunity({"title": opp["title"], "award": "Up to $10,000 award"})
+    assert err is None
+    assert again["title"] == opp["title"]
 
 
 def test_parse_deadline_variants():

@@ -1,0 +1,29 @@
+# Real-URL end-to-end media checks (run: python scraper/verify_media.py tests/media_e2e_urls.txt --upload)
+# Format: application_url | title | category | organizer | source_url (optional)
+
+# 1. Clean site with official OG hero
+https://summer.harvard.edu/high-school-programs/pre-college-program/ | Harvard Pre-College Program | Scholarship | Harvard Summer School
+# 2. Large scholarships hub (often bot-protected; expect logo card)
+https://www.chevening.org/scholarships/ | Chevening Scholarships | Scholarship | Chevening
+# 3. UK university scholarship page
+https://www.bath.ac.uk/corporate-information/school-of-management-msc-funding-and-scholarships/ | School of Management MSc Funding and Scholarships | Scholarship | University of Bath
+# 4. US liberal arts university scholarships
+https://www.iwu.edu/international/scholarships.html | International Student Scholarships | Scholarship | Illinois Wesleyan University
+# 5. Canadian university entrance scholarships (JS-heavy)
+https://www.ualberta.ca/en/admissions/tuition-and-scholarships/entrance-scholarships/index.html | Undergraduate Entrance Scholarships | Scholarship | University of Alberta
+# 6. Research travel fund
+https://our.unc.edu/fund/travel-funding/ | Office for Undergraduate Research Travel Funding | Grant | UNC Office for Undergraduate Research
+# 7. PDF-only call (UK university)
+https://www.lse.ac.uk/asset-library/Middle-East-Centre/Documents/ai-policy-training-workshop-cfa.pdf | AI Policy Training Workshop Call for Applications | Fellowship | LSE Middle East Centre
+# 8. PDF-only guideline (Korean university)
+https://www.gist.ac.kr/iuadm/img/sub02/2027_Fall_Undergraduate_Admission_Guideline.pdf | GIST Undergraduate Admission Guideline | Scholarship | GIST
+# 9. Login/JS-only conference submission portal
+https://cmt3.research.microsoft.com/User/Login?ReturnUrl=%2FKDDUC2027%2F | KDD 2027 Undergraduate Consortium | Conference | ACM KDD
+# 10. Generic URL shortener (must not use bit.ly branding)
+https://bit.ly/BUSCA2027submissions | Buffalo Undergraduate Conference on South Asia | Conference | University at Buffalo
+# 11. Dead 404 link (must still produce a picture, never broken)
+https://www.ox.ac.uk/this-page-does-not-exist-404 | Example Closed Programme (404) | Fellowship | University of Oxford
+# 12. Third-party listing site (must not adopt the listing site's logo/flyer)
+https://yournextopportunity.org/jobs/osce-junior-professional-officer-programme-2027-2029-29-international-career | OSCE Junior Professional Officer Programme | Fellowship | OSCE
+# 13. Another clean university funding page
+https://www.gvsu.edu/csrse/academic-conference-fund-26 | Academic Conference Fund | Grant | Grand Valley State University

@@ -68,6 +68,7 @@ from google.genai import types
 import webfetch
 import quality
 import url_utils
+import enrichment
 import browser as js_browser
 
 try:  # rapidfuzz gives much better title-duplicate detection when available
@@ -278,7 +279,7 @@ def load_skill() -> str:
 def normalize_title(t: str) -> str:
     if not t:
         return ""
-    t = t.lower()
+    t = quality.strip_value_prefix(t).lower()
     t = re.sub(r"[\s\|\-\u2022\u00b7]+", " ", t)  # collapse separators/whitespace
     t = re.sub(r"[^\w ]", "", t)                    # drop punctuation
     return re.sub(r"\s+", " ", t).strip()
@@ -709,7 +710,10 @@ def _playwright_scrape(url: str) -> dict:
     Playwright is a last-resort fallback only; the browser/context is reused
     across the run and images/fonts/stylesheets/analytics requests are blocked.
     """
-    out = {"url": url, "title": "", "text": "", "links": [], "error": None}
+    out = {
+        "url": url, "title": "", "text": "", "links": [],
+        "image": "", "image_alt": "", "logo": "", "error": None,
+    }
     if not webfetch.is_safe_public_url(url):
         out["error"] = "unsafe URL"
         return out
@@ -718,6 +722,9 @@ def _playwright_scrape(url: str) -> dict:
     out["title"] = rendered.get("title") or ""
     out["text"] = trim_page_text(rendered.get("text") or "")
     out["links"] = rendered.get("links") or []
+    out["image"] = rendered.get("image") or ""
+    out["image_alt"] = rendered.get("image_alt") or ""
+    out["logo"] = rendered.get("logo") or ""
     out["error"] = rendered.get("error")
     return out
 
@@ -758,6 +765,9 @@ def scrape(url: str) -> dict:
                 "title": local.get("title") or "",
                 "text": trim_page_text(text),
                 "links": local.get("links") or [],
+                "image": local.get("image") or "",
+                "image_alt": local.get("image_alt") or "",
+                "logo": local.get("logo") or "",
                 "error": None,
             }
         if local.get("error"):
@@ -1538,7 +1548,7 @@ _TITLE_GENERIC = {
 
 
 def _title_tokens(title: str) -> set[str]:
-    words = re.findall(r"[a-z0-9]+", (title or "").lower())
+    words = re.findall(r"[a-z0-9]+", quality.strip_value_prefix(title).lower())
     return {w for w in words if w not in _TITLE_GENERIC and len(w) > 2}
 
 
@@ -1821,11 +1831,22 @@ OPP_COLUMNS = {
     "instructions", "application_link", "published", "dedup_key", "program_key",
     "evidence", "extraction_confidence", "verified_at", "last_checked_at",
     "source_url", "source_name", "next_recheck_at",
+    "about", "benefits", "activities", "key_dates", "notes", "contact_email",
+    "image_url", "image_alt", "image_source", "image_attribution", "image_status",
+    "image_checked_at", "image_hash", "image_width", "image_height", "image_bytes",
+    "image_format", "image_variants", "image_original_url", "organizer_logo_url",
+    "logo_source",
 }
+NEW_DETAIL_COLUMNS = set(enrichment.DETAIL_SNAKE_KEYS)
 OPTIONAL_OPP_COLUMNS = {
     "dedup_key", "organizer", "deadline_status", "cycle_label", "program_key",
     "evidence", "extraction_confidence", "verified_at", "last_checked_at",
     "source_url", "source_name", "next_recheck_at",
+    "about", "benefits", "activities", "key_dates", "notes", "contact_email",
+    "image_url", "image_alt", "image_source", "image_attribution", "image_status",
+    "image_checked_at", "image_hash", "image_width", "image_height", "image_bytes",
+    "image_format", "image_variants", "image_original_url", "organizer_logo_url",
+    "logo_source",
 }
 
 
@@ -1921,6 +1942,16 @@ if BaseModel is not None:
         application_link: str = ""
         evidence: dict = Field(default_factory=dict)
         extraction_confidence: int | None = None
+        about: str = ""
+        benefits: list[str] = Field(default_factory=list)
+        activities: list[str] = Field(default_factory=list)
+        key_dates: list[dict] = Field(default_factory=list)
+        notes: list[str] = Field(default_factory=list)
+        contact_email: str = ""
+        image_url: str = ""
+        image_alt: str = ""
+        image_source: str = ""
+        organizer_logo_url: str = ""
 
         @field_validator("title")
         @classmethod
@@ -1936,10 +1967,47 @@ if BaseModel is not None:
             v = re.sub(r"\s+", " ", str(v or "")).strip()
             return v[:60] or "Scholarship"
 
-        @field_validator("tags", "required_documents", mode="before")
+        @field_validator(
+            "tags", "required_documents", "benefits", "activities", "notes", mode="before"
+        )
         @classmethod
         def _lists(cls, v):
             return _coerce_list(v)
+
+        @field_validator("key_dates", mode="before")
+        @classmethod
+        def _key_dates(cls, v):
+            if isinstance(v, dict):
+                return [v]
+            if isinstance(v, (list, tuple)):
+                return [dict(item) for item in v if isinstance(item, dict)]
+            return []
+
+        @field_validator("about", mode="before")
+        @classmethod
+        def _about(cls, v):
+            return enrichment.sanitize_about(v)
+
+        @field_validator("contact_email", mode="before")
+        @classmethod
+        def _contact_email(cls, v):
+            return enrichment.sanitize_email(v)
+
+        @field_validator("image_url", "organizer_logo_url", mode="before")
+        @classmethod
+        def _detail_urls(cls, v):
+            return enrichment.sanitize_http_url(v)
+
+        @field_validator("image_alt", mode="before")
+        @classmethod
+        def _image_alt(cls, v):
+            return str(v or "").strip()[:300]
+
+        @field_validator("image_source", mode="before")
+        @classmethod
+        def _image_source(cls, v):
+            val = str(v or "").strip().lower()
+            return val if val in ("official", "listing") else ""
 
         @field_validator("full_ride", "fly_in", "no_essay", mode="before")
         @classmethod
@@ -1990,7 +2058,10 @@ def validate_opportunity(raw: dict) -> tuple[dict | None, str | None]:
     if not isinstance(raw, dict):
         return None, "opportunity is not an object"
     if BaseModel is None:  # pragma: no cover - pydantic is a requirement
-        return dict(raw), None
+        opp = quality.apply_value_led_title(dict(raw))
+        opp = enrichment.sanitize_detail_fields(opp)
+        opp.update(enrichment.derive_detail_fields(opp))
+        return opp, None
     try:
         model = OpportunityIn(**raw)
     except ValidationError as exc:
@@ -2004,6 +2075,9 @@ def validate_opportunity(raw: dict) -> tuple[dict | None, str | None]:
     opp["instructions"] = opp["instructions"][:12000]
     opp["published"] = False
     opp["deadline_status"] = str(opp.get("deadline_status") or "").strip().lower()[:20]
+    opp = quality.apply_value_led_title(opp)
+    opp = enrichment.sanitize_detail_fields(opp)
+    opp.update(enrichment.derive_detail_fields(opp))
 
     # days_left is always computed in Python from deadline_date, never trusted
     # from the LLM. Rolling/undated rows have no computed days_left.
@@ -2148,9 +2222,62 @@ def should_publish_final(opp: dict, signals: dict | None = None,
     return True
 
 
+def _schema_column_error(message: str) -> bool:
+    low = str(message or "").lower()
+    if "duplicate key" in low or "23505" in low:
+        return False
+    if "schema cache" in low:
+        return True
+    if "could not find the" in low or "unknown column" in low:
+        return True
+    if "column" in low and ("does not exist" in low or "not exist" in low or "not found" in low):
+        return True
+    return any(col in low for col in OPTIONAL_OPP_COLUMNS) and "column" in low
+
+
+def _columns_named_in_error(message: str, candidates) -> set[str]:
+    low = str(message or "").lower()
+    found: set[str] = set()
+    for col in candidates:
+        if re.search(rf"(?<![a-z0-9_]){re.escape(col.lower())}(?![a-z0-9_])", low):
+            found.add(col)
+    return found
+
+
+def prepare_fallback_insert_row(row: dict, missing_columns) -> tuple[dict, set[str]]:
+    """Build a schema-compatible fallback insert row.
+
+    Only strips columns that are missing/optional, keeps required v2 columns,
+    and when any of the new detail columns had to be dropped it writes the
+    camelCase detail bridge into ``evidence.detail`` so the frontend can still
+    read the detail content before the migration is applied.
+    """
+    current = dict(row)
+    missing = set(missing_columns or ())
+    removable = NEW_DETAIL_COLUMNS | OPTIONAL_OPP_COLUMNS
+    removed: set[str] = set()
+    if missing & NEW_DETAIL_COLUMNS:
+        # All detail columns ship in one migration; if one is absent, strip
+        # the whole new group so a schema-cache lag can't fail again per column.
+        missing = set(missing) | NEW_DETAIL_COLUMNS
+    for col in missing:
+        if col in removable and col in current:
+            current.pop(col, None)
+            removed.add(col)
+    if removed & NEW_DETAIL_COLUMNS:
+        detail = enrichment.detail_from_fields(row)
+        current["evidence"] = enrichment.merge_detail_into_evidence(
+            current.get("evidence", row.get("evidence")), detail
+        )
+    return current, removed
+
+
 def insert_opportunity(supabase, opp: dict, force_draft: bool = False,
                        publish_decision: bool | None = None) -> str:
     opp = dict(opp)
+    opp = quality.apply_value_led_title(opp)
+    opp = enrichment.sanitize_detail_fields(opp)
+    opp.update(enrichment.derive_detail_fields(opp))
     opp["eligibility"] = sanitize_eligibility(opp.get("eligibility"))
     opp["match"] = compute_priority(opp)  # priority: fully-funded + African/global first
     # Automated review decides published vs draft after evidence/cycle gates.
@@ -2179,22 +2306,36 @@ def insert_opportunity(supabase, opp: dict, force_draft: bool = False,
     recheck_days = 7 if str(opp.get("deadline_status") or "").lower() == "rolling" else 14
     opp["next_recheck_at"] = (now_dt + datetime.timedelta(days=recheck_days)).isoformat()
     row = {k: v for k, v in opp.items() if k in OPP_COLUMNS}
-    try:
-        res = supabase.table("opportunities").insert(row).execute()
-    except Exception as exc:  # noqa: BLE001
-        msg = str(exc).lower()
-        if "duplicate key" in msg or "23505" in msg:
-            raise DuplicateOpportunity("duplicate dedup_key/program_key") from exc
-        # Migration not applied yet / schema cache lagging: retry without the
-        # optional v2 columns rather than dropping the opportunity.
-        if any(col in msg for col in OPTIONAL_OPP_COLUMNS) or "schema cache" in msg or "column" in msg:
+    # Always keep the camelCase bridge copy in evidence.detail; fallback inserts
+    # rely on it when the new columns are not in the live schema yet.
+    row["evidence"] = enrichment.merge_detail_into_evidence(
+        row.get("evidence"), enrichment.detail_from_fields(row)
+    )
+    current = dict(row)
+    last_exc: Exception | None = None
+    for _attempt in range(5):
+        try:
+            res = supabase.table("opportunities").insert(current).execute()
+            break
+        except Exception as exc:  # noqa: BLE001
+            msg = str(exc)
+            low = msg.lower()
+            if "duplicate key" in low or "23505" in low:
+                raise DuplicateOpportunity("duplicate dedup_key/program_key") from exc
+            if not _schema_column_error(msg):
+                raise
+            last_exc = exc
+            named = _columns_named_in_error(msg, set(OPP_COLUMNS) | set(OPTIONAL_OPP_COLUMNS))
+            missing = named or set(NEW_DETAIL_COLUMNS)
+            fallback, removed = prepare_fallback_insert_row(current, missing)
+            if not removed:
+                raise
             global _DEDUP_COLUMN_OK
-            if "dedup_key" in msg:
+            if "dedup_key" in removed:
                 _DEDUP_COLUMN_OK = False
-            fallback = {k: v for k, v in row.items() if k not in OPTIONAL_OPP_COLUMNS}
-            res = supabase.table("opportunities").insert(fallback).execute()
-        else:
-            raise
+            current = fallback
+    else:
+        raise last_exc if last_exc is not None else RuntimeError("insert failed")
     if not res.data:
         raise RuntimeError(f"insert returned no rows: {res}")
     return res.data[0]["id"]

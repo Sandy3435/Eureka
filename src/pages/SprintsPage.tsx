@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { getSprints } from '../lib/platformStore'
 import { getPublishedOpportunities } from '../lib/store'
@@ -34,7 +34,9 @@ function dueForFollowup(sprint: SprintWithEnrollment): boolean {
 export default function SprintsPage() {
   const { user } = useAuth()
   const navigate = useNavigate()
-  const [tab, setTab] = useState<SprintTab>('active')
+  const [searchParams] = useSearchParams()
+  const contextOppId = searchParams.get('opportunity') ?? ''
+  const [tab, setTab] = useState<SprintTab>(() => (contextOppId ? 'browse' : 'active'))
   const [sprints, setSprints] = useState<SprintWithEnrollment[]>([])
   const [enrollments, setEnrollments] = useState<SprintEnrollment[]>([])
   const [opps, setOpps] = useState<Opportunity[]>([])
@@ -109,6 +111,38 @@ export default function SprintsPage() {
           workspace, work through milestones with a mentor, and share your outcome when you hear back.
         </p>
       </header>
+
+      {contextOppId && (() => {
+        const contextOpp = opps.find((o) => o.id === contextOppId)
+        if (!contextOpp) return null
+        return (
+          <div className="flex flex-col gap-3 rounded-xl border border-primary-container/20 bg-primary-fixed/60 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-[13px] font-semibold text-on-surface">
+                Applying to {contextOpp.title}?
+              </p>
+              <p className="mt-0.5 text-[12px] leading-5 text-on-surface-variant">
+                Join an application sprint to work through eligibility, your essay and the final
+                submission with mentor support.
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
+              <Link
+                to="/services"
+                className="text-[12px] font-semibold text-primary-container underline-offset-4 hover:underline"
+              >
+                Mentor services
+              </Link>
+              <Link
+                to={`/opportunities/${contextOpp.id}`}
+                className="text-[12px] font-medium text-on-surface-variant hover:text-on-surface"
+              >
+                Back to opportunity
+              </Link>
+            </div>
+          </div>
+        )
+      })()}
 
       <div className="flex items-center gap-6 border-b border-line">
         {([

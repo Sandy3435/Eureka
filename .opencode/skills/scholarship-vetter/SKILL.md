@@ -105,7 +105,17 @@ The platform ranks **fully-funded opportunities open to African / global applica
 * Point `application_link` at the specific scholarship/application page, not a programme overview or homepage.
 
 
-### 6. Verbatim Evidence (Required for Auto-Publish)
+### 6. Structured Detail Content
+Extract these fields for the opportunity detail view using **only facts explicitly stated on the page** (never invent or infer):
+* `about` - concise description, at most 70 words, no new facts.
+* `benefits` - string[] max 6, only explicitly stated benefits (funding, travel/accommodation, tuition, mentorship, training, networking, certificates, access); `[]` if none stated.
+* `activities` - string[] max 6, only actual activities, responsibilities or experiences explicitly stated; `[]` if the page does not say.
+* `key_dates` - `[{label, date, iso_date?}]` only verified dates from the page (application opening, deadline, announcement, programme start/end, event/competition dates), sorted chronologically. Omit dates that are not on the page.
+* `notes` - string[] max 5, important caveats, restrictions, extra requirements or funding conditions students should know; `[]` if none.
+* `contact_email` - official email address stated on the page, else `""`.
+* `image_url`, `image_alt`, `image_source`, `organizer_logo_url` are filled by the scraper from the official page metadata; do not invent them.
+
+### 7. Verbatim Evidence (Required for Auto-Publish)
 Every approved opportunity MUST include an `evidence` object with **exact quotes copied character-for-character from the page text** (not summaries or paraphrases):
 * `deadline` - the sentence or table row that states the current deadline.
 * `open_status` - only for rolling cycles: the sentence proving applications are currently open. Otherwise `""`.
@@ -133,6 +143,18 @@ Output valid JSON with three top-level keys: `"status": "APPROVED"`, `"opportuni
     "award": "string - e.g., 'Full Tuition + Stipend', '$5,000 Grant', 'Paid Internship'",
     "award_icon": "string - Default: 'workspace_premium' (or 'flight_takeoff', 'school', 'payments')",
     "summary": "string - 2-3 crisp sentences summarizing the opportunity + any major funding caveat",
+    "about": "string - concise description (<=70 words) using only facts on the page",
+    "benefits": ["string[] - only explicitly stated benefits (funding, travel/accommodation, tuition, mentorship, training, networking, certificates, access); max 6; [] if not stated"],
+    "activities": ["string[] - only actual activities/responsibilities/experiences explicitly stated; max 6; [] if the page doesn't say"],
+    "key_dates": [
+      {
+        "label": "string - e.g. 'Application deadline', 'Announcement', 'Programme start', 'Event date'",
+        "date": "string - human-readable date exactly as verified on the page",
+        "iso_date": "YYYY-MM-DD or null - parsed date when available"
+      }
+    ],
+    "notes": ["string[] - important caveats, restrictions, extra requirements or funding conditions; max 5; [] if none"],
+    "contact_email": "string - official email stated on the page, else ''",
     "deadline": "string - Standardized date e.g. 'Jan 15, 2027' or 'Rolling'",
     "deadline_date": "YYYY-MM-DD or null - Machine-readable deadline; null when rolling/no fixed deadline",
     "deadline_status": "fixed | rolling - only fixed (with date) or rolling (with verified open_status evidence) may be approved",
@@ -155,6 +177,7 @@ Output valid JSON with three top-level keys: `"status": "APPROVED"`, `"opportuni
     "required_documents": ["text[] - e.g., 'Transcript', '2 Recommendation Letters', 'Personal Statement'"],
     "instructions": "string - Step-by-step application guidance + 'Hidden Caveats & Costs' section + 'Upcoming Info Sessions & Webinars' section",
     "application_link": "string - The most specific official application/scholarship page URL (never an aggregator, a university homepage, or a generic programme/MBA overview page)",
+    "contact_email": "string - official email stated on the page, else ''",
     "evidence": {
       "deadline": "exact verbatim quote from the page",
       "open_status": "exact quote proving currently open (rolling only, else '')",
@@ -188,6 +211,12 @@ Output valid JSON with three top-level keys: `"status": "APPROVED"`, `"opportuni
 | `award` | `award` | text | |
 | `award_icon` | `award_icon` | text | default `'workspace_premium'` |
 | `summary` | `summary` | text | |
+| `about` | `about` | text | concise description, <=70 words, no new facts |
+| `benefits` | `benefits` | text[] | explicit benefits only, max 6; `[]` if not stated |
+| `activities` | `activities` | text[] | explicit activities/responsibilities only, max 6; `[]` if not stated |
+| `key_dates` | `key_dates` | jsonb | `[{label, date, iso_date?}]` verified dates, chronological |
+| `notes` | `notes` | text[] | caveats/restrictions/conditions, max 5; `[]` if none |
+| `contact_email` | `contact_email` | text | official email on page, else `''` |
 | `deadline` | `deadline` | text | human-readable (e.g. `'Jan 15, 2027'` or `'Rolling'`) |
 | `deadline_date` | `deadline_date` | text \| null | `YYYY-MM-DD`; `null` for rolling/no fixed deadline |
 | `organizer` | `organizer` | text | Organization/university/foundation running it |

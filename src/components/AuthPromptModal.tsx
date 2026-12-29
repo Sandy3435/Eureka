@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react'
 import { Link } from 'react-router-dom'
+import { withNext } from '../lib/navigation'
 
 export type AuthPromptVariant = 'apply' | 'save'
 
@@ -9,6 +10,8 @@ interface AuthPromptModalProps {
   variant?: AuthPromptVariant
   opportunityTitle?: string
   opportunityId?: string
+  /** Where to send the user after signing in / creating an account. */
+  nextPath?: string
 }
 
 const CONTENT: Record<
@@ -48,6 +51,7 @@ export default function AuthPromptModal({
   variant = 'apply',
   opportunityTitle,
   opportunityId,
+  nextPath,
 }: AuthPromptModalProps) {
   const titleId = useId()
   const cardRef = useRef<HTMLDivElement>(null)
@@ -178,13 +182,13 @@ export default function AuthPromptModal({
         </ul>
 
         <Link
-          to="/signup"
+          to={withNext('/signup', nextPath)}
           className="mt-5 flex h-10 w-full items-center justify-center rounded-md bg-primary-container px-4 text-[13px] font-semibold text-white transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container"
         >
           Create free account
         </Link>
         <Link
-          to="/login"
+          to={withNext('/login', nextPath)}
           className="mt-2 flex h-10 w-full items-center justify-center gap-1.5 rounded-md border border-line bg-surface-container-lowest px-4 text-[13px] font-semibold text-on-surface transition-colors hover:bg-surface-container-low focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container"
         >
           Log in instead

@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import type { Opportunity } from '../data/mockData'
 import {
   categoryPillLabel,
@@ -6,6 +6,7 @@ import {
   locationLabel,
   organizerLabel,
 } from '../lib/discovery'
+import OpportunityImage from './OpportunityImage'
 
 type CardVariant = 'default' | 'featured-large' | 'featured-compact'
 
@@ -16,13 +17,6 @@ interface OpportunityCardProps {
   onOpen?: (opp: Opportunity) => void
 }
 
-const COVERS = [
-  { src: '/landing/students-collaborating.webp', position: 'object-center' },
-  { src: '/landing/stage-speaker.webp', position: 'object-[55%_42%]' },
-  { src: '/landing/student-portrait.webp', position: 'object-center' },
-  { src: '/landing/competition-winners.webp', position: 'object-[50%_40%]' },
-]
-
 const CATEGORY_ICON: Record<string, string> = {
   Scholarship: 'school',
   Fellowship: 'workspace_premium',
@@ -31,33 +25,6 @@ const CATEGORY_ICON: Record<string, string> = {
   Conference: 'groups',
   Competition: 'emoji_events',
   Exchange: 'flight_takeoff',
-}
-
-/* Each category gets a consistent cover so a row of mixed cards stays varied. */
-const CATEGORY_COVER_INDEX: Record<string, number> = {
-  Scholarship: 2,
-  Fellowship: 1,
-  Internship: 0,
-  Grant: 3,
-  Conference: 0,
-  Competition: 3,
-  Exchange: 1,
-}
-
-function hashId(id: string): number {
-  let hash = 2166136261
-  for (let i = 0; i < id.length; i += 1) {
-    hash ^= id.charCodeAt(i)
-    hash = Math.imul(hash, 16777619)
-  }
-  return hash >>> 0
-}
-
-function coverFor(opp: Opportunity) {
-  const pill = categoryPillLabel(opp)
-  const index =
-    CATEGORY_COVER_INDEX[pill] ?? hashId(`${opp.id}:${opp.title}`) % COVERS.length
-  return COVERS[index]
 }
 
 /*
@@ -79,11 +46,13 @@ function SaveButton({
   opp,
   onSave,
   tone = 'light',
+  size = 'default',
   className = '',
 }: {
   opp: Opportunity
   onSave?: (opp: Opportunity) => void
-  tone?: 'light' | 'overlay'
+  tone?: 'light' | 'overlay' | 'tile'
+  size?: 'default' | 'compact' | 'tile'
   className?: string
 }) {
   return (
@@ -94,31 +63,34 @@ function SaveButton({
         event.stopPropagation()
         onSave?.(opp)
       }}
-      aria-label={`Sign in to save ${opp.title}`}
-      className={`z-[2] flex h-9 w-9 items-center justify-center rounded-md border border-line transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container ${
+      aria-label={`Save ${opp.title}`}
+      className={`z-[2] flex items-center justify-center border border-line transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container ${
+        size === 'compact'
+          ? 'h-9 w-9 rounded-xl lg:h-8 lg:w-8'
+          : size === 'tile'
+            ? 'h-10 w-10 rounded-xl'
+            : 'h-9 w-9 rounded-md'
+      } ${
         tone === 'overlay'
           ? 'bg-white text-on-surface hover:bg-primary-fixed hover:text-primary-container'
-          : 'bg-white/95 text-on-surface-variant hover:bg-primary-fixed hover:text-primary-container'
+          : tone === 'tile'
+            ? 'bg-white text-on-surface shadow-[0_4px_12px_-6px_rgba(16,24,40,0.25)] hover:bg-primary-fixed hover:text-primary-container'
+            : 'bg-white/95 text-on-surface-variant hover:bg-primary-fixed hover:text-primary-container'
       } ${className}`}
     >
-      <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
+      <span
+        className={`material-symbols-outlined ${
+          size === 'compact'
+            ? 'text-[19px] lg:text-[17px]'
+            : size === 'tile'
+              ? 'text-[22px]'
+              : 'text-[19px]'
+        }`}
+        aria-hidden="true"
+      >
         bookmark_border
       </span>
     </button>
-  )
-}
-
-function CheckedBadge() {
-  return (
-    <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-on-surface-variant">
-      <span
-        className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-secondary-container text-on-secondary-container"
-        aria-hidden="true"
-      >
-        <span className="material-symbols-outlined text-[12px]">check</span>
-      </span>
-      Checked
-    </span>
   )
 }
 
@@ -128,22 +100,30 @@ export default function OpportunityCard({
   onSave,
   onOpen,
 }: OpportunityCardProps) {
-  const cover = coverFor(opp)
+  const location = useLocation()
   const pill = categoryPillLabel(opp)
   const organizer = organizerLabel(opp)
-  const location = locationLabel(opp)
+  const locationLabelText = locationLabel(opp)
   const deadline = deadlineLabel(opp)
   const detailPath = `/opportunities/${opp.id}`
+  const linkState =
+    location.pathname === '/opportunities'
+      ? { from: `${location.pathname}${location.search}` }
+      : undefined
 
   if (variant === 'featured-large') {
     return (
       <article className="group relative flex min-h-[360px] flex-col justify-end overflow-hidden rounded-lg border border-line bg-primary text-white lg:min-h-[400px]">
-        <img
-          src={cover.src}
-          alt=""
-          loading="eager"
-          className={`absolute inset-0 h-full w-full object-cover transition-transform duration-200 ease-out group-hover:scale-[1.02] ${cover.position}`}
-        />
+        <div className="absolute inset-0">
+          <OpportunityImage
+            opp={opp}
+            variant="wide"
+            priority
+            sizes="(min-width: 1024px) 640px, 100vw"
+            className="h-full w-full"
+            imageClassName="transition-transform duration-200 ease-out group-hover:scale-[1.02]"
+          />
+        </div>
         <div
           aria-hidden="true"
           className="absolute inset-0 bg-gradient-to-t from-primary/95 via-primary/55 to-primary/5"
@@ -167,6 +147,7 @@ export default function OpportunityCard({
           </p>
           <Link
             to={detailPath}
+            state={linkState}
             onClick={() => onOpen?.(opp)}
             className="mt-2 block rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
           >
@@ -174,17 +155,22 @@ export default function OpportunityCard({
               {opp.title}
             </h3>
           </Link>
-          <p className="mt-1.5 text-[13px] leading-5 text-white/75">{location}</p>
+          <p className="mt-1.5 text-[13px] leading-5 text-white/75">{locationLabelText}</p>
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
             <span
               className={`text-[12px] font-medium tabular-nums ${
-                deadline.urgent ? 'font-semibold text-tertiary-fixed-dim' : 'text-white/85'
+                deadline.critical
+                  ? 'font-semibold text-[#ff7b7b]'
+                  : deadline.urgent
+                    ? 'font-semibold text-tertiary-fixed-dim'
+                    : 'text-white/85'
               }`}
             >
               {deadline.text}
             </span>
             <Link
               to={detailPath}
+              state={linkState}
               onClick={() => onOpen?.(opp)}
               className="inline-flex h-9 items-center gap-1.5 rounded-md bg-white px-3.5 text-[12px] font-semibold text-on-surface transition-colors duration-200 hover:bg-primary-fixed hover:text-primary-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
@@ -201,104 +187,134 @@ export default function OpportunityCard({
 
   if (variant === 'featured-compact') {
     return (
-      <article className="group relative flex min-h-[112px] flex-1 overflow-hidden rounded-lg border border-line bg-surface-container-lowest transition-colors duration-200 hover:border-outline-variant">
+      <article className="group relative flex min-h-[148px] flex-1 items-stretch gap-1 overflow-hidden rounded-2xl border border-line bg-white shadow-[0_10px_28px_-20px_rgba(23,37,84,0.22)] transition-shadow duration-200 hover:shadow-[0_16px_36px_-22px_rgba(23,37,84,0.32)] sm:min-h-[160px] lg:min-h-[136px] xl:min-h-[142px]">
         <Link
           to={detailPath}
+          state={linkState}
           onClick={() => onOpen?.(opp)}
-          className="absolute inset-0 z-[1] rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container"
+          className="absolute inset-0 z-[1] rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container"
           aria-label={`View ${opp.title}`}
         />
-        <div className="flex min-w-0 flex-1 flex-col justify-between p-4">
-          <div className="min-w-0">
-            <p className="flex items-center gap-1.5 truncate text-[12px] font-medium text-on-surface-variant">
-              <span
-                className="material-symbols-outlined text-[15px] text-primary-container"
-                aria-hidden="true"
-              >
-                {CATEGORY_ICON[pill] ?? 'podcasts'}
-              </span>
-              <span className="truncate">{organizer}</span>
-            </p>
-            <h3 className="mt-1.5 line-clamp-2 text-[14px] font-bold leading-5 tracking-[-0.01em] text-on-surface transition-colors group-hover:text-primary-container">
+        <div className="pointer-events-none relative z-[2] flex min-w-0 flex-1 flex-col px-4 pb-3 pt-3.5 sm:px-5 sm:pb-3.5 sm:pt-4 lg:px-4 lg:pb-2.5 lg:pt-3 xl:px-5 xl:pb-3 xl:pt-3.5">
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="line-clamp-2 min-w-0 flex-1 text-[18px] font-bold leading-[1.16] tracking-[-0.02em] text-on-surface sm:text-[20px] sm:leading-[1.15] lg:text-[17px] xl:text-[18px]">
               {opp.title}
             </h3>
-            <p className="mt-1 truncate text-[12px] leading-5 text-on-surface-variant">
-              {location}
-            </p>
+            <SaveButton
+              opp={opp}
+              onSave={onSave}
+              size="compact"
+              className="pointer-events-auto shrink-0"
+            />
           </div>
-          <span
-            className={`mt-2 text-[12px] font-medium tabular-nums ${
-              deadline.urgent ? 'font-semibold text-tertiary' : 'text-on-surface'
-            }`}
-          >
-            {deadline.text}
-          </span>
+          <p className="mt-2 flex min-w-0 items-center gap-2 text-[12px] leading-5 text-on-surface-variant sm:mt-1.5 sm:text-[13px] lg:mt-1.5 lg:gap-1.5 lg:text-[12px]">
+            <span
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] bg-gradient-to-br from-[#57b95f] to-[#2e9a44] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] lg:h-[22px] lg:w-[22px]"
+              aria-hidden="true"
+            >
+              <span className="material-symbols-outlined text-[15px] sm:text-[16px] lg:text-[14px]">
+                {CATEGORY_ICON[pill] ?? 'podcasts'}
+              </span>
+            </span>
+            <span className="truncate">{organizer}</span>
+          </p>
+          <div className="mt-auto pt-3 lg:pt-2.5">
+            <div className="border-t border-[#e6e9ef] pt-2.5 lg:pt-2">
+              <p className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[12px] leading-5 text-on-surface-variant sm:text-[13px] lg:text-[12px] xl:text-[12.5px]">
+                <span className="truncate">{locationLabelText}</span>
+                <span aria-hidden="true" className="shrink-0 text-outline">
+                  ·
+                </span>
+                <span
+                  className={`truncate tabular-nums ${
+                    deadline.critical
+                      ? 'font-medium text-error'
+                      : deadline.urgent
+                        ? 'font-medium text-tertiary'
+                        : 'font-normal text-on-surface'
+                  }`}
+                >
+                  {deadline.text}
+                </span>
+              </p>
+            </div>
+          </div>
         </div>
-        <div className="relative w-[112px] shrink-0 overflow-hidden bg-surface-container-low sm:w-[132px]">
-          <img
-            src={cover.src}
-            alt=""
-            loading="lazy"
-            className={`absolute inset-0 h-full w-full object-cover transition-transform duration-200 ease-out group-hover:scale-[1.02] ${cover.position}`}
-          />
-          <SaveButton
-            opp={opp}
-            onSave={onSave}
-            className="absolute right-2 top-2 h-8 w-8"
-          />
+        <div className="pointer-events-none relative z-[0] flex w-[38%] shrink-0 items-center py-2.5 pr-2.5 sm:w-[40%] sm:pr-3">
+          <div className="aspect-[16/9] w-full overflow-hidden rounded-xl border border-line/70 bg-surface-container-low">
+            <OpportunityImage
+              opp={opp}
+              variant="thumb"
+              sizes="(min-width: 1280px) 260px, (min-width: 640px) 230px, 38vw"
+              className="h-full w-full"
+              imageClassName="transition-transform duration-300 ease-out group-hover:scale-[1.03]"
+            />
+          </div>
         </div>
       </article>
     )
   }
 
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-lg border border-line bg-surface-container-lowest transition-colors duration-200 hover:border-outline-variant">
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-[0_8px_26px_-20px_rgba(23,37,84,0.22)] transition-shadow duration-200 hover:shadow-[0_16px_34px_-22px_rgba(23,37,84,0.32)]">
       <Link
         to={detailPath}
+        state={linkState}
         onClick={() => onOpen?.(opp)}
-        className="absolute inset-0 z-[1] rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container"
+        className="absolute inset-0 z-[1] rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container"
         aria-label={`View ${opp.title}`}
       />
-      <div className="relative aspect-[16/9] overflow-hidden bg-surface-container-low">
-        <img
-          src={cover.src}
-          alt=""
-          loading="lazy"
-          className={`h-full w-full object-cover transition-transform duration-200 ease-out group-hover:scale-[1.02] ${cover.position}`}
+      <div className="relative">
+        <div className="aspect-[16/9] overflow-hidden bg-surface-container-low">
+          <OpportunityImage
+            opp={opp}
+            variant="card"
+            sizes="(min-width: 1280px) 340px, (min-width: 1024px) 300px, (min-width: 640px) 50vw, 100vw"
+            className="h-full w-full"
+            imageClassName="transition-transform duration-300 ease-out group-hover:scale-[1.03]"
+          />
+        </div>
+        <SaveButton
+          opp={opp}
+          onSave={onSave}
+          tone="tile"
+          size="tile"
+          className="absolute right-4 top-4"
         />
-        <CategoryPill opp={opp} className="absolute left-3 top-3" />
-        <SaveButton opp={opp} onSave={onSave} className="absolute right-3 top-3" />
+        <span className="pointer-events-none absolute bottom-0 left-0 z-[2] inline-flex h-9 translate-y-1/2 items-center bg-primary-container px-4 text-[14px] font-medium leading-none text-white sm:h-10 sm:px-5 sm:text-[15px]">
+          {pill}
+        </span>
       </div>
-      <div className="flex flex-1 flex-col p-5">
-        <p className="flex min-w-0 items-center gap-1.5 text-[12px] font-medium text-on-surface-variant">
+      <div className="flex flex-1 flex-col px-5 pb-5 pt-10 sm:pt-11">
+        <p className="truncate text-[14px] leading-5 text-on-surface-variant sm:text-[15px]">
+          {locationLabelText}
+        </p>
+        <h3 className="mt-2 line-clamp-3 text-[21px] font-bold leading-[1.22] tracking-[-0.02em] text-on-surface sm:mt-2.5 sm:text-[22px] sm:leading-[1.24]">
+          {opp.title}
+        </h3>
+        <p className="mt-3 flex min-w-0 items-center gap-1.5 text-[14px] leading-5 text-on-surface-variant sm:text-[15px]">
           <span
-            className="material-symbols-outlined text-[15px] text-primary-container"
+            className="material-symbols-outlined shrink-0 text-[20px] leading-none text-primary-container"
             aria-hidden="true"
           >
             {CATEGORY_ICON[pill] ?? 'podcasts'}
           </span>
           <span className="truncate">{organizer}</span>
         </p>
-        <h3 className="mt-2 line-clamp-2 text-[18px] font-bold leading-6 tracking-[-0.02em] text-on-surface transition-colors group-hover:text-primary-container">
-          {opp.title}
-        </h3>
-        <p className="mt-1.5 truncate text-[13px] leading-5 text-on-surface-variant">
-          {location}
-        </p>
-        <div className="mt-auto pt-4">
-          <div className="flex items-center justify-between gap-2 border-t border-line pt-3">
-            <span
-              className={`min-w-0 truncate text-[12px] font-medium tabular-nums ${
-                deadline.urgent ? 'font-semibold text-tertiary' : 'text-on-surface'
-              }`}
-            >
-              {deadline.text}
-            </span>
-            <CheckedBadge />
-          </div>
-        </div>
+      </div>
+      <div className="border-t border-line px-5 py-[18px]">
+        <span
+          className={`text-[14px] leading-5 tabular-nums sm:text-[15px] ${
+            deadline.critical
+              ? 'font-medium text-error'
+              : deadline.urgent
+                ? 'font-medium text-tertiary'
+                : 'text-on-surface'
+          }`}
+        >
+          {deadline.text}
+        </span>
       </div>
     </article>
   )
 }
-

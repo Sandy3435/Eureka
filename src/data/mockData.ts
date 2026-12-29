@@ -500,6 +500,52 @@ export const communityTags = [
 
 export const initialPosts: Post[] = []
 
+export interface OpportunityKeyDate {
+  label: string
+  date: string
+  /** ISO YYYY-MM-DD when the source gives a machine-readable date. */
+  isoDate?: string
+}
+
+/** Legacy/read-through detail payload stored in evidence.detail before the new columns exist. */
+export type OpportunityImageSource =
+  | 'og_image'
+  | 'json_ld'
+  | 'content_img'
+  | 'logo_card'
+  | 'stock'
+  | 'monogram'
+  | 'official'
+  | 'listing'
+  | 'admin_upload'
+  | string
+
+export type OpportunityImageStatus = 'ready' | 'fallback' | 'failed' | 'missing' | 'removed' | string
+
+export interface OpportunityDetailBridge {
+  about?: string
+  benefits?: string[]
+  activities?: string[]
+  keyDates?: OpportunityKeyDate[]
+  notes?: string[]
+  contactEmail?: string
+  imageUrl?: string
+  imageAlt?: string
+  imageSource?: string
+  imageAttribution?: string
+  imageStatus?: string
+  imageCheckedAt?: string
+  imageHash?: string
+  imageWidth?: number | null
+  imageHeight?: number | null
+  imageBytes?: number | null
+  imageFormat?: string
+  imageVariants?: Record<string, string>
+  imageOriginalUrl?: string
+  organizerLogoUrl?: string
+  logoSource?: string
+}
+
 export interface Opportunity {
   id: string
   title: string
@@ -533,7 +579,9 @@ export interface Opportunity {
   /** ISO timestamp of when the record was added (maps from DB created_at). */
   createdAt?: string
   /** Scraper evidence quotes (maps from DB evidence jsonb). */
-  evidence?: Record<string, { quote?: string; verified?: boolean } | string | undefined>
+  evidence?: Record<string, { quote?: string; verified?: boolean } | string | undefined> & {
+    detail?: OpportunityDetailBridge
+  }
   eligibility?: {
     countries?: string[]
     nationalities?: string[]
@@ -545,12 +593,35 @@ export interface Opportunity {
     interests?: string[]
     notes?: string[]
   }
+  /* Opportunity detail redesign fields (extracted by the scraper / backfill). */
+  about?: string
+  benefits?: string[]
+  activities?: string[]
+  keyDates?: OpportunityKeyDate[]
+  notes?: string[]
+  contactEmail?: string
+  imageUrl?: string
+  imageAlt?: string
+  imageSource?: OpportunityImageSource
+  imageAttribution?: string
+  imageStatus?: OpportunityImageStatus
+  imageCheckedAt?: string
+  imageHash?: string
+  imageWidth?: number | null
+  imageHeight?: number | null
+  imageBytes?: number | null
+  imageFormat?: string
+  /** Responsive WebP/URL variants keyed by width ("480", "800", "1200"). */
+  imageVariants?: Record<string, string>
+  imageOriginalUrl?: string
+  organizerLogoUrl?: string
+  logoSource?: string
 }
 
 export const opportunities: Opportunity[] = [
   {
     id: 'opp-mwf',
-    title: 'Mandela Washington Fellowship for Young African Leaders',
+    title: 'Fully Funded Mandela Washington Fellowship for Young African Leaders',
     match: 96,
     tags: ['Fellowship', 'Leadership', 'Fully Funded'],
     award: 'Fully funded 6-week leadership programme in the United States',
@@ -574,7 +645,7 @@ export const opportunities: Opportunity[] = [
   },
   {
     id: 'opp-youthsummit',
-    title: 'African Youth Climate & Innovation Forum',
+    title: 'Fully Funded African Youth Climate & Innovation Forum',
     match: 92,
     tags: ['Youth Forum', 'Climate', 'Travel Grant'],
     award: 'Travel grant + accommodation + meals',
@@ -620,7 +691,7 @@ export const opportunities: Opportunity[] = [
   },
   {
     id: 'opp-essaycomp',
-    title: 'Pan-African Youth Essay Competition',
+    title: '2,000 USD Pan-African Youth Essay Competition',
     match: 84,
     tags: ['Essay', 'Cash Prize', 'No Fee'],
     award: '$2,000 prize + publication',
@@ -643,7 +714,7 @@ export const opportunities: Opportunity[] = [
   },
   {
     id: 'opp-exchange',
-    title: 'Global Youth Exchange & Civic Leadership Programme',
+    title: 'Fully Funded Global Youth Exchange & Civic Leadership Programme',
     match: 88,
     tags: ['Exchange', 'Fully Funded', 'Civic Leadership'],
     award: 'Tuition + flights + homestay + meals',

@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { getPublishedOpportunities } from '../lib/store'
 import { evaluateMatch, profileNeedsOnboarding } from '../lib/matching'
 import { shortDeadline } from '../lib/format'
 import { trackEvent } from '../lib/analytics'
+import { rememberDiscoveryUrl } from '../lib/navigation'
 import {
   getSavedOpportunityIds,
+  SAVED_EVENT,
   saveOpportunityForUser,
   unsaveOpportunityForUser,
 } from '../lib/platformStore'
@@ -40,18 +42,41 @@ function searchableText(opp: Opportunity): string {
     .toLowerCase()
 }
 
+const FILTER_IDS: FilterId[] = ['all', 'foryou', 'closing', 'saved']
+
 export default function OpportunitiesPage() {
   const { user, profile } = useAuth()
+  const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
-  // The URL is the source of truth so the sidebar search and deep links work.
+  // The URL is the source of truth so the sidebar search, deep links and the
+  // detail Back button all preserve the current filter.
   const query = searchParams.get('q') ?? ''
-  const updateQuery = (value: string) => {
-    setSearchParams(value.trim() ? { q: value } : {}, { replace: true })
+  const rawFilter = searchParams.get('filter') as FilterId | null
+  const filter: FilterId = rawFilter && FILTER_IDS.includes(rawFilter) ? rawFilter : 'all'
+
+  const updateParams = (updates: { q?: string; filter?: FilterId }) => {
+    const next = new URLSearchParams(searchParams)
+    if ('q' in updates) {
+      const value = (updates.q ?? '').trim()
+      if (value) next.set('q', value)
+      else next.delete('q')
+    }
+    if ('filter' in updates) {
+      const value = updates.filter
+      if (value && value !== 'all') next.set('filter', value)
+      else next.delete('filter')
+    }
+    setSearchParams(next, { replace: true })
   }
-  const [filter, setFilter] = useState<FilterId>('all')
+  const updateQuery = (value: string) => updateParams({ q: value })
+  const setFilter = (value: FilterId) => updateParams({ filter: value })
   const [opps, setOpps] = useState<Opportunity[]>([])
   const [loading, setLoading] = useState(true)
   const [savedIds, setSavedIds] = useState<string[]>([])
+
+  useEffect(() => {
+    rememberDiscoveryUrl(`${location.pathname}${location.search}`)
+  }, [location.pathname, location.search])
 
   useEffect(() => {
     getPublishedOpportunities()
@@ -59,7 +84,14 @@ export default function OpportunitiesPage() {
       .finally(() => setLoading(false))
   }, [])
   useEffect(() => {
-    if (user) setSavedIds(getSavedOpportunityIds(user.id))
+    if (!user) {
+      setSavedIds([])
+      return
+    }
+    const sync = () => setSavedIds(getSavedOpportunityIds(user.id))
+    sync()
+    window.addEventListener(SAVED_EVENT, sync)
+    return () => window.removeEventListener(SAVED_EVENT, sync)
   }, [user])
 
   useEffect(() => {
@@ -179,8 +211,8 @@ export default function OpportunitiesPage() {
             key={f.id}
             type="button"
             onClick={() => {
-              setFilter(f.id)
               if (f.id !== filter) {
+                setFilter(f.id)
                 trackEvent('opportunity_filter', {
                   entityType: 'search',
                   entityId: f.id,
@@ -223,7 +255,7 @@ export default function OpportunitiesPage() {
           </p>
           <button
             type="button"
-            onClick={() => { setFilter('all'); updateQuery('') }}
+            onClick={() => setSearchParams({}, { replace: true })}
             className="mt-3 text-[12px] font-medium text-primary-container hover:text-primary"
           >
             Reset filters
@@ -268,6 +300,7 @@ export default function OpportunitiesPage() {
 
                 <Link
                   to={`/opportunities/${opp.id}`}
+                  state={{ from: `${location.pathname}${location.search}` }}
                   onClick={() =>
                     trackEvent('opportunity_open', {
                       entityType: 'opportunity',
@@ -304,6 +337,7 @@ export default function OpportunitiesPage() {
                   </div>
                   <Link
                     to={`/opportunities/${opp.id}`}
+                    state={{ from: `${location.pathname}${location.search}` }}
                     className="flex items-center gap-1 text-[12px] font-semibold text-primary-container transition-colors hover:text-primary"
                   >
                     View details

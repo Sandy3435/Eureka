@@ -62,6 +62,7 @@ import type {
   SprintMilestone,
 } from '../data/mockData'
 import { SectionHeader, Toggle } from '../components/ui'
+import OpportunityMediaEditor from '../components/OpportunityMediaEditor'
 
 type AdminTab =
   | 'overview'
@@ -425,8 +426,36 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
     if (ageMin) eligibility.ageMin = Number(ageMin)
     if (ageMax) eligibility.ageMax = Number(ageMax)
 
+    const hasPicture = Boolean((draft.imageUrl ?? '').trim())
+    const nowIso = new Date().toISOString()
+    const mediaNormalized: Opportunity = hasPicture
+      ? {
+          ...draft,
+          imageSource: draft.imageSource || 'admin_upload',
+          imageStatus:
+            draft.imageStatus && draft.imageStatus !== 'removed' ? draft.imageStatus : 'ready',
+          imageCheckedAt: draft.imageCheckedAt || nowIso,
+          imageAlt:
+            (draft.imageAlt ?? '').trim() ||
+            `${draft.title.trim() || draft.organizer?.trim() || 'Opportunity'} picture`,
+        }
+      : {
+          ...draft,
+          imageUrl: '',
+          imageSource: '',
+          imageAttribution: '',
+          imageStatus: draft.imageStatus === 'removed' ? 'removed' : draft.imageStatus || 'missing',
+          imageCheckedAt: draft.imageCheckedAt || nowIso,
+          imageHash: '',
+          imageWidth: null,
+          imageHeight: null,
+          imageBytes: null,
+          imageFormat: '',
+          imageVariants: {},
+          imageOriginalUrl: '',
+        }
     const res = await saveOpportunity({
-      ...draft,
+      ...mediaNormalized,
       title: draft.title.trim(),
       tags: splitList(tags),
       requiredDocuments: splitLines(docs),
@@ -572,6 +601,8 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
               <Toggle label="Featured opportunity" checked={Boolean(draft.featured)} onChange={(v) => patch({ featured: v })} size="sm" />
             </div>
           </div>
+
+          <OpportunityMediaEditor opp={draft} onChange={patch} />
 
           <div className="rounded-md border border-line bg-surface-container-low p-space-md">
             <p className="mb-2 font-label-xs text-label-xs font-bold uppercase tracking-wider text-on-surface-variant">

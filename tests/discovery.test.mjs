@@ -27,6 +27,7 @@ import {
   isClosingSoon,
   splitCollections,
   allOpportunities,
+  countOpenOpportunities,
   getCollectionResults,
   paginate,
   getPageItems,
@@ -794,6 +795,7 @@ test('allOpportunities caps results at 200 and respects sorting and open status'
   const all = allOpportunities(many, {}, NOW)
   assert.equal(all.length, MAX_ALL_OPPORTUNITIES)
   assert.equal(new Set(ids(all)).size, 200)
+  assert.equal(countOpenOpportunities(many, NOW), 205)
 
   const newest = allOpportunities(many, { sort: 'newest' }, NOW)
   assert.equal(newest.length, 200)
@@ -1061,35 +1063,61 @@ test('hasActiveCriteria ignores sort, collection, and page', () => {
 test('deadlineLabel formats rolling, closed, urgent, and calendar labels', () => {
   assert.deepEqual(
     deadlineLabel(makeOpp({ deadline: 'Rolling admissions', deadlineDate: undefined }), NOW),
-    { text: 'Rolling deadline', urgent: false },
+    { text: 'Rolling deadline', urgent: false, critical: false },
   )
   assert.deepEqual(deadlineLabel(makeOpp({ deadline: '', deadlineDate: undefined }), NOW), {
     text: 'Check official page',
     urgent: false,
+    critical: false,
   })
   assert.deepEqual(
     deadlineLabel(makeOpp({ deadline: 'Open until filled', deadlineDate: undefined }), NOW),
-    { text: 'Open until filled', urgent: false },
+    { text: 'Open until filled', urgent: false, critical: false },
   )
   assert.deepEqual(deadlineLabel(makeOpp({ deadlineDate: isoFromNow(-1) }), NOW), {
     text: 'Closed',
     urgent: false,
+    critical: false,
   })
   assert.deepEqual(deadlineLabel(makeOpp({ deadlineDate: isoFromNow(0) }), NOW), {
     text: 'Closes today',
     urgent: true,
+    critical: true,
   })
   assert.deepEqual(deadlineLabel(makeOpp({ deadlineDate: isoFromNow(1) }), NOW), {
     text: 'Closes in 1 day',
     urgent: true,
+    critical: true,
+  })
+  assert.deepEqual(deadlineLabel(makeOpp({ deadlineDate: isoFromNow(5) }), NOW), {
+    text: 'Closes in 5 days',
+    urgent: true,
+    critical: true,
+  })
+  assert.deepEqual(deadlineLabel(makeOpp({ deadlineDate: isoFromNow(6) }), NOW), {
+    text: 'Closes in 6 days',
+    urgent: true,
+    critical: false,
   })
   assert.deepEqual(deadlineLabel(makeOpp({ deadlineDate: isoFromNow(10) }), NOW), {
     text: 'Closes in 10 days',
     urgent: true,
+    critical: false,
   })
   assert.deepEqual(deadlineLabel(makeOpp({ deadlineDate: isoFromNow(11) }), NOW), {
-    text: '9 Jan',
+    text: 'Closes in 11 days',
     urgent: false,
+    critical: false,
+  })
+  assert.deepEqual(deadlineLabel(makeOpp({ deadlineDate: isoFromNow(30) }), NOW), {
+    text: 'Closes in 30 days',
+    urgent: false,
+    critical: false,
+  })
+  assert.deepEqual(deadlineLabel(makeOpp({ deadlineDate: isoFromNow(31) }), NOW), {
+    text: 'Closes on 29 Jan',
+    urgent: false,
+    critical: false,
   })
 })
 

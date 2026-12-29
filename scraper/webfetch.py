@@ -14,6 +14,7 @@ This module also implements basic crawling etiquette:
 from __future__ import annotations
 
 import ipaddress
+import json
 import re
 import socket
 import time
@@ -248,18 +249,246 @@ def _bs4_extract(body: bytes, base_url: str) -> str:
     return "\n".join(ln for ln in lines if len(ln) > 2)
 
 
+def _asset_url(value, base_url: str) -> str:
+    """Resolve a candidate asset URL and keep only absolute http(s) URLs."""
+    if value is None:
+        return ""
+    if isinstance(value, dict):
+        value = value.get("url") or value.get("contentUrl") or value.get("@id") or ""
+    if isinstance(value, (list, tuple)):
+        for item in value:
+            resolved = _asset_url(item, base_url)
+            if resolved:
+                return resolved
+        return ""
+    raw = str(value).strip()
+    if not raw:
+        return ""
+    low = raw.lower()
+    if low.startswith(("data:", "javascript:", "mailto:", "tel:", "blob:")):
+        return ""
+    if raw.startswith("//"):
+        raw = "https:" + raw
+    try:
+        full = urljoin(base_url, raw)
+        p = urlparse(full)
+    except Exception:  # noqa: BLE001
+        return ""
+    if p.scheme.lower() not in ("http", "https") or not p.netloc:
+        return ""
+    return full
+
+
+def _jsonld_asset_urls(value) -> list[str]:
+    """Extract url-like strings from a JSON-LD image/logo value."""
+    out: list[str] = []
+    if isinstance(value, str):
+        if value.strip():
+            out.append(value.strip())
+    elif isinstance(value, list):
+        for item in value:
+            out.extend(_jsonld_asset_urls(item))
+    elif isinstance(value, dict):
+        for key in ("url", "contentUrl", "@id", "thumbnailUrl"):
+            if key in value:
+                out.extend(_jsonld_asset_urls(value.get(key)))
+    return out
+
+
+def _walk_jsonld(node):
+    if isinstance(node, dict):
+        yield node
+        for val in node.values():
+            if isinstance(val, (dict, list)):
+                yield from _walk_jsonld(val)
+    elif isinstance(node, list):
+        for item in node:
+            yield from _walk_jsonld(item)
+
+
+def _collect_page_assets(tree, base_url: str) -> dict:
+    """Collect og/twitter/meta/JSON-LD/icon/logo image assets from a lxml tree."""
+    out = {"image": "", "image_alt": "", "logo": ""}
+    image_candidates: list[tuple[int, str, str]] = []  # (priority, url, alt key)
+    logo_candidates: list[tuple[int, str]] = []
+    try:
+        metas = tree.xpath("//meta[@content]")
+    except Exception:  # noqa: BLE001
+        metas = []
+    alts: dict[str, str] = {}
+    for meta in metas:
+        try:
+            key = (meta.get("property") or meta.get("name") or meta.get("itemprop") or "").strip().lower()
+            content = meta.get("content") or ""
+        except Exception:  # noqa: BLE001
+            continue
+        if not key or not content:
+            continue
+        if key in ("og:image:alt", "twitter:image:alt"):
+            alts[key] = content.strip()
+        elif key in ("og:image", "og:image:url", "og:image:secure_url"):
+            url = _asset_url(content, base_url)
+            if url:
+                image_candidates.append((1, url, "og"))
+        elif key in ("twitter:image", "twitter:image:src"):
+            url = _asset_url(content, base_url)
+            if url:
+                image_candidates.append((2, url, "twitter"))
+        elif key == "image":
+            url = _asset_url(content, base_url)
+            if url:
+                image_candidates.append((4, url, ""))
+
+    # Link tags: image_src + icons (prefer larger apple-touch-icon).
+    try:
+        links = tree.xpath("//link[@href]")
+    except Exception:  # noqa: BLE001
+        links = []
+    icon_links: list[tuple[int, int, str]] = []
+    for link in links:
+        try:
+            rel = (link.get("rel") or "").lower()
+            href = link.get("href") or ""
+        except Exception:  # noqa: BLE001
+            continue
+        if not rel or not href:
+            continue
+        rel_tokens = rel.split()
+        if "image_src" in rel or "image_src" in rel.replace("-", "_"):
+            url = _asset_url(href, base_url)
+            if url:
+                image_candidates.append((3, url, ""))
+        is_apple = "apple-touch-icon" in rel or "apple-touch-icon-precomposed" in rel
+        is_icon = is_apple or "icon" in rel_tokens or "shortcut" in rel_tokens
+        if is_icon:
+            url = _asset_url(href, base_url)
+            if not url:
+                continue
+            area = 0
+            m = re.search(r"(\d+)\s*[xX]\s*(\d+)", link.get("sizes") or "")
+            if m:
+                area = int(m.group(1)) * int(m.group(2))
+            score = (100 if is_apple else 10) + (min(area, 1_000_000) // 10_000)
+            icon_links.append((score, area, url))
+    icon_links.sort(key=lambda t: (t[0], t[1]), reverse=True)
+    for _score, _area, url in icon_links:
+        logo_candidates.append((5, url))
+
+    # JSON-LD image/logo: handle string, list, and object url/contentUrl shapes.
+    try:
+        scripts = tree.xpath("//script")
+    except Exception:  # noqa: BLE001
+        scripts = []
+    jsonld_logo: list[str] = []
+    jsonld_image: list[str] = []
+    for script in scripts:
+        try:
+            stype = (script.get("type") or "").lower()
+        except Exception:  # noqa: BLE001
+            stype = ""
+        if "ld+json" not in stype:
+            continue
+        raw = (script.text_content() or "").strip()
+        if not raw:
+            continue
+        raw = raw.replace("<!--", "").replace("-->", "").strip()
+        try:
+            data = json.loads(raw)
+        except Exception:  # noqa: BLE001
+            continue
+        for node in _walk_jsonld(data):
+            if "logo" in node:
+                for val in _jsonld_asset_urls(node.get("logo")):
+                    url = _asset_url(val, base_url)
+                    if url:
+                        jsonld_logo.append(url)
+            if "image" in node:
+                for val in _jsonld_asset_urls(node.get("image")):
+                    url = _asset_url(val, base_url)
+                    if url:
+                        jsonld_image.append(url)
+    for url in jsonld_logo[:1]:
+        logo_candidates.append((8, url))
+    for url in jsonld_image:
+        image_candidates.append((4, url, ""))
+
+    # Simple <img> logo heuristic (class/id/alt/src containing "logo"/"brand").
+    try:
+        imgs = tree.xpath("//img")
+    except Exception:  # noqa: BLE001
+        imgs = []
+    for img in imgs:
+        try:
+            src = img.get("src") or img.get("data-src") or img.get("data-lazy-src") or ""
+            hint = " ".join(
+                str(img.get(k) or "") for k in ("class", "id", "alt", "itemprop", "src")
+            ).lower()
+        except Exception:  # noqa: BLE001
+            continue
+        if not src or not re.search(r"\b(?:logo|brand|site-logo|org-logo)\b|logo", hint):
+            continue
+        if re.search(r"(?:sprite|placeholder|avatar|default|grey|gray|blank)", hint):
+            continue
+        url = _asset_url(src, base_url)
+        if url:
+            logo_candidates.append((1, url))
+
+    image_candidates.sort(key=lambda t: t[0])
+    for _prio, url, alt_key in image_candidates:
+        if url:
+            out["image"] = url
+            if alt_key == "og":
+                alt = alts.get("og:image:alt") or alts.get("twitter:image:alt") or ""
+            elif alt_key == "twitter":
+                alt = alts.get("twitter:image:alt") or alts.get("og:image:alt") or ""
+            else:
+                alt = alts.get("og:image:alt") or alts.get("twitter:image:alt") or ""
+            out["image_alt"] = str(alt or "").strip()[:300]
+            break
+    logo_candidates.sort(key=lambda t: t[0], reverse=True)
+    for _prio, url in logo_candidates:
+        if url:
+            out["logo"] = url
+            break
+    return out
+
+
+def extract_page_assets(html_or_tree, base_url: str) -> dict:
+    """Return `{image, image_alt, logo}` from raw HTML or an lxml tree."""
+    out = {"image": "", "image_alt": "", "logo": ""}
+    if lxml_html is None:
+        return out
+    try:
+        if hasattr(html_or_tree, "xpath"):
+            tree = html_or_tree
+        else:
+            body = html_or_tree
+            if isinstance(body, str):
+                body = body.encode("utf-8", errors="replace")
+            tree = lxml_html.fromstring(body)
+        return _collect_page_assets(tree, base_url)
+    except Exception:  # noqa: BLE001
+        return out
+
+
 def extract_from_html(body: bytes, base_url: str) -> dict:
     """Extract title, main text and absolute links from raw HTML bytes.
 
     Uses trafilatura for high-quality boilerplate removal when available, falling
     back to a lxml readability-style extraction."""
-    out = {"title": "", "text": "", "links": []}
+    out = {"title": "", "text": "", "links": [], "image": "", "image_alt": "", "logo": ""}
     if lxml_html is None:
         return out
     try:
         tree = lxml_html.fromstring(body)
     except Exception:  # noqa: BLE001
         return out
+
+    # Collect media assets up front so every extraction early-return below keeps them.
+    try:
+        out.update(_collect_page_assets(tree, base_url))
+    except Exception:  # noqa: BLE001
+        pass
 
     # Title: <title>, then og:title.
     try:
@@ -434,7 +663,10 @@ def local_fetch(
     `error` is set for robots disallow, non-HTML content, network failures and
     HTTP 4xx/5xx so callers can fall through to managed fetchers.
     """
-    result = {"url": url, "status": None, "title": "", "text": "", "links": [], "error": None}
+    result = {
+        "url": url, "status": None, "title": "", "text": "", "links": [],
+        "image": "", "image_alt": "", "logo": "", "error": None,
+    }
     is_pdf = False
     cached = _page_cache.get(url)
     if cached is not None:
@@ -508,6 +740,9 @@ def local_fetch(
     result["title"] = extracted["title"]
     result["text"] = extracted["text"]
     result["links"] = extracted["links"]
+    result["image"] = extracted.get("image") or ""
+    result["image_alt"] = extracted.get("image_alt") or ""
+    result["logo"] = extracted.get("logo") or ""
     if looks_blocked(result["text"], result["status"]):
         result["error"] = "blocked or empty content"
     if len(_page_cache) < PAGE_CACHE_MAX:
@@ -566,7 +801,10 @@ def inspect_url(url: str, ua: str = DEFAULT_UA, timeout: tuple[float, float] = (
     (401/403/429/5xx) are treated as ok-but-unverified so we do not reject real
     opportunities behind bot protection.
     """
-    out = {"ok": False, "final_url": url, "status": None, "title": "", "soft_404": False, "error": None}
+    out = {
+        "ok": False, "final_url": url, "status": None, "title": "",
+        "image": "", "image_alt": "", "logo": "", "soft_404": False, "error": None,
+    }
     if not is_safe_public_url(url):
         out["error"] = "unsafe URL"
         return out
@@ -598,6 +836,9 @@ def inspect_url(url: str, ua: str = DEFAULT_UA, timeout: tuple[float, float] = (
                 break
         extracted = extract_from_html(body[:220_000], out["final_url"])
         out["title"] = (extracted.get("title") or "")[:300]
+        out["image"] = extracted.get("image") or ""
+        out["image_alt"] = extracted.get("image_alt") or ""
+        out["logo"] = extracted.get("logo") or ""
         text = (extracted.get("text") or "")[:8000].lower()
         title_low = out["title"].lower()
         not_found = any(m in title_low or m in text[:2500] for m in _SOFT_404_MARKERS)

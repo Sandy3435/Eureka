@@ -49,6 +49,7 @@ export type DiscoveryFilters = {
 export const PAGE_SIZE = 20
 export const MAX_ALL_OPPORTUNITIES = 200
 export const CLOSING_SOON_DAYS = 10
+export const DEADLINE_CRITICAL_DAYS = 5
 
 export const CATEGORY_OPTIONS: DiscoveryOption<CategoryId>[] = [
   { id: 'Scholarship', label: 'Scholarships' },
@@ -779,6 +780,11 @@ export function allOpportunities(
   return sorted.slice(0, MAX_ALL_OPPORTUNITIES)
 }
 
+/** True total of open, published opportunities (before the 200-row display cap). */
+export function countOpenOpportunities(opps: Opportunity[], now: Date = new Date()): number {
+  return getOpenOpportunities(opps, now).length
+}
+
 export function getCollectionResults(
   opps: Opportunity[],
   filters: DiscoveryFilters,
@@ -882,29 +888,34 @@ function formatDayMonth(isoDate: string | null | undefined): string | null {
 export function deadlineLabel(
   opp: Opportunity,
   now: Date = new Date(),
-): { text: string; urgent: boolean } {
+): { text: string; urgent: boolean; critical: boolean } {
   const entry = view(opp)
   const days = daysLeft(entry.deadlineDate, now)
 
   if (days === null) {
     const rawDeadline = str(entry.deadline).trim()
     if (/\b(?:rolling|ongoing)\b/i.test(rawDeadline)) {
-      return { text: 'Rolling deadline', urgent: false }
+      return { text: 'Rolling deadline', urgent: false, critical: false }
     }
-    return { text: rawDeadline || 'Check official page', urgent: false }
+    return { text: rawDeadline || 'Check official page', urgent: false, critical: false }
   }
 
-  if (days < 0) return { text: 'Closed', urgent: false }
-  if (days === 0) return { text: 'Closes today', urgent: true }
-  if (days <= CLOSING_SOON_DAYS) {
-    return { text: `Closes in ${days} ${days === 1 ? 'day' : 'days'}`, urgent: true }
+  if (days < 0) return { text: 'Closed', urgent: false, critical: false }
+  if (days === 0) return { text: 'Closes today', urgent: true, critical: true }
+  if (days <= 30) {
+    return {
+      text: `Closes in ${days} ${days === 1 ? 'day' : 'days'}`,
+      urgent: days <= CLOSING_SOON_DAYS,
+      critical: days <= DEADLINE_CRITICAL_DAYS,
+    }
   }
 
   const formatted = formatDayMonth(entry.deadlineDate)
-  if (formatted) return { text: formatted, urgent: false }
+  if (formatted) return { text: `Closes on ${formatted}`, urgent: false, critical: false }
   return {
     text: shortDeadline(str(entry.deadline).trim()) || 'Check official page',
     urgent: false,
+    critical: false,
   }
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { RefObject } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import AuthPromptModal from '../components/AuthPromptModal'
 import Logo from '../components/Logo'
 import OpportunityCard from '../components/OpportunityCard'
@@ -12,10 +12,12 @@ import {
   COLLECTION_LABELS,
   DEADLINE_OPTIONS,
   FUNDING_OPTIONS,
+  MAX_ALL_OPPORTUNITIES,
   QUICK_CATEGORY_IDS,
   SORT_OPTIONS,
   allOpportunities,
   buildDiscoveryParams,
+  countOpenOpportunities,
   getCollectionResults,
   getPageItems,
   hasActiveCriteria,
@@ -34,6 +36,8 @@ import type {
 } from '../lib/discovery'
 import { getPublishedOpportunities } from '../lib/store'
 import { trackEvent } from '../lib/analytics'
+import { rememberDiscoveryUrl } from '../lib/navigation'
+import { clearPendingSave, queuePendingSave } from '../lib/pendingAction'
 
 const SEARCH_SUGGESTIONS = [
   'Fully funded scholarships',
@@ -154,7 +158,7 @@ function SectionHeading({
         onClick={onShowAll}
         className="inline-flex h-8 shrink-0 items-center rounded-md border border-line bg-surface-container-lowest px-3 text-[12px] font-semibold text-on-surface transition-colors hover:border-outline-variant hover:bg-surface-container-low focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container"
       >
-        Show all {count}
+        Show all
       </button>
     </div>
   )
@@ -229,17 +233,25 @@ function Pagination({
   )
 }
 
-function SignInPrompt() {
+function LockedTilesOverlay() {
   return (
-    <p className="mt-8 rounded-lg border border-line bg-surface-container-lowest px-5 py-4 text-center text-[13px] leading-6 text-on-surface-variant">
+    <div className="locked-tiles-overlay">
       <Link
         to="/login"
-        className="font-semibold text-primary-container underline-offset-4 hover:underline"
+        className="pointer-events-auto relative inline-flex max-w-full items-center gap-2.5 rounded-2xl border border-line bg-white/95 px-4 py-2.5 text-left text-[13px] font-medium leading-5 text-on-surface shadow-[0_14px_34px_-18px_rgba(23,37,84,0.4)] backdrop-blur-sm transition-colors hover:border-outline-variant hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container"
       >
-        Sign in
-      </Link>{' '}
-      to access the full range of opportunities and get help with applying.
-    </p>
+        <span
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-fixed text-primary-container"
+          aria-hidden="true"
+        >
+          <span className="material-symbols-outlined text-[16px]">lock</span>
+        </span>
+        <span className="min-w-0">
+          <span className="font-semibold text-primary-container">Sign in</span> to unlock all
+          opportunities and mentorship.
+        </span>
+      </Link>
+    </div>
   )
 }
 
@@ -279,18 +291,18 @@ function LoadingSections() {
             <div className="h-6 w-40 animate-pulse rounded-md bg-surface-container-high motion-reduce:animate-none" />
             <div className="h-5 w-7 animate-pulse rounded-full bg-surface-container-high motion-reduce:animate-none" />
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
             {[0, 1, 2, 3].map((card) => (
               <div
                 key={card}
-                className="overflow-hidden rounded-lg border border-line bg-surface-container-lowest"
+                className="overflow-hidden rounded-2xl border border-line bg-surface-container-lowest"
               >
-                <div className="aspect-[16/9] animate-pulse bg-surface-container-low motion-reduce:animate-none" />
-                <div className="space-y-2.5 p-5">
-                  <div className="h-3 w-1/2 animate-pulse rounded bg-surface-container-high motion-reduce:animate-none" />
+                <div className="aspect-square animate-pulse bg-surface-container-low motion-reduce:animate-none" />
+                <div className="space-y-2.5 p-5 pt-10">
+                  <div className="h-3 w-1/4 animate-pulse rounded bg-surface-container-high motion-reduce:animate-none" />
                   <div className="h-4 w-11/12 animate-pulse rounded bg-surface-container-high motion-reduce:animate-none" />
-                  <div className="h-4 w-3/4 animate-pulse rounded bg-surface-container-high motion-reduce:animate-none" />
-                  <div className="h-3 w-1/3 animate-pulse rounded bg-surface-container-high motion-reduce:animate-none" />
+                  <div className="h-4 w-4/5 animate-pulse rounded bg-surface-container-high motion-reduce:animate-none" />
+                  <div className="h-3 w-1/2 animate-pulse rounded bg-surface-container-high motion-reduce:animate-none" />
                 </div>
               </div>
             ))}
@@ -525,7 +537,13 @@ function FilterPanel({
 
 export default function PublicOpportunitiesPage() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const location = useLocation()
   const filters = useMemo(() => parseDiscoveryParams(searchParams), [searchParams])
+
+  /* Remember the current filtered/paginated directory URL for the detail Back button. */
+  useEffect(() => {
+    rememberDiscoveryUrl(`${location.pathname}${location.search}`)
+  }, [location.pathname, location.search])
 
   const [opps, setOpps] = useState<Opportunity[]>([])
   const [loading, setLoading] = useState(true)
@@ -537,6 +555,7 @@ export default function PublicOpportunitiesPage() {
     variant: 'save' | 'apply'
     title?: string
     id?: string
+    nextPath?: string
   } | null>(null)
 
   const contentRef = useRef<HTMLDivElement>(null)
@@ -732,7 +751,15 @@ export default function PublicOpportunitiesPage() {
   }
 
   const openSavePrompt = (opp: Opportunity) => {
-    setAuthPrompt({ variant: 'save', title: opp.title, id: opp.id })
+    queuePendingSave(opp.id)
+    setAuthPrompt({
+      variant: 'save',
+      title: opp.title,
+      id: opp.id,
+      // After auth the pending save is completed and the user lands on their
+      // saved list, so they never have to search for the card again.
+      nextPath: '/opportunities?filter=saved',
+    })
   }
 
   const trackOpportunityOpen = (opp: Opportunity) => {
@@ -762,6 +789,7 @@ export default function PublicOpportunitiesPage() {
     () => allOpportunities(opps, { sort: filters.sort }, now),
     [opps, filters.sort, now],
   )
+  const allOpenCount = useMemo(() => countOpenOpportunities(opps, now), [opps, now])
 
   const collectionResults = useMemo(
     () => (filters.collection ? getCollectionResults(opps, filters, now) : []),
@@ -834,18 +862,52 @@ export default function PublicOpportunitiesPage() {
   const resultsPageData = paginate(results, filters.page)
   const collectionPageData = paginate(collectionResults, filters.page)
 
-  const renderGrid = (items: Opportunity[], columnsClass = 'lg:grid-cols-4') => (
-    <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${columnsClass}`}>
-      {items.map((opp) => (
-        <OpportunityCard
-          key={opp.id}
-          opp={opp}
-          onSave={openSavePrompt}
-          onOpen={trackOpportunityOpen}
-        />
-      ))}
-    </div>
-  )
+  const lockAllTiles =
+    allOpenCount > MAX_ALL_OPPORTUNITIES && allPageData.page === allPageData.totalPages
+  const lockCollectionTiles =
+    collectionPageData.total >= MAX_ALL_OPPORTUNITIES &&
+    collectionPageData.page === collectionPageData.totalPages
+  const collectionDisplayCount =
+    filters.collection === 'all' && !hasActiveCriteria(filters)
+      ? allOpenCount
+      : collectionResults.length
+
+  const renderGrid = (
+    items: Opportunity[],
+    columnsClass = 'lg:grid-cols-4',
+    trimFourthAtMd = false,
+    locked = false,
+  ) => {
+    const grid = (
+      <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 ${columnsClass}`}>
+        {items.map((opp, index) =>
+          trimFourthAtMd && index === 3 ? (
+            <div key={opp.id} className="h-full md:hidden lg:block">
+              <OpportunityCard
+                opp={opp}
+                onSave={openSavePrompt}
+                onOpen={trackOpportunityOpen}
+              />
+            </div>
+          ) : (
+            <OpportunityCard
+              key={opp.id}
+              opp={opp}
+              onSave={openSavePrompt}
+              onOpen={trackOpportunityOpen}
+            />
+          ),
+        )}
+      </div>
+    )
+    if (!locked) return grid
+    return (
+      <div className="relative">
+        {grid}
+        <LockedTilesOverlay />
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-dvh bg-surface font-sans text-on-surface antialiased">
@@ -855,11 +917,12 @@ export default function PublicOpportunitiesPage() {
       <section className="border-b border-line bg-surface-container-lowest">
         <div className="mx-auto max-w-[1120px] px-4 py-10 md:px-8 md:py-12">
           <div className="mx-auto max-w-[820px] text-center">
-            <p className="text-[12px] font-medium leading-4 text-on-surface-variant">
-              Opportunity discovery
-            </p>
-            <h1 className="mt-2 text-balance text-[30px] font-bold leading-9 tracking-[-0.03em] text-on-surface sm:text-[32px] sm:leading-10">
-              Discover what’s possible with Eureka
+            <h1 className="text-balance text-[30px] font-bold leading-9 tracking-[-0.03em] text-on-surface sm:text-[32px] sm:leading-10">
+              Discover what’s{' '}
+              <span className="inline-block bg-gradient-to-r from-[#0061EF] via-[#2F80FF] to-[#5FA8FF] bg-clip-text pb-1 text-transparent">
+                possible
+              </span>{' '}
+              with Eureka
             </h1>
             <p className="mx-auto mt-2 max-w-[56ch] text-pretty text-[13px] leading-6 text-on-surface-variant">
               Search verified scholarships, fellowships, grants and more for students and
@@ -1139,12 +1202,12 @@ export default function PublicOpportunitiesPage() {
                   <h2 className="text-balance text-[20px] font-bold leading-[26px] tracking-[-0.02em] text-on-surface">
                     {COLLECTION_LABELS[filters.collection]}
                   </h2>
-                  <CountBadge count={collectionResults.length} />
+                  <CountBadge count={collectionDisplayCount} />
                 </div>
                 <p className="mt-1.5 text-[13px] leading-5 text-on-surface-variant">
-                  {collectionResults.length === 1
+                  {collectionDisplayCount === 1
                     ? '1 open opportunity'
-                    : `${collectionResults.length} open opportunities`}
+                    : `${collectionDisplayCount} open opportunities`}
                   {collectionPageData.totalPages > 1
                     ? ` · Page ${collectionPageData.page} of ${collectionPageData.totalPages}`
                     : ''}
@@ -1155,13 +1218,17 @@ export default function PublicOpportunitiesPage() {
                     <EmptyState onClear={clearAll} />
                   ) : (
                     <>
-                      {renderGrid(collectionPageData.items)}
+                      {renderGrid(
+                        collectionPageData.items,
+                        'lg:grid-cols-4',
+                        false,
+                        lockCollectionTiles,
+                      )}
                       <Pagination
                         page={collectionPageData.page}
                         totalPages={collectionPageData.totalPages}
                         onChange={goToPage}
                       />
-                      {filters.collection === 'all' && <SignInPrompt />}
                     </>
                   )}
                 </div>
@@ -1196,7 +1263,7 @@ export default function PublicOpportunitiesPage() {
                         </div>
                       </div>
                     ) : (
-                      renderGrid(collections.featured.slice(0, 4))
+                      renderGrid(collections.featured.slice(0, 4), 'lg:grid-cols-4', true)
                     )}
                   </section>
                 )}
@@ -1208,7 +1275,7 @@ export default function PublicOpportunitiesPage() {
                       count={collections.closingSoon.length}
                       onShowAll={() => openCollection('closing')}
                     />
-                    {renderGrid(collections.closingSoon.slice(0, 4))}
+                    {renderGrid(collections.closingSoon.slice(0, 4), 'lg:grid-cols-4', true)}
                   </section>
                 )}
 
@@ -1219,14 +1286,14 @@ export default function PublicOpportunitiesPage() {
                       count={collections.recentlyAdded.length}
                       onShowAll={() => openCollection('recent')}
                     />
-                    {renderGrid(collections.recentlyAdded.slice(0, 4))}
+                    {renderGrid(collections.recentlyAdded.slice(0, 4), 'lg:grid-cols-4', true)}
                   </section>
                 )}
 
                 <section aria-label="All opportunities">
                   <SectionHeading
                     title="All opportunities"
-                    count={allOpen.length}
+                    count={allOpenCount}
                     onShowAll={() => openCollection('all')}
                   />
                   {allOpen.length === 0 ? (
@@ -1247,13 +1314,12 @@ export default function PublicOpportunitiesPage() {
                     </div>
                   ) : (
                     <>
-                      {renderGrid(allPageData.items)}
+                      {renderGrid(allPageData.items, 'lg:grid-cols-4', false, lockAllTiles)}
                       <Pagination
                         page={allPageData.page}
                         totalPages={allPageData.totalPages}
                         onChange={goToPage}
                       />
-                      <SignInPrompt />
                     </>
                   )}
                 </section>
@@ -1267,10 +1333,14 @@ export default function PublicOpportunitiesPage() {
 
       <AuthPromptModal
         open={authPrompt !== null}
-        onClose={() => setAuthPrompt(null)}
+        onClose={() => {
+          clearPendingSave()
+          setAuthPrompt(null)
+        }}
         variant={authPrompt?.variant ?? 'save'}
         opportunityTitle={authPrompt?.title}
         opportunityId={authPrompt?.id}
+        nextPath={authPrompt?.nextPath}
       />
     </div>
   )

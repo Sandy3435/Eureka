@@ -173,6 +173,54 @@ python scraper/backfill_dedup.py     # fills dedup_key + program_key, reports du
 python scraper/audit_catalog.py      # read-only quality audit of live catalogue
 ```
 
+## Opportunity pictures (`scraper/media.py`)
+
+Every newly inserted opportunity automatically gets its picture before insert
+(non-fatal, bounded by `MEDIA_TIMEOUT_S`, default 30s). The pipeline is 100%
+free — no paid APIs, no required new keys:
+
+1. **Official hero** — `og:image` / `twitter:image` / JSON-LD `image` / largest
+   `srcset`/`<picture>`/content `<img>` from the **official** page. Junk
+   (pixels, icons, placeholders, third-party flyer hosts, listing sites),
+   tiny images (<600×315), extreme ratios (outside 1.1–2.6) and site-wide
+   default OG images (deduped per host across unrelated pages) are rejected.
+   Reality-checked dimensions via Pillow; smart-cropped to 16:9 using an
+   edge-energy attention map; stored as 480/800/1200w WebP (never upscaled).
+2. **Official logo card** — SVG first, then apple-touch / manifest / JSON-LD /
+   header logo / icon ≥128px (≥256 preferred), then Google S2 / DuckDuckGo
+   favicon endpoints; sanitized SVG + auto light/dark contrast; composed into a
+   deterministic 1200×675 SVG logo card.
+3. **Optional stock** — Pexels only when `PEXELS_API_KEY` is set (free tier);
+   attribution ("Photo by … on Pexels") is stored and displayed.
+4. **Monogram card** — zero-network deterministic 1200×675 SVG with category
+   icon + 2-letter organiser initials (also inlined as a safe data URL when
+   storage is unavailable, so a card picture always exists).
+
+Storage: public Supabase Storage bucket `opportunity-media` (created/ensured
+automatically with the service-role key; free tier) or `MEDIA_LOCAL_DIR` for
+local dev/tests. Pages are fetched with the SSRF guard, robots respect, strict
+timeouts and size caps; SVG logos are sanitized before storage; per-domain logo
+and logo-card caches avoid re-fetching/re-rendering for the same organisation.
+
+```bash
+python scraper/backfill_media.py --dry-run --limit 10             # preview only
+python scraper/backfill_media.py --published-only --concurrency 6 # upgrade legacy/missing published rows
+python scraper/backfill_media.py --concurrency 6                  # include drafts (admin dashboard)
+python scraper/backfill_media.py --force --ids id1,id2            # reprocess specific rows
+python scraper/verify_media.py tests/media_e2e_urls.txt --upload  # real-URL E2E report
+```
+
+`backfill_media.py` skips rows with a verified managed picture, admin uploads
+and rows an admin deleted (`image_status='removed'`); legacy hotlinks
+(`official`/`listing`/unverified external URLs) are upgraded by default.
+Writes go to the new media columns when the migration has been applied and
+always mirror into `evidence.detail` (camelCase bridge), so it works before
+`20261230010000_opportunity_media_pipeline.sql` is run.
+
+Apply `supabase/migrations/20261230010000_opportunity_media_pipeline.sql` for
+the dedicated columns + bucket RLS admin upload policies (the pipeline itself
+also creates the public bucket on demand with the service key).
+
 ## Scheduling (`.github/workflows/`)
 
 * `discover.yml` — hourly at `:05` (`--mode discover --max-seconds 420`)
@@ -228,6 +276,14 @@ LOCAL_FETCH=1
 AUTO_PUBLISH=1
 AUTO_PUBLISH_MIN_MATCH=75
 ALERT_WEBHOOK_URL=
+
+# Media pipeline (optional; defaults work with SUPABASE_* above)
+MEDIA_ENABLED=1
+MEDIA_BUCKET=opportunity-media
+MEDIA_TIMEOUT_S=30
+# MEDIA_LOCAL_DIR=public/opportunity-media
+# MEDIA_PUBLIC_BASE=/opportunity-media
+# PEXELS_API_KEY=                          # optional free stock fallback
 ```
 
 ## Fetch safety

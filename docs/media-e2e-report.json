@@ -1,0 +1,745 @@
+{
+  "urls": 13,
+  "tiers": {
+    "hero": 2,
+    "logo_card": 8,
+    "monogram": 3
+  },
+  "upload": true,
+  "stored_urls_ok": 13,
+  "results": [
+    {
+      "id": "verify-5",
+      "title": "Harvard Pre-College Program",
+      "tier": "hero",
+      "image_source": "og_image",
+      "logo_source": "svg_logo",
+      "original_width": 2000,
+      "original_height": 1333,
+      "final_width": 1200,
+      "final_height": 675,
+      "aspect_ratio": 1.778,
+      "format": "webp",
+      "bytes": 90798,
+      "stored_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/opportunities/61/61dae931342ba7aca86bcdf2ad18910781f63a7553af7a66482e319e808d2efe-1200.webp",
+      "logo_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/logos/29/290399a4077a3fb63c68f9054baaa941491c7b3d333f76ffa78052fa4f7425d2.svg",
+      "page_url": "https://summer.harvard.edu/high-school-programs/pre-college-program/",
+      "notes": [],
+      "rejected": [
+        {
+          "url": "https://summer.harvard.edu/high-school-programs/pre-college-program/",
+          "reason": "fetch_or_mime_failed"
+        },
+        {
+          "url": "https://summer.harvard.edu/wp-content/uploads/sites/7/2024/10/Daniel.jpg",
+          "reason": "aspect_ratio_out_of_range",
+          "dimensions": "1600x1600"
+        }
+      ],
+      "origin": "og:image",
+      "variants": {
+        "480": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/opportunities/61/61dae931342ba7aca86bcdf2ad18910781f63a7553af7a66482e319e808d2efe-480.webp",
+        "800": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/opportunities/61/61dae931342ba7aca86bcdf2ad18910781f63a7553af7a66482e319e808d2efe-800.webp",
+        "1200": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/opportunities/61/61dae931342ba7aca86bcdf2ad18910781f63a7553af7a66482e319e808d2efe-1200.webp"
+      },
+      "source_original": "https://summer.harvard.edu/wp-content/uploads/sites/7/2020/09/Harvard.Extension-103-edited.jpg",
+      "elapsed_s": 7.63,
+      "application_link": "https://summer.harvard.edu/high-school-programs/pre-college-program/",
+      "stored_http": {
+        "checked": true,
+        "ok": true,
+        "status": 200,
+        "content_type": "image/webp",
+        "bytes": "90798"
+      },
+      "logo_http": {
+        "checked": true,
+        "ok": true,
+        "status": 200,
+        "content_type": "image/svg+xml",
+        "bytes": ""
+      },
+      "fields": {
+        "image_alt": "Harvard Summer School — Harvard Pre-College Program",
+        "image_source": "og_image",
+        "image_attribution": "",
+        "image_status": "ready",
+        "image_checked_at": "2026-12-29T18:06:39+00:00",
+        "image_hash": "61dae931342ba7aca86bcdf2ad18910781f63a7553af7a66482e319e808d2efe",
+        "image_width": 1200,
+        "image_height": 675,
+        "image_bytes": 90798,
+        "image_format": "webp",
+        "image_variants": {
+          "480": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/opportunities/61/61dae931342ba7aca86bcdf2ad18910781f63a7553af7a66482e319e808d2efe-480.webp",
+          "800": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/opportunities/61/61dae931342ba7aca86bcdf2ad18910781f63a7553af7a66482e319e808d2efe-800.webp",
+          "1200": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/opportunities/61/61dae931342ba7aca86bcdf2ad18910781f63a7553af7a66482e319e808d2efe-1200.webp"
+        },
+        "image_original_url": "https://summer.harvard.edu/wp-content/uploads/sites/7/2020/09/Harvard.Extension-103-edited.jpg",
+        "organizer_logo_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/logos/29/290399a4077a3fb63c68f9054baaa941491c7b3d333f76ffa78052fa4f7425d2.svg",
+        "logo_source": "svg_logo"
+      }
+    },
+    {
+      "id": "verify-7",
+      "title": "Chevening Scholarships",
+      "tier": "logo_card",
+      "image_source": "logo_card",
+      "logo_source": "google_s2",
+      "original_width": 180,
+      "original_height": 180,
+      "final_width": 1200,
+      "final_height": 675,
+      "aspect_ratio": 1.778,
+      "format": "svg",
+      "bytes": 91113,
+      "stored_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/cards/18/18b3b008dd2ac205-logo.svg",
+      "logo_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/logos/3a/3a24be0a68576b36449abc51a16761f01b90aeb4d92d1195be7f3cae4f5b4cfb.png",
+      "page_url": "https://www.chevening.org/scholarships/",
+      "notes": [
+        "page_unreachable:chevening.org"
+      ],
+      "rejected": [
+        {
+          "url": "https://icons.duckduckgo.com/ip3/chevening.org.ico",
+          "reason": "logo_invalid_or_too_small"
+        }
+      ],
+      "uploaded": true,
+      "elapsed_s": 14.42,
+      "application_link": "https://www.chevening.org/scholarships/",
+      "stored_http": {
+        "checked": true,
+        "ok": true,
+        "status": 200,
+        "content_type": "image/svg+xml",
+        "bytes": ""
+      },
+      "logo_http": {
+        "checked": true,
+        "ok": true,
+        "status": 200,
+        "content_type": "image/png",
+        "bytes": "67130"
+      },
+      "fields": {
+        "image_alt": "Chevening logo",
+        "image_source": "logo_card",
+        "image_attribution": "",
+        "image_status": "fallback",
+        "image_checked_at": "2026-12-29T18:06:56+00:00",
+        "image_hash": "18b3b008dd2ac205c1acb29b6ee63f4a464c4219f01950778dfb7436692adc7d",
+        "image_width": 1200,
+        "image_height": 675,
+        "image_bytes": 91113,
+        "image_format": "svg",
+        "image_variants": {},
+        "image_original_url": "https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=http://chevening.org&size=256",
+        "organizer_logo_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/logos/3a/3a24be0a68576b36449abc51a16761f01b90aeb4d92d1195be7f3cae4f5b4cfb.png",
+        "logo_source": "google_s2"
+      }
+    },
+    {
+      "id": "verify-9",
+      "title": "School of Management MSc Funding and Scholarships",
+      "tier": "logo_card",
+      "image_source": "logo_card",
+      "logo_source": "svg_logo",
+      "original_width": 64,
+      "original_height": 64,
+      "final_width": 1200,
+      "final_height": 675,
+      "aspect_ratio": 1.778,
+      "format": "svg",
+      "bytes": 21785,
+      "stored_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/cards/32/32914626ce5bdaeb-logo.svg",
+      "logo_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/logos/14/146c958fc8ac30927a259fbe09769e1ad2559b34ea15dbb5824b1e10dc7b8547.svg",
+      "page_url": "https://www.bath.ac.uk/corporate-information/school-of-management-msc-funding-and-scholarships/",
+      "notes": [],
+      "rejected": [],
+      "uploaded": true,
+      "elapsed_s": 3.66,
+      "application_link": "https://www.bath.ac.uk/corporate-information/school-of-management-msc-funding-and-scholarships/",
+      "stored_http": {
+        "checked": true,
+        "ok": true,
+        "status": 200,
+        "content_type": "image/svg+xml",
+        "bytes": ""
+      },
+      "logo_http": {
+        "checked": true,
+        "ok": true,
+        "status": 200,
+        "content_type": "image/svg+xml",
+        "bytes": ""
+      },
+      "fields": {
+        "image_alt": "University of Bath logo",
+        "image_source": "logo_card",
+        "image_attribution": "",
+        "image_status": "fallback",
+        "image_checked_at": "2026-12-29T18:07:01+00:00",
+        "image_hash": "32914626ce5bdaebe95c7caf0e21bd336f25a363878ac2c7ab3a78d05a064530",
+        "image_width": 1200,
+        "image_height": 675,
+        "image_bytes": 21785,
+        "image_format": "svg",
+        "image_variants": {},
+        "image_original_url": "https://www.bath.ac.uk/assembly/1/assets/university-of-bath/images/favicon/favicon.svg",
+        "organizer_logo_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/logos/14/146c958fc8ac30927a259fbe09769e1ad2559b34ea15dbb5824b1e10dc7b8547.svg",
+        "logo_source": "svg_logo"
+      }
+    },
+    {
+      "id": "verify-11",
+      "title": "International Student Scholarships",
+      "tier": "logo_card",
+      "image_source": "logo_card",
+      "logo_source": "json_ld_logo",
+      "original_width": 512,
+      "original_height": 71,
+      "final_width": 1200,
+      "final_height": 675,
+      "aspect_ratio": 1.778,
+      "format": "svg",
+      "bytes": 34697,
+      "stored_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/cards/27/27d2dc61fa772aa6-logo.svg",
+      "logo_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/logos/b1/b1aef232dfe926cda2d1270f5d3fbfcb0286e2e15b5bc7fb1f33b271ae0dec47.png",
+      "page_url": "https://www.iwu.edu/international/scholarships.html",
+      "notes": [],
+      "rejected": [],
+      "uploaded": true,
+      "elapsed_s": 3.92,
+      "application_link": "https://www.iwu.edu/international/scholarships.html",
+      "stored_http": {
+        "checked": true,
+        "ok": true,
+        "status": 200,
+        "content_type": "image/svg+xml",
+        "bytes": ""
+      },
+      "logo_http": {
+        "checked": true,
+        "ok": true,
+        "status": 200,
+        "content_type": "image/png",
+        "bytes": "24802"
+      },
+      "fields": {
+        "image_alt": "Illinois Wesleyan University logo",
+        "image_source": "logo_card",
+        "image_attribution": "",
+        "image_status": "fallback",
+        "image_checked_at": "2026-12-29T18:07:05+00:00",
+        "image_hash": "27d2dc61fa772aa68c13fdb1a5333f3628c43b35f3b61eb23e78a3172439d47b",
+        "image_width": 1200,
+        "image_height": 675,
+        "image_bytes": 34697,
+        "image_format": "svg",
+        "image_variants": {},
+        "image_original_url": "https://www.iwu.edu/_resources/images/logo-1.png",
+        "organizer_logo_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/logos/b1/b1aef232dfe926cda2d1270f5d3fbfcb0286e2e15b5bc7fb1f33b271ae0dec47.png",
+        "logo_source": "json_ld_logo"
+      }
+    },
+    {
+      "id": "verify-13",
+      "title": "Undergraduate Entrance Scholarships",
+      "tier": "hero",
+      "image_source": "content_img",
+      "logo_source": "svg_logo",
+      "original_width": 1101,
+      "original_height": 430,
+      "final_width": 764,
+      "final_height": 430,
+      "aspect_ratio": 1.777,
+      "format": "webp",
+      "bytes": 27850,
+      "stored_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/opportunities/50/501b036fb8840ef66402c951cec11676725c98d8fd004ef3dab666994e961602-764.webp",
+      "logo_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/logos/59/5961414fd40c7cfafc16e9e6f2b8f22ecd9d736b0e0fe39e1ae4c16fef53db6c.svg",
+      "page_url": "https://www.ualberta.ca/en/admissions/tuition-and-scholarships/entrance-scholarships/index.html",
+      "notes": [],
+      "rejected": [],
+      "origin": "img",
+      "variants": {
+        "480": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/opportunities/50/501b036fb8840ef66402c951cec11676725c98d8fd004ef3dab666994e961602-480.webp",
+        "764": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/opportunities/50/501b036fb8840ef66402c951cec11676725c98d8fd004ef3dab666994e961602-764.webp"
+      },
+      "source_original": "https://www.ualberta.ca/en/admissions/media-library/undergraduate/entrancestudentspagebanner_joshua.png",
+      "elapsed_s": 2.62,
+      "application_link": "https://www.ualberta.ca/en/admissions/tuition-and-scholarships/entrance-scholarships/index.html",
+      "stored_http": {
+        "checked": true,
+        "ok": true,
+        "status": 200,
+        "content_type": "image/webp",
+        "bytes": "27850"
+      },
+      "logo_http": {
+        "checked": true,
+        "ok": true,
+        "status": 200,
+        "content_type": "image/svg+xml",
+        "bytes": ""
+      },
+      "fields": {
+        "image_alt": "Schulich recipient Joshua",
+        "image_source": "content_img",
+        "image_attribution": "",
+        "image_status": "ready",
+        "image_checked_at": "2026-12-29T18:07:09+00:00",
+        "image_hash": "501b036fb8840ef66402c951cec11676725c98d8fd004ef3dab666994e961602",
+        "image_width": 764,
+        "image_height": 430,
+        "image_bytes": 27850,
+        "image_format": "webp",
+        "image_variants": {
+          "480": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/opportunities/50/501b036fb8840ef66402c951cec11676725c98d8fd004ef3dab666994e961602-480.webp",
+          "764": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/opportunities/50/501b036fb8840ef66402c951cec11676725c98d8fd004ef3dab666994e961602-764.webp"
+        },
+        "image_original_url": "https://www.ualberta.ca/en/admissions/media-library/undergraduate/entrancestudentspagebanner_joshua.png",
+        "organizer_logo_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/logos/59/5961414fd40c7cfafc16e9e6f2b8f22ecd9d736b0e0fe39e1ae4c16fef53db6c.svg",
+        "logo_source": "svg_logo"
+      }
+    },
+    {
+      "id": "verify-15",
+      "title": "Office for Undergraduate Research Travel Funding",
+      "tier": "logo_card",
+      "image_source": "logo_card",
+      "logo_source": "header_logo",
+      "original_width": 512,
+      "original_height": 159,
+      "final_width": 1200,
+      "final_height": 675,
+      "aspect_ratio": 1.778,
+      "format": "svg",
+      "bytes": 45383,
+      "stored_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/cards/ad/ad5712a4b28a878f-logo.svg",
+      "logo_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/logos/9f/9f75f37cf8140442cf8094b81e99c4dd89920330121ce53704cd6dd6db424fca.png",
+      "page_url": "https://our.unc.edu/fund/travel-funding/",
+      "notes": [],
+      "rejected": [],
+      "uploaded": true,
+      "elapsed_s": 1.9,
+      "application_link": "https://our.unc.edu/fund/travel-funding/",
+      "stored_http": {
+        "checked": true,
+        "ok": true,
+        "status": 200,
+        "content_type": "image/svg+xml",
+        "bytes": ""
+      },
+      "logo_http": {
+        "checked": true,
+        "ok": true,
+        "status": 200,
+        "content_type": "image/png",
+        "bytes": "32886"
+      },
+      "fields": {
+        "image_alt": "UNC Office for Undergraduate Research logo",
+        "image_source": "logo_card",
+        "image_attribution": "",
+        "image_status": "fallback",
+        "image_checked_at": "2026-12-29T18:07:13+00:00",
+        "image_hash": "ad5712a4b28a878f79962afe40eccaea3012423533c462a4e75efaf888c751b8",
+        "image_width": 1200,
+        "image_height": 675,
+        "image_bytes": 45383,
+        "image_format": "svg",
+        "image_variants": {},
+        "image_original_url": "https://our.unc.edu/wp-content/uploads/sites/1148/2025/12/University_Signature_CarolinaBlue_White_rgb_h.png",
+        "organizer_logo_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/logos/9f/9f75f37cf8140442cf8094b81e99c4dd89920330121ce53704cd6dd6db424fca.png",
+        "logo_source": "header_logo"
+      }
+    },
+    {
+      "id": "verify-17",
+      "title": "AI Policy Training Workshop Call for Applications",
+      "tier": "logo_card",
+      "image_source": "logo_card",
+      "logo_source": "google_s2",
+      "original_width": 180,
+      "original_height": 180,
+      "final_width": 1200,
+      "final_height": 675,
+      "aspect_ratio": 1.778,
+      "format": "svg",
+      "bytes": 5073,
+      "stored_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/cards/f7/f795a06a885c21b6-logo.svg",
+      "logo_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/logos/35/3552750dd10c6784d67e9feb22e3b4e052bac22a939983ba409838dcac20f686.png",
+      "page_url": "https://www.lse.ac.uk/asset-library/Middle-East-Centre/Documents/ai-policy-training-workshop-cfa.pdf",
+      "notes": [
+        "page_unreachable:lse.ac.uk"
+      ],
+      "rejected": [
+        {
+          "url": "https://icons.duckduckgo.com/ip3/lse.ac.uk.ico",
+          "reason": "logo_invalid_or_too_small"
+        }
+      ],
+      "uploaded": true,
+      "elapsed_s": 3.33,
+      "application_link": "https://www.lse.ac.uk/asset-library/Middle-East-Centre/Documents/ai-policy-training-workshop-cfa.pdf",
+      "stored_http": {
+        "checked": true,
+        "ok": true,
+        "status": 200,
+        "content_type": "image/svg+xml",
+        "bytes": ""
+      },
+      "logo_http": {
+        "checked": true,
+        "ok": true,
+        "status": 200,
+        "content_type": "image/png",
+        "bytes": "2589"
+      },
+      "fields": {
+        "image_alt": "LSE Middle East Centre logo",
+        "image_source": "logo_card",
+        "image_attribution": "",
+        "image_status": "fallback",
+        "image_checked_at": "2026-12-29T18:07:18+00:00",
+        "image_hash": "f795a06a885c21b66cf66b9f55f72eaa770e986b784acc34a08c629cd5a8b58b",
+        "image_width": 1200,
+        "image_height": 675,
+        "image_bytes": 5073,
+        "image_format": "svg",
+        "image_variants": {},
+        "image_original_url": "https://t0.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=http://lse.ac.uk&size=256",
+        "organizer_logo_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/logos/35/3552750dd10c6784d67e9feb22e3b4e052bac22a939983ba409838dcac20f686.png",
+        "logo_source": "google_s2"
+      }
+    },
+    {
+      "id": "verify-19",
+      "title": "GIST Undergraduate Admission Guideline",
+      "tier": "monogram",
+      "image_source": "monogram",
+      "logo_source": "",
+      "original_width": 0,
+      "original_height": 0,
+      "final_width": 1200,
+      "final_height": 675,
+      "aspect_ratio": 1.778,
+      "format": "svg",
+      "bytes": 2459,
+      "stored_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/cards/aa/aace126ef6e5d631-mono.svg",
+      "logo_url": "",
+      "page_url": "https://www.gist.ac.kr/iuadm/img/sub02/2027_Fall_Undergraduate_Admission_Guideline.pdf",
+      "notes": [
+        "page_unreachable:gist.ac.kr"
+      ],
+      "rejected": [
+        {
+          "url": "https://www.google.com/s2/favicons?domain=gist.ac.kr&sz=256",
+          "reason": "logo_fetch_failed"
+        },
+        {
+          "url": "https://icons.duckduckgo.com/ip3/gist.ac.kr.ico",
+          "reason": "logo_fetch_failed"
+        }
+      ],
+      "uploaded": true,
+      "elapsed_s": 4.92,
+      "application_link": "https://www.gist.ac.kr/iuadm/img/sub02/2027_Fall_Undergraduate_Admission_Guideline.pdf",
+      "stored_http": {
+        "checked": true,
+        "ok": true,
+        "status": 200,
+        "content_type": "image/svg+xml",
+        "bytes": ""
+      },
+      "logo_http": {
+        "checked": false
+      },
+      "fields": {
+        "image_alt": "GIST cover",
+        "image_source": "monogram",
+        "image_attribution": "",
+        "image_status": "fallback",
+        "image_checked_at": "2026-12-29T18:07:23+00:00",
+        "image_hash": "aace126ef6e5d6314e15dfeb508c046703aebb27f0c141730d37d75be72a6179",
+        "image_width": 1200,
+        "image_height": 675,
+        "image_bytes": 2459,
+        "image_format": "svg",
+        "image_variants": {},
+        "image_original_url": "",
+        "organizer_logo_url": "",
+        "logo_source": ""
+      }
+    },
+    {
+      "id": "verify-21",
+      "title": "KDD 2027 Undergraduate Consortium",
+      "tier": "logo_card",
+      "image_source": "logo_card",
+      "logo_source": "header_logo",
+      "original_width": 200,
+      "original_height": 64,
+      "final_width": 1200,
+      "final_height": 675,
+      "aspect_ratio": 1.778,
+      "format": "svg",
+      "bytes": 9780,
+      "stored_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/cards/10/10ad41673e8dec3a-logo.svg",
+      "logo_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/logos/4f/4fc1744973a096bb29e27cc5787c9fab663c642688e4a1180c80d869c2931084.png",
+      "page_url": "https://cmt3.research.microsoft.com/User/Login?ReturnUrl=%2FKDDUC2027%2F",
+      "notes": [],
+      "rejected": [
+        {
+          "url": "https://www.google.com/s2/favicons?domain=cmt3.research.microsoft.com&sz=256",
+          "reason": "logo_fetch_failed"
+        },
+        {
+          "url": "https://icons.duckduckgo.com/ip3/cmt3.research.microsoft.com.ico",
+          "reason": "logo_fetch_failed"
+        }
+      ],
+      "uploaded": true,
+      "elapsed_s": 8.06,
+      "application_link": "https://cmt3.research.microsoft.com/User/Login?ReturnUrl=%2FKDDUC2027%2F",
+      "stored_http": {
+        "checked": true,
+        "ok": true,
+        "status": 200,
+        "content_type": "image/svg+xml",
+        "bytes": ""
+      },
+      "logo_http": {
+        "checked": true,
+        "ok": true,
+        "status": 200,
+        "content_type": "image/png",
+        "bytes": "6130"
+      },
+      "fields": {
+        "image_alt": "ACM KDD logo",
+        "image_source": "logo_card",
+        "image_attribution": "",
+        "image_status": "fallback",
+        "image_checked_at": "2026-12-29T18:07:32+00:00",
+        "image_hash": "10ad41673e8dec3aebcb69bc7d5a7e0222dccf382a7742c4798fe119691080ea",
+        "image_width": 1200,
+        "image_height": 675,
+        "image_bytes": 9780,
+        "image_format": "svg",
+        "image_variants": {},
+        "image_original_url": "https://cmt3.research.microsoft.com/Logo/KDDUC2027",
+        "organizer_logo_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/logos/4f/4fc1744973a096bb29e27cc5787c9fab663c642688e4a1180c80d869c2931084.png",
+        "logo_source": "header_logo"
+      }
+    },
+    {
+      "id": "verify-23",
+      "title": "Buffalo Undergraduate Conference on South Asia",
+      "tier": "monogram",
+      "image_source": "monogram",
+      "logo_source": "",
+      "original_width": 0,
+      "original_height": 0,
+      "final_width": 1200,
+      "final_height": 675,
+      "aspect_ratio": 1.778,
+      "format": "svg",
+      "bytes": 2916,
+      "stored_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/cards/41/41b26f00bd9be209-mono.svg",
+      "logo_url": "",
+      "page_url": "",
+      "notes": [],
+      "rejected": [],
+      "uploaded": true,
+      "elapsed_s": 0.38,
+      "application_link": "https://bit.ly/BUSCA2027submissions",
+      "stored_http": {
+        "checked": true,
+        "ok": true,
+        "status": 200,
+        "content_type": "image/svg+xml",
+        "bytes": ""
+      },
+      "logo_http": {
+        "checked": false
+      },
+      "fields": {
+        "image_alt": "University at Buffalo cover",
+        "image_source": "monogram",
+        "image_attribution": "",
+        "image_status": "fallback",
+        "image_checked_at": "2026-12-29T18:07:33+00:00",
+        "image_hash": "41b26f00bd9be2094c0b65948c81f9c66e3417a33e49423f980ddb3ac8c1542a",
+        "image_width": 1200,
+        "image_height": 675,
+        "image_bytes": 2916,
+        "image_format": "svg",
+        "image_variants": {},
+        "image_original_url": "",
+        "organizer_logo_url": "",
+        "logo_source": ""
+      }
+    },
+    {
+      "id": "verify-25",
+      "title": "Example Closed Programme (404)",
+      "tier": "logo_card",
+      "image_source": "logo_card",
+      "logo_source": "google_s2",
+      "original_width": 256,
+      "original_height": 256,
+      "final_width": 1200,
+      "final_height": 675,
+      "aspect_ratio": 1.778,
+      "format": "svg",
+      "bytes": 43398,
+      "stored_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/cards/c9/c9501ea1a295d4bc-logo.svg",
+      "logo_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/logos/14/145e4b5f1e00ff2ab29aaa9ebd1824ee1058762655f8e95468624b206673eef2.png",
+      "page_url": "https://www.ox.ac.uk/this-page-does-not-exist-404",
+      "notes": [
+        "page_unreachable:ox.ac.uk"
+      ],
+      "rejected": [
+        {
+          "url": "https://icons.duckduckgo.com/ip3/ox.ac.uk.ico",
+          "reason": "logo_invalid_or_too_small"
+        }
+      ],
+      "uploaded": true,
+      "elapsed_s": 2.34,
+      "application_link": "https://www.ox.ac.uk/this-page-does-not-exist-404",
+      "stored_http": {
+        "checked": true,
+        "ok": true,
+        "status": 200,
+        "content_type": "image/svg+xml",
+        "bytes": ""
+      },
+      "logo_http": {
+        "checked": true,
+        "ok": true,
+        "status": 200,
+        "content_type": "image/png",
+        "bytes": "31234"
+      },
+      "fields": {
+        "image_alt": "University of Oxford logo",
+        "image_source": "logo_card",
+        "image_attribution": "",
+        "image_status": "fallback",
+        "image_checked_at": "2026-12-29T18:07:36+00:00",
+        "image_hash": "c9501ea1a295d4bc3a84a93484ab3ddf9a3d77d0a32c60928e306c6f32c208bd",
+        "image_width": 1200,
+        "image_height": 675,
+        "image_bytes": 43398,
+        "image_format": "svg",
+        "image_variants": {},
+        "image_original_url": "https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=http://ox.ac.uk&size=256",
+        "organizer_logo_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/logos/14/145e4b5f1e00ff2ab29aaa9ebd1824ee1058762655f8e95468624b206673eef2.png",
+        "logo_source": "google_s2"
+      }
+    },
+    {
+      "id": "verify-27",
+      "title": "OSCE Junior Professional Officer Programme",
+      "tier": "monogram",
+      "image_source": "monogram",
+      "logo_source": "",
+      "original_width": 0,
+      "original_height": 0,
+      "final_width": 1200,
+      "final_height": 675,
+      "aspect_ratio": 1.778,
+      "format": "svg",
+      "bytes": 2478,
+      "stored_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/cards/5c/5ca8b5332fb7d505-mono.svg",
+      "logo_url": "",
+      "page_url": "",
+      "notes": [],
+      "rejected": [],
+      "uploaded": true,
+      "elapsed_s": 0.32,
+      "application_link": "https://yournextopportunity.org/jobs/osce-junior-professional-officer-programme-2027-2029-29-international-career",
+      "stored_http": {
+        "checked": true,
+        "ok": true,
+        "status": 200,
+        "content_type": "image/svg+xml",
+        "bytes": ""
+      },
+      "logo_http": {
+        "checked": false
+      },
+      "fields": {
+        "image_alt": "OSCE cover",
+        "image_source": "monogram",
+        "image_attribution": "",
+        "image_status": "fallback",
+        "image_checked_at": "2026-12-29T18:07:37+00:00",
+        "image_hash": "5ca8b5332fb7d505f3f3ff14342c015205d792ede69ba5e5e8eb003d4ff9b2df",
+        "image_width": 1200,
+        "image_height": 675,
+        "image_bytes": 2478,
+        "image_format": "svg",
+        "image_variants": {},
+        "image_original_url": "",
+        "organizer_logo_url": "",
+        "logo_source": ""
+      }
+    },
+    {
+      "id": "verify-29",
+      "title": "Academic Conference Fund",
+      "tier": "logo_card",
+      "image_source": "logo_card",
+      "logo_source": "svg_logo",
+      "original_width": 1442,
+      "original_height": 283,
+      "final_width": 1200,
+      "final_height": 675,
+      "aspect_ratio": 1.778,
+      "format": "svg",
+      "bytes": 17393,
+      "stored_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/cards/61/61ce7ea50dbf24e8-logo.svg",
+      "logo_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/logos/ed/edf027115e4742563e64f7c25c8e108eded98d27341a67cceb92d61c36216812.svg",
+      "page_url": "https://www.gvsu.edu/csrse/academic-conference-fund-26",
+      "notes": [],
+      "rejected": [],
+      "uploaded": true,
+      "elapsed_s": 3.43,
+      "application_link": "https://www.gvsu.edu/csrse/academic-conference-fund-26",
+      "stored_http": {
+        "checked": true,
+        "ok": true,
+        "status": 200,
+        "content_type": "image/svg+xml",
+        "bytes": ""
+      },
+      "logo_http": {
+        "checked": true,
+        "ok": true,
+        "status": 200,
+        "content_type": "image/svg+xml",
+        "bytes": ""
+      },
+      "fields": {
+        "image_alt": "Grand Valley State University logo",
+        "image_source": "logo_card",
+        "image_attribution": "",
+        "image_status": "fallback",
+        "image_checked_at": "2026-12-29T18:07:40+00:00",
+        "image_hash": "61ce7ea50dbf24e8b1088a3ae8b25fc6dfb822b25073d3c1c37bd3f2bfe32432",
+        "image_width": 1200,
+        "image_height": 675,
+        "image_bytes": 17393,
+        "image_format": "svg",
+        "image_variants": {},
+        "image_original_url": "https://www.gvsu.edu/cms5/build/assets/markleft_white-eba362e3.svg",
+        "organizer_logo_url": "https://pvdinipmblqwlihnhlnz.supabase.co/storage/v1/object/public/opportunity-media/logos/ed/edf027115e4742563e64f7c25c8e108eded98d27341a67cceb92d61c36216812.svg",
+        "logo_source": "svg_logo"
+      }
+    }
+  ]
+}

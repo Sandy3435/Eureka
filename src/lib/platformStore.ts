@@ -749,6 +749,13 @@ const SAVED_KEY = 'eureka_saved_opps'
 function readSavedMap(): Record<string, string[]> {
   return read<Record<string, string[]>>(SAVED_KEY, {})
 }
+export const SAVED_EVENT = 'eureka:saved-change'
+
+function notifySaved(userId: string, oppId: string, saved: boolean): void {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent(SAVED_EVENT, { detail: { userId, oppId, saved } }))
+}
+
 export function getSavedOpportunityIds(userId: string): string[] {
   return readSavedMap()[userId] ?? []
 }
@@ -757,6 +764,7 @@ export function saveOpportunityForUser(userId: string, oppId: string): void {
   const list = map[userId] ?? []
   if (!list.includes(oppId)) map[userId] = [...list, oppId]
   write(SAVED_KEY, map)
+  notifySaved(userId, oppId, true)
   sync('save opportunity', () =>
     supabase
       .from('saved_opportunities')
@@ -767,6 +775,7 @@ export function unsaveOpportunityForUser(userId: string, oppId: string): void {
   const map = readSavedMap()
   map[userId] = (map[userId] ?? []).filter((id) => id !== oppId)
   write(SAVED_KEY, map)
+  notifySaved(userId, oppId, false)
   sync('unsave opportunity', () =>
     supabase
       .from('saved_opportunities')

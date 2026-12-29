@@ -23,6 +23,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 from collections import Counter
 from urllib.parse import urlparse
@@ -40,6 +41,8 @@ import quality  # noqa: E402
 import url_utils  # noqa: E402
 import content  # noqa: E402
 import webfetch  # noqa: E402
+import enrichment  # noqa: E402
+import media as media_pipeline  # noqa: E402
 import browser  # noqa: E402
 from ai_vetter import Vetter, VetterUnavailable  # noqa: E402
 from http_client import AsyncFetcher  # noqa: E402
@@ -70,6 +73,34 @@ AUTO_AUDIT_LIMIT = int(os.getenv("AUTO_AUDIT_LIMIT", "120"))
 MANAGED_FALLBACK = os.getenv("ENABLE_MANAGED_FALLBACK", "1") != "0"
 SOURCE_CONCURRENCY = int(os.getenv("DOMAIN_CONCURRENCY", "3"))
 DOMAIN_MIN_DELAY = float(os.getenv("DOMAIN_MIN_DELAY", "0.35"))
+MEDIA_ENABLED = os.getenv("MEDIA_ENABLED", "1").strip().lower() not in ("0", "false", "no", "off")
+MEDIA_TIMEOUT_S = float(os.getenv("MEDIA_TIMEOUT_S", "30"))
+
+_MEDIA_RESOLVER = None
+_MEDIA_RESOLVER_LOCK = threading.Lock()
+
+
+def _resolve_media_sync(opp: dict, inspection: dict):
+    """Resolve official image/logo for a freshly vetted opportunity."""
+    global _MEDIA_RESOLVER
+    if _MEDIA_RESOLVER is None:
+        with _MEDIA_RESOLVER_LOCK:
+            if _MEDIA_RESOLVER is None:
+                _MEDIA_RESOLVER = media_pipeline.build_resolver_from_env(dry_run=False)
+    official_url = str(opp.get("application_link") or "")
+    final_url = str((inspection or {}).get("final_url") or official_url)
+    off_host = media_pipeline._host(official_url)
+    final_host = media_pipeline._host(final_url)
+    # Only hand over scraper-extracted assets when they came from the same
+    # official organiser domain (never an aggregator listing page).
+    page_assets = None
+    if off_host and final_host and (final_host == off_host or media_pipeline._same_site(final_host, off_host)):
+        page_assets = {
+            "image": (inspection or {}).get("image") or "",
+            "image_alt": (inspection or {}).get("image_alt") or "",
+            "logo": (inspection or {}).get("logo") or "",
+        }
+    return _MEDIA_RESOLVER.resolve(opp, page_assets=page_assets)
 
 _ADAPTER_BATCH_LIMITS = {
     "sitemap": ("max_items", MAX_SITEMAP_URLS),
@@ -550,6 +581,7 @@ async def fetch_candidate_page(fetcher: AsyncFetcher, cand: dict) -> dict:
     if stored and len(stored) >= 250 and meta.get("content_complete"):
         return {
             "url": url, "title": title, "text": stored, "links": meta_links,
+            "image": "", "image_alt": "", "logo": "",
             "from_stored": True, "error": None,
         }
     if meta.get("needs_js"):
@@ -560,6 +592,8 @@ async def fetch_candidate_page(fetcher: AsyncFetcher, cand: dict) -> dict:
                 "text": content.clean_page_text(r.get("text") or ""),
                 "links": list(dict.fromkeys((r.get("links") or []) + meta_links)),
                 "link_pairs": r.get("link_pairs") or [],
+                "image": r.get("image") or "", "image_alt": r.get("image_alt") or "",
+                "logo": r.get("logo") or "",
                 "from_stored": False, "error": None,
             }
     page = None
@@ -580,6 +614,9 @@ async def fetch_candidate_page(fetcher: AsyncFetcher, cand: dict) -> dict:
                 page = {
                     "url": final_url, "title": extracted.get("title") or title,
                     "text": text, "links": links, "link_pairs": link_pairs,
+                    "image": extracted.get("image") or "",
+                    "image_alt": extracted.get("image_alt") or "",
+                    "logo": extracted.get("logo") or "",
                     "from_stored": False, "error": None,
                 }
         except Exception:  # noqa: BLE001
@@ -596,16 +633,21 @@ async def fetch_candidate_page(fetcher: AsyncFetcher, cand: dict) -> dict:
                 "title": fallback.get("title") or title,
                 "text": text,
                 "links": list(dict.fromkeys((fallback.get("links") or []) + meta_links)),
+                "image": fallback.get("image") or "",
+                "image_alt": fallback.get("image_alt") or "",
+                "logo": fallback.get("logo") or "",
                 "from_stored": False, "error": None,
             }
     if page is None and stored and len(stored) >= 120:
         page = {
             "url": url, "title": title, "text": stored, "links": meta_links,
+            "image": "", "image_alt": "", "logo": "",
             "from_stored": True, "error": None,
         }
     if page is None:
         return {
             "url": url, "title": title, "text": "", "links": meta_links,
+            "image": "", "image_alt": "", "logo": "",
             "from_stored": False,
             "error": str(r.get("error") or ("thin content" if r.get("status") else "fetch failed"))[:200],
         }
@@ -614,11 +656,20 @@ async def fetch_candidate_page(fetcher: AsyncFetcher, cand: dict) -> dict:
 
 async def _inspect_app_link(app_link: str) -> dict:
     try:
-        return await asyncio.wait_for(
+        res = await asyncio.wait_for(
             asyncio.to_thread(webfetch.inspect_url, app_link, core.UA), 20.0
-        ) or {"ok": True, "final_url": app_link, "error": "inspect empty"}
+        )
+        if not isinstance(res, dict):
+            res = {"ok": True, "final_url": app_link, "error": "inspect empty"}
+        res.setdefault("image", "")
+        res.setdefault("image_alt", "")
+        res.setdefault("logo", "")
+        return res
     except Exception as exc:  # noqa: BLE001
-        return {"ok": True, "final_url": app_link, "error": f"inspect timeout/error: {str(exc)[:80]}"}
+        return {
+            "ok": True, "final_url": app_link, "error": f"inspect timeout/error: {str(exc)[:80]}",
+            "image": "", "image_alt": "", "logo": "",
+        }
 
 
 # ----------------------------------------------------------------- vetting stage
@@ -954,6 +1005,65 @@ async def run_vetting(
             else:
                 force_draft = True
                 needs_audit = True
+        # Attach structured detail content + official/source media before insert
+        # (also in dry-run so the enriched record is visible in simulation).
+        # When the media pipeline owns pictures, do not let the legacy single-tag
+        # asset heuristic write unvalidated (possibly listing-site) media URLs.
+        use_legacy_assets = (not MEDIA_ENABLED) or bool(args.dry_run)
+        source_assets = {
+            "image": (page.get("image") or "") if use_legacy_assets else "",
+            "image_alt": (page.get("image_alt") or "") if use_legacy_assets else "",
+            "logo": (page.get("logo") or "") if use_legacy_assets else "",
+        }
+        official_assets = {
+            "image": (inspection.get("image") or "") if use_legacy_assets else "",
+            "image_alt": (inspection.get("image_alt") or "") if use_legacy_assets else "",
+            "logo": (inspection.get("logo") or "") if use_legacy_assets else "",
+        }
+        opp = enrichment.apply_detail_enrichment(
+            opp,
+            source_assets=source_assets,
+            official_assets=official_assets,
+            page_text=page_text,
+        )
+        # Official imagery pipeline: hero -> logo card -> free stock -> monogram.
+        # Runs before insert so the new row carries its picture from day one;
+        # bounded timeout and never blocks/fails the insert on media errors.
+        if MEDIA_ENABLED and not args.dry_run:
+            try:
+                resolution = await asyncio.wait_for(
+                    asyncio.to_thread(_resolve_media_sync, opp, inspection),
+                    timeout=MEDIA_TIMEOUT_S,
+                )
+                opp = media_pipeline.apply_media_fields(opp, resolution.fields)
+                rep = resolution.report or {}
+                tier = str(rep.get("tier") or rep.get("image_source") or "unknown")
+                stats.setdefault("_media_tiers", Counter())[tier] += 1
+                core.log(
+                    f"  [media] tier={tier} source={rep.get('image_source') or '-'} "
+                    f"logo={rep.get('logo_source') or '-'} "
+                    f"final={rep.get('final_width')}x{rep.get('final_height')} "
+                    f"{rep.get('format') or ''} {rep.get('bytes') or 0}B"
+                    + (f" :: {'; '.join(rep.get('notes') or [])[:100]}" if rep.get("notes") else "")
+                )
+            except asyncio.TimeoutError:
+                stats.setdefault("_media_tiers", Counter())["timeout"] += 1
+                opp = media_pipeline.apply_media_fields(opp, {
+                    "image_url": "", "image_source": "", "image_alt": "",
+                    "image_status": "fallback",
+                    "image_checked_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+                    "image_variants": {}, "organizer_logo_url": "", "logo_source": "",
+                })
+                core.log(f"  [media] skipped: timeout after {MEDIA_TIMEOUT_S:.0f}s (UI fallback applies)")
+            except Exception as exc:  # noqa: BLE001
+                stats.setdefault("_media_tiers", Counter())["error"] += 1
+                opp = media_pipeline.apply_media_fields(opp, {
+                    "image_url": "", "image_source": "", "image_alt": "",
+                    "image_status": "fallback",
+                    "image_checked_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+                    "image_variants": {}, "organizer_logo_url": "", "logo_source": "",
+                })
+                core.log(f"  [media] skipped: {str(exc)[:100]} (UI fallback applies)")
         # Insert (or simulate in dry-run).
         opp_id = None
         if args.dry_run:
@@ -1311,8 +1421,19 @@ async def run_audit(
         return rec, opp, text, links
 
     def _publish_patch(opp_new: dict, opp_old: dict, now: datetime.datetime) -> dict:
+        title_state = {
+            **opp_old,
+            **{
+                k: opp_new[k]
+                for k in ("award", "full_ride", "tags")
+                if k in opp_new
+            },
+        }
         return {
             "published": True,
+            "title": quality.format_value_led_title(
+                opp_old.get("title") or opp_new.get("title") or "", title_state
+            ),
             "verified_at": now.isoformat(),
             "last_checked_at": now.isoformat(),
             "next_recheck_at": (
@@ -1654,6 +1775,7 @@ async def _async_main(args) -> int:
     stats["elapsed_s"] = elapsed
     stages = dict(stats.pop("_stages", Counter()))
     dedup_reasons = dict(stats.pop("_dedup_reasons", Counter()))
+    media_tiers = dict(stats.pop("_media_tiers", Counter()))
     rejected_log = stats.pop("rejected_log", [])
     status = "ok"
     if stats["approved"] == 0 and mode in ("all", "vet"):
@@ -1683,6 +1805,7 @@ async def _async_main(args) -> int:
     if mode == "audit":
         core.log(f"  Audited:                 {stats.get('audited', 0)}")
     core.log(f"  Rejected by stage:       {json.dumps(stages)}")
+    core.log(f"  Image tiers won:         {json.dumps(media_tiers)}")
     core.log(f"  Stop reason:             {stats['stop_reason']}")
     core.log(f"  Elapsed:                 {elapsed}s")
     # Per-source table (only rows that did any work or had errors).
@@ -1723,6 +1846,7 @@ async def _async_main(args) -> int:
         "stop_reason": stats["stop_reason"],
         "rejected_by_stage": stages,
         "dedup_reasons": dedup_reasons,
+        "media_tiers": media_tiers,
         "per_source": {
             k: {
                 "fetched": v.get("fetched", 0),

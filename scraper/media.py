@@ -1,0 +1,2320 @@
+"""Official opportunity imagery pipeline (100% free, no paid APIs).
+
+Every scraped opportunity gets a crisp, uniform 16:9 card picture:
+
+  1. official page hero   (og:image / twitter:image / JSON-LD / largest content img)
+  2. official org logo    (SVG > apple-touch/manifest/JSON-LD/header logo > icon > favicon)
+     rendered deterministically into a clean brand-matched logo card (SVG)
+  3. optional free stock  (Pexels, only when PEXELS_API_KEY is configured)
+  4. zero-network card    (deterministic SVG with category icon + 2-letter monogram)
+
+Hero photos are validated for real pixel dimensions, smart-cropped to 16:9 and
+stored as responsive WebP variants (480/800/1200w, never upscaled). Logos and
+fallback cards are stored as crisp SVGs. Storage is the existing free Supabase
+Storage tier (bucket ``opportunity-media``) or a local public directory; when
+storage is unavailable the SVG card is embedded as a safe data URL so a card
+picture still exists.
+
+All network access goes through the scraper's SSRF guard (``webfetch``) with
+timeouts, browser-like headers and download size caps. Nothing here raises on
+bad networks: every failure lands on the next tier of the fallback chain.
+"""
+
+from __future__ import annotations
+
+import base64
+import colorsys
+import datetime
+import hashlib
+import io
+import json
+import math
+import os
+import re
+import threading
+import time
+import warnings
+from dataclasses import dataclass, field
+from urllib.parse import quote, urljoin, urlparse
+from xml.sax.saxutils import escape as xml_escape
+
+import requests
+from PIL import Image, ImageFilter, UnidentifiedImageError
+
+try:
+    import lxml.html as lxml_html
+except Exception:  # pragma: no cover
+    lxml_html = None
+
+try:
+    from lxml import etree as lxml_etree
+except Exception:  # pragma: no cover
+    lxml_etree = None
+
+import url_utils
+import webfetch
+
+# --------------------------------------------------------------------- constants
+DEFAULT_UA = webfetch.DEFAULT_UA
+MIN_HERO_WIDTH = 600
+MIN_HERO_HEIGHT = 315
+IDEAL_HERO_WIDTH = 1200
+IDEAL_HERO_HEIGHT = 630
+HERO_ASPECT_MIN = 1.1
+HERO_ASPECT_MAX = 2.6
+TARGET_ASPECT = 16 / 9
+TARGET_WIDTH = 1200
+TARGET_HEIGHT = 675
+VARIANT_WIDTHS = (480, 800, 1200)
+WEBP_QUALITY = 84
+MAX_IMAGE_BYTES = 12_000_000
+MAX_SVG_BYTES = 400_000
+MAX_PAGE_BYTES = 2_000_000
+MIN_LOGO_DIM = 128
+PREFERRED_LOGO_DIM = 256
+DEFAULT_MEDIA_BUCKET = "opportunity-media"
+DEFAULT_CACHE_CONTROL = "public, max-age=31536000, immutable"
+
+MAX_DECODED_PIXELS = 42_000_000
+try:
+    Image.MAX_IMAGE_PIXELS = MAX_DECODED_PIXELS
+except Exception:  # pragma: no cover
+    pass
+warnings.filterwarnings("ignore", category=Image.DecompressionBombWarning)
+
+# Hosts that are never an organiser's own official site / image source.
+GENERIC_HOSTS = (
+    "forms.cloud.microsoft", "forms.office.com", "docs.google.com", "forms.gle",
+    "google.com", "sites.google.com", "link.jobjack.co.za", "linkedin.com",
+    "facebook.com", "instagram.com", "twitter.com", "x.com", "youtube.com",
+    "bit.ly", "tinyurl.com",
+)
+# Third-party flyer / social / design platforms: never use as an opportunity
+# picture unless the image is actually hosted on the organiser's own domain.
+FLYER_HOSTS = (
+    "canva.com", "canva.cn", "facebook.com", "fbcdn.net", "fbsbx.com",
+    "instagram.com", "cdninstagram.com", "linkedin.com", "licdn.com",
+    "twitter.com", "twimg.com", "x.com", "tiktok.com", "youtube.com",
+    "ytimg.com", "drive.google.com", "docs.google.com", "dropbox.com",
+    "dropboxusercontent.com", "eventbrite.com", "medium.com", "pinterest.com",
+    "pinimg.com", "lookaside.fbsbx.com", "scontent.", "snapchat.com",
+    "telegram.org", "t.me", "wa.me", "whatsapp.com",
+)
+# Listing / directory sites beyond the scraper's aggregator list (mirrors the
+# frontend LISTING_HOSTS and hosts seen in the live catalogue). Never treat
+# their pages, logos or flyers as the organiser's official media.
+EXTRA_LISTING_HOSTS = (
+    "opportunitytracker.ug", "yournextopportunity.org", "studentcompetitions.com",
+    "workinrwanda.com", "atexpoafrica.com", "afri-carrieres.com",
+    "opportunitydesk.org", "opportunitiesforafricans.com", "afterschoolafrica.com",
+    "scholars4dev.com", "globalsouthopportunities.com", "opportunitiescorners.com",
+    "scholarshiproar.com", "greatyop.com", "oyaop.com", "scholarshipunion.com",
+    "opportunitiesforyouth.org", "youthop.com", "scholarshipregion.com",
+)
+PLACEHOLDER_HOSTS = (
+    "placehold.co", "via.placeholder.com", "placeholder.com", "dummyimage.com",
+    "picsum.photos", "loremflickr.com", "gravatar.com", "doubleclick.net",
+    "googletagmanager.com", "google-analytics.com", "googlesyndication.com",
+    "scorecardresearch.com", "adservice.google.com", "s.w.org",
+)
+TRACKER_HOST_PARTS = (
+    "google.com/tr", "google.com/images/branding", "pixel.", "analytics.",
+    "adsystem", "adservice", "tracking.", "beacon.",
+)
+_BAD_HERO_NAME_RE = re.compile(
+    r"(?:^|[-_.])(?:logo|logos|favicon|icon|icons|sprite|sprites|placeholder|"
+    r"default|blank|spacer|pixel|1x1|tracker|beacon|avatar|badge|emoji|smiley|"
+    r"og[-_]?default|share[-_]?default|site[-_]?logo|site[-_]?icon|"
+    r"apple[-_]?touch|gravatar)(?:[-_.]|$)",
+    re.I,
+)
+_LOGO_HINT_RE = re.compile(r"(?:^|[\s_-])(?:logo|brand|site-logo|org-logo|wordmark)(?:$|[\s_-])", re.I)
+_BAD_LOGO_HINT_RE = re.compile(r"(?:sprite|placeholder|avatar|default|blank|grey|gray|pixel|tracker|badge)", re.I)
+_SKIP_IMG_HINT_RE = re.compile(
+    r"(?:logo|icon|avatar|sprite|emoji|smiley|badge|spacer|pixel|tracker|"
+    r"placeholder|flag|qr|barcode|author|profile)",
+    re.I,
+)
+
+
+# ----------------------------------------------------------------- tiny helpers
+def _utcnow_iso() -> str:
+    return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+
+
+def _host(url: str) -> str:
+    try:
+        h = (urlparse(str(url or "")).netloc or "").lower().split(":")[0]
+    except Exception:  # noqa: BLE001
+        return ""
+    return h[4:] if h.startswith("www.") else h
+
+
+def _same_site(host_a: str, host_b: str) -> bool:
+    if not host_a or not host_b:
+        return False
+    if host_a == host_b:
+        return True
+    a = host_a.split(".")
+    b = host_b.split(".")
+    return len(a) >= 2 and len(b) >= 2 and a[-2:] == b[-2:]
+
+
+def _is_generic_host(host: str) -> bool:
+    return any(host == h or host.endswith("." + h) for h in GENERIC_HOSTS)
+
+
+def _is_placeholder_host(host: str) -> bool:
+    return any(h in host for h in PLACEHOLDER_HOSTS)
+
+
+def _is_listing_url(url: str) -> bool:
+    """True for known opportunity blogs/directories (never an official host)."""
+    try:
+        if url_utils.is_aggregator(url):
+            return True
+    except Exception:  # noqa: BLE001
+        pass
+    host = _host(url)
+    return bool(host) and any(host == h or host.endswith("." + h) for h in EXTRA_LISTING_HOSTS)
+
+
+def _is_flyer_host(host: str, official_host: str = "") -> bool:
+    if official_host and _same_site(host, official_host):
+        return False
+    return any(host == h or host.endswith("." + h) or h in host for h in FLYER_HOSTS)
+
+
+def _normalize_asset_url(url: str) -> str:
+    if not url:
+        return ""
+    try:
+        p = urlparse(url)
+    except Exception:  # noqa: BLE001
+        return ""
+    if p.scheme.lower() not in ("http", "https") or not p.netloc:
+        return ""
+    return p._replace(fragment="").geturl()
+
+
+def _sha256_hex(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _data_uri(data: bytes, mime: str) -> str:
+    return f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
+
+
+def _int_from_header(value) -> int:
+    try:
+        m = re.search(r"(\d{1,5})", str(value or ""))
+        return int(m.group(1)) if m else 0
+    except Exception:  # noqa: BLE001
+        return 0
+
+
+def _parse_sizes(value) -> int:
+    """Largest pixel dimension declared in a sizes attribute ('180x180 512x512')."""
+    best = 0
+    for m in re.finditer(r"(\d{1,5})\s*[xX]\s*(\d{1,5})", str(value or "")):
+        try:
+            best = max(best, int(m.group(1)), int(m.group(2)))
+        except ValueError:
+            continue
+    if str(value or "").strip().lower() == "any":
+        return 1024
+    return best
+
+
+# ---------------------------------------------------------------- candidates
+@dataclass
+class HeroCandidate:
+    url: str
+    source: str = "og_image"       # stored enum: og_image | json_ld | content_img
+    origin: str = "og:image"       # report detail
+    priority: int = 10
+    alt: str = ""
+    declared_width: int = 0
+    declared_height: int = 0
+    page_url: str = ""
+
+    @property
+    def declared_area(self) -> int:
+        return max(0, self.declared_width) * max(0, self.declared_height)
+
+
+@dataclass
+class LogoCandidate:
+    url: str
+    source: str = "icon"           # svg_logo | apple_touch_icon | manifest_icon | json_ld_logo | header_logo | icon | favicon | google_s2 | duckduckgo
+    priority: int = 20
+    declared_size: int = 0
+    page_url: str = ""
+
+
+@dataclass
+class ExtractedAssets:
+    heroes: list[HeroCandidate] = field(default_factory=list)
+    logos: list[LogoCandidate] = field(default_factory=list)
+    manifest_url: str = ""
+    page_url: str = ""
+
+
+# --------------------------------------------------------------- HTML parsing
+def parse_srcset(srcset: str, base_url: str) -> list[tuple[str, float]]:
+    """Return ``[(absolute_url, rank)]`` for a srcset, largest candidate first."""
+    out: list[tuple[str, float]] = []
+    if not srcset:
+        return out
+    for part in str(srcset).split(","):
+        piece = part.strip()
+        if not piece:
+            continue
+        bits = piece.split()
+        raw_url = bits[0].strip()
+        if not raw_url or raw_url.lower().startswith(("data:", "javascript:", "blob:")):
+            continue
+        desc = " ".join(bits[1:]).strip().lower()
+        rank = 0.0
+        m = re.match(r"^([0-9.]+)\s*w$", desc)
+        if m:
+            rank = float(m.group(1))
+        else:
+            m = re.match(r"^([0-9.]+)\s*x$", desc)
+            if m:
+                rank = float(m.group(1)) * 1000.0
+        url = _normalize_asset_url(urljoin(base_url, raw_url))
+        if url:
+            out.append((url, rank))
+    out.sort(key=lambda x: x[1], reverse=True)
+    return out
+
+
+def _jsonld_asset_urls(value) -> list[str]:
+    out: list[str] = []
+    if isinstance(value, str):
+        if value.strip():
+            out.append(value.strip())
+    elif isinstance(value, list):
+        for item in value:
+            out.extend(_jsonld_asset_urls(item))
+    elif isinstance(value, dict):
+        for key in ("url", "contentUrl", "thumbnailUrl", "@id"):
+            if key in value:
+                out.extend(_jsonld_asset_urls(value.get(key)))
+    return out
+
+
+def _walk_jsonld(node):
+    if isinstance(node, dict):
+        yield node
+        for val in node.values():
+            if isinstance(val, (dict, list)):
+                yield from _walk_jsonld(val)
+    elif isinstance(node, list):
+        for item in node:
+            yield from _walk_jsonld(item)
+
+
+def _add_unique(cands: list, seen: set, item, key: str = "url") -> None:
+    url = getattr(item, key)
+    if not url or url in seen:
+        return
+    seen.add(url)
+    cands.append(item)
+
+
+def extract_candidates(html: bytes | str, base_url: str) -> ExtractedAssets:
+    """Collect ranked hero + logo candidates from a page's HTML."""
+    result = ExtractedAssets(page_url=base_url)
+    if not html or lxml_html is None:
+        return result
+    try:
+        raw = html.encode("utf-8", errors="ignore") if isinstance(html, str) else html
+        tree = lxml_html.fromstring(raw)
+    except Exception:  # noqa: BLE001
+        return result
+
+    hero_seen: set[str] = set()
+    logo_seen: set[str] = set()
+    here = base_url
+
+    def _add_hero(url: str, source: str, origin: str, priority: int, alt: str = "",
+                  width: int = 0, height: int = 0) -> None:
+        norm = _normalize_asset_url(url)
+        if not norm:
+            return
+        _add_unique(result.heroes, hero_seen, HeroCandidate(
+            url=norm, source=source, origin=origin, priority=priority,
+            alt=(alt or "").strip()[:300], declared_width=width,
+            declared_height=height, page_url=here,
+        ))
+
+    def _add_logo(url: str, source: str, priority: int, size: int = 0) -> None:
+        norm = _normalize_asset_url(url)
+        if not norm:
+            return
+        _add_unique(result.logos, logo_seen, LogoCandidate(
+            url=norm, source=source, priority=priority,
+            declared_size=int(size or 0), page_url=here,
+        ))
+
+    # ---- meta tags: og:image / twitter:image / itemprop=image
+    metas = []
+    try:
+        metas = tree.xpath("//meta[@content]")
+    except Exception:  # noqa: BLE001
+        metas = []
+    meta_rows: list[tuple[str, str]] = []
+    alt_map: dict[str, str] = {}
+    dim_map: dict[str, tuple[int, int]] = {}
+    for meta in metas:
+        try:
+            key = (meta.get("property") or meta.get("name") or meta.get("itemprop") or "").strip().lower()
+            content = (meta.get("content") or "").strip()
+        except Exception:  # noqa: BLE001
+            continue
+        if not key or not content:
+            continue
+        meta_rows.append((key, content))
+        if key in ("og:image:alt", "twitter:image:alt"):
+            alt_map[key] = content
+        if key in ("og:image:width", "twitter:image:width"):
+            dim_map.setdefault("w", (0, 0))
+            dim_map["w"] = (max(dim_map["w"][0], _int_from_header(content)), dim_map["w"][1])
+        if key in ("og:image:height", "twitter:image:height"):
+            dim_map.setdefault("h", (0, 0))
+            dim_map["h"] = (dim_map["h"][0], max(dim_map["h"][1], _int_from_header(content)))
+    og_w = dim_map.get("w", (0, 0))[0]
+    og_h = dim_map.get("h", (0, 0))[1]
+    og_alt = alt_map.get("og:image:alt") or alt_map.get("twitter:image:alt") or ""
+    tw_alt = alt_map.get("twitter:image:alt") or og_alt
+    for key, content in meta_rows:
+        if key in ("og:image", "og:image:url", "og:image:secure_url"):
+            _add_hero(urljoin(here, content), "og_image", "og:image", 10, og_alt, og_w, og_h)
+        elif key in ("twitter:image", "twitter:image:src"):
+            _add_hero(urljoin(here, content), "og_image", "twitter:image", 20, tw_alt)
+        elif key == "image":
+            _add_hero(urljoin(here, content), "content_img", "meta:image", 45)
+
+    # ---- link tags: image_src + icons + manifest
+    try:
+        links = tree.xpath("//link[@href]")
+    except Exception:  # noqa: BLE001
+        links = []
+    for link in links:
+        try:
+            rel = (link.get("rel") or "").strip().lower()
+            href = (link.get("href") or "").strip()
+            sizes = link.get("sizes") or ""
+        except Exception:  # noqa: BLE001
+            continue
+        if not rel or not href:
+            continue
+        rel_tokens = rel.split()
+        url = urljoin(here, href)
+        low = url.lower()
+        if "image_src" in rel or "image_src" in rel.replace("-", "_"):
+            _add_hero(url, "content_img", "link:image_src", 35)
+        if "manifest" in rel_tokens:
+            result.manifest_url = _normalize_asset_url(url)
+        is_apple = "apple-touch-icon" in rel or "apple-touch-icon-precomposed" in rel
+        is_icon = is_apple or "icon" in rel_tokens or "shortcut" in rel_tokens
+        if not is_icon:
+            continue
+        size = _parse_sizes(sizes)
+        is_svg = low.split("?")[0].endswith(".svg")
+        if is_svg or "image/svg" in (link.get("type") or "").lower():
+            _add_logo(url, "svg_logo", 0, 1024)
+        elif is_apple:
+            prio = 6 if size >= 180 else 10
+            _add_logo(url, "apple_touch_icon", prio, size or 180)
+        else:
+            prio = 16 if size >= 128 else 22
+            _add_logo(url, "icon", prio, size)
+
+    # ---- JSON-LD image / logo
+    try:
+        scripts = tree.xpath("//script")
+    except Exception:  # noqa: BLE001
+        scripts = []
+    for script in scripts:
+        try:
+            stype = (script.get("type") or "").lower()
+            raw = (script.text or "").strip()
+        except Exception:  # noqa: BLE001
+            continue
+        if "ld+json" not in stype or not raw:
+            continue
+        raw = raw.replace("<!--", "").replace("-->", "").strip()
+        try:
+            data = json.loads(raw)
+        except Exception:  # noqa: BLE001
+            continue
+        for node in _walk_jsonld(data):
+            if not isinstance(node, dict):
+                continue
+            if "logo" in node:
+                for val in _jsonld_asset_urls(node.get("logo")):
+                    url = urljoin(here, val)
+                    if url.lower().split("?")[0].endswith(".svg"):
+                        _add_logo(url, "svg_logo", 1, 1024)
+                    else:
+                        _add_logo(url, "json_ld_logo", 8, 256)
+            if "image" in node:
+                for val in _jsonld_asset_urls(node.get("image")):
+                    _add_hero(urljoin(here, val), "json_ld", "json-ld", 35)
+
+    # ---- <picture><source srcset> + <img> (logos + content images)
+    try:
+        sources = tree.xpath("//picture//source[@srcset or @data-srcset]")
+    except Exception:  # noqa: BLE001
+        sources = []
+    for source in sources:
+        srcset = source.get("srcset") or source.get("data-srcset") or ""
+        ranked = parse_srcset(srcset, here)
+        if ranked:
+            _add_hero(ranked[0][0], "content_img", "picture:srcset", 55)
+
+    try:
+        imgs = tree.xpath("//img")
+    except Exception:  # noqa: BLE001
+        imgs = []
+    for img in imgs:
+        try:
+            src = (img.get("src") or img.get("data-src") or img.get("data-lazy-src") or "").strip()
+            srcset = img.get("srcset") or img.get("data-srcset") or ""
+            alt = (img.get("alt") or "").strip()
+            hint = " ".join(str(img.get(k) or "") for k in ("class", "id", "alt", "itemprop", "src")).lower()
+            w_attr = _int_from_header(img.get("width"))
+            h_attr = _int_from_header(img.get("height"))
+        except Exception:  # noqa: BLE001
+            continue
+        ranked = parse_srcset(srcset, here) if srcset else []
+        best_url = ranked[0][0] if ranked else (urljoin(here, src) if src else "")
+        if not best_url:
+            continue
+        best_rank = ranked[0][1] if ranked else float(max(w_attr, h_attr) or 0)
+        best_src = re.sub(r"\s+", " ", (src or "")).strip()
+        low_src = (src or best_url).lower()
+        if low_src.startswith(("data:", "javascript:", "blob:")):
+            continue
+        if _LOGO_HINT_RE.search(hint) or _LOGO_HINT_RE.search(src or ""):
+            if _BAD_LOGO_HINT_RE.search(hint):
+                continue
+            if best_url.lower().split("?")[0].endswith(".svg"):
+                _add_logo(best_url, "svg_logo", 2, 1024)
+            else:
+                _add_logo(best_url, "header_logo", 9, max(w_attr, h_attr) or 256)
+            continue
+        if _SKIP_IMG_HINT_RE.search(hint) or _SKIP_IMG_HINT_RE.search(src or ""):
+            continue
+        if (w_attr and w_attr < 300) or (h_attr and h_attr < 160):
+            continue
+        in_chrome = False
+        try:
+            in_chrome = bool(img.xpath("ancestor::header|ancestor::footer|ancestor::nav|ancestor::aside"))
+        except Exception:  # noqa: BLE001
+            pass
+        if in_chrome:
+            continue
+        if best_rank and best_rank < 500:
+            continue
+        _add_hero(best_url, "content_img", "img", 60, alt, w_attr, h_attr)
+
+    # ---- manifest icons are added later once the manifest is fetched
+    result.heroes.sort(key=lambda c: (c.priority, -c.declared_area))
+    result.logos.sort(key=lambda c: (c.priority, -c.declared_size))
+    return result
+
+
+def extract_manifest_icons(manifest_text: str, manifest_url: str, page_url: str = "") -> list[LogoCandidate]:
+    out: list[LogoCandidate] = []
+    try:
+        data = json.loads(manifest_text or "")
+    except Exception:  # noqa: BLE001
+        return out
+    icons = data.get("icons") if isinstance(data, dict) else None
+    if not isinstance(icons, list):
+        return out
+    for icon in icons:
+        if not isinstance(icon, dict):
+            continue
+        src = str(icon.get("src") or "").strip()
+        if not src:
+            continue
+        url = _normalize_asset_url(urljoin(manifest_url, src))
+        if not url:
+            continue
+        sizes = icon.get("sizes") or ""
+        size = _parse_sizes(sizes)
+        is_svg = url.lower().split("?")[0].endswith(".svg") or "svg" in str(icon.get("type") or "").lower()
+        if is_svg:
+            out.append(LogoCandidate(url=url, source="svg_logo", priority=1, declared_size=1024, page_url=page_url))
+        else:
+            out.append(LogoCandidate(
+                url=url, source="manifest_icon", priority=5 if size >= 256 else 11,
+                declared_size=size or 192, page_url=page_url,
+            ))
+    out.sort(key=lambda c: (c.priority, -c.declared_size))
+    return out
+
+
+# ----------------------------------------------------------------- image fetch
+def sniff_image_bytes(data: bytes, content_type: str = "") -> tuple[str, str]:
+    """Return (mime, kind) where kind is raster/svg/ico/empty. Never trusts headers alone."""
+    if not data:
+        return "", ""
+    ctype = (content_type or "").split(";")[0].strip().lower()
+    head = data[:512].lstrip()
+    low = head.lower()
+    if head.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png", "raster"
+    if head.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg", "raster"
+    if head.startswith(b"GIF87a") or head.startswith(b"GIF89a"):
+        return "image/gif", "raster"
+    if len(head) >= 12 and head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+        return "image/webp", "raster"
+    if len(head) >= 12 and head[4:8] == b"ftyp" and head[8:12] in (b"avif", b"avis"):
+        return "image/avif", "raster"
+    if head.startswith((b"\x00\x00\x01\x00", b"\x00\x00\x02\x00")):
+        return "image/x-icon", "ico"
+    if b"<svg" in low[:1024] and (low.startswith(b"<svg") or low.startswith(b"<?xml") or low.startswith(b"<!")):
+        return "image/svg+xml", "svg"
+    # Markup / JSON served under a fake image content-type is an error page, not
+    # an image. Never trust the header for text-like bodies.
+    if head.startswith((b"<", b"{", b"[")):
+        return "", ""
+    if ctype.startswith("image/") and kind_from_mime(ctype):
+        return ctype, kind_from_mime(ctype)
+    return "", ""
+
+
+def kind_from_mime(mime: str) -> str:
+    m = (mime or "").lower()
+    if m == "image/svg+xml":
+        return "svg"
+    if m in ("image/png", "image/jpeg", "image/jpg", "image/webp", "image/gif", "image/avif", "image/apng"):
+        return "raster"
+    if m in ("image/x-icon", "image/vnd.microsoft.icon"):
+        return "ico"
+    return ""
+
+
+def fetch_image(url: str, *, timeout=(6, 12), max_bytes: int = MAX_IMAGE_BYTES,
+                referer: str = "", ua: str = DEFAULT_UA) -> dict | None:
+    """Download an image safely (SSRF guard, redirect cap, size cap, MIME sniff).
+
+    Returns ``{data, mime, kind, final_url, bytes}`` or ``None``. Never raises.
+    """
+    if not url or not str(url).startswith(("http://", "https://")):
+        return None
+    try:
+        if not webfetch.is_safe_public_url(url):
+            return None
+    except Exception:  # noqa: BLE001
+        return None
+    headers = {
+        "User-Agent": ua,
+        "Accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+    }
+    if referer:
+        try:
+            p = urlparse(referer)
+            if p.scheme in ("http", "https") and p.netloc:
+                headers["Referer"] = f"{p.scheme}://{p.netloc}/"
+        except Exception:  # noqa: BLE001
+            pass
+    r = None
+    try:
+        r, final_url = webfetch._get(url, headers, timeout, 5)
+        if r.status_code != 200:
+            return None
+        ctype = (r.headers.get("content-type") or "").split(";")[0].strip().lower()
+        if ctype and not (ctype.startswith("image/") or ctype in (
+            "application/octet-stream", "binary/octet-stream", "text/xml", "application/xml",
+        )):
+            return None
+        clen = r.headers.get("content-length")
+        if clen:
+            try:
+                if int(clen) > max_bytes:
+                    return None
+            except (TypeError, ValueError):
+                pass
+        buf = bytearray()
+        for chunk in r.iter_content(65536):
+            if not chunk:
+                continue
+            buf.extend(chunk)
+            if len(buf) > max_bytes:
+                return None
+        data = bytes(buf)
+        mime, kind = sniff_image_bytes(data, ctype)
+        if not data or not kind:
+            return None
+        # HTML error pages served with an image content-type are rejected by sniffing.
+        return {"data": data, "mime": mime, "kind": kind, "final_url": final_url or url, "bytes": len(data)}
+    except Exception:  # noqa: BLE001
+        return None
+    finally:
+        if r is not None:
+            try:
+                r.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+
+def fetch_html_page(url: str, *, timeout=(4, 8), max_bytes: int = MAX_PAGE_BYTES,
+                    ua: str = DEFAULT_UA) -> dict | None:
+    """Fetch an HTML page safely (robots-aware, SSRF guard, size cap)."""
+    if not url or not str(url).startswith(("http://", "https://")):
+        return None
+    try:
+        if not webfetch.is_safe_public_url(url):
+            return None
+        if not webfetch.robots_allowed(url, ua, timeout=3.0):
+            return None
+    except Exception:  # noqa: BLE001
+        return None
+    r = None
+    try:
+        try:
+            webfetch.polite_wait(url)
+        except Exception:  # noqa: BLE001
+            pass
+        r, final_url = webfetch._get(url, {
+            "User-Agent": ua,
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "en-US,en;q=0.9",
+        }, timeout, 5)
+        if r.status_code != 200:
+            return None
+        ctype = (r.headers.get("content-type") or "").lower()
+        if ctype and "html" not in ctype and "xml" not in ctype:
+            return None
+        buf = bytearray()
+        for chunk in r.iter_content(65536):
+            if not chunk:
+                continue
+            buf.extend(chunk)
+            if len(buf) >= max_bytes:
+                break
+        if not buf:
+            return None
+        return {"html": bytes(buf[:max_bytes]), "url": final_url or url}
+    except Exception:  # noqa: BLE001
+        return None
+    finally:
+        if r is not None:
+            try:
+                r.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+
+def fetch_text(url: str, *, timeout=(5, 8), max_bytes: int = 300_000, ua: str = DEFAULT_UA) -> str:
+    if not url or not str(url).startswith(("http://", "https://")):
+        return ""
+    try:
+        if not webfetch.is_safe_public_url(url):
+            return ""
+        webfetch.polite_wait(url)
+        r, _ = webfetch._get(url, {"User-Agent": ua, "Accept": "application/manifest+json,application/json,*/*;q=0.8"}, timeout, 4)
+    except Exception:  # noqa: BLE001
+        return ""
+    try:
+        if r.status_code != 200:
+            return ""
+        buf = bytearray()
+        for chunk in r.iter_content(32768):
+            buf.extend(chunk)
+            if len(buf) >= max_bytes:
+                break
+        return bytes(buf[:max_bytes]).decode("utf-8", errors="ignore")
+    except Exception:  # noqa: BLE001
+        return ""
+    finally:
+        try:
+            r.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+# ---------------------------------------------------------------- validation
+def hero_dimension_problem(width: int, height: int) -> str:
+    """Return a rejection reason for a full-bleed hero, or '' when acceptable."""
+    if not width or not height:
+        return "missing_dimensions"
+    if width < MIN_HERO_WIDTH or height < MIN_HERO_HEIGHT:
+        return "too_small"
+    ratio = width / height
+    if ratio < HERO_ASPECT_MIN or ratio > HERO_ASPECT_MAX:
+        return "aspect_ratio_out_of_range"
+    return ""
+
+
+def _hero_quality_score(width: int, height: int, priority: int) -> float:
+    """Larger genuine resolution wins; priority breaks ties."""
+    w_score = min(width, 2400) / IDEAL_HERO_WIDTH
+    h_score = min(height, 1350) / IDEAL_HERO_HEIGHT
+    ratio = width / height
+    ratio_penalty = abs(ratio - TARGET_ASPECT) * 25
+    return w_score * 1000.0 + h_score * 300.0 + (100 - min(priority, 90)) * 1.2 - ratio_penalty
+
+
+def decode_raster(data: bytes):
+    """Decode raster bytes with Pillow; return a loaded RGB/RGBA image or None."""
+    try:
+        img = Image.open(io.BytesIO(data))
+        if img.width <= 0 or img.height <= 0:
+            return None
+        # Reject giant decoded canvases (memory/DoS safety) before load().
+        if img.width * img.height > MAX_DECODED_PIXELS:
+            return None
+        img.load()
+        return img
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+        return None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def transparent_ratio(img: Image.Image) -> float:
+    """Share of near-transparent pixels in an RGBA image (0.0 for opaque)."""
+    if "A" not in img.getbands():
+        return 0.0
+    try:
+        alpha = img.getchannel("A")
+        hist = alpha.histogram()
+        total = sum(hist) or 1
+        return sum(hist[:24]) / total
+    except Exception:  # noqa: BLE001
+        return 0.0
+
+
+# --------------------------------------------------------------------- SVG
+_BLOCKED_SVG_TAGS = {
+    "script", "foreignobject", "iframe", "object", "embed", "audio", "video",
+    "handler", "listener", "set", "animate", "animatemotion", "animatetransform",
+}
+_SVG_NS = "http://www.w3.org/2000/svg"
+_XLINK_NS = "http://www.w3.org/1999/xlink"
+
+
+def _local_name(tag) -> str:
+    if not isinstance(tag, str):
+        return ""
+    return tag.rsplit("}", 1)[-1].lower() if "}" in tag else tag.lower()
+
+
+def sanitize_svg(raw: bytes, max_bytes: int = MAX_SVG_BYTES) -> bytes:
+    """Strip active content and external references from an SVG logo.
+
+    Allowed: shapes, paths, gradients, inline styles without external url().
+    Removed: scripts, foreignObject, event handlers, javascript:/data:/http
+    href/src references, @import and non-local url() values.
+    """
+    if not raw or len(raw) > max_bytes or lxml_etree is None:
+        return b""
+    text = raw.decode("utf-8", errors="ignore").strip()
+    text = re.sub(r"^\ufeff", "", text)
+    if "<svg" not in text.lower():
+        return b""
+    parser = lxml_etree.XMLParser(
+        resolve_entities=False, no_network=True, remove_comments=True,
+        huge_tree=False, recover=False,
+    )
+    try:
+        root = lxml_etree.fromstring(text.encode("utf-8"), parser)
+    except Exception:  # noqa: BLE001
+        return b""
+    if _local_name(root.tag) != "svg":
+        return b""
+
+    for el in list(root.iter()):
+        if not isinstance(el.tag, str):
+            continue
+        tag = _local_name(el.tag)
+        if tag in _BLOCKED_SVG_TAGS:
+            parent = el.getparent()
+            if parent is not None:
+                parent.remove(el)
+            continue
+        for attr in list(el.attrib.keys()):
+            aname = _local_name(attr)
+            val = str(el.attrib.get(attr) or "").strip()
+            low = val.lower()
+            if aname.startswith("on") or aname in ("srcdoc", "formaction", "action"):
+                del el.attrib[attr]
+                continue
+            if aname in ("href", "src", "poster", "data") or aname.endswith("href"):
+                # Only same-document fragment references (#gradient) are allowed.
+                if not low.startswith("#"):
+                    del el.attrib[attr]
+                continue
+            if "javascript:" in low or "expression(" in low or "vbscript:" in low:
+                del el.attrib[attr]
+                continue
+            if "url(" in low:
+                # Allow local paint references only; drop external url(...) values.
+                if re.search(r"url\(\s*['\"]?[^#)]", low):
+                    if aname == "style":
+                        el.attrib[attr] = re.sub(
+                            r"url\(\s*['\"]?[^#)]*\)", "none", val, flags=re.I
+                        )
+                    else:
+                        del el.attrib[attr]
+                continue
+            if aname == "style" and ("@import" in low or "behavior:" in low):
+                del el.attrib[attr]
+        if tag == "style" and el.text:
+            style = el.text
+            style = re.sub(r"(?is)@import[^;]+;?", "", style)
+            style = re.sub(r"(?is)url\(\s*['\"]?(?!#)[^)]*\)", "none", style)
+            if "expression(" in style.lower() or "javascript:" in style.lower():
+                style = ""
+            el.text = style
+
+    try:
+        out = lxml_etree.tostring(root, encoding="utf-8", xml_declaration=False)
+    except Exception:  # noqa: BLE001
+        return b""
+    if not out or len(out) > max_bytes * 2:
+        return b""
+    low_out = out.decode("utf-8", errors="ignore").lower()
+    if any(tok in low_out for tok in ("<script", "javascript:", "<foreignobject", "onerror=", "onload=")):
+        return b""
+    # Ensure standalone SVG has the SVG namespace for <img> rendering.
+    if b"xmlns=" not in out[:300]:
+        try:
+            root.set("xmlns", _SVG_NS)
+            if "xlink:" in text and f"xmlns:xlink" not in text:
+                root.set(f"{{{_XLINK_NS}}}xlink", _XLINK_NS)
+            out = lxml_etree.tostring(root, encoding="utf-8", xml_declaration=False)
+        except Exception:  # noqa: BLE001
+            pass
+    return out
+
+
+def svg_dimensions(svg_bytes: bytes) -> tuple[float, float]:
+    """Best-effort intrinsic dimensions from viewBox / width / height."""
+    text = svg_bytes.decode("utf-8", errors="ignore")[:2000]
+    vb = re.search(r"viewBox\s*=\s*['\"]\s*[-0-9.]+\s+[-0-9.]+\s+([0-9.]+)\s+([0-9.]+)", text, re.I)
+    if vb:
+        try:
+            w, h = float(vb.group(1)), float(vb.group(2))
+            if w > 0 and h > 0:
+                return w, h
+        except ValueError:
+            pass
+    wm = re.search(r"<svg[^>]*\bwidth\s*=\s*['\"]\s*([0-9.]+)", text, re.I)
+    hm = re.search(r"<svg[^>]*\bheight\s*=\s*['\"]\s*([0-9.]+)", text, re.I)
+    try:
+        w = float(wm.group(1)) if wm else 0.0
+        h = float(hm.group(1)) if hm else 0.0
+        if w > 0 and h > 0:
+            return w, h
+    except ValueError:
+        pass
+    return 512.0, 512.0
+
+
+def _hex_luminance(hex_color: str) -> float | None:
+    m = re.match(r"^#([0-9a-fA-F]{3,8})$", hex_color.strip())
+    if not m:
+        return None
+    h = m.group(1)
+    if len(h) in (3, 4):
+        h = "".join(c * 2 for c in h[:3])
+    elif len(h) in (6, 8):
+        h = h[:6]
+    else:
+        return None
+    try:
+        r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    except ValueError:
+        return None
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def detect_svg_theme(svg_bytes: bytes) -> str:
+    """Return 'dark' or 'light' describing the logo strokes/fills."""
+    text = svg_bytes.decode("utf-8", errors="ignore")
+    colors = []
+    for match in re.finditer(r"#[0-9a-fA-F]{3,8}\b", text):
+        lum = _hex_luminance(match.group(0))
+        if lum is not None:
+            colors.append(lum)
+    if colors:
+        avg = sum(colors) / len(colors)
+        return "dark" if avg < 150 else "light"
+    if re.search(r"fill\s*=\s*['\"]white|fill\s*:\s*#fff|stroke\s*=\s*['\"]white", text, re.I):
+        return "light"
+    return "dark"
+
+
+# ----------------------------------------------------------- raster logos
+def inspect_raster_logo(data: bytes) -> dict | None:
+    """Validate a raster logo (>=128px) and detect its theme/opacity."""
+    img = decode_raster(data)
+    if img is None:
+        return None
+    w, h = img.size
+    if max(w, h) < MIN_LOGO_DIM or min(w, h) < 16:
+        return None
+    rgba = img.convert("RGBA")
+    alpha = rgba.getchannel("A")
+    amin, _amax = alpha.getextrema()
+    transparent = amin < 250
+    # Average luminance of visible pixels.
+    small = rgba.resize((min(w, 96), min(h, 96)), Image.Resampling.BILINEAR)
+    px = small.load()
+    total = 0.0
+    count = 0
+    for y in range(small.height):
+        for x in range(small.width):
+            r, g, b, a = px[x, y]
+            if a < 24:
+                continue
+            total += 0.2126 * r + 0.7152 * g + 0.0722 * b
+            count += 1
+    lum = total / count if count else 128.0
+    theme = "dark" if lum < 140 else "light"
+    return {"img": rgba, "width": w, "height": h, "theme": theme,
+            "transparent": transparent, "luminance": lum, "size": max(w, h)}
+
+
+def process_logo_bytes(fetched: dict) -> dict | None:
+    """Turn fetched logo bytes into a sanitized/processed logo descriptor."""
+    kind = fetched.get("kind")
+    data = fetched.get("data") or b""
+    mime = fetched.get("mime") or ""
+    if kind == "svg":
+        clean = sanitize_svg(data)
+        if not clean:
+            return None
+        w, h = svg_dimensions(clean)
+        return {
+            "kind": "svg", "mime": "image/svg+xml", "ext": "svg", "data": clean,
+            "width": int(round(w)), "height": int(round(h)), "theme": detect_svg_theme(clean),
+            "transparent": True, "opaque": False, "size": max(w, h), "low_res": False,
+        }
+    if kind != "raster":
+        return None
+    info = inspect_raster_logo(data)
+    if info is None:
+        return None
+    img: Image.Image = info["img"]
+    w, h = img.size
+    # Downscale very large logos (never upscale) and store as optimized PNG.
+    max_dim = max(w, h)
+    if max_dim > 512:
+        scale = 512 / max_dim
+        nw, nh = max(1, int(round(w * scale))), max(1, int(round(h * scale)))
+        img = img.resize((nw, nh), Image.Resampling.LANCZOS)
+        w, h = nw, nh
+    buf = io.BytesIO()
+    try:
+        img.save(buf, format="PNG", optimize=True)
+    except Exception:  # noqa: BLE001
+        return None
+    png = buf.getvalue()
+    opaque = not info["transparent"]
+    return {
+        "kind": "raster", "mime": "image/png", "ext": "png", "data": png,
+        "width": w, "height": h, "theme": info["theme"], "transparent": info["transparent"],
+        "opaque": opaque, "size": info["size"], "low_res": info["size"] < PREFERRED_LOGO_DIM,
+    }
+
+
+# ------------------------------------------------------------------- cropping
+def _crop_energy_box(img: Image.Image, target_ratio: float) -> tuple[int, int, int, int]:
+    """Pick a crop window with the highest edge energy (attention-aware crop)."""
+    w, h = img.size
+    if w <= 0 or h <= 0:
+        return (0, 0, w, h)
+    ratio = w / h
+    if abs(ratio - target_ratio) < 0.005:
+        return (0, 0, w, h)
+    sample_w = 80
+    scale = min(1.0, sample_w / max(1, w))
+    sw = max(8, int(round(w * scale)))
+    sh = max(8, int(round(h * scale)))
+    try:
+        gray = img.convert("L").resize((sw, sh), Image.Resampling.BILINEAR)
+        edges = gray.filter(ImageFilter.FIND_EDGES).filter(ImageFilter.GaussianBlur(1.1))
+        epx = edges.load()
+        integ = [[0.0] * (sw + 1) for _ in range(sh + 1)]
+        for y in range(sh):
+            row_acc = 0.0
+            for x in range(sw):
+                row_acc += float(epx[x, y])
+                integ[y + 1][x + 1] = integ[y][x + 1] + row_acc
+    except Exception:  # noqa: BLE001
+        integ = None
+        sw = sh = 0
+    if ratio > target_ratio:
+        # Wide image: crop width, slide horizontally.
+        win_h_s = sh or max(1, int(round(h * min(1.0, 80 / w))))
+        if integ is not None:
+            win_w_s = max(1, int(round(win_h_s * target_ratio)))
+            if win_w_s >= sw:
+                return (0, 0, w, int(round(w / target_ratio)))
+            best_x, best_score = 0, -1.0
+            for x in range(0, sw - win_w_s + 1):
+                s = (integ[win_h_s][x + win_w_s] - integ[0][x + win_w_s]
+                     - integ[win_h_s][x] + integ[0][x])
+                # tiny centre preference only to break ties on flat images
+                centre = 1.0 - abs((x + win_w_s / 2) - sw / 2) / (sw / 2 or 1)
+                s_score = s + centre * 0.001
+                if s_score > best_score:
+                    best_score, best_x = s_score, x
+            if best_score <= 0.01:
+                best_x = max(0, (sw - win_w_s) // 2)
+            left = int(round(best_x * w / sw))
+            right = int(round((best_x + win_w_s) * w / sw))
+            crop_w = min(w, max(1, int(round(h * target_ratio))))
+            if right - left != crop_w:
+                right = min(w, left + crop_w)
+                if right - left < crop_w:
+                    left = max(0, right - crop_w)
+            return (left, 0, right, h)
+        crop_w = max(1, int(round(h * target_ratio)))
+        left = max(0, (w - crop_w) // 2)
+        return (left, 0, min(w, left + crop_w), h)
+    # Tall image: crop height, slide vertically.
+    if integ is not None:
+        win_w_s = sw
+        win_h_s = max(1, int(round(sw / target_ratio)))
+        if win_h_s >= sh:
+            return (0, 0, w, h)
+        best_y, best_score = 0, -1.0
+        for y in range(0, sh - win_h_s + 1):
+            s = (integ[y + win_h_s][win_w_s] - integ[y][win_w_s]
+                 - integ[y + win_h_s][0] + integ[y][0])
+            centre = 1.0 - abs((y + win_h_s / 2) - sh / 2) / (sh / 2 or 1)
+            s_score = s + centre * 0.001
+            if s_score > best_score:
+                best_score, best_y = s_score, y
+        if best_score <= 0.01:
+            best_y = max(0, (sh - win_h_s) // 2)
+        top = int(round(best_y * h / sh))
+        bottom = int(round((best_y + win_h_s) * h / sh))
+        crop_h = min(h, max(1, int(round(w / target_ratio))))
+        if bottom - top != crop_h:
+            bottom = min(h, top + crop_h)
+            if bottom - top < crop_h:
+                top = max(0, bottom - crop_h)
+        return (0, top, w, bottom)
+    crop_h = max(1, int(round(w / target_ratio)))
+    top = max(0, (h - crop_h) // 2)
+    return (0, top, w, min(h, top + crop_h))
+
+
+def smart_crop_16_9(img: Image.Image) -> Image.Image:
+    """Smart-crop an image to 16:9 using edge-energy saliency (no upscaling)."""
+    box = _crop_energy_box(img, TARGET_ASPECT)
+    left, top, right, bottom = box
+    if right <= left or bottom <= top:
+        return img
+    if (left, top, right, bottom) == (0, 0, img.width, img.height):
+        return img
+    return img.crop((left, top, right, bottom))
+
+
+def render_hero_variants(img: Image.Image, *, quality: int = WEBP_QUALITY) -> dict[int, bytes]:
+    """Smart-crop to 16:9 and render responsive WebP bytes at widths <= source."""
+    cropped = smart_crop_16_9(img)
+    if cropped.mode not in ("RGB", "RGBA"):
+        cropped = cropped.convert("RGB")
+    if cropped.mode == "RGBA":
+        # Flatten any transparency onto a neutral white canvas for photo cards.
+        bg = Image.new("RGB", cropped.size, (255, 255, 255))
+        bg.paste(cropped, mask=cropped.getchannel("A"))
+        cropped = bg
+    src_w, src_h = cropped.size
+    widths = [w for w in VARIANT_WIDTHS if w <= src_w]
+    native_target = min(src_w, TARGET_WIDTH)
+    if not widths or max(widths) < native_target:
+        widths.append(native_target)
+    widths = sorted(set(w for w in widths if w >= 1))
+    out: dict[int, bytes] = {}
+    for width in widths:
+        height = max(1, int(round(width * 9 / 16)))
+        resized = cropped if (width, height) == cropped.size else cropped.resize(
+            (width, height), Image.Resampling.LANCZOS
+        )
+        buf = io.BytesIO()
+        try:
+            resized.save(buf, format="WEBP", quality=quality, method=4)
+        except Exception:  # noqa: BLE001
+            resized.convert("RGB").save(buf, format="WEBP", quality=quality)
+        out[width] = buf.getvalue()
+    return out
+
+
+# ----------------------------------------------------------------- palette/cards
+_CATEGORY_HUE = {
+    "Scholarship": 221,
+    "Fellowship": 252,
+    "Internship": 192,
+    "Grant": 162,
+    "Conference": 24,
+    "Competition": 286,
+    "Exchange": 198,
+}
+_CATEGORY_ICON_PATHS = {
+    "Scholarship": "M12 3 1 9l11 6 9-4.91V17h2V9L12 3zm0 13.5L5 12.8v3.7l7 3.5 7-3.5v-3.7L12 16.5z",
+    "Fellowship": "M12 2l2.9 6.26L21.5 9.3l-4.9 4.6 1.3 6.7L12 17.3 6.1 20.6l1.3-6.7L2.5 9.3l6.6-1.04L12 2z",
+    "Internship": "M9 3h6a2 2 0 0 1 2 2v2h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h3V5a2 2 0 0 1 2-2zm0 4h6V5H9v2zm-5 4v2h16v-2H4zm7 2h2v2h-2v-2z",
+    "Grant": "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15.9V19h-2v-1.1a4 4 0 0 1-3-3.9h2a2 2 0 0 0 4 0c0-1.1-.9-2-2-2-2.2 0-4-1.8-4-4a4 4 0 0 1 3-3.9V3h2v1.1a4 4 0 0 1 3 3.9h-2a2 2 0 0 0-4 0c0 1.1.9 2 2 2 2.2 0 4 1.8 4 4a4 4 0 0 1-3 3.9z",
+    "Conference": "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 6h-3a15.7 15.7 0 0 0-1.4-3.1A8 8 0 0 1 18.9 8zM12 4c.8 1 1.4 2.3 1.8 4h-3.6C10.6 6.3 11.2 5 12 4zM4.3 14a8 8 0 0 1 0-4h3.4a16.6 16.6 0 0 0 0 4H4.3zm.8 2h3a15.7 15.7 0 0 0 1.4 3.1A8 8 0 0 1 5.1 16zm3.5-2a14.7 14.7 0 0 1 0-4h6.8a14.7 14.7 0 0 1 0 4H8.6zm3.4 6c-.8-1-1.4-2.3-1.8-4h3.6c-.4 1.7-1 3-1.8 4zm1.5-2.2A15.7 15.7 0 0 0 15.1 16h3a8 8 0 0 1-5.4 3.1zM16.3 12a16.6 16.6 0 0 0 0-4h3.4a8 8 0 0 1 0 4h-3.4zm-.6-8.1c.6.9 1.1 2 1.4 3.1h3a8 8 0 0 0-4.4-3.1z",
+    "Competition": "M7 3h10v2h4v4a5 5 0 0 1-4.6 5A6 6 0 0 1 13 16.9V19h3v2H8v-2h3v-2.1A6 6 0 0 1 7.6 14 5 5 0 0 1 3 9V5h4V3zm0 4H5v2a3 3 0 0 0 2 2.8V7zm10 0v4.8A3 3 0 0 0 19 9V7h-2z",
+    "Exchange": "M21 3 3 10.5l7.2 2.3L12.5 20 21 3zM9.6 11.8l7.4-5-5 7.4-.5 2.8-1.9-5.2z",
+    "default": "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-2h2v2zm2.1-6.8-.9.9c-.7.7-1.2 1.3-1.2 2.9h-2v-.5c0-1.1.5-2.1 1.2-2.8l1.2-1.2c.4-.4.6-.9.6-1.5a2 2 0 0 0-4 0H8a4 4 0 1 1 8 0c0 .8-.3 1.5-.9 2.2z",
+}
+
+
+def _hash_bytes(seed: str) -> bytes:
+    return hashlib.sha256((seed or "eureka").encode("utf-8")).digest()
+
+
+def _hsl_hex(h: float, s: float, l: float) -> str:
+    h = (h % 360) / 360.0
+    s = max(0.0, min(1.0, s))
+    l = max(0.0, min(1.0, l))
+    r, g, b = colorsys.hls_to_rgb(h, l, s)
+    return "#{:02x}{:02x}{:02x}".format(int(r * 255), int(g * 255), int(b * 255))
+
+
+def _category_hue(category: str) -> int:
+    key = (category or "").strip().title()
+    return _CATEGORY_HUE.get(key, 221)
+
+
+def palette_for(domain: str, category: str, theme: str = "dark") -> dict:
+    """Deterministic brand-matched gradient palette (category hue + domain jitter)."""
+    seed = _hash_bytes(f"{domain}|{category}")
+    base_h = _category_hue(category) + (seed[0] % 17) - 8
+    angle = 115 + (seed[1] % 41)
+    if theme == "light":
+        return {
+            "bg1": _hsl_hex(base_h, 0.68, 0.965),
+            "bg2": _hsl_hex(base_h + 18, 0.62, 0.90),
+            "accent": _hsl_hex(base_h, 0.78, 0.50),
+            "fg": _hsl_hex(base_h, 0.62, 0.20),
+            "muted": _hsl_hex(base_h, 0.28, 0.42),
+            "grid": _hsl_hex(base_h, 0.50, 0.35),
+            "glow": _hsl_hex(base_h + 26, 0.85, 0.72),
+            "angle": angle,
+            "seed": seed,
+        }
+    return {
+        "bg1": _hsl_hex(base_h, 0.72, 0.205),
+        "bg2": _hsl_hex(base_h + 20, 0.76, 0.36),
+        "accent": _hsl_hex(base_h + 8, 0.86, 0.62),
+        "fg": "#ffffff",
+        "muted": "rgba(255,255,255,0.78)",
+        "grid": "#ffffff",
+        "glow": _hsl_hex(base_h + 34, 0.90, 0.66),
+        "angle": angle,
+        "seed": seed,
+    }
+
+
+def _initials(text: str) -> str:
+    words = re.findall(r"[A-Za-z0-9]+", text or "")
+    words = [w for w in words if w.lower() not in ("the", "of", "for", "and", "de", "la", "du")]
+    if not words:
+        return "EU"
+    if len(words) == 1:
+        w = words[0]
+        return w[:2].upper() if len(w) > 1 else (w + w).upper()
+    return (words[0][0] + words[1][0]).upper()
+
+
+def _category_shape(category: str) -> str:
+    key = (category or "").strip().title()
+    return _CATEGORY_ICON_PATHS.get(key, _CATEGORY_ICON_PATHS["default"])
+
+
+def _svg_card_defs(pal: dict, seed: bytes) -> str:
+    angle = pal["angle"]
+    rad = math.radians(angle)
+    x2 = 600 + math.cos(rad) * 700
+    y2 = 675 + math.sin(rad) * 700
+    return f"""
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="{x2:.0f}" y2="{y2:.0f}" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{pal['bg1']}"/>
+      <stop offset="1" stop-color="{pal['bg2']}"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="82%" cy="18%" r="62%">
+      <stop offset="0" stop-color="{pal['glow']}" stop-opacity="{0.34 if pal['fg'] == '#ffffff' else 0.30}"/>
+      <stop offset="1" stop-color="{pal['glow']}" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M48 0H0V48" fill="none" stroke="{pal['grid']}" stroke-opacity="{0.07 if pal['fg'] == '#ffffff' else 0.08}" stroke-width="1"/>
+    </pattern>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="26"/>
+    </filter>
+  </defs>
+  <rect width="1200" height="675" fill="url(#bg)"/>
+  <rect width="1200" height="675" fill="url(#glow)"/>
+  <rect width="1200" height="675" fill="url(#grid)"/>
+  <g opacity="{0.16 if pal['fg'] == '#ffffff' else 0.12}">
+    <circle cx="{950 + (seed[2] % 80)}" cy="{90 + (seed[3] % 60)}" r="230" fill="none" stroke="{pal['fg']}" stroke-width="2"/>
+    <circle cx="{950 + (seed[2] % 80)}" cy="{90 + (seed[3] % 60)}" r="150" fill="none" stroke="{pal['fg']}" stroke-width="2"/>
+    <rect x="-80" y="{500 + (seed[4] % 50)}" width="360" height="360" rx="96" fill="none" stroke="{pal['fg']}" stroke-width="2" transform="rotate({-18 + seed[5] % 36} 80 680)"/>
+  </g>"""
+
+
+def build_logo_card_svg(*, logo: dict, organizer: str, domain: str, category: str) -> bytes:
+    """Compose a 1200x675 SVG card with the official logo centered on a clean canvas."""
+    theme = logo.get("theme") or "dark"
+    opaque = bool(logo.get("opaque"))
+    # High-contrast pairing: dark transparent logo -> light canvas; light or
+    # opaque logo -> deep brand canvas (opaque logos sit on a white rounded plate).
+    canvas_theme = "light" if (theme == "dark" and not opaque) else "dark"
+    pal = palette_for(domain, category, theme=canvas_theme)
+    seed = pal["seed"]
+    # Fit the logo into a generous whitespace box (never stretch).
+    lw = max(1.0, float(logo.get("width") or 512))
+    lh = max(1.0, float(logo.get("height") or 512))
+    max_box = 270.0 if logo.get("low_res") else 380.0
+    if opaque:
+        max_box = min(max_box, 300.0) if logo.get("low_res") else 370.0
+    scale = min(max_box / lw, max_box / lh)
+    # Never display tiny raster assets far above ~2x their native size.
+    if logo.get("kind") == "raster" and not logo.get("low_res"):
+        native_max = max(lw, lh)
+        if native_max < max_box:
+            scale = min(scale, 1.0) if native_max < 200 else scale
+    dw, dh = lw * scale, lh * scale
+    x = (1200 - dw) / 2
+    y = (675 - dh) / 2
+    mime = logo.get("mime") or "image/png"
+    data = logo.get("data") or b""
+    href = f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
+    plate = ""
+    if opaque:
+        # White-background / opaque logo: frame it on a clean white plate so the
+        # original bounding box blends seamlessly into the card.
+        pad_x, pad_y = 56, 44
+        pw, ph = min(760, dw + pad_x * 2), min(440, dh + pad_y * 2)
+        px, py = (1200 - pw) / 2, (675 - ph) / 2
+        plate = (
+            f'<rect x="{px:.1f}" y="{py:.1f}" width="{pw:.1f}" height="{ph:.1f}" rx="34" '
+            f'fill="#ffffff" fill-opacity="0.97"/>'
+            f'<rect x="{px:.1f}" y="{py:.1f}" width="{pw:.1f}" height="{ph:.1f}" rx="34" '
+            f'fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="2"/>'
+        )
+    elif canvas_theme == "light":
+        # subtle white halo plate behind a dark transparent logo
+        plate = (
+            f'<rect x="{(1200 - dw) / 2 - 56:.1f}" y="{(675 - dh) / 2 - 44:.1f}" '
+            f'width="{dw + 112:.1f}" height="{dh + 88:.1f}" rx="36" '
+            f'fill="#ffffff" fill-opacity="0.72"/>'
+        )
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-label="{xml_escape(organizer or domain or 'Organisation')} logo">
+{_svg_card_defs(pal, seed)}
+  {plate}
+  <image x="{x:.1f}" y="{y:.1f}" width="{dw:.1f}" height="{dh:.1f}" preserveAspectRatio="xMidYMid meet" href="{href}"/>
+</svg>"""
+    return svg.encode("utf-8")
+
+
+def build_monogram_card_svg(*, organizer: str, title: str, domain: str, category: str) -> bytes:
+    """Zero-network deterministic 1200x675 SVG cover: category icon + monogram."""
+    pal = palette_for(domain or organizer or title, category, theme="dark")
+    seed = pal["seed"]
+    initials = _initials(organizer or domain or title)
+    shape = _category_shape(category)
+    tagline = {
+        "Scholarship": "STUDY FUNDING",
+        "Fellowship": "LEADERSHIP PROGRAMME",
+        "Internship": "CAREER EXPERIENCE",
+        "Grant": "PROJECT FUNDING",
+        "Conference": "GLOBAL GATHERING",
+        "Competition": "CHALLENGE & PRIZE",
+        "Exchange": "INTERNATIONAL EXCHANGE",
+    }.get((category or "").strip().title(), "OPPORTUNITY")
+    # Decorative icon ring top-left/right based on hash for subtle variety.
+    ring_x = 950 + (seed[2] % 80)
+    ring_y = 95 + (seed[3] % 55)
+    mon_x = 600 + ((seed[6] % 41) - 20)
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-label="{xml_escape(organizer or title or 'Opportunity')} cover">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="675" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{pal['bg1']}"/>
+      <stop offset="1" stop-color="{pal['bg2']}"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="78%" cy="20%" r="65%">
+      <stop offset="0" stop-color="{pal['glow']}" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="{pal['glow']}" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M48 0H0V48" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
+    </pattern>
+    <pattern id="dots" width="26" height="26" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.5" fill="#ffffff" fill-opacity="0.16"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="675" fill="url(#bg)"/>
+  <rect width="1200" height="675" fill="url(#glow)"/>
+  <rect width="1200" height="675" fill="url(#grid)"/>
+  <g opacity="0.14">
+    <circle cx="{ring_x}" cy="{ring_y}" r="240" fill="none" stroke="#ffffff" stroke-width="2"/>
+    <circle cx="{ring_x}" cy="{ring_y}" r="160" fill="none" stroke="#ffffff" stroke-width="2"/>
+    <rect x="-90" y="510" width="420" height="420" rx="110" fill="url(#dots)" transform="rotate({-16 + seed[5] % 32} 100 690)"/>
+  </g>
+  <g transform="translate(600 270)">
+    <g opacity="0.95">
+      <rect x="-132" y="-150" width="264" height="68" rx="34" fill="#ffffff" fill-opacity="0.13"/>
+      <rect x="-128" y="-146" width="256" height="60" rx="30" fill="none" stroke="#ffffff" stroke-opacity="0.28" stroke-width="1.5"/>
+      <g transform="translate(-108 -134) scale(1.45)">
+        <path d="{shape}" fill="{pal['accent']}"/>
+      </g>
+      <text x="-36" y="-100" font-family="Poppins, 'Segoe UI', Arial, Helvetica, sans-serif" font-size="23" font-weight="600" letter-spacing="3.2" fill="#ffffff" fill-opacity="0.92">{xml_escape(tagline)}</text>
+    </g>
+    <text x="0" y="128" text-anchor="middle" font-family="Poppins, 'Segoe UI', Arial, Helvetica, sans-serif" font-size="232" font-weight="800" letter-spacing="-6" fill="#ffffff">{xml_escape(initials)}</text>
+  </g>
+  <text x="600" y="612" text-anchor="middle" font-family="Poppins, 'Segoe UI', Arial, Helvetica, sans-serif" font-size="30" font-weight="600" fill="#ffffff" fill-opacity="0.86">{xml_escape((organizer or domain or 'Eureka').strip()[:44])}</text>
+</svg>"""
+    return svg.encode("utf-8")
+
+
+# -------------------------------------------------------------------- storage
+class LocalMediaStorage:
+    """Filesystem storage for dev/tests (writes under a public directory)."""
+
+    def __init__(self, root_dir: str, public_base: str = "/opportunity-media"):
+        self.root = os.path.abspath(root_dir)
+        self.public_base = "/" + public_base.strip("/")
+
+    def upload_bytes(self, path: str, data: bytes, content_type: str,
+                     cache_control: str = DEFAULT_CACHE_CONTROL) -> str:
+        clean = path.replace("\\", "/").lstrip("/")
+        if ".." in clean.split("/"):
+            raise ValueError("unsafe media path")
+        full = os.path.abspath(os.path.join(self.root, *clean.split("/")))
+        if not full.startswith(self.root + os.sep) and full != self.root:
+            raise ValueError("unsafe media path")
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "wb") as fh:
+            fh.write(data)
+        return f"{self.public_base}/{clean}"
+
+
+class SupabaseStorage:
+    """Free-tier Supabase Storage uploader (public bucket, service-role key)."""
+
+    def __init__(self, supabase_url: str, service_key: str, bucket: str = DEFAULT_MEDIA_BUCKET,
+                 timeout: int = 30):
+        self.base = (supabase_url or "").rstrip("/")
+        self.key = service_key or ""
+        self.bucket = (bucket or DEFAULT_MEDIA_BUCKET).strip()
+        self.timeout = timeout
+        self._bucket_ready = False
+        self._lock = threading.Lock()
+        self._session = requests.Session()
+
+    def _headers(self, content_type: str | None = None, extra: dict | None = None) -> dict:
+        h = {
+            "apikey": self.key,
+            "Authorization": f"Bearer {self.key}",
+            "x-upsert": "true",
+        }
+        if content_type:
+            h["Content-Type"] = content_type
+        if extra:
+            h.update(extra)
+        return h
+
+    def ensure_bucket(self) -> None:
+        with self._lock:
+            if self._bucket_ready:
+                return
+            url = f"{self.base}/storage/v1/bucket"
+            payload = {
+                "id": self.bucket,
+                "name": self.bucket,
+                "public": True,
+                "file_size_limit": 10 * 1024 * 1024,
+                "allowed_mime_types": [
+                    "image/webp", "image/png", "image/jpeg", "image/svg+xml", "image/gif",
+                ],
+            }
+            try:
+                r = self._session.post(
+                    url, headers=self._headers("application/json"), json=payload, timeout=self.timeout
+                )
+                if r.status_code < 300 or r.status_code == 409 or "already exists" in r.text.lower() or "duplicate" in r.text.lower():
+                    self._bucket_ready = True
+                    return
+                raise RuntimeError(f"bucket create HTTP {r.status_code}: {r.text[:200]}")
+            except requests.RequestException as exc:
+                raise RuntimeError(f"bucket create failed: {str(exc)[:200]}") from exc
+
+    def public_url(self, path: str) -> str:
+        clean = path.replace("\\", "/").lstrip("/")
+        return f"{self.base}/storage/v1/object/public/{self.bucket}/{quote(clean, safe='/')}"
+
+    def upload_bytes(self, path: str, data: bytes, content_type: str,
+                     cache_control: str = DEFAULT_CACHE_CONTROL) -> str:
+        clean = path.replace("\\", "/").lstrip("/")
+        self.ensure_bucket()
+        last = ""
+        for attempt in range(2):
+            try:
+                r = self._session.post(
+                    f"{self.base}/storage/v1/object/{self.bucket}/{quote(clean, safe='/')}",
+                    headers=self._headers(content_type, {"cache-control": cache_control}),
+                    data=data,
+                    timeout=self.timeout,
+                )
+                if r.status_code < 300:
+                    return self.public_url(clean)
+                last = f"HTTP {r.status_code}: {r.text[:200]}"
+                low = r.text.lower()
+                if attempt == 0 and ("bucket" in low or r.status_code == 404):
+                    self._bucket_ready = False
+                    self.ensure_bucket()
+                    continue
+                if attempt == 0 and r.status_code >= 500:
+                    time.sleep(0.4)
+                    continue
+                break
+            except requests.RequestException as exc:
+                last = str(exc)[:200]
+                if attempt == 0:
+                    time.sleep(0.4)
+                    continue
+        raise RuntimeError(f"upload failed: {last}")
+
+
+def build_uploader_from_env(*, dry_run: bool = False):
+    """Supabase Storage when configured, else optional local public dir."""
+    if dry_run:
+        return None
+    local_dir = os.getenv("MEDIA_LOCAL_DIR", "").strip()
+    if local_dir:
+        return LocalMediaStorage(local_dir, os.getenv("MEDIA_PUBLIC_BASE", "/opportunity-media"))
+    url = os.getenv("SUPABASE_URL", "").strip()
+    key = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+    if url and key:
+        return SupabaseStorage(url, key, os.getenv("MEDIA_BUCKET", DEFAULT_MEDIA_BUCKET).strip() or DEFAULT_MEDIA_BUCKET)
+    return None
+
+
+# -------------------------------------------------------------- stock fallback
+def fetch_stock_image(category: str, title: str = "", *, api_key: str = "",
+                      timeout=(6, 12)) -> dict | None:
+    """Optional free stock fallback (Pexels). Disabled unless PEXELS_API_KEY is set."""
+    key = (api_key or os.getenv("PEXELS_API_KEY", "")).strip()
+    if not key:
+        return None
+    query_map = {
+        "Scholarship": "graduation students university",
+        "Fellowship": "leadership teamwork meeting",
+        "Internship": "young professionals office",
+        "Grant": "community project teamwork",
+        "Conference": "conference audience speaker",
+        "Competition": "award trophy celebration",
+        "Exchange": "students travel airport",
+    }
+    query = query_map.get((category or "").strip().title(), "students education campus")
+    try:
+        r = requests.get(
+            "https://api.pexels.com/v1/search",
+            params={"query": query, "orientation": "landscape", "size": "large", "per_page": 8},
+            headers={"Authorization": key},
+            timeout=timeout,
+        )
+        if r.status_code != 200:
+            return None
+        photos = (r.json() or {}).get("photos") or []
+    except Exception:  # noqa: BLE001
+        return None
+    for photo in photos:
+        if not isinstance(photo, dict):
+            continue
+        src = photo.get("src") or {}
+        url = src.get("original") or src.get("large2x") or src.get("large") or ""
+        if not url:
+            continue
+        w = int(photo.get("width") or 0)
+        h = int(photo.get("height") or 0)
+        if w and h and hero_dimension_problem(w, h):
+            continue
+        fetched = fetch_image(url, timeout=timeout)
+        if not fetched or fetched.get("kind") != "raster":
+            continue
+        img = decode_raster(fetched["data"])
+        if img is None or hero_dimension_problem(img.width, img.height):
+            continue
+        photographer = str(photo.get("photographer") or "Pexels contributor").strip()
+        return {
+            "data": fetched["data"], "img": img, "url": fetched.get("final_url") or url,
+            "attribution": f"Photo by {photographer} on Pexels",
+        }
+    return None
+
+
+# -------------------------------------------------------------------- resolver
+class MediaResolution:
+    def __init__(self, fields: dict, report: dict):
+        self.fields = fields
+        self.report = report
+
+
+class MediaResolver:
+    """Resolve and cache official media for opportunities.
+
+    Shared across one scraper run / backfill process so multiple opportunities
+    from the same organisation reuse its verified logo, card and hero dedup set.
+    """
+
+    def __init__(self, uploader=None, *, dry_run: bool = False,
+                 image_fetcher=None, page_fetcher=None, text_fetcher=None,
+                 stock_fetcher=None, ua: str = DEFAULT_UA,
+                 timeout=(5, 10), max_hero_candidates: int = 8,
+                 max_logo_candidates: int = 8):
+        self.uploader = uploader
+        self.dry_run = bool(dry_run)
+        self.image_fetcher = image_fetcher or fetch_image
+        self.page_fetcher = page_fetcher or fetch_html_page
+        self.text_fetcher = text_fetcher or fetch_text
+        self.stock_fetcher = stock_fetcher or fetch_stock_image
+        self.ua = ua
+        self.timeout = timeout
+        self.max_hero_candidates = max(1, int(max_hero_candidates))
+        self.max_logo_candidates = max(1, int(max_logo_candidates))
+        self._image_cache: dict[str, dict | None] = {}
+        self._page_cache: dict[str, dict | None] = {}
+        self._domain_logo: dict[str, dict] = {}
+        self._domain_card: dict[tuple[str, str], dict] = {}
+        self._seen_hero_urls: dict[str, set[str]] = {}
+        self._seen_hero_hashes: dict[str, set[str]] = {}
+        self._hero_owner: dict[str, str] = {}
+        self._lock = threading.Lock()
+
+    # ----------------------------------------------------------- cache helpers
+    def seed_seen_heroes(self, rows: list[dict]) -> None:
+        """Pre-populate generic-image detection from existing DB rows."""
+        for row in rows or []:
+            host = _host(row.get("application_link") or row.get("source_url") or "")
+            if not host:
+                continue
+            orig = str(row.get("image_original_url") or "").strip()
+            h = str(row.get("image_hash") or "").strip()
+            owner = str(row.get("id") or orig or "")
+            if orig:
+                self._seen_hero_urls.setdefault(host, set()).add(_normalize_asset_url(orig))
+                if owner:
+                    self._hero_owner.setdefault(orig, owner)
+            if h and (row.get("image_source") in ("og_image", "json_ld", "content_img", "official", "listing")):
+                self._seen_hero_hashes.setdefault(host, set()).add(h.lower())
+
+    def _cached_image(self, url: str) -> dict | None:
+        with self._lock:
+            if url in self._image_cache:
+                return self._image_cache[url]
+        fetched = self.image_fetcher(url, timeout=self.timeout, referer="")
+        with self._lock:
+            if len(self._image_cache) < 300:
+                self._image_cache[url] = fetched
+        return fetched
+
+    def _cached_page(self, url: str) -> dict | None:
+        if url in self._page_cache:
+            return self._page_cache[url]
+        page = self.page_fetcher(url, timeout=(4, 8), ua=self.ua)
+        if len(self._page_cache) < 100:
+            self._page_cache[url] = page
+        return page
+
+    # -------------------------------------------------------------- upload helpers
+    def _store_bytes(self, path: str, data: bytes, mime: str) -> str:
+        """Upload bytes; returns '' on failure or dry-run."""
+        if self.dry_run or self.uploader is None:
+            return ""
+        try:
+            return self.uploader.upload_bytes(path, data, mime)
+        except Exception as exc:  # noqa: BLE001
+            raise RuntimeError(f"upload failed: {str(exc)[:180]}") from exc
+
+    def _store_or_inline_svg(self, path: str, svg: bytes) -> tuple[str, bool]:
+        """Store SVG card; if storage is unavailable embed base64 data URL."""
+        try:
+            url = self._store_bytes(path, svg, "image/svg+xml")
+            if url:
+                return url, True
+        except Exception:  # noqa: BLE001
+            pass
+        if self.dry_run:
+            return "", False
+        return _data_uri(svg, "image/svg+xml"), False
+
+    # ------------------------------------------------------------- official URLs
+    @staticmethod
+    def _official_context(row: dict) -> tuple[str, str, list[str]]:
+        """Return (official_host, official_base_url, page_urls_to_inspect)."""
+        app = str(row.get("application_link") or "").strip()
+        src = str(row.get("source_url") or "").strip()
+        official: list[str] = []
+        pages: list[str] = []
+        for u in (app, src):
+            if not u.startswith(("http://", "https://")):
+                continue
+            if _is_listing_url(u):
+                continue
+            h = _host(u)
+            if not h or _is_generic_host(h):
+                continue
+            if u not in official:
+                official.append(u)
+        # Source/application page URLs that are not listing/aggregator hosts can
+        # be inspected for assets even when the application link is a form host.
+        for u in (app, src):
+            if not u.startswith(("http://", "https://")):
+                continue
+            if _is_listing_url(u):
+                continue
+            h = _host(u)
+            if not h or _is_generic_host(h):
+                continue
+            if u not in pages:
+                pages.append(u)
+        base = official[0] if official else ""
+        return (_host(base) if base else ""), base, pages[:2]
+
+    # ------------------------------------------------------------------ resolver
+    def resolve(self, row: dict, *, page_assets: dict | None = None,
+                html: bytes | str | None = None, html_url: str = "") -> MediaResolution:
+        title = str(row.get("title") or "").strip()
+        organizer = str(row.get("organizer") or "").strip()
+        category = str(row.get("category") or "").strip() or "Scholarship"
+        row_id = str(row.get("id") or title or organizer or "")
+        notes: list[str] = []
+        rejected: list[dict] = []
+        report: dict = {
+            "id": row_id, "title": title[:120], "tier": "", "image_source": "",
+            "logo_source": "", "original_width": 0, "original_height": 0,
+            "final_width": 0, "final_height": 0, "aspect_ratio": 0.0,
+            "format": "", "bytes": 0, "stored_url": "", "logo_url": "",
+            "page_url": "", "notes": notes, "rejected": rejected,
+        }
+        official_host, official_base, page_urls = self._official_context(row)
+        report["page_url"] = official_base or (page_urls[0] if page_urls else "")
+        if not organizer:
+            organizer = official_host or title or "Organisation"
+
+        try:
+            assets = ExtractedAssets()
+            hero_seen: set[str] = set()
+            logo_seen: set[str] = set()
+            fetched_pages = 0
+
+            def _merge_assets(new: ExtractedAssets) -> None:
+                for c in new.heroes:
+                    if c.url not in hero_seen:
+                        hero_seen.add(c.url)
+                        assets.heroes.append(c)
+                for c in new.logos:
+                    if c.url not in logo_seen:
+                        logo_seen.add(c.url)
+                        assets.logos.append(c)
+                if new.manifest_url and not assets.manifest_url:
+                    assets.manifest_url = new.manifest_url
+
+            html_url_norm = ""
+            if html:
+                url_for_html = html_url or official_base or (page_urls[0] if page_urls else "")
+                html_url_norm = _normalize_asset_url(url_for_html)
+                _merge_assets(extract_candidates(html, url_for_html))
+                fetched_pages = 1
+            pages_to_fetch = list(page_urls)
+            # The scraper may already have the page assets — merge them as
+            # additional candidates after any full HTML extraction. Only accept
+            # assets hosted on the official organiser domain so an aggregator's
+            # listing image/logo can never sneak in as the official picture.
+            seen_page_assets_urls: set[str] = set()
+            if page_assets:
+                for key, src_hint, is_logo in (("image", "og_image", False), ("logo", "header_logo", True)):
+                    raw = _normalize_asset_url(str(page_assets.get(key) or ""))
+                    if not raw or raw in seen_page_assets_urls:
+                        continue
+                    # Never trust scraper page assets when there is no official
+                    # organiser domain (e.g. only a Google Form + aggregator post).
+                    if not official_host or not _same_site(_host(raw), official_host):
+                        continue
+                    seen_page_assets_urls.add(raw)
+                    if is_logo:
+                        if raw not in logo_seen:
+                            assets.logos.append(LogoCandidate(url=raw, source=src_hint, priority=14, declared_size=256))
+                    elif raw not in hero_seen:
+                        source = "og_image" if key == "image" else "content_img"
+                        alt = str(page_assets.get("image_alt") or "")
+                        assets.heroes.append(HeroCandidate(url=raw, source=source, origin="page_asset", priority=30, alt=alt))
+
+            for page_url in pages_to_fetch:
+                if fetched_pages >= 2:
+                    break
+                if not official_host:
+                    break
+                if html_url_norm and _normalize_asset_url(page_url) == html_url_norm:
+                    continue
+                page = self._cached_page(page_url)
+                if not page or not page.get("html"):
+                    notes.append(f"page_unreachable:{_host(page_url)}")
+                    continue
+                fetched_pages += 1
+                if not assets.page_url:
+                    assets.page_url = page.get("url") or page_url
+                _merge_assets(extract_candidates(page["html"], page.get("url") or page_url))
+
+            # Manifest icons (small JSON request, optional).
+            if assets.manifest_url and official_host:
+                manifest_text = self.text_fetcher(assets.manifest_url, timeout=(5, 8), ua=self.ua)
+                if manifest_text:
+                    for c in extract_manifest_icons(manifest_text, assets.manifest_url, assets.page_url):
+                        if c.url not in logo_seen:
+                            logo_seen.add(c.url)
+                            assets.logos.append(c)
+            if official_host and not _is_generic_host(official_host):
+                for url, src in (
+                    (f"https://www.google.com/s2/favicons?domain={official_host}&sz=256", "google_s2"),
+                    (f"https://icons.duckduckgo.com/ip3/{official_host}.ico", "duckduckgo"),
+                ):
+                    if url not in logo_seen:
+                        logo_seen.add(url)
+                        assets.logos.append(LogoCandidate(url=url, source=src, priority=40, declared_size=128))
+
+            # ---- Tier 1: official hero image
+            hero = self._pick_hero(
+                assets, row_id=row_id, official_host=official_host, organizer=organizer,
+                category=category, title=title, notes=notes, rejected=rejected,
+            )
+            if hero:
+                try:
+                    fields, report = self._finalize_hero(
+                        hero, row, title=title, organizer=organizer, official_host=official_host,
+                        report=report, notes=notes, rejected=rejected,
+                    )
+                    # Also capture the official logo for the organiser chip
+                    # (best effort, never changes the winning hero tier).
+                    try:
+                        logo_info = self._resolve_logo(assets, official_host, notes=notes, rejected=rejected)
+                        if logo_info:
+                            logo_fields = self._store_logo(logo_info, notes=notes)
+                            if logo_fields:
+                                fields.update(logo_fields)
+                                report["logo_source"] = logo_fields.get("logo_source") or ""
+                                report["logo_url"] = logo_fields.get("organizer_logo_url") or ""
+                    except Exception:  # noqa: BLE001
+                        pass
+                    return MediaResolution(fields, report)
+                except Exception as exc:  # noqa: BLE001
+                    notes.append(f"hero_finalize_failed:{str(exc)[:120]}")
+
+            # ---- Tier 2: official logo card
+            try:
+                logo_info = self._resolve_logo(assets, official_host, notes=notes, rejected=rejected)
+            except Exception:  # noqa: BLE001
+                logo_info = None
+            if logo_info:
+                fields, report = self._finalize_logo_card(
+                    logo_info, row, title=title, organizer=organizer, official_host=official_host,
+                    category=category, report=report, notes=notes,
+                )
+                return MediaResolution(fields, report)
+
+            # ---- Tier 3: optional free stock (Pexels) — only if configured
+            stock = None
+            if os.getenv("PEXELS_API_KEY", "").strip() or self.stock_fetcher is not fetch_stock_image:
+                try:
+                    stock = self.stock_fetcher(category, title)
+                except Exception as exc:  # noqa: BLE001
+                    notes.append(f"stock_failed:{str(exc)[:80]}")
+                    stock = None
+            if stock and stock.get("img") is not None:
+                fields, report = self._finalize_stock(
+                    stock, row, title=title, organizer=organizer, official_host=official_host,
+                    report=report, notes=notes,
+                )
+                return MediaResolution(fields, report)
+
+            # ---- Tier 4: zero-network deterministic monogram card
+            fields, report = self._finalize_monogram(
+                row, title=title, organizer=organizer, official_host=official_host,
+                category=category, report=report, notes=notes,
+            )
+            return MediaResolution(fields, report)
+        except Exception as exc:  # noqa: BLE001
+            notes.append(f"resolver_error:{str(exc)[:140]}")
+            try:
+                fields, report = self._finalize_monogram(
+                    row, title=title, organizer=organizer, official_host=official_host,
+                    category=category, report=report, notes=notes,
+                )
+                return MediaResolution(fields, report)
+            except Exception:  # noqa: BLE001
+                return MediaResolution(self._empty_fields("monogram", "fallback"),
+                                       {**report, "tier": "monogram", "image_source": "monogram"})
+
+    # ----------------------------------------------------------------- hero pick
+    def _hero_candidate_blocked(self, cand: HeroCandidate, official_host: str) -> str:
+        url = cand.url
+        if not url or not url.startswith(("http://", "https://")):
+            return "not_http"
+        host = _host(url)
+        if not host:
+            return "bad_host"
+        if host == official_host or _same_site(host, official_host):
+            pass
+        elif _is_flyer_host(host, official_host):
+            return "third_party_platform"
+        if _is_placeholder_host(host):
+            return "placeholder_host"
+        low = url.lower()
+        if any(part in low for part in TRACKER_HOST_PARTS):
+            return "tracker_host"
+        path = urlparse(url).path.lower()
+        if path.endswith((".svg", ".ico", ".gif")):
+            return "not_photo_format"
+        if re.search(r"(?:^|/)(?:pixel|tracker|beacon|spacer|1x1)(?:[._/-]|$)", path):
+            return "tracking_pixel"
+        filename = path.rsplit("/", 1)[-1]
+        if _BAD_HERO_NAME_RE.search(filename):
+            return "logo_or_icon_name"
+        if re.search(r"(?:^|[-_.])(?:1x1|pixel|tracker|spacer|blank)(?:[-_.]|$)", filename):
+            return "tracking_pixel"
+        return ""
+
+    def _pick_hero(self, assets: ExtractedAssets, *, row_id: str, official_host: str,
+                   organizer: str, category: str, title: str,
+                   notes: list, rejected: list) -> dict | None:
+        logo_urls = {c.url for c in assets.logos}
+        candidates = sorted(
+            assets.heroes,
+            key=lambda c: (c.priority, -c.declared_area),
+        )
+        best: dict | None = None
+        checked = 0
+        seen_urls: set[str] = set()
+        for cand in candidates:
+            if checked >= self.max_hero_candidates:
+                break
+            if cand.url in seen_urls:
+                continue
+            seen_urls.add(cand.url)
+            blocked = self._hero_candidate_blocked(cand, official_host)
+            if blocked:
+                rejected.append({"url": cand.url[:200], "reason": blocked})
+                continue
+            if cand.url in logo_urls:
+                rejected.append({"url": cand.url[:200], "reason": "same_as_site_logo"})
+                continue
+            # Deduplicate site-wide default images across unrelated pages.
+            if official_host and cand.url in self._seen_hero_urls.get(official_host, set()):
+                rejected.append({"url": cand.url[:200], "reason": "generic_site_default"})
+                continue
+            checked += 1
+            fetched = self._cached_image(cand.url)
+            if not fetched:
+                rejected.append({"url": cand.url[:200], "reason": "fetch_or_mime_failed"})
+                continue
+            if fetched.get("kind") != "raster":
+                rejected.append({"url": cand.url[:200], "reason": "not_raster_photo"})
+                continue
+            data = fetched["data"]
+            src_hash = _sha256_hex(data)
+            if official_host and src_hash in self._seen_hero_hashes.get(official_host, set()):
+                rejected.append({"url": cand.url[:200], "reason": "generic_site_default_hash"})
+                continue
+            # If it matches the organiser's own cached logo hash it's a logo,
+            # not a full-bleed photo.
+            cached = self._domain_logo.get(official_host) if official_host else None
+            if cached and cached.get("hash") and cached["hash"] == src_hash:
+                rejected.append({"url": cand.url[:200], "reason": "same_as_site_logo_hash"})
+                continue
+            img = decode_raster(data)
+            if img is None:
+                rejected.append({"url": cand.url[:200], "reason": "decode_failed"})
+                continue
+            problem = hero_dimension_problem(img.width, img.height)
+            if problem:
+                rejected.append({
+                    "url": cand.url[:200], "reason": problem,
+                    "dimensions": f"{img.width}x{img.height}",
+                })
+                continue
+            if transparent_ratio(img) > 0.35:
+                rejected.append({"url": cand.url[:200], "reason": "mostly_transparent_graphic"})
+                continue
+            score = _hero_quality_score(img.width, img.height, cand.priority)
+            evaluation = {
+                "cand": cand, "fetched": fetched, "img": img, "hash": src_hash,
+                "width": img.width, "height": img.height, "score": score,
+            }
+            if best is None or score > best["score"]:
+                best = evaluation
+        return best
+
+    def _finalize_hero(self, hero: dict, row: dict, *, title: str, organizer: str,
+                       official_host: str, report: dict, notes: list, rejected: list):
+        cand: HeroCandidate = hero["cand"]
+        img: Image.Image = hero["img"]
+        fetched = hero["fetched"]
+        src_hash = hero["hash"]
+        orig_w, orig_h = img.width, img.height
+        report.update({
+            "tier": "hero", "image_source": cand.source, "origin": cand.origin,
+            "original_width": orig_w, "original_height": orig_h,
+            "notes": notes, "rejected": rejected,
+        })
+        try:
+            variants_bytes = render_hero_variants(img)
+        except Exception as exc:  # noqa: BLE001
+            notes.append(f"render_failed:{str(exc)[:100]}")
+            variants_bytes = {}
+        if not variants_bytes:
+            raise RuntimeError("no hero variants rendered")
+        max_width = max(variants_bytes)
+        max_bytes = variants_bytes[max_width]
+        # Crop dims for the final (and largest) variant.
+        final_h = max(1, int(round(max_width * 9 / 16)))
+        variant_urls: dict[str, str] = {}
+        stored_main = ""
+        if self.uploader is not None and not self.dry_run:
+            try:
+                for width in sorted(variants_bytes):
+                    path = f"opportunities/{src_hash[:2]}/{src_hash}-{width}.webp"
+                    url = self._store_bytes(path, variants_bytes[width], "image/webp")
+                    variant_urls[str(width)] = url
+                    if width == max_width:
+                        stored_main = url
+            except Exception as exc:  # noqa: BLE001
+                notes.append(f"upload_failed:{str(exc)[:100]}")
+                variant_urls = {}
+                stored_main = ""
+        hotlink = fetched.get("final_url") or cand.url
+        image_url = stored_main or ("" if self.dry_run else hotlink)
+        if not stored_main and not self.dry_run:
+            # Storage unavailable/failed: keep the original as a safe hotlink
+            # fallback only when no storage is configured; when storage failed
+            # transiently fall back to the official logo card/monogram below.
+            if self.uploader is None:
+                notes.append("storage_not_configured_hotlink")
+            else:
+                raise RuntimeError("storage_upload_failed")
+        alt = (cand.alt or fetched.get("alt") or "").strip()
+        if not alt:
+            alt = f"{organizer} — {title}" if title else f"{organizer} opportunity image"
+        # Mark this hero as used for this host to detect generic site defaults.
+        if official_host:
+            with self._lock:
+                self._seen_hero_urls.setdefault(official_host, set()).add(cand.url)
+                self._seen_hero_hashes.setdefault(official_host, set()).add(src_hash)
+        fields = self._empty_fields(cand.source, "ready")
+        fields.update({
+            "image_url": image_url,
+            "image_alt": alt[:300],
+            "image_source": cand.source,
+            "image_attribution": "",
+            "image_status": "ready",
+            "image_checked_at": _utcnow_iso(),
+            "image_hash": src_hash,
+            "image_width": max_width,
+            "image_height": final_h,
+            "image_bytes": len(max_bytes),
+            "image_format": "webp",
+            "image_variants": variant_urls,
+            "image_original_url": hotlink if hotlink.startswith(("http://", "https://")) else "",
+        })
+        report.update({
+            "final_width": max_width, "final_height": final_h,
+            "aspect_ratio": round(max_width / final_h, 3) if final_h else 0.0,
+            "format": "webp", "bytes": len(max_bytes),
+            "stored_url": image_url, "variants": dict(variant_urls),
+            "source_original": cand.url,
+        })
+        if self.dry_run:
+            notes.append("dry_run_no_upload")
+        return fields, report
+
+    # ------------------------------------------------------------------ logo pick
+    def _resolve_logo(self, assets: ExtractedAssets, official_host: str, *,
+                      notes: list, rejected: list) -> dict | None:
+        if not official_host:
+            return None
+        with self._lock:
+            cached = self._domain_logo.get(official_host)
+            if cached:
+                return cached
+        cands = list(assets.logos)
+        # SVG candidates always win; then icon sizes / source priority.
+        def _rank(c: LogoCandidate):
+            is_svg = c.source == "svg_logo" or c.url.lower().split("?")[0].endswith(".svg")
+            return (0 if is_svg else 1, c.priority, -c.declared_size)
+        cands.sort(key=_rank)
+        best: dict | None = None
+        checked = 0
+        seen: set[str] = set()
+        for cand in cands:
+            if checked >= self.max_logo_candidates:
+                break
+            if cand.url in seen:
+                continue
+            seen.add(cand.url)
+            host = _host(cand.url)
+            if not host or _is_placeholder_host(host) or _is_flyer_host(host, official_host):
+                rejected.append({"url": cand.url[:200], "reason": "logo_host_blocked"})
+                continue
+            checked += 1
+            fetched = self._cached_image(cand.url)
+            if not fetched:
+                rejected.append({"url": cand.url[:200], "reason": "logo_fetch_failed"})
+                continue
+            processed = process_logo_bytes(fetched)
+            if not processed:
+                rejected.append({"url": cand.url[:200], "reason": "logo_invalid_or_too_small"})
+                continue
+            processed["source"] = cand.source
+            processed["origin_url"] = fetched.get("final_url") or cand.url
+            processed["hash"] = _sha256_hex(processed["data"])
+            if processed["kind"] == "svg":
+                best = processed
+                break  # vector always wins
+            score = min(processed["size"], 1024) + (120 if cand.source in (
+                "apple_touch_icon", "manifest_icon", "json_ld_logo", "header_logo",
+            ) else 0) + (80 if processed["size"] >= PREFERRED_LOGO_DIM else 0)
+            if best is None or score > best.get("_score", -1):
+                processed["_score"] = score
+                best = processed
+            # Once we hold a 256px+ icon, skip the tiny favicon endpoints at
+            # the tail of the list rather than spending two extra requests.
+            if (processed["size"] >= PREFERRED_LOGO_DIM
+                    and cand.source not in ("google_s2", "duckduckgo", "icon", "favicon")):
+                break
+        if best:
+            best.pop("_score", None)
+            with self._lock:
+                self._domain_logo[official_host] = best
+        return best
+
+    def _store_logo(self, logo: dict, *, notes: list) -> dict:
+        """Upload the processed logo once per domain and return logo fields."""
+        logo_url = ""
+        if self.uploader is not None and not self.dry_run:
+            try:
+                path = f"logos/{logo['hash'][:2]}/{logo['hash']}.{logo['ext']}"
+                logo_url = self._store_bytes(path, logo["data"], logo["mime"])
+            except Exception as exc:  # noqa: BLE001
+                notes.append(f"logo_upload_failed:{str(exc)[:80]}")
+        if not logo_url:
+            # no storage: keep official logo hotlink (or data URL for safe raster)
+            logo_url = logo.get("origin_url") or ""
+        return {
+            "organizer_logo_url": logo_url,
+            "logo_source": logo.get("source") or "official",
+        }
+
+    def _finalize_logo_card(self, logo: dict, row: dict, *, title: str, organizer: str,
+                            official_host: str, category: str, report: dict, notes: list):
+        domain = official_host or _host(logo.get("origin_url") or "") or organizer
+        cache_key = (domain, category)
+        with self._lock:
+            cached = self._domain_card.get(cache_key)
+        if cached:
+            fields = dict(cached["fields"])
+            report.update({k: v for k, v in cached["report"].items() if k not in ("notes", "rejected")})
+            report["notes"] = notes
+            report["rejected"] = []
+            notes.append("logo_card_cached")
+            return fields, report
+        svg = build_logo_card_svg(
+            logo=logo, organizer=organizer, domain=domain, category=category,
+        )
+        svg_hash = _sha256_hex(svg)
+        url, uploaded = self._store_or_inline_svg(f"cards/{svg_hash[:2]}/{svg_hash[:16]}-logo.svg", svg)
+        logo_fields = self._store_logo(logo, notes=notes)
+        fields = self._empty_fields("logo_card", "fallback")
+        fields.update({
+            "image_url": "" if self.dry_run else url,
+            "image_alt": f"{organizer or domain} logo",
+            "image_source": "logo_card",
+            "image_status": "fallback",
+            "image_checked_at": _utcnow_iso(),
+            "image_hash": svg_hash,
+            "image_width": 1200,
+            "image_height": 675,
+            "image_bytes": len(svg),
+            "image_format": "svg",
+            "image_variants": {},
+            "image_original_url": logo.get("origin_url") or "",
+            **logo_fields,
+        })
+        report.update({
+            "tier": "logo_card", "image_source": "logo_card",
+            "logo_source": logo.get("source") or "",
+            "original_width": logo.get("width") or 0,
+            "original_height": logo.get("height") or 0,
+            "final_width": 1200, "final_height": 675, "aspect_ratio": 1.778,
+            "format": "svg", "bytes": len(svg), "stored_url": "" if self.dry_run else url,
+            "logo_url": logo_fields.get("organizer_logo_url") or "",
+            "notes": notes, "rejected": report.get("rejected") or [],
+            "uploaded": bool(uploaded),
+        })
+        with self._lock:
+            self._domain_card[cache_key] = {"fields": dict(fields), "report": dict(report)}
+        if self.dry_run:
+            notes.append("dry_run_no_upload")
+        return fields, report
+
+    # ----------------------------------------------------------------- stock tier
+    def _finalize_stock(self, stock: dict, row: dict, *, title: str, organizer: str,
+                        official_host: str, report: dict, notes: list):
+        img: Image.Image = stock["img"]
+        data = stock.get("data") or b""
+        src_hash = _sha256_hex(data)
+        variants_bytes = render_hero_variants(img)
+        if not variants_bytes:
+            raise RuntimeError("stock variants failed")
+        max_width = max(variants_bytes)
+        max_bytes = variants_bytes[max_width]
+        final_h = max(1, int(round(max_width * 9 / 16)))
+        variant_urls: dict[str, str] = {}
+        stored_main = ""
+        if self.uploader is not None and not self.dry_run:
+            try:
+                for width in sorted(variants_bytes):
+                    path = f"stock/{src_hash[:2]}/{src_hash}-{width}.webp"
+                    url = self._store_bytes(path, variants_bytes[width], "image/webp")
+                    variant_urls[str(width)] = url
+                    if width == max_width:
+                        stored_main = url
+            except Exception as exc:  # noqa: BLE001
+                notes.append(f"stock_upload_failed:{str(exc)[:90]}")
+                variant_urls = {}
+                stored_main = ""
+        if not stored_main and self.uploader is not None and not self.dry_run:
+            raise RuntimeError("stock upload failed")
+        fields = self._empty_fields("stock", "ready")
+        fields.update({
+            "image_url": "" if self.dry_run else (stored_main or stock.get("url") or ""),
+            "image_alt": f"{category_label(row.get('category'))} illustration — {organizer}".strip(" —"),
+            "image_source": "stock",
+            "image_attribution": str(stock.get("attribution") or "")[:240],
+            "image_status": "ready",
+            "image_checked_at": _utcnow_iso(),
+            "image_hash": src_hash,
+            "image_width": max_width,
+            "image_height": final_h,
+            "image_bytes": len(max_bytes),
+            "image_format": "webp",
+            "image_variants": variant_urls,
+            "image_original_url": str(stock.get("url") or "")[:2000],
+        })
+        report.update({
+            "tier": "stock", "image_source": "stock",
+            "original_width": img.width, "original_height": img.height,
+            "final_width": max_width, "final_height": final_h,
+            "aspect_ratio": round(max_width / final_h, 3),
+            "format": "webp", "bytes": len(max_bytes),
+            "stored_url": fields["image_url"],
+            "attribution": fields["image_attribution"],
+            "notes": notes, "rejected": report.get("rejected") or [],
+        })
+        if self.dry_run:
+            notes.append("dry_run_no_upload")
+        return fields, report
+
+    # -------------------------------------------------------------- monogram tier
+    def _finalize_monogram(self, row: dict, *, title: str, organizer: str,
+                           official_host: str, category: str, report: dict, notes: list):
+        domain = official_host or organizer or title or "eureka"
+        svg = build_monogram_card_svg(
+            organizer=organizer, title=title, domain=domain, category=category,
+        )
+        svg_hash = _sha256_hex(svg)
+        url, uploaded = self._store_or_inline_svg(f"cards/{svg_hash[:2]}/{svg_hash[:16]}-mono.svg", svg)
+        fields = self._empty_fields("monogram", "fallback")
+        fields.update({
+            "image_url": "" if self.dry_run else url,
+            "image_alt": f"{organizer or title or 'Opportunity'} cover",
+            "image_source": "monogram",
+            "image_status": "fallback",
+            "image_checked_at": _utcnow_iso(),
+            "image_hash": svg_hash,
+            "image_width": 1200,
+            "image_height": 675,
+            "image_bytes": len(svg),
+            "image_format": "svg",
+            "image_variants": {},
+            "image_original_url": "",
+        })
+        report.update({
+            "tier": "monogram", "image_source": "monogram",
+            "original_width": 0, "original_height": 0,
+            "final_width": 1200, "final_height": 675, "aspect_ratio": 1.778,
+            "format": "svg", "bytes": len(svg),
+            "stored_url": "" if self.dry_run else url,
+            "logo_source": "", "logo_url": "",
+            "notes": notes, "rejected": report.get("rejected") or [],
+            "uploaded": bool(uploaded),
+        })
+        if self.dry_run:
+            notes.append("dry_run_no_upload")
+        return fields, report
+
+    @staticmethod
+    def _empty_fields(source: str, status: str) -> dict:
+        return {
+            "image_url": "",
+            "image_alt": "",
+            "image_source": source,
+            "image_attribution": "",
+            "image_status": status,
+            "image_checked_at": _utcnow_iso(),
+            "image_hash": "",
+            "image_width": None,
+            "image_height": None,
+            "image_bytes": None,
+            "image_format": "",
+            "image_variants": {},
+            "image_original_url": "",
+            "organizer_logo_url": "",
+            "logo_source": "",
+        }
+
+
+def category_label(value) -> str:
+    return str(value or "Opportunity").strip() or "Opportunity"
+
+
+def apply_media_fields(opp: dict, fields: dict) -> dict:
+    """Apply resolver fields to an opportunity row and refresh the evidence bridge."""
+    import enrichment
+
+    out = dict(opp)
+    for key in enrichment.DETAIL_SNAKE_KEYS:
+        if key in fields and (key.startswith("image_") or key in ("organizer_logo_url", "logo_source")):
+            out[key] = fields[key]
+    out = enrichment.sanitize_detail_fields(out)
+    if isinstance(out.get("evidence"), dict):
+        out["evidence"] = enrichment.merge_detail_into_evidence(
+            out["evidence"], enrichment.detail_from_fields(out)
+        )
+    return out
+
+
+def build_resolver_from_env(*, dry_run: bool = False, uploader=None) -> MediaResolver:
+    if uploader is None and not dry_run:
+        uploader = build_uploader_from_env()
+    return MediaResolver(uploader=uploader, dry_run=dry_run)

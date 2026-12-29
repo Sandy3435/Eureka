@@ -1,11 +1,13 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useSearchParams } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import Header from './components/Header'
 import Sidebar from './components/Sidebar'
 import ProtectedRoute from './components/ProtectedRoute'
+import PendingSaveRecovery from './components/PendingSaveRecovery'
 import { isProductionMisconfigured } from './lib/supabase'
 import { refreshPlatformStore } from './lib/platformStore'
+import { postAuthPath } from './lib/navigation'
 
 // Route-level code splitting keeps the first paint small and lets the admin /
 // mentor dashboards load only when they are opened.
@@ -50,10 +52,17 @@ function FullPageLoading() {
 }
 
 /** Auth pages only render once the session has been checked. */
-function GuestRoute({ children }: { children: React.ReactNode }) {
+function GuestRoute({
+  children,
+  mode,
+}: {
+  children: React.ReactNode
+  mode: 'login' | 'signup'
+}) {
   const { user, loading } = useAuth()
+  const [searchParams] = useSearchParams()
   if (loading) return <LoadingScreen />
-  return user ? <Navigate to="/" replace /> : <>{children}</>
+  return user ? <Navigate to={postAuthPath(mode, searchParams.get('next'))} replace /> : <>{children}</>
 }
 
 /** Marketing site + auth pages for signed-out visitors. */
@@ -76,7 +85,7 @@ function PublicRoutes() {
           path="/login"
           element={
             <AuthFrame>
-              <GuestRoute>
+              <GuestRoute mode="login">
                 <LoginPage />
               </GuestRoute>
             </AuthFrame>
@@ -86,7 +95,7 @@ function PublicRoutes() {
           path="/signup"
           element={
             <AuthFrame>
-              <GuestRoute>
+              <GuestRoute mode="signup">
                 <SignupPage />
               </GuestRoute>
             </AuthFrame>
@@ -104,6 +113,12 @@ function PublicRoutes() {
       </Routes>
     </Suspense>
   )
+}
+
+/** After auth success, the URL may still be /login or /signup; forward to `next`. */
+function PostAuthRedirect({ mode }: { mode: 'login' | 'signup' }) {
+  const [searchParams] = useSearchParams()
+  return <Navigate to={postAuthPath(mode, searchParams.get('next'))} replace />
 }
 
 function AppShell() {
@@ -131,6 +146,7 @@ function AppShell() {
 
   return (
     <div className={`min-h-dvh bg-surface text-on-surface ${user ? 'md:pl-[276px]' : ''}`}>
+      {user && <PendingSaveRecovery />}
       {user && <Header onOpenSidebar={() => setSidebarOpen(true)} />}
       {user && <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />}
 
@@ -138,6 +154,8 @@ function AppShell() {
         <div className="mx-auto w-full max-w-[430px] md:max-w-[1120px]">
           <Suspense fallback={<LoadingScreen />}>
             <Routes>
+              <Route path="/login" element={<PostAuthRedirect mode="login" />} />
+              <Route path="/signup" element={<PostAuthRedirect mode="signup" />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
 
               {/* Account routes */}

@@ -23,10 +23,12 @@ export type AnalyticsEventName =
   | 'opportunity_save'
   | 'opportunity_unsave'
   | 'opportunity_apply_click'
+  | 'opportunity_share'
   | 'opportunity_open'
   | 'discover_open'
   | 'signup_cta_click'
   | 'login_cta_click'
+  | 'mentorship_cta_click'
   | 'public_opportunity_apply_prompt'
 
 export interface TrackOptions {

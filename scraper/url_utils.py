@@ -154,7 +154,9 @@ def normalize_url(u: str) -> str:
 def normalize_title(t: str) -> str:
     if not t:
         return ""
-    t = str(t).lower()
+    import quality
+
+    t = quality.strip_value_prefix(t).lower()
     t = re.sub(r"[\s\|\-\u2022\u00b7]+", " ", t)
     t = re.sub(r"[^\w ]", "", t)
     return re.sub(r"\s+", " ", t).strip()

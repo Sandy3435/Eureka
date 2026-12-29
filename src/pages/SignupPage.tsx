@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import Logo from '../components/Logo'
+import { postAuthPath, safeNextPath, withNext } from '../lib/navigation'
 
 const fieldClass =
   'h-10 w-full rounded-md border border-line bg-white px-3 text-[13px] text-on-surface transition-colors placeholder:text-on-surface-variant/50 focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-fixed'
@@ -9,6 +10,8 @@ const fieldClass =
 export default function SignupPage() {
   const { user, signup } = useAuth()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const next = safeNextPath(searchParams.get('next'), '')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -18,7 +21,9 @@ export default function SignupPage() {
   const [notice, setNotice] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  if (user) return <Navigate to="/" replace />
+  const onboardingPath = postAuthPath('signup', next)
+
+  if (user) return <Navigate to={postAuthPath('signup', next)} replace />
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -43,7 +48,7 @@ export default function SignupPage() {
       // The account exists and is signed in; surface the warning briefly.
       window.alert(res.warning)
     }
-    navigate('/onboarding')
+    navigate(onboardingPath, { replace: true })
   }
 
   return (
@@ -171,7 +176,10 @@ export default function SignupPage() {
 
       <p className="mt-5 text-[12px] text-on-surface-variant">
         Already have an account?{' '}
-        <Link to="/login" className="font-medium text-primary-container hover:text-primary">
+        <Link
+          to={withNext('/login', next || undefined)}
+          className="font-medium text-primary-container hover:text-primary"
+        >
           Sign in
         </Link>
       </p>

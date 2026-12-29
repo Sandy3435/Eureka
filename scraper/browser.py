@@ -98,7 +98,10 @@ def close() -> None:
 def render(url: str, timeout_ms: int = 25000, wait_ms: int = 800) -> dict:
     """Render a URL with the shared browser context. Returns
     ``{url,title,text,links,link_pairs,error}``."""
-    out = {"url": url, "title": "", "text": "", "links": [], "link_pairs": [], "error": None}
+    out = {
+        "url": url, "title": "", "text": "", "links": [], "link_pairs": [],
+        "image": "", "image_alt": "", "logo": "", "error": None,
+    }
     if not webfetch.is_safe_public_url(url):
         out["error"] = "unsafe URL"
         return out
@@ -125,6 +128,54 @@ def render(url: str, timeout_ms: int = 25000, wait_ms: int = 800) -> dict:
             )
             out["link_pairs"] = [(str(u), str(t)[:200]) for u, t in pairs if u]
             out["links"] = list(dict.fromkeys(u for u, _ in out["link_pairs"]))
+            # Extract media candidates from the rendered DOM (og:image, twitter:image,
+            # icons, largest content image). Images/fonts/CSS are blocked in this
+            # context, but their DOM attributes are still present and useful for
+            # the media pipeline's JS-page fallback.
+            try:
+                assets = page.evaluate(
+                    """() => {
+                      const abs = (u) => { try { return new URL(u, location.href).href; } catch (e) { return ''; } };
+                      const meta = (sel) => [...document.querySelectorAll(sel)]
+                        .map(m => ({ url: abs(m.getAttribute('content') || ''), alt: '' }))
+                        .filter(x => x.url && /^https?:/i.test(x.url));
+                      const og = meta('meta[property="og:image"],meta[property="og:image:url"],meta[property="og:image:secure_url"]');
+                      const tw = meta('meta[name="twitter:image"],meta[name="twitter:image:src"],meta[property="twitter:image"]');
+                      const altEl = document.querySelector('meta[property="og:image:alt"],meta[name="twitter:image:alt"]');
+                      const alt = altEl ? (altEl.getAttribute('content') || '') : '';
+                      const icons = [...document.querySelectorAll('link[rel*="icon"]')].map(l => {
+                        const href = abs(l.getAttribute('href') || '');
+                        const rel = (l.getAttribute('rel') || '').toLowerCase();
+                        const sizes = (l.getAttribute('sizes') || '');
+                        const m = sizes.match(/(\\d+)\\s*[xX]\\s*(\\d+)/);
+                        let score = 0;
+                        if (href.toLowerCase().split('?')[0].endsWith('.svg')) score = 10000;
+                        else if (rel.includes('apple-touch')) score = 1000 + (m ? parseInt(m[1], 10) : 180);
+                        else score = 100 + (m ? parseInt(m[1], 10) : 32);
+                        return { url: href, score };
+                      }).filter(x => x.url && /^https?:/i.test(x.url)).sort((a, b) => b.score - a.score);
+                      const imgs = [...document.querySelectorAll('img')].map(img => {
+                        const srcs = (img.getAttribute('srcset') || '').split(',').map(s => s.trim().split(/\\s+/)[0]).filter(Boolean);
+                        const src = abs(img.currentSrc || img.getAttribute('src') || srcs[srcs.length - 1] || '');
+                        const w = parseInt(img.getAttribute('width') || '0', 10) || img.naturalWidth || 0;
+                        const h = parseInt(img.getAttribute('height') || '0', 10) || img.naturalHeight || 0;
+                        const hint = ((img.className || '') + ' ' + (img.id || '') + ' ' + (img.alt || '') + ' ' + src).toLowerCase();
+                        const inChrome = !!img.closest('header,footer,nav,aside');
+                        return { url: src, w, h, alt: img.alt || '', hint, inChrome };
+                      }).filter(x => x.url && /^https?:/i.test(x.url));
+                      const hero = og.concat(tw).slice(0, 6).concat(imgs.filter(i => !i.inChrome && !/logo|icon|avatar|badge/.test(i.hint) && (!i.w || i.w >= 300)).sort((a, b) => (b.w * b.h) - (a.w * a.h)).slice(0, 4).map(i => ({ url: i.url, alt: i.alt || '' })));
+                      const logoImg = imgs.filter(i => /logo|brand/.test(i.hint) && !/sprite|placeholder/.test(i.hint)).sort((a, b) => (b.w * b.h) - (a.w * a.h))[0];
+                      return { hero, logos: icons.map(i => i.url), logoImg: logoImg ? logoImg.url : '' };
+                    }"""
+                ) or {}
+                hero = assets.get("hero") or []
+                if hero:
+                    out["image"] = str(hero[0].get("url") or "")[:2000]
+                    out["image_alt"] = str(alt or hero[0].get("alt") or "")[:300]
+                logos = assets.get("logos") or []
+                out["logo"] = str((logos[0] if logos else assets.get("logoImg")) or "")[:2000]
+            except Exception:  # noqa: BLE001
+                pass
         except Exception as exc:  # noqa: BLE001
             out["error"] = str(exc)[:200]
         finally:

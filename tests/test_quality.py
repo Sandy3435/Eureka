@@ -290,3 +290,95 @@ def test_recheck_interval_days():
 def test_sanitize_countries_collapses_contradictory_global_mix():
     assert main.sanitize_countries(["Global", "United States", "Kenya"]) == ["Global"]
     assert main.sanitize_countries(["Kenya", "USA"]) == ["Kenya", "United States"]
+
+
+def test_value_led_titles_lead_with_full_funding_or_headline_amount():
+    assert quality.format_value_led_title(
+        "Mastercard Foundation Scholars Program at UGHE",
+        {"full_ride": True, "award": "Full tuition, stipend, flights and housing"},
+    ) == "Fully Funded Mastercard Foundation Scholars Program at UGHE"
+
+    assert quality.format_value_led_title(
+        "University of Rwanda Scholarship",
+        {"full_ride": False, "award": "Up to $10,000 award for tuition"},
+    ) == "Up to 10,000 USD University of Rwanda Scholarship"
+
+    assert quality.format_value_led_title(
+        "Western University National Scholarship Program",
+        {"award": "Up to $100,000"},
+    ) == "Up to 100,000 USD Western University National Scholarship Program"
+
+    assert quality.format_value_led_title(
+        "Lee Global Education Awards", {"award": "$500 - $10,000"}
+    ) == "500–10,000 USD Lee Global Education Awards"
+
+    assert quality.format_value_led_title(
+        "Research Ireland Empower PhD Scholarship",
+        {"award": "€25,000/year stipend and full tuition for up to 4 years."},
+    ) == "25,000 EUR/year Research Ireland Empower PhD Scholarship"
+
+    assert quality.format_value_led_title(
+        "Master Mind Scholarships",
+        {"award": "Grant of €5.375 or €10.750 per academic year plus a tuition fee waiver."},
+    ) == "5,375 EUR Master Mind Scholarships"
+
+    assert quality.format_value_led_title(
+        "LVMH Prize", {"award": "Up to 400,000€ endowment and a one-year mentorship"}
+    ) == "Up to 400,000 EUR LVMH Prize"
+
+    assert quality.format_value_led_title(
+        "L'Oréal Paris Women for Worth Awards",
+        {"award": "AU$32,000 charitable grant and mentorship"},
+    ) == "32,000 AUD L'Oréal Paris Women for Worth Awards"
+
+    assert quality.format_value_led_title(
+        "Klaus J. Jacobs Research Prize",
+        {"award": "1 million Swiss Francs endowment"},
+    ) == "1 million CHF Klaus J. Jacobs Research Prize"
+
+    assert quality.format_value_led_title(
+        "PIN@20 Essay Competition",
+        {"award": "USD 1,500 education scholarship, computer, certificates"},
+    ) == "1,500 USD PIN@20 Essay Competition"
+
+
+def test_value_led_titles_do_not_overclaim_or_duplicate_prefixes():
+    # Partial or ambiguous schemes must not be labelled Fully Funded.
+    for award in (
+        "Fully funded, partially funded, and forum access scholarship places available.",
+        "Fully funded spots waive the USD 910 program fee and cover accommodation.",
+        "Fully Funded delegate position covering program fee and stay (applicants pay $10 registration fee).",
+        "Partial or full tuition fee waiver for selected students.",
+        "Full tuition fee waiver for one year.",
+        "Fully or partially funded delegate packages (subject to selection and a $22 application fee).",
+        "Partially subsidised accommodation with a weekly contribution to $350 per week.",
+        "Tuition waivers available (Note: Tuition is $12,000/year; living costs are self-funded).",
+    ):
+        label = quality.funding_value_label({"award": award, "full_ride": False})
+        assert label == "", (award, label)
+
+    # Existing generated prefixes are replaced/stripped instead of stacked.
+    assert quality.format_value_led_title(
+        "Fully Funded Old Scholarship", {"full_ride": True}
+    ) == "Fully Funded Old Scholarship"
+    assert quality.format_value_led_title(
+        "Up to 5,000 USD Old Scholarship", {"award": "Up to $10,000"}
+    ) == "Up to 10,000 USD Old Scholarship"
+    assert quality.strip_value_prefix(
+        "Up to 10,000 USD University of Rwanda Scholarship"
+    ) == "University of Rwanda Scholarship"
+    # A raw title that merely starts with "Full" is left untouched.
+    assert quality.strip_value_prefix("Full ADOPT Grant: Round 11") == "Full ADOPT Grant: Round 11"
+
+
+def test_value_prefix_is_ignored_for_programme_keys_and_title_matching():
+    base = "MIT Climate & Energy Prize 2027"
+    prefixed = "100,000+ USD MIT Climate & Energy Prize 2027"
+    assert quality.normalize_program_key(prefixed, "MIT") == quality.normalize_program_key(base, "MIT")
+    assert main.normalize_title(prefixed) == main.normalize_title(base)
+    assert main._is_duplicate(
+        {"title": prefixed, "application_link": "https://example.org/old", "program_key": ""},
+        base,
+        "https://example.org/new",
+        "MIT",
+    )

@@ -289,7 +289,7 @@ def normalize_program_key(title: object, organizer: object = "") -> str:
     genuinely different tracks (e.g. "FASPE Journalism" vs "FASPE") stay apart.
     Tokens are sorted so word order does not create a second series.
     """
-    text = _YEAR_OR_CYCLE_RE.sub(" ", _norm_text(title))
+    text = _YEAR_OR_CYCLE_RE.sub(" ", _norm_text(strip_value_prefix(title)))
     title_tokens = [
         tok for tok in re.findall(r"[a-z0-9]+", text)
         if len(tok) > 1 and tok not in _GENERIC_PROGRAM_WORDS
@@ -698,3 +698,278 @@ def candidate_skip_reason(record: dict | None, now: datetime.datetime | None = N
     if dt > now:
         return f"cached {status} until {dt.date().isoformat()}"
     return None
+
+
+# ------------------------------------------------------------------ value-led titles
+# Titles lead with the strongest known value: "Fully Funded" for verified full
+# rides / explicit full-funding awards, otherwise the headline monetary amount
+# in ISO currency notation (e.g. "100,000 USD", "15,000 GBP", "25,000 EUR/year").
+# The conversion is idempotent: strip_value_prefix() reverses generated labels
+# so renames can be rerun safely after an award or full_ride flag changes.
+
+_CURRENCY_ALIASES: dict[str, str] = {
+    "us$": "USD", "us $": "USD", "usd $": "USD", "usd": "USD", "$": "USD",
+    "us dollars": "USD", "us dollar": "USD", "dollars": "USD", "dollar": "USD",
+    "ca$": "CAD", "c$": "CAD", "cad": "CAD", "canadian dollars": "CAD",
+    "au$": "AUD", "a$": "AUD", "aud": "AUD", "australian dollars": "AUD",
+    "sg$": "SGD", "s$": "SGD", "sgd": "SGD",
+    "hk$": "HKD", "hkd": "HKD",
+    "nz$": "NZD", "nzd": "NZD",
+    "nt$": "TWD", "ntd": "TWD", "twd": "TWD",
+    "chf": "CHF", "swiss francs": "CHF", "swiss franc": "CHF",
+    "sek": "SEK", "nok": "NOK", "dkk": "DKK",
+    "£": "GBP", "gbp": "GBP", "british pounds": "GBP", "british pound": "GBP",
+    "pounds": "GBP", "pound": "GBP",
+    "€": "EUR", "eur": "EUR", "euros": "EUR", "euro": "EUR",
+    "¥": "JPY", "jpy": "JPY", "yen": "JPY",
+    "cny": "CNY", "rmb": "CNY", "yuan": "CNY", "元": "CNY",
+    "₩": "KRW", "krw": "KRW",
+    "₹": "INR", "inr": "INR", "rs.": "INR", "rs": "INR", "rupees": "INR", "rupee": "INR",
+    "₦": "NGN", "ngn": "NGN", "naira": "NGN",
+    "kes": "KES", "ksh": "KES", "shillings": "KES", "shilling": "KES",
+    "ghs": "GHS", "gh₵": "GHS", "cedis": "GHS", "cedi": "GHS",
+    "zar": "ZAR", "rand": "ZAR",
+    "ils": "ILS", "nis": "ILS", "₪": "ILS", "shekels": "ILS", "shekel": "ILS",
+    "idr": "IDR", "rp": "IDR",
+    "thb": "THB", "baht": "THB",
+    "myr": "MYR", "rm": "MYR",
+    "php": "PHP", "₱": "PHP",
+    "pkr": "PKR",
+    "rwf": "RWF", "ugx": "UGX", "tzs": "TZS", "zmw": "ZMW", "mwk": "MWK",
+    "bwp": "BWP", "nad": "NAD", "mzn": "MZN",
+    "brl": "BRL", "r$": "BRL",
+    "mxn": "MXN",
+    "try": "TRY", "₺": "TRY",
+    "aed": "AED", "sar": "SAR", "qar": "QAR", "egp": "EGP",
+    "mad": "MAD", "dzd": "DZD", "tnd": "TND",
+    # Common mojibake renderings of currency symbols found in source data.
+    "â‚¬": "EUR", "â‚¦": "NGN", "â‚¹": "INR", "Â£": "GBP",
+}
+
+
+def _currency_alt(aliases: dict[str, str]) -> str:
+    parts: list[str] = []
+    for key in sorted(aliases, key=len, reverse=True):
+        esc = re.escape(key)
+        if key[0].isalpha():
+            esc = r"(?<![A-Za-z])" + esc
+        if key[-1].isalpha() or key[-1] == ".":
+            esc = esc + r"(?![A-Za-z])"
+        parts.append(esc)
+    return "(?:" + "|".join(parts) + ")"
+
+
+_TITLE_NUM = r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
+_TITLE_MAG = r"(?:\s*(?:million|billion|thousand|k)\b)?"
+_TITLE_AMOUNT_RE = re.compile(
+    rf"(?:(?P<cur1>{_currency_alt(_CURRENCY_ALIASES)})\s?"
+    rf"(?P<num1>{_TITLE_NUM}{_TITLE_MAG}\+?)"
+    rf"|(?P<num2>{_TITLE_NUM}{_TITLE_MAG}\+?)\s*"
+    rf"(?P<cur2>{_currency_alt(_CURRENCY_ALIASES)}))",
+    re.I,
+)
+_TITLE_BARE_RANGE_RE = re.compile(rf"^\s*(?:[-–—]|\bto\b)\s*(?P<num>{_TITLE_NUM}{_TITLE_MAG}\+?)", re.I)
+_TITLE_PARTIAL_RE = re.compile(
+    r"\b(?:partially[\s-]?funded|partial[\s-]?funding|partial\s+scholarships?|"
+    r"part\s+or\s+all|small\s+number\s+of\s+fully[\s-]?funded|some\s+fully[\s-]?funded|"
+    r"full\s+or\s+partial|partial\s+or\s+full)\b",
+    re.I,
+)
+_TITLE_FULL_START_RE = re.compile(
+    r"^\s*(?:a\s+|the\s+|this\s+)?(?:fully[\s-]?funded|full[\s-]?funding|"
+    r"full[\s-]?ride|full\s+scholarship|full\s+financial\s+support)\b",
+    re.I,
+)
+_TITLE_FULL_PRIMARY_RE = re.compile(
+    r"^\s*(?:a\s+|the\s+)?full\s+scholarship\s+cover(?:s|ing)\b", re.I,
+)
+_TITLE_FULL_IS_RE = re.compile(
+    r"\b(?:scholarship|programme|program|fellowship|opportunity|position|place|places|"
+    r"training|internship|participation|exchange|workshop|course|degree|phd|"
+    r"studentship|study)\s+(?:is|are)\s+fully[\s-]?funded\b",
+    re.I,
+)
+_TITLE_FULL_SPOTS_RE = re.compile(
+    r"\bfully[\s-]?funded\s+(?:spots?|places?|recipients?|delegates?)\b", re.I,
+)
+_TITLE_FULL_TAGS = {"fully funded", "fully-funded", "full funding", "full scholarship", "full ride"}
+_TITLE_VALUE_PREFIX_RE = re.compile(
+    r"^(?:Fully Funded|(?:Up to )?\d[\d,]*(?:\.\d+)?\+?"
+    r"(?:–\d[\d,]*(?:\.\d+)?\+?)?(?: (?:million|billion|thousand|k))? "
+    r"[A-Z]{3}(?:/(?:year|month|week|day|hour))?) "
+)
+
+
+def _title_text(value: object) -> str:
+    return re.sub(r"\s+", " ", str(value or "")).strip()
+
+
+def _title_currency(raw: str) -> str:
+    key = re.sub(r"\s+", " ", raw.strip()).lower()
+    return _CURRENCY_ALIASES.get(key) or raw.strip().upper()
+
+
+def _title_number(raw: str) -> str:
+    raw = _title_text(raw)
+    plus = raw.endswith("+")
+    if plus:
+        raw = raw[:-1].strip()
+    m = re.match(r"^(.*?)(?:\s+(million|billion|thousand|k))?$", raw, re.I)
+    core = m.group(1) if m else raw
+    magnitude = m.group(2) if m else None
+    # "5.375" in EUR-style notation means 5,375, not five point three seven five.
+    if re.fullmatch(r"\d{1,3}\.\d{3}", core):
+        core = core.replace(".", "")
+    if "." in core:
+        head, tail = core.split(".", 1)
+        core_out = f"{int(head.replace(',', '')):,}.{tail}"
+    else:
+        core_out = f"{int(core.replace(',', '')):,}"
+    out = core_out + (f" {magnitude.lower()}" if magnitude else "")
+    return out + ("+" if plus else "")
+
+
+def _title_amount_match(match: re.Match) -> tuple[str, str]:
+    if match.group("cur1"):
+        return _title_number(match.group("num1")), _title_currency(match.group("cur1"))
+    return _title_number(match.group("num2")), _title_currency(match.group("cur2"))
+
+
+def _skip_amount_context(text: str, match: re.Match) -> bool:
+    """Ignore costs/fees that are paid by the applicant rather than awarded."""
+    before = text[max(0, match.start() - 80):match.start()]
+    after = text[match.end():match.end() + 30]
+    if re.search(r"(?:application|registration|entry)\s+fee\b", after, re.I):
+        return True
+    if re.search(r"(?:application|registration|entry)\s+fee(?:\s+of)?\s*$", before[-30:], re.I):
+        return True
+    if re.search(r"weekly\s+contribution", before, re.I):
+        return True
+    if re.search(r"tuition\s+is\s*$", before[-20:], re.I):
+        return True
+    if re.search(r"(?:applicants?|you)\s+(?:will\s+)?pay\s*$", before[-30:], re.I):
+        return True
+    if re.search(r"^\s*program(?:me)?\s+fee\b", after, re.I) and re.search(
+        r"waiv", before[-50:], re.I
+    ):
+        return True
+    return False
+
+
+def extract_funding_amount(award: object) -> str:
+    """Return a value-first money label from an award sentence, or ''."""
+    text = _title_text(award)
+    if not text:
+        return ""
+    matches = [
+        match
+        for match in _TITLE_AMOUNT_RE.finditer(text)
+        if not _skip_amount_context(text, match)
+    ]
+    if not matches:
+        return ""
+    first = matches[0]
+    amount, currency = _title_amount_match(first)
+    first_end = first.end()
+    before = text[max(0, first.start() - 32):first.start()]
+
+    # Ranges: "$500 - $10,000", "£4,000 to £9,000", "between ₦250,000 and ₦2m",
+    # and shorthand like "USD 5,000 - 20,000" or "KSh 2,100,000–4,550,000".
+    is_range = False
+    if len(matches) > 1:
+        second = matches[1]
+        gap = text[first_end:second.start()]
+        range_gap = re.fullmatch(r"\s*(?:[-–—]|\bto\b)\s*", gap, re.I) or (
+            re.search(r"\bbetween\s*$", before, re.I) and re.fullmatch(r"\s*and\s*", gap, re.I)
+        )
+        if range_gap:
+            amount2, currency2 = _title_amount_match(second)
+            if currency2 == currency:
+                amount = f"{amount.rstrip('+')}–{amount2.rstrip('+')}"
+                first_end = second.end()
+                is_range = True
+    if not is_range:
+        bare = _TITLE_BARE_RANGE_RE.match(text[first_end:])
+        if bare:
+            amount2 = _title_number(bare.group("num"))
+            amount = f"{amount.rstrip('+')}–{amount2.rstrip('+')}"
+            first_end = first_end + bare.end()
+            is_range = True
+
+    qualifier = ""
+    if not is_range and re.search(
+        r"\b(?:up\s+to|max(?:imum)?(?:\s+of)?|as\s+much\s+as)\s*$", before, re.I
+    ):
+        qualifier = "Up to "
+
+    after = text[first_end:first_end + 22]
+    period = ""
+    unit_match = re.match(
+        r"^\s*(?:(?:/|per\s+)(year|month|week|day|hour|mo)\b|"
+        r"(annually|monthly|weekly|daily|hourly)\b)",
+        after,
+        re.I,
+    )
+    if unit_match:
+        unit = (unit_match.group(1) or unit_match.group(2)).lower()
+        unit = {"mo": "month", "annually": "year", "monthly": "month",
+                "weekly": "week", "daily": "day", "hourly": "hour"}.get(unit, unit)
+        period = f"/{unit}"
+    return f"{qualifier}{amount} {currency}{period}".strip()
+
+
+def is_fully_funded_opportunity(opp: dict) -> bool:
+    """Whether an opportunity can truthfully lead with 'Fully Funded'."""
+    if bool(opp.get("full_ride")):
+        return True
+    tags = [_title_text(tag).lower() for tag in (opp.get("tags") or []) if _title_text(tag)]
+    partial_tag = any("partial" in tag for tag in tags)
+    full_tag = any(tag in _TITLE_FULL_TAGS for tag in tags)
+    award = _title_text(opp.get("award"))
+    partial_award = bool(_TITLE_PARTIAL_RE.search(award))
+    primary_full_scholarship = bool(_TITLE_FULL_PRIMARY_RE.match(award))
+    if full_tag and not partial_tag and not (partial_award and not primary_full_scholarship):
+        return True
+    if award:
+        if _TITLE_FULL_START_RE.search(award):
+            if _TITLE_FULL_SPOTS_RE.search(award):
+                return False
+            if re.search(r"\b(?:partial|partially)\b", award[:100], re.I) and not primary_full_scholarship:
+                return False
+            return True
+        if _TITLE_FULL_IS_RE.search(award) and not partial_award:
+            return True
+    return False
+
+
+def strip_value_prefix(title: object) -> str:
+    """Remove any generated value label from the front of a title."""
+    text = _title_text(title)
+    while True:
+        m = _TITLE_VALUE_PREFIX_RE.match(text)
+        if not m:
+            return text
+        text = text[m.end():].strip()
+
+
+def funding_value_label(opp: dict) -> str:
+    """Return the generated leading value label for an opportunity, or ''."""
+    if is_fully_funded_opportunity(opp):
+        return "Fully Funded"
+    return extract_funding_amount(opp.get("award"))
+
+
+def format_value_led_title(title: object, opp: dict) -> str:
+    """Return a value-led title built from the un-prefixed base title."""
+    base = strip_value_prefix(title)
+    label = funding_value_label(opp)
+    if not base:
+        return label
+    return f"{label} {base}".strip() if label else base
+
+
+def apply_value_led_title(opp: dict) -> dict:
+    """Return a copy of `opp` whose title leads with its known value label."""
+    out = dict(opp)
+    out["title"] = format_value_led_title(out.get("title"), out)
+    return out
