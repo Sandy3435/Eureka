@@ -113,7 +113,7 @@ async function upsertRow(
   table: string,
   full: Row,
   core: Row,
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{ ok: boolean; error?: string; degraded?: boolean }> {
   const first = await supabase.from(table).upsert(full)
   if (!first.error) return { ok: true }
   if (/column|schema cache|does not exist/i.test(first.error.message)) {
@@ -123,7 +123,7 @@ async function upsertRow(
       return { ok: false, error: retry.error.message }
     }
     console.warn(`${table}: extended columns missing — run supabase/v1_schema.sql`)
-    return { ok: true }
+    return { ok: true, degraded: true }
   }
   console.error(`${table} upsert:`, first.error.message)
   return { ok: false, error: first.error.message }
@@ -164,6 +164,9 @@ function mapOpportunity(r: Record<string, unknown>): Opportunity {
     lastCheckedAt: (r.last_checked_at as string) ?? undefined,
     sourceName: (r.source_name as string) ?? undefined,
     sourceUrl: (r.source_url as string) ?? undefined,
+    featured: Boolean(r.featured),
+    createdAt: (r.created_at as string) ?? undefined,
+    evidence: (r.evidence as Opportunity['evidence']) ?? undefined,
     eligibility: (r.eligibility as Opportunity['eligibility']) ?? {},
   }
 }
@@ -209,6 +212,7 @@ export async function getPublishedOpportunities(): Promise<Opportunity[]> {
 
 export async function saveOpportunity(
   opp: Opportunity,
+  options?: { requireFeatured?: boolean },
 ): Promise<{ ok: boolean; error?: string }> {
   if (isSupabaseConfigured) {
     const { data: u } = await supabase.auth.getUser()
@@ -230,6 +234,7 @@ export async function saveOpportunity(
       eligibility: opp.eligibility ?? {},
       created_by: createdBy,
     }
+    const featured = opp.featured ?? false
     const res = await upsertRow(
       'opportunities',
       {
@@ -239,6 +244,9 @@ export async function saveOpportunity(
         instructions: opp.instructions ?? '',
         application_link: opp.applicationLink ?? '',
         published: opp.published ?? true,
+        // Featured status lives in the 20261229 migration; it is extended-only so
+        // older schemas fall back to `core` and report `degraded`.
+        featured,
         // Keep the machine-readable deadline in sync with admin edits. It lives
         // in the extended schema, so it is not part of the fallback `core` row.
         deadline_date: opp.deadlineDate || null,
@@ -246,15 +254,44 @@ export async function saveOpportunity(
       core,
     )
     if (!res.ok) return res
-    writeLocalRow(OPPS_KEY, { ...opp, id: dbId })
+    if (options?.requireFeatured && res.degraded) {
+      return {
+        ok: false,
+        error:
+          'Featured status is unavailable until the featured-opportunities migration is applied. Run supabase/migrations/20261229000000_featured_opportunities.sql in Supabase, then try again.',
+      }
+    }
+    writeLocalRow(OPPS_KEY, { ...opp, id: dbId, featured })
     return { ok: true }
   }
   const list = readLocal(OPPS_KEY, seedOpportunities)
   const idx = list.findIndex((o) => o.id === opp.id)
-  if (idx >= 0) list[idx] = opp
-  else list.unshift(opp)
+  const featured = opp.featured ?? false
+  if (idx >= 0) {
+    list[idx] = {
+      ...opp,
+      featured,
+      createdAt: opp.createdAt ?? list[idx].createdAt,
+    }
+  } else {
+    list.unshift({
+      ...opp,
+      featured,
+      createdAt: opp.createdAt ?? new Date().toISOString(),
+    })
+  }
   writeLocal(OPPS_KEY, list)
   return { ok: true }
+}
+
+export async function setOpportunityFeatured(
+  opp: Opportunity,
+  featured: boolean,
+): Promise<{ ok: boolean; error?: string }> {
+  if (isSupabaseConfigured) {
+    return saveOpportunity({ ...opp, featured }, { requireFeatured: true })
+  }
+  return saveOpportunity({ ...opp, featured })
 }
 
 export async function deleteOpportunity(id: string): Promise<{ ok: boolean; error?: string }> {

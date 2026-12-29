@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import PublicHeader from '../components/PublicHeader'
+import AuthPromptModal from '../components/AuthPromptModal'
 import { getPublishedOpportunities } from '../lib/store'
 import type { Opportunity } from '../data/mockData'
 import { shortDeadline } from '../lib/format'
@@ -33,6 +34,7 @@ export default function PublicOpportunityDetailPage() {
   const { oppId } = useParams()
   const [opps, setOpps] = useState<Opportunity[]>([])
   const [loading, setLoading] = useState(true)
+  const [authOpen, setAuthOpen] = useState(false)
 
   useEffect(() => {
     getPublishedOpportunities()
@@ -123,10 +125,20 @@ export default function PublicOpportunityDetailPage() {
   const docs = opp.requiredDocuments ?? []
   const closedSoon = opp.daysLeft > 0 && opp.daysLeft <= 21
 
+  const openApplyPrompt = () => {
+    trackEvent('public_opportunity_apply_prompt', {
+      entityType: 'opportunity',
+      entityId: opp.id,
+      source: 'public_detail',
+      metadata: { action: 'apply_now' },
+    })
+    setAuthOpen(true)
+  }
+
   return (
     <div className="min-h-dvh bg-white text-on-surface">
       <PublicHeader />
-      <main className="mx-auto w-full max-w-[1040px] px-4 pb-20 pt-8 md:px-8 md:pt-12">
+      <main className="mx-auto w-full max-w-[1040px] px-4 pb-24 pt-8 md:px-8 md:pt-12 lg:pb-20">
         <Link
           to="/opportunities"
           className="inline-flex items-center gap-1.5 text-[12px] font-medium text-on-surface-variant transition-colors hover:text-on-surface"
@@ -253,24 +265,17 @@ export default function PublicOpportunityDetailPage() {
           <aside className="h-max rounded-lg border border-line bg-surface-container-lowest p-5 lg:sticky lg:top-24">
             <p className="text-[12px] font-semibold text-on-surface">Want to apply?</p>
             <p className="mt-1 text-[12px] leading-5 text-on-surface-variant">
-              Create a free Eureka account to check your eligibility, save this opportunity and open
-              the official application page with a checklist.
+              Create a free account to check your eligibility, save this opportunity and apply with
+              guidance.
             </p>
-            <Link
-              to="/signup"
-              onClick={() =>
-                trackEvent('public_opportunity_apply_prompt', {
-                  entityType: 'opportunity',
-                  entityId: opp.id,
-                  source: 'public_detail',
-                  metadata: { action: 'signup' },
-                })
-              }
-              className="mt-4 flex h-10 w-full items-center justify-center gap-1.5 rounded-md bg-primary-container px-3 text-[13px] font-semibold text-white transition-opacity hover:opacity-95"
+            <button
+              type="button"
+              onClick={openApplyPrompt}
+              className="mt-4 flex h-10 w-full items-center justify-center gap-1.5 rounded-md bg-primary-container px-3 text-[13px] font-semibold text-white transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container"
             >
-              Create free account
+              Apply now
               <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
-            </Link>
+            </button>
             <Link
               to="/login"
               onClick={() =>
@@ -281,7 +286,7 @@ export default function PublicOpportunityDetailPage() {
                   metadata: { action: 'login' },
                 })
               }
-              className="mt-2 flex h-10 w-full items-center justify-center gap-1.5 rounded-md border border-line bg-white px-3 text-[13px] font-semibold text-on-surface transition-colors hover:border-outline-variant"
+              className="mt-2 flex h-10 w-full items-center justify-center gap-1.5 rounded-md border border-line bg-surface-container-lowest px-3 text-[13px] font-semibold text-on-surface transition-colors hover:bg-surface-container-low focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container"
             >
               Sign in
             </Link>
@@ -293,6 +298,25 @@ export default function PublicOpportunityDetailPage() {
           </aside>
         </div>
       </main>
+
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
+        <button
+          type="button"
+          onClick={openApplyPrompt}
+          className="flex h-11 w-full items-center justify-center gap-1.5 rounded-md bg-primary-container px-4 text-[13px] font-semibold text-white transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container"
+        >
+          Apply now
+          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+        </button>
+      </div>
+
+      <AuthPromptModal
+        open={authOpen}
+        onClose={() => setAuthOpen(false)}
+        variant="apply"
+        opportunityTitle={opp.title}
+        opportunityId={opp.id}
+      />
     </div>
   )
 }

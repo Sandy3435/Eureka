@@ -116,9 +116,9 @@ function HandUnderline({ className = '' }: { className?: string }) {
 /* ------------------------------------------------------------------ */
 
 function LandingNav() {
-  const links = [
+  const links: { label: string; href?: string; to?: string }[] = [
     { href: '#how-it-works', label: 'How It Works' },
-    { href: '#opportunities', label: 'Opportunities' },
+    { to: '/opportunities', label: 'Opportunities' },
     { href: '#faq', label: 'FAQ' },
   ]
 
@@ -169,15 +169,25 @@ function LandingNav() {
           aria-label="Landing"
           className="hidden min-w-0 items-center gap-[clamp(0px,0.25vw,4px)] xl:flex"
         >
-          {links.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              className="whitespace-nowrap rounded-full px-[clamp(8px,0.95vw,14px)] py-2 text-[clamp(11px,1.083vw,13px)] font-medium text-[#4d525d] transition-colors hover:bg-black/[0.05] hover:text-[#14161c]"
-            >
-              {link.label}
-            </a>
-          ))}
+          {links.map((link) =>
+            link.to ? (
+              <Link
+                key={link.label}
+                to={link.to}
+                className="whitespace-nowrap rounded-full px-[clamp(8px,0.95vw,14px)] py-2 text-[clamp(11px,1.083vw,13px)] font-medium text-[#4d525d] transition-colors hover:bg-black/[0.05] hover:text-[#14161c]"
+              >
+                {link.label}
+              </Link>
+            ) : (
+              <a
+                key={link.label}
+                href={link.href}
+                className="whitespace-nowrap rounded-full px-[clamp(8px,0.95vw,14px)] py-2 text-[clamp(11px,1.083vw,13px)] font-medium text-[#4d525d] transition-colors hover:bg-black/[0.05] hover:text-[#14161c]"
+              >
+                {link.label}
+              </a>
+            ),
+          )}
         </nav>
 
         <div className="flex shrink-0 items-center gap-2 xl:gap-[clamp(3px,0.9vw,16px)]">
@@ -209,16 +219,27 @@ function LandingNav() {
           className="absolute inset-x-3 top-full z-50 mt-2 rounded-2xl border border-black/[0.08] bg-white p-2 shadow-[0_24px_60px_-24px_rgba(20,22,28,0.35)] xl:hidden"
         >
           <nav aria-label="Mobile landing" className="flex flex-col">
-            {links.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                onClick={() => setMenuOpen(false)}
-                className="flex h-12 items-center rounded-xl px-4 text-[15px] font-medium text-[#14161c] transition-colors hover:bg-[#f4f7ff] active:bg-[#eef4ff]"
-              >
-                {link.label}
-              </a>
-            ))}
+            {links.map((link) =>
+              link.to ? (
+                <Link
+                  key={link.label}
+                  to={link.to}
+                  onClick={() => setMenuOpen(false)}
+                  className="flex h-12 items-center rounded-xl px-4 text-[15px] font-medium text-[#14161c] transition-colors hover:bg-[#f4f7ff] active:bg-[#eef4ff]"
+                >
+                  {link.label}
+                </Link>
+              ) : (
+                <a
+                  key={link.label}
+                  href={link.href}
+                  onClick={() => setMenuOpen(false)}
+                  className="flex h-12 items-center rounded-xl px-4 text-[15px] font-medium text-[#14161c] transition-colors hover:bg-[#f4f7ff] active:bg-[#eef4ff]"
+                >
+                  {link.label}
+                </a>
+              ),
+            )}
           </nav>
         </div>
       )}
@@ -375,7 +396,7 @@ function Hero() {
           </p>
 
           <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3 xl:mt-[clamp(14px,2.5vw,36px)] xl:gap-x-[clamp(8px,1.67vw,24px)] xl:gap-y-[clamp(6px,0.8vw,12px)]">
-            <PrimaryCta to="/signup" gradient>
+            <PrimaryCta to="/opportunities" gradient>
               Find your opportunity
             </PrimaryCta>
             <a

@@ -18,6 +18,7 @@ import {
   saveOpportunity,
   saveOpportunityInfoSession,
   saveService,
+  setOpportunityFeatured,
 } from '../lib/store'
 import type { OpportunityInfoSession, SourcingItem, SourcingStatus } from '../lib/store'
 import {
@@ -308,6 +309,7 @@ const emptyOpp = (): Opportunity => ({
   instructions: '',
   applicationLink: '',
   published: true,
+  featured: false,
   eligibility: {},
 })
 
@@ -327,6 +329,7 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
   const [flyIn, setFlyIn] = useState(false)
   const [noEssay, setNoEssay] = useState(false)
   const [error, setError] = useState('')
+  const [onlyFeatured, setOnlyFeatured] = useState(false)
   const [infoSessions, setInfoSessions] = useState<OpportunityInfoSession[]>([])
   const [originalInfoSessions, setOriginalInfoSessions] = useState<OpportunityInfoSession[]>([])
 
@@ -431,6 +434,7 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
       fullRide,
       flyIn,
       noEssay,
+      featured: Boolean(draft.featured),
       deadlineDate: draft.deadlineDate || undefined,
       daysLeft: 0,
     })
@@ -466,28 +470,69 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
     onChange()
   }
 
+  const toggleFeatured = async (opp: Opportunity) => {
+    const res = await setOpportunityFeatured(opp, !opp.featured)
+    if (!res.ok) {
+      window.alert(res.error ?? 'Could not update featured status.')
+      return
+    }
+    onChange()
+  }
+
   // Drafts always stay at the top of the admin list so review never requires
   // sorting. JavaScript's stable sort preserves the existing order within each
   // group.
   const orderedOpps = [...opps].sort(
     (a, b) => Number(a.published !== false) - Number(b.published !== false),
   )
+  const visibleOpps = onlyFeatured ? orderedOpps.filter((o) => o.featured) : orderedOpps
   const draftCount = opps.filter((o) => o.published === false).length
+  const featuredCount = opps.filter((o) => o.featured).length
 
   return (
     <div className="flex flex-col gap-space-md">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <SectionHeader icon="explore" title={`Opportunities (${opps.length})`} />
           {draftCount > 0 && (
             <span className="rounded-full bg-tertiary-container px-2 py-0.5 font-label-xs text-[10px] font-bold text-on-tertiary-container">
               {draftCount} draft{draftCount === 1 ? '' : 's'} first
             </span>
           )}
+          {featuredCount > 0 && (
+            <span className="rounded-full bg-secondary-container px-2 py-0.5 font-label-xs text-[10px] font-bold text-on-secondary-container">
+              {featuredCount} featured
+            </span>
+          )}
         </div>
         <button type="button" onClick={openCreate} className="flex h-9 items-center gap-1.5 rounded-lg bg-primary-container px-3 font-label-sm text-label-sm font-bold text-on-primary">
           <span className="material-symbols-outlined text-[18px]">add</span>
           Add
+        </button>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => setOnlyFeatured(false)}
+          className={`rounded-full px-3 py-1 font-label-xs text-label-xs font-bold transition-colors ${
+            onlyFeatured
+              ? 'bg-surface-container text-on-surface-variant hover:text-primary'
+              : 'bg-primary-container text-on-primary'
+          }`}
+        >
+          All ({opps.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setOnlyFeatured(true)}
+          className={`rounded-full px-3 py-1 font-label-xs text-label-xs font-bold transition-colors ${
+            onlyFeatured
+              ? 'bg-primary-container text-on-primary'
+              : 'bg-surface-container text-on-surface-variant hover:text-primary'
+          }`}
+        >
+          Featured ({featuredCount})
         </button>
       </div>
 
@@ -524,6 +569,7 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
               <Toggle label="Travel / fly-in covered" checked={flyIn} onChange={setFlyIn} size="sm" />
               <Toggle label="No essay required" checked={noEssay} onChange={setNoEssay} size="sm" />
               <Toggle label="Published to students" checked={draft.published !== false} onChange={(v) => patch({ published: v })} size="sm" />
+              <Toggle label="Featured opportunity" checked={Boolean(draft.featured)} onChange={(v) => patch({ featured: v })} size="sm" />
             </div>
           </div>
 
@@ -610,7 +656,7 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
       )}
 
       <div className="flex flex-col gap-2">
-        {orderedOpps.map((opp) => (
+        {visibleOpps.map((opp) => (
           <div key={opp.id} className="flex items-start justify-between gap-2 rounded-lg border border-line bg-surface-container-lowest p-space-md">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -620,6 +666,11 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
                 }`}>
                   {opp.published === false ? 'Draft' : 'Published'}
                 </span>
+                {opp.featured && (
+                  <span className="rounded-full bg-tertiary-container px-2 py-0.5 font-label-xs text-[10px] font-bold text-on-tertiary-container">
+                    Featured
+                  </span>
+                )}
               </div>
               <p className="truncate font-label-xs text-label-xs text-on-surface-variant">
                 {opp.award || 'Award TBD'} • {opp.deadline || 'TBD'} •{' '}
@@ -628,6 +679,11 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-1">
+              <IconButton
+                icon={opp.featured ? 'star' : 'star_border'}
+                label={opp.featured ? 'Remove from featured' : 'Mark as featured'}
+                onClick={() => toggleFeatured(opp)}
+              />
               <IconButton icon="edit" label="Edit" onClick={() => openEdit(opp)} />
               <IconButton icon={opp.published === false ? 'visibility' : 'visibility_off'} label="Toggle publish" onClick={() => togglePublished(opp)} />
               <IconButton
@@ -644,7 +700,15 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
             </div>
           </div>
         ))}
-        {opps.length === 0 && <Empty text="No opportunities yet. Add the first one." />}
+        {visibleOpps.length === 0 && (
+          <Empty
+            text={
+              onlyFeatured
+                ? 'No featured opportunities yet. Use the star on any opportunity to feature it.'
+                : 'No opportunities yet. Add the first one.'
+            }
+          />
+        )}
       </div>
     </div>
   )

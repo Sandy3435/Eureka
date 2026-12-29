@@ -528,6 +528,12 @@ export interface Opportunity {
   lastCheckedAt?: string
   sourceName?: string
   sourceUrl?: string
+  /** Admin-selected featured status. */
+  featured?: boolean
+  /** ISO timestamp of when the record was added (maps from DB created_at). */
+  createdAt?: string
+  /** Scraper evidence quotes (maps from DB evidence jsonb). */
+  evidence?: Record<string, { quote?: string; verified?: boolean } | string | undefined>
   eligibility?: {
     countries?: string[]
     nationalities?: string[]
@@ -555,6 +561,8 @@ export const opportunities: Opportunity[] = [
     deadlineDate: '2027-02-15',
     daysLeft: 61,
     fullRide: true,
+    featured: true,
+    createdAt: '2026-11-18T09:15:00.000Z',
     category: 'Fellowship',
     eligibility: {
       countries: ['Africa'],
@@ -577,6 +585,7 @@ export const opportunities: Opportunity[] = [
     deadlineDate: '2027-01-20',
     daysLeft: 35,
     fullRide: true,
+    createdAt: '2026-11-24T14:40:00.000Z',
     category: 'Conference',
     eligibility: {
       countries: ['Africa'],
@@ -598,6 +607,8 @@ export const opportunities: Opportunity[] = [
     deadlineDate: '2027-03-01',
     daysLeft: 75,
     fullRide: false,
+    featured: true,
+    createdAt: '2026-11-27T08:05:00.000Z',
     category: 'Fellowship',
     eligibility: {
       countries: ['Africa'],
@@ -620,6 +631,7 @@ export const opportunities: Opportunity[] = [
     deadlineDate: '2027-02-01',
     daysLeft: 47,
     fullRide: false,
+    createdAt: '2026-12-02T11:20:00.000Z',
     category: 'Competition',
     eligibility: {
       countries: ['Africa'],
@@ -642,6 +654,7 @@ export const opportunities: Opportunity[] = [
     deadlineDate: '2027-01-30',
     daysLeft: 45,
     fullRide: true,
+    createdAt: '2026-12-08T16:30:00.000Z',
     category: 'Fellowship',
     eligibility: {
       countries: ['Global'],
@@ -664,6 +677,7 @@ export const opportunities: Opportunity[] = [
     deadline: 'Rolling',
     daysLeft: 0,
     fullRide: false,
+    createdAt: '2026-12-14T10:10:00.000Z',
     category: 'Internship',
     eligibility: {
       countries: ['Africa'],

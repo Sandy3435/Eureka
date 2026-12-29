@@ -66,6 +66,7 @@ Run these in the Supabase SQL editor, in order:
 7. `supabase/migrations/20261216000200_sprint_direct_join.sql` — allows direct sprint joining while application approval is disabled.
 8. `supabase/migrations/20261226000000_scraper_pipeline_v2.sql` — durable candidate queue/rejection memory, programme-series keys, deadline status, verbatim evidence and source provenance on opportunities.
 9. `supabase/migrations/20261227000000_automation_analytics.sql` — `next_recheck_at` recheck scheduling and public `analytics_events` (view/save/apply/search) for automated review and ranking.
+10. `supabase/migrations/20261229000000_featured_opportunities.sql` — adds `featured` boolean to opportunities for admin-selected featured status (partial index, no new RLS policy).
 
 The first three are idempotent. The security migration is also idempotent and is **required**: it closes the old self-admin path and replaces plaintext access codes. The sprint workspace schema and function files are required for the guided sprint flow.
 
@@ -99,7 +100,7 @@ The old `EUREKA-ADMIN-2026` / `EUREKA-MENTOR-2026` codes have been retired. Afte
 ## Feature map
 
 - **Public landing** — signed-out visitors get a marketing page at `/` (white base, photographic hero, pastel statement band, live catalogue preview, FAQ) with clear routes into sign-up and sign-in.
-- **Public discovery** — `/opportunities` and `/opportunities/:id` are browsable and indexable without an account (search, category, fully-funded filter, eligibility snapshot, deadline); checking personal eligibility, saving, applications and guidance require login. A Vercel function serves a dynamic `/sitemap.xml` of published opportunities, with `robots.txt` allowing discovery pages.
+- **Public discovery** — `/opportunities` is a signed-out discovery page with a search bar (rotating placeholder suggestions, keyword search), multi-select Category / Funding / Who it’s for / Deadline filters, a Sort by control, removable active-filter chips, and curated sections: **Featured opportunities** (admin-selected), **Closing soon** (open rows with 0–10 days left), **Recently added** (newest first) and **All opportunities** (capped at 200, balanced newest/oldest default order, 20 per page with numbered pagination and a sign-in prompt). Searching or filtering replaces the curated sections with a unified paginated results view; clearing restores the layout. `/opportunities/:id` is publicly viewable and indexable, while **Apply now** and card bookmarks open a Create free account / Log in prompt. A Vercel function serves a dynamic `/sitemap.xml` of published opportunities, with `robots.txt` allowing discovery pages.
 - **Automated review & recheck** — scraped rows publish automatically only with verified verbatim evidence and an explicit open cycle; `.github/workflows/recheck.yml` runs `scraper/recheck.py` daily for expiry, dead-link takedown and weekly rolling re-verification. Admin drafts are sorted first.
 - **Analytics** — `analytics_events` + `src/lib/analytics.ts` record views, searches, saves, outbound apply clicks and public discovery prompts for ranking and impact reporting.
 - **Onboarding & Profile** — guided setup after signup (stage, country of residence/origin/nationality, field, interests, optional birth year and gender), plus academic institutions, activities (CSV import), schools, and a private mentor/admin access code.
@@ -108,7 +109,7 @@ The old `EUREKA-ADMIN-2026` / `EUREKA-MENTOR-2026` codes have been retired. Afte
 - **Sprints** — cohort workspace: admin groups opportunities into a sprint, sets a sprint picture, defines editable milestones (defaults: eligibility check, essay deliverable, documents & submission, outcome received), and adds **sprint master classes** (name, date, optional speaker, picture and join link — private to the sprint, separate from general Live Sessions). Students join a sprint and get a workspace with milestone deliverables, sprint master classes, and an outcome report that completes the sprint. The sprint stays live until the outcome is received; a daily follow-up job asks students "Have you heard back?" about two weeks after the sprint ends.
 - **Services** — mentor service catalogue with booking requests; mentors can confirm/complete/cancel from the mentor dashboard; status and assignment changes notify both sides server-side.
 - **Mentor dashboard** — assigned sprints, bookings with actions, and specialisation tracks.
-- **Admin dashboard** — CRUD for opportunities, sourcing URLs, courses, sprints, live sessions, mentors, services, bookings, and students.
+- **Admin dashboard** — CRUD for opportunities (including publish state and admin-selected **Featured** star/toggle/filter), sourcing URLs, courses, sprints, live sessions, mentors, services, bookings, and students.
 - **Notifications** — opportunity, sprint, booking, and system updates with internal-link navigation.
 
 ## Security notes
@@ -129,6 +130,7 @@ npm run dev      # start the dev server
 npm run build    # typecheck + production build
 npm run lint     # oxlint
 npm run preview  # preview the production build
+node --test tests/discovery.test.mjs  # discovery filter/sort/pagination unit tests
 ```
 
 ## Repository notes

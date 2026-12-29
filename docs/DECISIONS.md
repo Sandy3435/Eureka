@@ -271,3 +271,42 @@ See `docs/GLOWUP-TEARDOWN.md` and `docs/REVIEW-2026-12-26.md`.
 **Why:** increases verified supply without adding a human review bottleneck while keeping the
 trust gates strict on what gets published; public pages create an acquisition surface before
 login; analytics closes the ranking/impact loop.
+
+## D-023 — Public discovery page with admin-curated Featured opportunities (2026-12-29)
+
+**Decision:** rebuild the signed-out `/opportunities` page as a Leaders of Today-inspired
+discovery surface adapted to Eureka's design system, without gating browsing behind login.
+
+- **Featured:** `public.opportunities.featured` boolean (migration
+  `20261229000000_featured_opportunities.sql`) is the single source of truth. Admins
+  star/unstar any opportunity and filter to Featured in Admin → Opportunities; the public
+  page hides the Featured section when nothing is featured. Ten verified, currently-open
+  opportunities were marked featured in production on 2026-12-29 (MIT Climate & Energy
+  Prize, RIKEN CBS Summer Program, Law AI Summer Fellowship, Mastercard Foundation
+  Scholars Program at UGHE, TechLeaders Exchange, Royal Society Africa Prize, Global Peace
+  Summit London, Ruth First Scholarship, Global Youth Convention Berlin, OIST Research
+  Internship).
+- **Automatic collections:** Closing soon = published open rows with 0–10 days left
+  inclusive, sorted soonest; Recently added = open rows newest `created_at` first; expired
+  and unpublished rows are excluded everywhere.
+- **All opportunities:** capped at 200 rows; default order interleaves newest and oldest;
+  20 rows per page with numbered/Previous/Next pagination and a sign-in prompt at the end.
+- **Search and filters:** URL-backed keyword search (multi-token AND) plus multi-select
+  Category (7), Funding (fully = `full_ride` or explicit non-negated full-funding wording;
+  partial = other support signals; none = no support), Who it's for (high school,
+  undergraduate, graduate, early-career, youth 35 & under, women & girls), Deadline windows
+  (1 week / 1 month / 3 months / 6 months) and Sort by (default, newest, oldest, closing
+  soonest, closing latest). OR within a facet, AND across facets. Any active criteria
+  replaces the curated sections with one results grid; clearing restores the default layout.
+- **Auth gate:** public browsing, search and detail viewing stay open. Apply now (desktop
+  aside + sticky mobile bar) and card bookmarks open `AuthPromptModal` with Create free
+  account / Log in instead, linking to `/signup` and `/login`.
+- **Design:** implemented with Eureka tokens — Poppins scale, `#f7f8fa` surface, white
+  hairline cards with 12px radii and no card shadows, single `#0061EF` accent/tint, amber
+  deadline pressure, green Checked state, 200ms motion. Layout inspiration:
+  leadersoftoday.com.
+
+**Why:** gives signed-out visitors a fast, editorial way to discover verified opportunities,
+gives admins explicit control over Featured picks without a second database, and keeps
+filtering/sorting/pagination deterministic and unit-tested (`tests/discovery.test.mjs`,
+24 tests).

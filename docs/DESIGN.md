@@ -4,7 +4,7 @@
 Schoolhouse's restraint, not its brand. Eureka blue is the interface accent; the one deep
 navy band is reserved for the Home active sprint.
 
-**Last updated:** 2026-12-14
+**Last updated:** 2026-12-29
 
 ---
 
@@ -115,6 +115,16 @@ Page titles and card titles are bold (700); body copy stays 400. Do not use 800.
   upcoming sprints as tiles. Sprint tiles lead with a small month/day block.
 - **Catalogue:** title, one-line intro, search, text filters, count toolbar, two-column
   cards at desktop. Card = match, title, level, award, deadline, text link.
+- **Public discovery (`/opportunities`, signed out):** follows the product system rather
+  than the landing-page marketing exception. White hero with a 30–32px/700 title, one 13px
+  muted line, a 48px hairline search field with rotating placeholder, 32px filter chips
+  (active = `#eef2ff` tint + blue text) and a `Categories` panel. Results sit on the
+  `#f7f8fa` page surface with white hairline cards (12px radius, no shadows). Sections run
+  Featured (admin-curated; 1 large + 3 compact cards when 4+), Closing soon (next 10 days),
+  Recently added, then All opportunities (20 per page, numbered pagination). Category pills
+  use the single blue tint, not per-category colours; deadline pressure uses `#8a4b08`;
+  Checked uses the green confirmation token. Any active search/filter replaces the curated
+  sections with one paginated results grid.
 - **Resource Hub:** title, intro, search, then two underlined tabs — Courses and Resources.
   Courses tab shows a continue band only for a started course, then “Explore courses” cards
   with the original gradient covers, topic chips, stats and a full-width CTA.
@@ -230,3 +240,9 @@ community notifications.
 hairline card system (8–12px radii, no card shadows, 40px inputs, text filters). The
 remaining work is visual QA and splitting the ~520 kB vendor chunk (React Router +
 Supabase) from the app shell.
+
+**Design pass (2026-12-29):** public discovery page, opportunity cards, public header,
+auth prompt modal and detail CTAs rebuilt on Eureka tokens — Poppins type scale, `#f7f8fa`
+surface, white hairline cards with 12px radii and no card shadows, single `#0061EF` accent
+and `#eef2ff` tint, amber deadline pressure, green Checked state, and 200ms
+reduced-motion-aware transitions. Reference layout: leadersoftoday.com, adapted to brand.
