@@ -2110,7 +2110,46 @@ def should_auto_publish(opp: dict) -> bool:
     return True
 
 
-def insert_opportunity(supabase, opp: dict, force_draft: bool = False) -> str:
+def should_publish_final(opp: dict, signals: dict | None = None,
+                         audit_verdict: str | None = None) -> bool:
+    """Owner policy (2026-12-29): publish automatically unless skeptical.
+
+    Unlike the old strict `should_auto_publish`, this does NOT require a high
+    priority match, stated eligibility, or four verified evidence quotes. A row
+    is kept as a draft only when it fails a hard safety gate (closed/unknown
+    cycle, aggregator/hub link, unsubstantiated full_ride claim) or when THREE
+    OR MORE of the five skepticism signals fire (see quality.assess_skepticism).
+    """
+    if os.getenv("AUTO_PUBLISH", "1").strip() == "0":
+        return False
+    today = today_utc()
+    link = str(opp.get("application_link") or "").strip()
+    if not link or not link.startswith("http") or is_aggregator(link) or is_known_hub(link):
+        return False
+    status = str(opp.get("deadline_status") or "").strip().lower()
+    dd = str(opp.get("deadline_date") or "").strip()
+    if dd and dd < today:
+        return False
+    if status == "fixed" and not re.match(r"^\d{4}-\d{2}-\d{2}$", dd):
+        return False
+    if status == "rolling" or not dd:
+        ev = opp.get("evidence") if isinstance(opp.get("evidence"), dict) else {}
+        open_ev = ev.get("open_status") if isinstance(ev.get("open_status"), dict) else {}
+        verified_open = bool(open_ev.get("verified"))
+        if status != "rolling" or not (verified_open or str(audit_verdict or "").upper() == "APPROVED"):
+            return False
+    if signals is None:
+        signals = quality.assess_skepticism(opp, "", source="", listing_url=str(opp.get("source_url") or ""))
+    if len(quality.skepticism_triggered(signals)) >= quality.SKEPTICISM_THRESHOLD:
+        return False
+    # Never publish an unsupported "full ride" claim (hidden-caveat accuracy).
+    if opp.get("full_ride") and not quality.funding_claim_ok(opp):
+        return False
+    return True
+
+
+def insert_opportunity(supabase, opp: dict, force_draft: bool = False,
+                       publish_decision: bool | None = None) -> str:
     opp = dict(opp)
     opp["eligibility"] = sanitize_eligibility(opp.get("eligibility"))
     opp["match"] = compute_priority(opp)  # priority: fully-funded + African/global first
@@ -2128,7 +2167,12 @@ def insert_opportunity(supabase, opp: dict, force_draft: bool = False) -> str:
     now_dt = datetime.datetime.now(datetime.timezone.utc)
     now_iso = now_dt.isoformat()
     opp["last_checked_at"] = now_iso
-    published = False if force_draft else should_auto_publish(opp)
+    if force_draft:
+        published = False
+    elif publish_decision is not None:
+        published = bool(publish_decision)
+    else:
+        published = should_auto_publish(opp)
     opp["published"] = published
     if published:
         opp["verified_at"] = now_iso

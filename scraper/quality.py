@@ -413,6 +413,240 @@ def audit_opportunity(opp: dict, page_text: object, today: str | None = None) ->
     }
 
 
+# ------------------------------------------------------------------ skepticism audit
+# Owner policy (2026-12-29): an approved opportunity should publish
+# automatically unless it looks genuinely skeptical. Five signals are checked;
+# when THREE OR MORE are true the row stays as a draft for review.
+SKEPTICISM_KEYS = (
+    "no_social_media",
+    "money_before_access",
+    "crafty_website",
+    "no_external_coverage",
+    "no_track_record",
+)
+SKEPTICISM_THRESHOLD = 3
+
+_SOCIAL_HOST_RE = re.compile(
+    r"(?i)(facebook\.com|fb\.com|instagram\.com|twitter\.com|x\.com|linkedin\.com|"
+    r"youtube\.com|youtu\.be|tiktok\.com|threads\.net|t\.me|wa\.me|whatsapp\.com|"
+    r"discord\.gg|snapchat\.com|pinterest\.com)"
+)
+_CRAFTY_HOST_RE = re.compile(
+    r"(?i)(bit\.ly|tinyurl\.com|rb\.gy|cutt\.ly|shorturl\.at|linktr\.ee|"
+    r"blogspot\.|wixsite\.com|weebly\.com|wordpress\.com|sites\.google\.com|"
+    r"glitch\.me|000webhostapp\.com|infinityfreeapp\.com|free\.fr|"
+    r"\.(?:tk|ml|ga|cf|gq)(?:/|$)|^\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?$)"
+)
+_MONEY_BEFORE_ACCESS_RE = re.compile(
+    r"(?i)("
+    r"(?:pay|send|transfer|deposit)\s+(?:a\s+|the\s+)?(?:fee|money|amount|registration fee|processing fee)?\s*"
+    r"(?:to|before|for)\s+(?:access|accessing|view|viewing|download|downloading|receive|receiving|get|getting|unlock|unlocking|see|seeing)\b"
+    r".{0,80}\b(?:application|form|details|link|portal|information|requirements)\b"
+    r"|(?:registration|application|processing)\s+fee\s+(?:is\s+|must be\s+)?(?:required|needed|payable)\s+"
+    r"(?:before|prior to|to)\s+(?:access|accessing|view|viewing|download|downloading|receive|getting|unlock|see)\b"
+    r"|(?:buy|purchase)\s+(?:the\s+|a\s+)?(?:application\s+)?form\b"
+    r"|(?:pay|payment)\s+(?:to|for)\s+(?:unlock|access|view|see)\s+(?:the\s+)?(?:application|form|link|details)\b"
+    r"|only\s+(?:paid|registered\s+paid|fee[- ]paying)\s+(?:members|applicants|users)\s+(?:can|may)\s+(?:access|view|apply|see)\b"
+    r"|pay\s+(?:now|first)\s+(?:to|before)\s+(?:apply|access|view|see|get)\b"
+    r"|(?:provide|send|pay)\s+(?:a\s+)?(?:refundable\s+)?(?:deposit|fee)\s+(?:before|to)\s+(?:receiving|getting|accessing|viewing)\s+(?:the\s+)?(?:application|form|link|details)\b"
+    r")"
+)
+_NO_TRACK_RECORD_RE = re.compile(
+    r"(?i)("
+    r"\bfirst\s+(?:ever\s+)?(?:edition|cohort|annual|year|cycle|competition|summit|conference)\b"
+    r"|\binaugural\s+(?:edition|cohort|programme|program|competition|summit|conference|award|grant)\b"
+    r"|\bpilot\s+(?:edition|cohort|programme|program|cycle)\b"
+    r"|\bnewly\s+(?:launched|established|created|founded)\b"
+    r"|\b(?:just\s+)?launched\s+in\s+20(?:2[5-9])\b"
+    r"|\bno\s+(?:prior|previous)\s+(?:edition|cohort|track\s+record|experience)\b"
+    r")"
+)
+_CRAFTY_TEXT_RE = re.compile(
+    r"(?i)(under\s+construction|website\s+coming\s+soon|template\s+site|"
+    r"click\s+the\s+link\s+below\s+to\s+pay|pay\s+via\s+whatsapp|send\s+money\s+to\s+(?:the\s+)?(?:account|number))"
+)
+_GENERIC_ORG_WORDS = {
+    "the", "and", "for", "of", "foundation", "foundations", "trust", "initiative",
+    "program", "programme", "project", "global", "international", "africa", "african",
+    "youth", "students", "student", "scholarship", "scholarships", "fellowship",
+    "fellowships", "grant", "grants", "award", "awards", "opportunity",
+    "opportunities", "university", "college", "institute", "center", "centre",
+    "council", "society", "association", "organization", "organisation", "inc",
+    "ltd", "limited", "group", "network", "alliance", "fund", "office", "ministry",
+    "department", "school", "academy", "company", "corp", "corporation", "lab",
+    "labs", "forum", "summit", "conference", "competition", "challenge",
+}
+
+
+def _organizer_tokens(organizer: object) -> set[str]:
+    text = _norm_text(organizer)
+    return {
+        tok for tok in re.findall(r"[a-z0-9]+", text)
+        if len(tok) >= 3 and tok not in _GENERIC_ORG_WORDS
+    }
+
+
+def normalize_llm_skepticism(value: object) -> dict[str, bool]:
+    """Accept either a bool dict or a list of triggered signal keys."""
+    out: dict[str, bool] = {}
+    if isinstance(value, dict):
+        aliases = {
+            "no_social": "no_social_media",
+            "no_social_media_pages": "no_social_media",
+            "money_before_form": "money_before_access",
+            "pay_before_access": "money_before_access",
+            "crafty_site": "crafty_website",
+            "website_looks_crafty": "crafty_website",
+            "no_aggregator_coverage": "no_external_coverage",
+            "no_other_sites": "no_external_coverage",
+            "no_coverage": "no_external_coverage",
+            "no_history": "no_track_record",
+            "no_track_record_of_work": "no_track_record",
+        }
+        for raw_k, raw_v in value.items():
+            k = aliases.get(str(raw_k).strip().lower(), str(raw_k).strip().lower())
+            if k not in SKEPTICISM_KEYS:
+                continue
+            if isinstance(raw_v, str):
+                out[k] = raw_v.strip().lower() in ("true", "yes", "1", "y")
+            else:
+                out[k] = bool(raw_v)
+    elif isinstance(value, (list, tuple, set)):
+        for raw_k in value:
+            k = str(raw_k).strip().lower()
+            if k in SKEPTICISM_KEYS:
+                out[k] = True
+    return out
+
+
+def assess_skepticism(
+    opp: dict | None,
+    page_text: object = "",
+    *,
+    links: list[str] | None = None,
+    source: str = "",
+    listing_url: str = "",
+    source_url: str = "",
+    llm_signals: object = None,
+) -> dict[str, bool]:
+    """Evaluate the five owner-defined skepticism signals.
+
+    LLM judgment is merged with deterministic fallbacks:
+      * `money_before_access` and `crafty_website` trigger if either the text
+        heuristics or the auditor flags them.
+      * `no_social_media` / `no_track_record` prefer the auditor when present;
+        deterministic checks are conservative (we do not accuse an aggregator
+        page of having no social media just because its footer links its own
+        accounts).
+      * `no_external_coverage` is False when the listing itself is on a known
+        aggregator/platform (that is coverage); otherwise the auditor decides
+        or we fall back to "official-only source with no known aggregator".
+    """
+    opp = opp if isinstance(opp, dict) else {}
+    text = " ".join(str(x or "") for x in (
+        page_text,
+        opp.get("title"), opp.get("organizer"), opp.get("summary"),
+        opp.get("instructions"), opp.get("award"),
+    ))
+    links = [str(u) for u in (links or []) if u]
+    app_link = str(opp.get("application_link") or "")
+    all_urls = list(dict.fromkeys([u for u in links + [app_link, listing_url, source_url] if u]))
+    llm = normalize_llm_skepticism(llm_signals)
+
+    aggregator_covered = any(
+        _is_aggregator_url(u) for u in (listing_url, source_url, app_link) if u
+    )
+    if source and str(source).startswith(("wp:", "rss:", "yoma", "search")):
+        aggregator_covered = True
+    if not aggregator_covered:
+        # Links from a page to aggregator hosts also prove external coverage.
+        aggregator_covered = any(_is_aggregator_url(u) for u in links)
+
+    org_tokens = _organizer_tokens(opp.get("organizer"))
+    social_links = [u for u in all_urls if _SOCIAL_HOST_RE.search(u)]
+    social_matches_org = any(
+        any(tok in u.lower() for tok in org_tokens) for u in social_links
+    ) if org_tokens else False
+    page_is_aggregator = any(_is_aggregator_url(u) for u in (listing_url, source_url) if u) or (
+        str(source or "").startswith("wp:")
+        and not bool(_is_official_host(listing_url or source_url))
+    )
+    if social_matches_org:
+        det_no_social = False
+    elif social_links and not page_is_aggregator:
+        det_no_social = False
+    elif social_links and page_is_aggregator:
+        # Aggregator footer/share icons do not prove the organizer has socials;
+        # leave this to the LLM auditor unless the URL clearly names the organizer.
+        det_no_social = True if not org_tokens else ("@" + next(iter(org_tokens)) in text.lower())
+    else:
+        det_no_social = True if not page_is_aggregator else False
+
+    det_money = bool(_MONEY_BEFORE_ACCESS_RE.search(text))
+    official_host_candidates = [u for u in (app_link, listing_url, source_url) if u]
+    det_crafty = any(
+        _CRAFTY_HOST_RE.search((re.sub(r"^https?://", "", u).split("/", 1)[0] or ""))
+        for u in official_host_candidates
+    ) or bool(_CRAFTY_TEXT_RE.search(text))
+    det_no_track = bool(_NO_TRACK_RECORD_RE.search(text))
+
+    if aggregator_covered:
+        det_no_coverage = False
+    else:
+        # Direct official source with no known aggregator post -> signal true.
+        det_no_coverage = bool(listing_url or source_url or app_link)
+
+    out: dict[str, bool] = {}
+    out["no_social_media"] = llm["no_social_media"] if "no_social_media" in llm else det_no_social
+    out["money_before_access"] = bool(det_money or llm.get("money_before_access", False))
+    out["crafty_website"] = bool(det_crafty or llm.get("crafty_website", False))
+    out["no_external_coverage"] = False if aggregator_covered else (
+        llm["no_external_coverage"] if "no_external_coverage" in llm else det_no_coverage
+    )
+    out["no_track_record"] = llm["no_track_record"] if "no_track_record" in llm else det_no_track
+    return {k: bool(out.get(k, False)) for k in SKEPTICISM_KEYS}
+
+
+def _host_of(url: str) -> str:
+    m = re.match(r"^https?://([^/:#]+)", str(url or "").strip(), re.I)
+    return (m.group(1) if m else "").lower()
+
+
+def _is_aggregator_url(url: str) -> bool:
+    """Local copy of the aggregator check to keep quality.py standalone."""
+    host = _host_of(url)
+    if not host:
+        return False
+    host = host[4:] if host.startswith("www.") else host
+    for dom in (
+        "opportunitiesforafricans.com", "opportunitydesk.org", "scholars4dev.com",
+        "afterschoolafrica.com", "oyaop.com", "globalsouthopportunities.com",
+        "opportunitiescorners.com", "scholarshiproar.com", "greatyop.com",
+        "opportunitiesforyouth.org", "scholarshipunion.com", "opportunitiescircle.com",
+        "mladiinfo.eu", "profellow.com", "studyinternational.com", "youthop.com",
+        "yoma.world", "yoma.org", "scholarshipregion.com", "fullyscholarships.com",
+    ):
+        if host == dom or host.endswith("." + dom):
+            return True
+    return False
+
+
+def _is_official_host(url: str) -> bool:
+    host = _host_of(url)
+    if not host or _is_aggregator_url(url):
+        return False
+    return True
+
+
+def skepticism_triggered(signals: dict | None, threshold: int = SKEPTICISM_THRESHOLD) -> list[str]:
+    sig = signals if isinstance(signals, dict) else {}
+    return [k for k in SKEPTICISM_KEYS if bool(sig.get(k))]
+
+
+def skepticism_score(signals: dict | None) -> int:
+    return len(skepticism_triggered(signals))
+
+
 # ------------------------------------------------------------------ queue memory
 def candidate_retry_delay_seconds(status: str, stage: str = "", kind: str = "") -> int:
     """How long to remember a finished candidate before checking it again.

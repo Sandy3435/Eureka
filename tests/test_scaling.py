@@ -66,6 +66,79 @@ def test_strict_title_dedup_does_not_collapse_distinct_job_listings():
     assert idx.match("merchandiser 28 hour smollan cape town", "", "JOBJACK", strict=True) is not None
 
 
+def test_skepticism_signals_trigger_three_or_more_for_draft():
+    import quality
+    opp = {
+        "title": "Global Innovation Grant 2027",
+        "organizer": "Brand New Collective",
+        "summary": "Pay a registration fee to unlock the application form.",
+        "application_link": "https://bit.ly/abc123",
+        "deadline_status": "fixed",
+        "deadline_date": "2099-01-01",
+    }
+    signals = quality.assess_skepticism(
+        opp,
+        "First edition of the grant. Pay a registration fee to unlock the application form. Website under construction.",
+        links=[],
+        source="source:official",
+        listing_url="https://brandnew.example.org/grant",
+        source_url="https://brandnew.example.org/grant",
+    )
+    assert signals["money_before_access"] is True
+    assert signals["crafty_website"] is True
+    assert signals["no_track_record"] is True
+    assert quality.skepticism_score(signals) >= 3
+    assert len(quality.skepticism_triggered(signals)) >= quality.SKEPTICISM_THRESHOLD
+
+
+def test_skepticism_aggregator_coverage_is_not_no_external_coverage():
+    import quality
+    opp = {
+        "title": "Legit Fellowship 2027",
+        "organizer": "Well Known Foundation",
+        "application_link": "https://foundation.org/apply",
+        "deadline_status": "fixed",
+        "deadline_date": "2099-01-01",
+    }
+    signals = quality.assess_skepticism(
+        opp,
+        "Applications are open until 1 January 2099.",
+        links=["https://facebook.com/aggregatorpage", "https://twitter.com/aggregatorpage"],
+        source="wp:opportunitydesk",
+        listing_url="https://opportunitydesk.org/2026/12/26/legit-fellowship/",
+        source_url="https://foundation.org/apply",
+        llm_signals={"no_social_media": False, "no_external_coverage": True},
+    )
+    # The aggregator post itself is external coverage; its footer socials are
+    # not treated as the organizer's socials.
+    assert signals["no_external_coverage"] is False
+    assert signals["no_social_media"] is False
+
+
+def test_final_publish_policy_publishes_non_skeptical_even_with_low_priority():
+    opp = {
+        "title": "Local Grant",
+        "application_link": "https://official.org/apply",
+        "deadline_status": "fixed",
+        "deadline_date": "2099-01-01",
+        "match": 40,
+        "eligibility": {},
+        "evidence": {},
+    }
+    signals = {
+        "no_social_media": False,
+        "money_before_access": False,
+        "crafty_website": False,
+        "no_external_coverage": False,
+        "no_track_record": False,
+    }
+    assert main.should_publish_final(opp, signals) is True
+    skeptical = {**signals, "no_social_media": True, "no_track_record": True, "crafty_website": True}
+    assert main.should_publish_final(opp, skeptical) is False
+    assert main.should_publish_final({**opp, "deadline_date": "2020-01-01"}, signals) is False
+    assert main.should_publish_final({**opp, "application_link": "https://opportunitydesk.org/post"}, signals) is False
+
+
 def test_validate_days_left_computed_from_deadline_date():
     opp, err = main.validate_opportunity({
         "title": "Test", "deadline_date": "2099-01-01", "days_left": 999,

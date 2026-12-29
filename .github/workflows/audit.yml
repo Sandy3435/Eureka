@@ -39,7 +39,7 @@ jobs:
           ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
         run: |
           set -o pipefail
-          python scraper/main.py --mode audit --limit 200 --max-seconds 900 2>&1 | tee audit_run.log
+          python scraper/main.py --mode audit --reconsider-drafts --limit 300 --max-seconds 1200 2>&1 | tee audit_run.log
 
       - name: Publish run summary
         if: always()

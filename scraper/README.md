@@ -63,10 +63,22 @@ API. Add a new platform with a config block — see the disabled template
   `deadline_date`; the model is told not to output it.
 * **Audit off the hot path:** `AUDIT_MODE=batch` (default) inserts approvals as
   drafts (`published=false`) and flags `needs_audit` in `scrape_candidates.meta`;
-  the separate `--mode audit` pass runs Groq in batches and publishes only if
-  the existing auto-publish gates still pass. `AUDIT_MODE=hot` immediately
-  audits only `full_ride` / high-priority rows; `AUDIT_MODE=off` restores direct
-  auto-publish without Groq audit.
+  the separate `--mode audit` pass runs Groq in batches as the final vet, then
+  publishes unless the row is skeptical or fails a hard safety gate.
+  `AUDIT_MODE=hot` immediately audits only `full_ride` / high-priority rows;
+  `AUDIT_MODE=off` restores direct auto-publish without Groq audit.
+* **Skepticism draft rule (2026-12-29):** the final audit judges five signals:
+  no organizer social media, money requested before basic access/application
+  form, crafty/untrustworthy website, no external coverage on popular
+  aggregators, and no track record. Rows with **3 or more** signals stay drafts;
+  everyone else publishes automatically (low `match` priority, missing
+  eligibility or unverified evidence quotes no longer force a draft by
+  themselves). Hard safety gates still block closed/unknown cycles,
+  aggregator/hub application links, dead links, and unsubstantiated
+  `full_ride=true` claims.
+* **Reconsider existing drafts:** after deploying the policy run
+  `python scraper/main.py --mode audit --reconsider-drafts --limit 500` to
+  re-evaluate previously audit-approved drafts without spending extra LLM calls.
 
 ### Dedup before fetch and before LLM
 
@@ -93,6 +105,7 @@ python scraper/main.py --mode all --limit 100 --max-seconds 1800
 python scraper/main.py --mode discover --max-seconds 420
 python scraper/main.py --mode vet --limit 150 --max-seconds 1800
 python scraper/main.py --mode audit --limit 200 --max-seconds 900
+python scraper/main.py --mode audit --reconsider-drafts --limit 500 --max-seconds 900
 
 # Filter one platform while testing
 python scraper/main.py --mode discover --source yoma --no-search --dry-run

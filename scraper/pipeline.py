@@ -903,10 +903,17 @@ async def run_vetting(
                         reason=f"duplicate after vetting ({dup.get('reason')})", title=opp.get("title"),
                         meta=_merge_candidate_meta(cand, {}))
             return
-        would_publish = bool(core.should_auto_publish(opp))
+        listing_url = str((cand.get("meta") or {}).get("listing_url") or "")
+        signals = quality.assess_skepticism(
+            opp, page_text, links=page_links,
+            source=str(cand.get("source") or ""), listing_url=listing_url,
+            source_url=source_url,
+        )
+        would_publish = bool(core.should_publish_final(opp, signals))
         needs_audit = False
         force_draft = False
         audited_now = False
+        audit_verdict = None
         if AUDIT_MODE == "batch":
             force_draft = True
             needs_audit = True
@@ -914,7 +921,9 @@ async def run_vetting(
             priority = core.compute_priority(opp)
             if would_publish and (opp.get("full_ride") or priority >= 85):
                 try:
-                    audit = await asyncio.to_thread(vetter.audit_one, source_url, page_text, opp)
+                    audit = await asyncio.wait_for(asyncio.to_thread(
+                        vetter.audit_one, source_url, page_text, opp, page_links
+                    ), max(10.0, deadline - time.monotonic()))
                 except Exception as exc:  # noqa: BLE001
                     core.log(f"  -> hot audit unavailable ({str(exc)[:60]}); deferring to batch")
                     audit = None
@@ -928,8 +937,20 @@ async def run_vetting(
                     return
                 if audit and audit.get("verdict") == "APPROVED":
                     audited_now = True
+                    audit_verdict = "APPROVED"
                     if isinstance(audit.get("corrections"), dict):
                         opp = _apply_corrections(opp, audit["corrections"], page_text)
+                    signals = quality.assess_skepticism(
+                        opp, page_text, links=page_links,
+                        source=str(cand.get("source") or ""), listing_url=listing_url,
+                        source_url=source_url, llm_signals=audit.get("skepticism"),
+                    )
+                    would_publish = bool(core.should_publish_final(opp, signals, audit_verdict="APPROVED"))
+                    if not would_publish:
+                        force_draft = True
+                else:
+                    force_draft = True
+                    needs_audit = True
             else:
                 force_draft = True
                 needs_audit = True
@@ -941,7 +962,9 @@ async def run_vetting(
             opp["published"] = published_sim
         else:
             try:
-                opp_id = core.insert_opportunity(supabase, opp, force_draft=force_draft)
+                opp_id = core.insert_opportunity(
+                    supabase, opp, force_draft=force_draft, publish_decision=would_publish
+                )
             except core.DuplicateOpportunity:
                 stats["deduped"] += 1
                 _record_stage(stats, "DUPLICATE")
@@ -973,10 +996,24 @@ async def run_vetting(
             stats["published"] += 1
         else:
             stats["drafts"] += 1
+        triggered = quality.skepticism_triggered(signals)
+        if force_draft and needs_audit:
+            draft_reason = "awaiting_final_audit"
+        elif not would_publish and triggered:
+            draft_reason = "skepticism:" + ",".join(triggered)
+        elif not would_publish:
+            draft_reason = "final_publish_gate"
+        else:
+            draft_reason = ""
         meta = _merge_candidate_meta(cand, {
             "needs_audit": bool(needs_audit),
             "audited": bool(audited_now or not needs_audit),
             "would_publish": bool(would_publish),
+            "skepticism": signals,
+            "skepticism_score": len(triggered),
+            "skeptical_signals": triggered,
+            "audit_verdict": audit_verdict or (cand.get("meta") or {}).get("audit_verdict"),
+            "draft_reason": draft_reason,
             "approved_at": _utcnow().isoformat(),
         })
         await _mark(cand, "approved", title=opp.get("title"), opportunity_id=opp_id, meta=meta)
@@ -1194,18 +1231,33 @@ async def run_audit(
         core.log("Audit: scrape_candidates table not available; nothing to audit")
         stats["stop_reason"] = "no_queue_table"
         return
-    if vetter is None or not vetter.available():
-        stats["stop_reason"] = "ai_cooldown"
-        core.log("Audit: no AI provider available")
-        return
     limit = args.limit or 100
-    pending = store.load_pending_audit(limit=limit)
-    core.log(f"Audit: {len(pending)} approved candidate(s) awaiting Groq second-brain audit")
-    if not pending:
-        stats["stop_reason"] = "queue_exhausted"
+    pending: list[dict] = []
+    if vetter is not None and vetter.available():
+        pending = store.load_pending_audit(limit=limit)
+    reconsider = []
+    if getattr(args, "reconsider_drafts", False):
+        reconsider = store.load_audited_drafts(limit=limit)
+    core.log(
+        f"Audit: {len(pending)} candidate(s) awaiting final LLM audit; "
+        f"{len(reconsider)} previously audited draft(s) to reconsider"
+    )
+    if not pending and not reconsider:
+        missing_ai = vetter is None or not vetter.available()
+        stats["stop_reason"] = "ai_cooldown" if missing_ai else "queue_exhausted"
+        if missing_ai:
+            core.log("Audit: no AI provider available for pending audit")
         return
+    if pending and (vetter is None or not vetter.available()):
+        core.log("Audit: AI unavailable; pending rows left for next run")
+
     # Load corresponding opportunity rows in chunks.
-    opp_ids = [str(p.get("opportunity_id")) for p in pending if p.get("opportunity_id")]
+    all_recs: list[tuple[str, dict]] = [("pending", r) for r in pending] + [
+        ("reconsider", r) for r in reconsider
+    ]
+    opp_ids = list(dict.fromkeys(
+        str(r.get("opportunity_id")) for _, r in all_recs if r.get("opportunity_id")
+    ))
     opp_by_id: dict[str, dict] = {}
     for i in range(0, len(opp_ids), 100):
         chunk = opp_ids[i:i + 100]
@@ -1216,136 +1268,229 @@ async def run_audit(
         except Exception as exc:  # noqa: BLE001
             core.log(f"Audit: could not load opportunities: {str(exc)[:100]}")
             return
-    work = [p for p in pending if str(p.get("opportunity_id")) in opp_by_id]
-    core.log(f"Audit: {len(work)} opportunity row(s) are live in opportunities table")
-    idx = 0
+
+    seen_opps: set[str] = set()
+    reconsider_work: list[tuple[dict, dict]] = []
+    pending_work: list[tuple[dict, dict]] = []
+    for kind, rec in all_recs:
+        oid = str(rec.get("opportunity_id") or "")
+        opp = opp_by_id.get(oid)
+        if not oid or not opp or oid in seen_opps:
+            continue
+        if kind == "reconsider" and opp.get("published"):
+            continue
+        seen_opps.add(oid)
+        (reconsider_work if kind == "reconsider" else pending_work).append((rec, opp))
+    core.log(
+        f"Audit: live rows — reconsider={len(reconsider_work)}, pending_llm={len(pending_work)}"
+    )
+
+    async def _get_text(rec: dict, opp: dict, *, use_stored_only: bool = False):
+        meta = dict(rec.get("meta") or {})
+        links = [str(u) for u in (meta.get("page_links") or []) if isinstance(u, str)]
+        cand = {
+            "url": rec.get("url") or opp.get("source_url") or opp.get("application_link") or "",
+            "title": rec.get("title") or opp.get("title") or "",
+            "text": rec.get("text") or "",
+            "meta": meta,
+            "platform": rec.get("platform") or "",
+        }
+        text = str(cand.get("text") or "")
+        if text and len(text.strip()) >= 120 and (
+            use_stored_only or meta.get("content_complete")
+        ):
+            return rec, opp, text, links
+        if use_stored_only and text.strip():
+            return rec, opp, text, links
+        page = await fetch_candidate_page(
+            fetcher, {**cand, "meta": {**meta, "content_complete": False}}
+        )
+        text = page.get("text") or text or ""
+        if page.get("links"):
+            links = list(dict.fromkeys(links + [str(u) for u in page["links"] if isinstance(u, str)]))
+        return rec, opp, text, links
+
+    def _publish_patch(opp_new: dict, opp_old: dict, now: datetime.datetime) -> dict:
+        return {
+            "published": True,
+            "verified_at": now.isoformat(),
+            "last_checked_at": now.isoformat(),
+            "next_recheck_at": (
+                now + datetime.timedelta(
+                    days=7 if str(opp_new.get("deadline_status") or "").lower() == "rolling" else 14
+                )
+            ).isoformat(),
+            "match": opp_new.get("match"),
+            "eligibility": opp_new.get("eligibility"),
+            "evidence": opp_new.get("evidence"),
+            "deadline": opp_new.get("deadline") or opp_old.get("deadline") or "",
+            "deadline_date": opp_new.get("deadline_date"),
+            "deadline_status": opp_new.get("deadline_status") or opp_old.get("deadline_status") or "",
+            "award": opp_new.get("award") or opp_old.get("award") or "",
+            "summary": opp_new.get("summary") or opp_old.get("summary") or "",
+            "full_ride": bool(opp_new.get("full_ride")),
+            "fly_in": bool(opp_new.get("fly_in")),
+        }
+
+    def _apply_decision(rec: dict, opp: dict, opp_new: dict, text: str, links: list[str],
+                        *, audit_verdict: str, llm_signals, audit_reason: str,
+                        allow_publish: bool = True) -> None:
+        now = _utcnow()
+        meta = dict(rec.get("meta") or {})
+        listing_url = str((rec.get("meta") or {}).get("listing_url") or "")
+        signals = quality.assess_skepticism(
+            opp_new, text, links=links, source=str(rec.get("source") or ""),
+            listing_url=listing_url, source_url=str(opp_new.get("source_url") or opp.get("source_url") or ""),
+            llm_signals=llm_signals,
+        )
+        triggered = quality.skepticism_triggered(signals)
+        opp_new["match"] = core.compute_priority(opp_new)
+        can_publish = bool(
+            allow_publish and core.should_publish_final(opp_new, signals, audit_verdict=audit_verdict)
+        )
+        draft_reason = ""
+        if not can_publish:
+            if len(triggered) >= quality.SKEPTICISM_THRESHOLD:
+                draft_reason = "skepticism:" + ",".join(triggered)
+            else:
+                draft_reason = "final_publish_gate"
+        meta.update({
+            "needs_audit": False,
+            "audited": True,
+            "audit_verdict": audit_verdict,
+            "audit_reason": str(audit_reason or "")[:300],
+            "audited_at": now.isoformat(),
+            "skepticism": signals,
+            "llm_skepticism": llm_signals if isinstance(llm_signals, (dict, list)) else {},
+            "skepticism_score": len(triggered),
+            "skeptical_signals": triggered,
+            "draft_reason": draft_reason,
+        })
+        if can_publish:
+            stats["published"] = int(stats.get("published") or 0) + 1
+            if not args.dry_run:
+                patch = _publish_patch(opp_new, opp, now)
+                try:
+                    supabase.table("opportunities").update(patch).eq("id", str(rec.get("opportunity_id"))).execute()
+                except Exception as exc:  # noqa: BLE001
+                    core.log(f"Audit: publish update failed: {str(exc)[:80]}")
+            core.log(f"Audit: APPROVED + published {str(opp_new.get('title'))[:70]}")
+        else:
+            stats["drafts"] = int(stats.get("drafts") or 0) + 1
+            core.log(
+                f"Audit: kept draft ({draft_reason}) {str(opp_new.get('title'))[:70]}"
+            )
+        store.patch_meta(rec.get("url") or "", rec.get("source") or "", meta)
+
     audited = 0
-    while idx < len(work):
+    # 1) Reconsider previously audited APPROVED drafts under the new skepticism
+    # policy (no extra LLM call needed — the final audit verdict is stored).
+    idx = 0
+    while idx < len(reconsider_work):
         if time.monotonic() >= deadline - 5:
             stats["stop_reason"] = "time_limit"
             break
-        if not vetter.available():
-            stats["stop_reason"] = "ai_cooldown"
-            break
-        chunk = work[idx:idx + 8]
+        chunk = reconsider_work[idx:idx + 10]
         idx += len(chunk)
-        # Fetch page text (stored candidate content first, else fetch).
-        async def _get_text(rec: dict) -> tuple[dict, dict, str]:
-            opp = opp_by_id[str(rec.get("opportunity_id"))]
-            cand = {
-                "url": rec.get("url") or opp.get("source_url") or opp.get("application_link") or "",
-                "title": rec.get("title") or opp.get("title") or "",
-                "text": rec.get("text") or "",
-                "meta": rec.get("meta") or {},
-            }
-            if not (cand["text"] and (cand["meta"] or {}).get("content_complete")):
-                page = await fetch_candidate_page(
-                    fetcher, {**cand, "meta": {**(cand["meta"] or {}), "content_complete": False}}
-                )
-                text = page.get("text") or cand["text"] or ""
-            else:
-                text = cand["text"]
-            return rec, opp, text
-        texts = await asyncio.gather(*(_get_text(r) for r in chunk))
-        audit_items = []
-        item_map: dict[str, tuple[dict, dict, str]] = {}
-        for rec, opp, text in texts:
+        texts = await asyncio.gather(*(_get_text(r, o, use_stored_only=True) for r, o in chunk))
+        for rec, opp, text, links in texts:
             if not text or len(text.strip()) < 80:
-                core.log(f"Audit: skipping {rec.get('url')} (no page text)")
-                continue
-            aid = str(rec.get("opportunity_id"))
-            item_map[aid] = (rec, opp, text)
-            audit_items.append({
-                "id": aid,
-                "url": rec.get("url") or opp.get("source_url") or opp.get("application_link") or "",
-                "text": text,
-                "opportunity": opp,
-            })
-        if not audit_items:
-            continue
-        try:
-            audit_results = await asyncio.to_thread(vetter.audit_batch, audit_items)
-        except VetterUnavailable as exc:
-            core.log(f"Audit: AI unavailable ({str(exc)[:80]}); stopping")
-            stats["stop_reason"] = "ai_cooldown"
-            break
-        except Exception as exc:  # noqa: BLE001
-            core.log(f"Audit: batch error ({str(exc)[:100]}); stopping")
-            stats["stop_reason"] = "ai_error"
-            break
-        for aid, (rec, opp, text) in item_map.items():
-            result = audit_results.get(aid)
-            if not result:
+                core.log(f"Audit: skipping reconsider {rec.get('url')} (no page text)")
                 continue
             audited += 1
-            now = _utcnow()
-            verdict = str(result.get("verdict") or "").upper()
-            meta = dict(rec.get("meta") or {})
-            if verdict == "REJECTED":
-                stats["rejected"] += 1
-                _record_stage(stats, "AUDIT")
-                core.log(f"Audit: REJECTED {str(opp.get('title'))[:70]} :: {str(result.get('reason'))[:80]}")
-                if not args.dry_run:
-                    try:
-                        supabase.table("opportunities").update({
-                            "published": False,
-                            "last_checked_at": now.isoformat(),
-                        }).eq("id", aid).execute()
-                    except Exception as exc:  # noqa: BLE001
-                        core.log(f"Audit: update failed: {str(exc)[:80]}")
-                meta.update({
-                    "needs_audit": False, "audited": True, "audit_verdict": "REJECTED",
-                    "audit_reason": str(result.get("reason") or "")[:300],
-                    "audited_at": now.isoformat(),
-                })
-                store.patch_meta(rec.get("url") or "", rec.get("source") or "", meta)
-                continue
-            # APPROVED: apply corrections, then publish only if auto-publish gates pass.
             opp_new = dict(opp)
-            if isinstance(result.get("corrections"), dict) and result["corrections"]:
-                opp_new = _apply_corrections(opp_new, result["corrections"], text)
-            opp_new["match"] = core.compute_priority(opp_new)
-            can_publish = bool(core.should_auto_publish(opp_new))
-            meta.update({
-                "needs_audit": False, "audited": True, "audit_verdict": "APPROVED",
-                "audit_reason": str(result.get("reason") or "")[:300],
-                "audited_at": now.isoformat(),
-            })
-            if can_publish:
-                stats["published"] = int(stats.get("published") or 0) + 1
-                if not args.dry_run:
-                    patch = {
-                        "published": True,
-                        "verified_at": now.isoformat(),
-                        "last_checked_at": now.isoformat(),
-                        "next_recheck_at": (
-                            now + datetime.timedelta(
-                                days=7 if str(opp_new.get("deadline_status") or "").lower() == "rolling" else 14
-                            )
-                        ).isoformat(),
-                        "match": opp_new.get("match"),
-                        "eligibility": opp_new.get("eligibility"),
-                        "evidence": opp_new.get("evidence"),
-                        "deadline": opp_new.get("deadline") or opp.get("deadline") or "",
-                        "deadline_date": opp_new.get("deadline_date"),
-                        "deadline_status": opp_new.get("deadline_status") or opp.get("deadline_status") or "",
-                        "award": opp_new.get("award") or opp.get("award") or "",
-                        "summary": opp_new.get("summary") or opp.get("summary") or "",
-                        "full_ride": bool(opp_new.get("full_ride")),
-                        "fly_in": bool(opp_new.get("fly_in")),
-                    }
-                    try:
-                        supabase.table("opportunities").update(patch).eq("id", aid).execute()
-                    except Exception as exc:  # noqa: BLE001
-                        core.log(f"Audit: publish update failed: {str(exc)[:80]}")
-                core.log(f"Audit: APPROVED + published {str(opp_new.get('title'))[:70]}")
-            else:
-                stats["drafts"] = int(stats.get("drafts") or 0) + 1
-                core.log(f"Audit: APPROVED (kept draft, gates not met) {str(opp_new.get('title'))[:70]}")
-            store.patch_meta(rec.get("url") or "", rec.get("source") or "", meta)
+            _apply_decision(
+                rec, opp, opp_new, text, links,
+                audit_verdict="APPROVED",
+                llm_signals=(rec.get("meta") or {}).get("llm_skepticism"),
+                audit_reason=str((rec.get("meta") or {}).get("audit_reason") or ""),
+            )
+
+    # 2) Pending rows: final Groq/Gemini audit with skepticism scoring.
+    if pending_work and (vetter is None or not vetter.available()):
+        if stats.get("stop_reason") == "queue_exhausted":
+            stats["stop_reason"] = "ai_cooldown"
+    idx = 0
+    if vetter is not None and vetter.available():
+        while idx < len(pending_work):
+            if time.monotonic() >= deadline - 5:
+                stats["stop_reason"] = "time_limit"
+                break
+            if not vetter.available():
+                stats["stop_reason"] = "ai_cooldown"
+                break
+            chunk = pending_work[idx:idx + 8]
+            idx += len(chunk)
+            texts = await asyncio.gather(*(_get_text(r, o, use_stored_only=False) for r, o in chunk))
+            audit_items = []
+            item_map: dict[str, tuple[dict, dict, str, list[str]]] = {}
+            for rec, opp, text, links in texts:
+                if not text or len(text.strip()) < 80:
+                    core.log(f"Audit: skipping {rec.get('url')} (no page text)")
+                    continue
+                aid = str(rec.get("opportunity_id"))
+                item_map[aid] = (rec, opp, text, links)
+                audit_items.append({
+                    "id": aid,
+                    "url": rec.get("url") or opp.get("source_url") or opp.get("application_link") or "",
+                    "text": text,
+                    "links": links,
+                    "opportunity": opp,
+                })
+            if not audit_items:
+                continue
+            try:
+                audit_results = await asyncio.to_thread(vetter.audit_batch, audit_items)
+            except VetterUnavailable as exc:
+                core.log(f"Audit: AI unavailable ({str(exc)[:80]}); stopping")
+                stats["stop_reason"] = "ai_cooldown"
+                break
+            except Exception as exc:  # noqa: BLE001
+                core.log(f"Audit: batch error ({str(exc)[:100]}); stopping")
+                stats["stop_reason"] = "ai_error"
+                break
+            for aid, (rec, opp, text, links) in item_map.items():
+                if aid not in audit_results:
+                    continue
+                result = audit_results.get(aid)
+                if not result:
+                    continue
+                audited += 1
+                now = _utcnow()
+                verdict = str(result.get("verdict") or "").upper()
+                meta = dict(rec.get("meta") or {})
+                if verdict == "REJECTED":
+                    stats["rejected"] += 1
+                    _record_stage(stats, "AUDIT")
+                    core.log(f"Audit: REJECTED {str(opp.get('title'))[:70]} :: {str(result.get('reason'))[:80]}")
+                    if not args.dry_run:
+                        try:
+                            supabase.table("opportunities").update({
+                                "published": False,
+                                "last_checked_at": now.isoformat(),
+                            }).eq("id", aid).execute()
+                        except Exception as exc:  # noqa: BLE001
+                            core.log(f"Audit: update failed: {str(exc)[:80]}")
+                    meta.update({
+                        "needs_audit": False, "audited": True, "audit_verdict": "REJECTED",
+                        "audit_reason": str(result.get("reason") or "")[:300],
+                        "llm_skepticism": result.get("skepticism") or {},
+                        "audited_at": now.isoformat(),
+                    })
+                    store.patch_meta(rec.get("url") or "", rec.get("source") or "", meta)
+                    continue
+                opp_new = dict(opp)
+                if isinstance(result.get("corrections"), dict) and result["corrections"]:
+                    opp_new = _apply_corrections(opp_new, result["corrections"], text)
+                # Persist LLM skepticism in meta too (used when reconsidering).
+                llm_sig = result.get("skepticism") if isinstance(result.get("skepticism"), (dict, list)) else {}
+                _apply_decision(
+                    rec, opp, opp_new, text, links,
+                    audit_verdict="APPROVED",
+                    llm_signals=llm_sig,
+                    audit_reason=str(result.get("reason") or ""),
+                )
     stats["audited"] = audited
-    if stats.get("stop_reason") == "queue_exhausted":
-        pass
 
 
 # ------------------------------------------------------------------------- CLI
@@ -1368,6 +1513,9 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-search", action="store_true", help="Skip query-based search discovery")
     p.add_argument("--force-sources", action="store_true", help="Ignore last_checked_at/next_check_at schedule")
     p.add_argument("--ignore-queue", action="store_true", help="Do not load persisted queued candidates")
+    p.add_argument("--reconsider-drafts", action="store_true",
+                   help="Audit mode: re-evaluate previously audit-approved drafts and publish those "
+                        "that pass the new skepticism policy (no extra LLM call)")
     return p
 
 

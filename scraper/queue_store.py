@@ -206,6 +206,33 @@ class CandidateStore:
                     break
         return out
 
+    def load_audited_drafts(self, limit: int = 300) -> list[dict]:
+        """Previously approved-by-auditor candidates whose opportunities are
+        still drafts (for the one-time policy reconsideration pass)."""
+        if not self.available or self.supabase is None:
+            return []
+        try:
+            res = (
+                self.supabase.table("scrape_candidates")
+                .select(self._select_cols() + ",updated_at")
+                .eq("status", "approved")
+                .order("updated_at", desc=True)
+                .limit(max(limit * 4, 1000))
+                .execute()
+            )
+        except Exception:
+            return []
+        out: list[dict] = []
+        for row in (res.data or []):
+            rec = self._reconstruct(row)
+            meta = rec.get("meta") or {}
+            if str(meta.get("audit_verdict") or "").upper() == "APPROVED" and meta.get("audited"):
+                rec["updated_at"] = row.get("updated_at")
+                out.append(rec)
+                if len(out) >= limit:
+                    break
+        return out
+
     # -------------------------------------------------------------- write paths
     def enqueue(self, cand: dict) -> bool:
         if self.dry_run or self.supabase is None or not self.available:
