@@ -99,8 +99,10 @@ def main(argv: list[str] | None = None) -> int:
             if uploader is None:
                 print("ERROR: --upload needs SUPABASE_URL/SERVICE_ROLE_KEY or --local-dir")
                 return 1
+    stock_enabled = os.getenv("MEDIA_STOCK", "1").strip().lower() not in ("0", "false", "no", "off")
     resolver = media.MediaResolver(
         uploader=uploader, dry_run=dry_run, max_hero_candidates=args.max_candidates,
+        stock_fetcher=media.fetch_stock_image if stock_enabled else None,
     )
     results = []
     print(f"Testing {len(rows)} URL(s) (upload={bool(args.upload)})", flush=True)

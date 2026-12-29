@@ -4,17 +4,23 @@ import { organizerInitials, organizerLogo, organizerName } from '../lib/opportun
 
 interface OrganizerLogoProps {
   opp: Opportunity
-  size?: 'sm' | 'md' | 'lg'
+  size?: 'xs' | 'sm' | 'md' | 'lg'
   className?: string
 }
 
 const SIZE_CLASS = {
+  xs: 'h-5 w-5 rounded-md text-[9px]',
   sm: 'h-7 w-7 rounded-[9px] text-[10px]',
   md: 'h-9 w-9 rounded-[10px] text-[11px]',
   lg: 'h-11 w-11 rounded-xl text-[13px]',
 } as const
 
-const ICON_SIZE = { sm: 'text-[20px]', md: 'text-[24px]', lg: 'text-[30px]' } as const
+const ICON_SIZE = {
+  xs: 'text-[15px]',
+  sm: 'text-[20px]',
+  md: 'text-[24px]',
+  lg: 'text-[30px]',
+} as const
 
 /** Organiser logo with an initials fallback; never shows a broken image. */
 export default function OrganizerLogo({ opp, size = 'md', className = '' }: OrganizerLogoProps) {
@@ -37,8 +43,17 @@ export default function OrganizerLogo({ opp, size = 'md', className = '' }: Orga
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
+          onLoad={(event) => {
+            const img = event.currentTarget
+            const isVector = /\.svg(\?|$)/i.test(src) || src.startsWith('data:image/svg')
+            // Avoid blowing up a 16px/32px favicon into a blurry chip; show the
+            // clean initials fallback instead (stored official logos are >=128px).
+            if (!isVector && img.naturalWidth > 0 && img.naturalWidth < 48) {
+              setFailed(true)
+            }
+          }}
           onError={() => setFailed(true)}
-          className={`h-full w-full object-contain p-1 ${ICON_SIZE[size]}`}
+          className={`h-full w-full object-contain p-0.5 ${ICON_SIZE[size]}`}
         />
       </span>
     )

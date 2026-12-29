@@ -567,6 +567,127 @@ def test_stock_fallback_is_optional_and_attribute_visible(tmp_path):
     assert res2.fields["image_source"] == "monogram"
 
 
+def test_stock_queries_are_thematic_and_unique():
+    qs = media.stock_queries("Fellowship", "Youth Climate Leadership Fellowship 2027")
+    assert len(qs) == len(set(q.lower() for q in qs))
+    assert any("climate" in q for q in qs)
+    assert any("leaders meeting" in q for q in qs)
+    assert "happy youth students" in qs
+    qs2 = media.stock_queries("Scholarship", "Women in STEM Scholarship")
+    assert any("women" in q or "girls" in q for q in qs2)
+    assert any("laboratory" in q or "scientists" in q for q in qs2)
+
+
+def test_wikimedia_commons_stock_provider_picks_licensed_hd_photos(monkeypatch):
+    media.reset_stock_state()
+    img1 = make_image(1600, 900, color=(30, 110, 170), detail_box=(100, 100, 700, 600))
+    img2 = make_image(1500, 1000, color=(140, 60, 120), detail_box=(50, 50, 1200, 900))
+    calls = {"search": 0, "info": 0, "download": []}
+
+    def fake_json(url, params, timeout=10.0):
+        if "rest.php" in url:
+            calls["search"] += 1
+            if params.get("q") == "students graduation":
+                return {"pages": [
+                    {"title": "File:Happy students graduation.jpg"},
+                    {"title": "File:Logo of university.png"},
+                    {"title": "File:Youth meeting workshop.png"},
+                    {"title": "File:Tall portrait.jpg"},
+                    {"title": "File:NC licensed photo.jpg"},
+                ]}
+            return {"pages": []}
+        calls["info"] += 1
+        return {"query": {"pages": {
+            "1": {"title": "File:Happy students graduation.jpg", "imageinfo": [{
+                "width": 1600, "height": 900, "mime": "image/jpeg",
+                "url": "https://upload.wikimedia.org/a.jpg",
+                "thumburl": "https://upload.wikimedia.org/thumb/a.jpg",
+                "descriptionurl": "https://commons.wikimedia.org/wiki/File:A",
+                "extmetadata": {
+                    "LicenseShortName": {"value": "CC BY-SA 4.0"},
+                    "Artist": {"value": "<a href='#'>Ada Photographer</a>"},
+                },
+            }]},
+            "2": {"title": "File:Youth meeting workshop.png", "imageinfo": [{
+                "width": 1500, "height": 1000, "mime": "image/png",
+                "url": "https://upload.wikimedia.org/b.png",
+                "descriptionurl": "https://commons.wikimedia.org/wiki/File:B",
+                "extmetadata": {
+                    "LicenseShortName": {"value": "CC0"},
+                    "Artist": {"value": "Commons Contributor"},
+                },
+            }]},
+            "3": {"title": "File:Tall portrait.jpg", "imageinfo": [{
+                "width": 900, "height": 1400, "mime": "image/jpeg",
+                "url": "https://upload.wikimedia.org/portrait.jpg", "thumburl": "",
+                "extmetadata": {"LicenseShortName": {"value": "CC0"}},
+            }]},
+            "4": {"title": "File:NC licensed photo.jpg", "imageinfo": [{
+                "width": 1600, "height": 900, "mime": "image/jpeg",
+                "url": "https://upload.wikimedia.org/nc.jpg", "thumburl": "",
+                "extmetadata": {"LicenseShortName": {"value": "CC BY-NC 4.0"}},
+            }]},
+        }}}
+
+    def fake_fetch(url, **kwargs):
+        calls["download"].append(url)
+        data = img1 if "a.jpg" in url else img2
+        mime = "image/jpeg" if "a.jpg" in url else "image/png"
+        return {"data": data, "mime": mime, "kind": "raster", "final_url": url, "bytes": len(data)}
+
+    monkeypatch.setattr(media, "_commons_get_json", fake_json)
+    monkeypatch.setattr(media, "fetch_image", fake_fetch)
+    first = media.fetch_commons_stock_image("Scholarship", "Graduation Scholarship")
+    assert first and first["provider"] == "wikimedia_commons"
+    assert "Ada Photographer" in first["attribution"]
+    assert "CC BY-SA 4.0" in first["attribution"] and "Wikimedia Commons" in first["attribution"]
+    assert first["url"].startswith("https://commons.wikimedia.org/wiki/File:")
+    assert first["img"].size == (1600, 900)
+    # Rejected: logo filename, tall portrait, NC license; only 2 valid candidates.
+    assert "logo" not in first["attribution"].lower()
+    assert all("portrait" not in u and "nc.jpg" not in u for u in calls["download"])
+    second = media.fetch_commons_stock_image("Scholarship", "Graduation Scholarship")
+    assert second and second["url"] != first["url"]
+    assert second["attribution"].startswith("Photo: Commons Contributor / Wikimedia Commons (CC0)")
+    # Pool exhausted -> next queries return empty -> None (caller uses monogram).
+    third = media.fetch_commons_stock_image("Scholarship", "Graduation Scholarship")
+    assert third is None
+    media.reset_stock_state()
+
+
+def test_force_stock_upgrade_skips_page_fetch_and_uses_stock(tmp_path, monkeypatch):
+    media.reset_stock_state()
+    stock_img = Image.open(io.BytesIO(make_image(1600, 900, color=(70, 130, 90))))
+
+    def fake_stock(category, title):
+        return {
+            "data": make_image(1600, 900, color=(70, 130, 90)),
+            "img": stock_img, "url": "https://commons.wikimedia.org/wiki/File:Meeting",
+            "attribution": "Photo: Ada / Wikimedia Commons (CC BY 4.0)",
+            "provider": "wikimedia_commons",
+        }
+
+    def boom_page(url, **kwargs):
+        raise AssertionError("force_stock must not re-fetch the official page")
+
+    resolver = media.MediaResolver(
+        uploader=media.LocalMediaStorage(str(tmp_path)), dry_run=False,
+        image_fetcher=FakeImageFetcher({}), page_fetcher=boom_page,
+        stock_fetcher=fake_stock,
+    )
+    res = resolver.resolve(row(), force_stock=True)
+    assert res.report["tier"] == "stock"
+    assert res.fields["image_source"] == "stock"
+    assert res.fields["image_attribution"].startswith("Photo: Ada / Wikimedia Commons")
+    assert res.fields["image_original_url"].startswith("https://commons.wikimedia.org/")
+    assert res.fields["image_variants"] and res.fields["image_format"] == "webp"
+    # MEDIA_STOCK=0 disables stock even when key-based providers are absent.
+    monkeypatch.setenv("MEDIA_STOCK", "0")
+    assert media.fetch_stock_image("Scholarship", "Graduation") is None
+    monkeypatch.delenv("MEDIA_STOCK", raising=False)
+    media.reset_stock_state()
+
+
 def test_collector_never_uses_aggregator_listing_assets_or_third_party_flyers(tmp_path):
     # Official application link is a Google Form; source_url is an aggregator.
     # Only page_assets from the aggregator are available -> must not be used.

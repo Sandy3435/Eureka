@@ -190,8 +190,14 @@ free — no paid APIs, no required new keys:
    header logo / icon ≥128px (≥256 preferred), then Google S2 / DuckDuckGo
    favicon endpoints; sanitized SVG + auto light/dark contrast; composed into a
    deterministic 1200×675 SVG logo card.
-3. **Optional stock** — Pexels only when `PEXELS_API_KEY` is set (free tier);
-   attribution ("Photo by … on Pexels") is stored and displayed.
+3. **Free themed stock** — for opportunities with no usable official image,
+   picks a unique HD photo from Pexels when `PEXELS_API_KEY` is set (free key),
+   otherwise from the free Wikimedia Commons API (no key needed). Queries are
+   matched to the category/topic (happy students, meetings, climate, health,
+   tech, women, Africa, conferences…), images are filtered to ≥1200×630
+   landscape photos with allowed free licences (CC0 / PD / CC BY / CC BY-SA;
+   NC/ND rejected), and the credit line (artist + licence) is stored and shown
+   on the picture. Set `MEDIA_STOCK=0` to disable.
 4. **Monogram card** — zero-network deterministic 1200×675 SVG with category
    icon + 2-letter organiser initials (also inlined as a safe data URL when
    storage is unavailable, so a card picture always exists).
@@ -206,6 +212,7 @@ and logo-card caches avoid re-fetching/re-rendering for the same organisation.
 python scraper/backfill_media.py --dry-run --limit 10             # preview only
 python scraper/backfill_media.py --published-only --concurrency 6 # upgrade legacy/missing published rows
 python scraper/backfill_media.py --concurrency 6                  # include drafts (admin dashboard)
+python scraper/backfill_media.py --upgrade-monograms --concurrency 4  # replace monogram cards with free stock photos
 python scraper/backfill_media.py --force --ids id1,id2            # reprocess specific rows
 python scraper/verify_media.py tests/media_e2e_urls.txt --upload  # real-URL E2E report
 ```
@@ -283,7 +290,8 @@ MEDIA_BUCKET=opportunity-media
 MEDIA_TIMEOUT_S=30
 # MEDIA_LOCAL_DIR=public/opportunity-media
 # MEDIA_PUBLIC_BASE=/opportunity-media
-# PEXELS_API_KEY=                          # optional free stock fallback
+# MEDIA_STOCK=1                            # free stock fallback (Wikimedia Commons default)
+# PEXELS_API_KEY=                          # optional; takes priority over Wikimedia Commons
 ```
 
 ## Fetch safety

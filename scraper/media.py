@@ -5,7 +5,8 @@ Every scraped opportunity gets a crisp, uniform 16:9 card picture:
   1. official page hero   (og:image / twitter:image / JSON-LD / largest content img)
   2. official org logo    (SVG > apple-touch/manifest/JSON-LD/header logo > icon > favicon)
      rendered deterministically into a clean brand-matched logo card (SVG)
-  3. optional free stock  (Pexels, only when PEXELS_API_KEY is configured)
+  3. free stock photo     (Pexels when PEXELS_API_KEY is set, otherwise the free
+                           Wikimedia Commons API — thematic HD photos with credit)
   4. zero-network card    (deterministic SVG with category icon + 2-letter monogram)
 
 Hero photos are validated for real pixel dimensions, smart-cropped to 16:9 and
@@ -39,7 +40,7 @@ from urllib.parse import quote, urljoin, urlparse
 from xml.sax.saxutils import escape as xml_escape
 
 import requests
-from PIL import Image, ImageFilter, UnidentifiedImageError
+from PIL import Image, ImageFilter, ImageStat, UnidentifiedImageError
 
 try:
     import lxml.html as lxml_html
@@ -1512,27 +1513,349 @@ def build_uploader_from_env(*, dry_run: bool = False):
 
 
 # -------------------------------------------------------------- stock fallback
-def fetch_stock_image(category: str, title: str = "", *, api_key: str = "",
-                      timeout=(6, 12)) -> dict | None:
-    """Optional free stock fallback (Pexels). Disabled unless PEXELS_API_KEY is set."""
-    key = (api_key or os.getenv("PEXELS_API_KEY", "")).strip()
-    if not key:
+WIKIMEDIA_UA = (
+    "EurekaOpportunityImages/1.0 (https://github.com/Sandy3435/Eureka; "
+    "opportunity picture fallback)"
+)
+_STOCK_LOCK = threading.Lock()
+_STOCK_USED: set[str] = set()
+_COMMONS_POOLS: dict[str, list[dict]] = {}
+_COMMONS_POOL_LOCK = threading.Lock()
+_COMMONS_RATE_LOCK = threading.Lock()
+_COMMONS_LAST = {"at": 0.0}
+_COMMONS_MIN_INTERVAL = 1.0
+_BAD_STOCK_TITLE_RE = re.compile(
+    r"\b(?:logos?|maps?|diagrams?|charts?|posters?|flyers?|signage|coat of arms|seals?|"
+    r"drawings?|paintings?|graphs?|screenshots?|pdf|flags?|banknotes?|stamps?|books?|"
+    r"cover|plaque|statue|sculpture|monument|infographic|svg|army|navy|air force|"
+    r"marines?|soldiers?|troops?|military|combat|tank|weapons?|rifle|warship|aircraft|"
+    r"vehicles?|jeep|trucks?|spangdahlem|church|cathedral|mosque|temple|funeral)\b",
+    re.I,
+)
+_STOCK_CATEGORY_QUERIES: dict[str, list[str]] = {
+    "Scholarship": [
+        "students graduation", "university students smiling",
+        "students campus event", "happy students university",
+    ],
+    "Fellowship": [
+        "young leaders meeting", "youth leadership workshop",
+        "young people collaboration", "fellows meeting",
+    ],
+    "Internship": [
+        "young professionals meeting", "interns office work",
+        "team meeting young", "students internship work",
+    ],
+    "Grant": [
+        "community volunteers project", "young people teamwork",
+        "community meeting", "volunteers group photo",
+    ],
+    "Conference": [
+        "conference audience", "youth forum speaker",
+        "people conference hall", "students conference",
+    ],
+    "Competition": [
+        "students award ceremony", "young people celebration",
+        "team celebration trophy", "competition winners students",
+    ],
+    "Exchange": [
+        "international students", "students travel airport",
+        "young people travel", "exchange students group",
+    ],
+    "default": [
+        "happy youth students", "young people meeting",
+        "students campus", "young people workshop",
+    ],
+}
+_STOCK_TOPIC_QUERIES: list[tuple[str, list[str]]] = [
+    (r"climate|environment|sustainab|green|ecolog|energy|conservation",
+     ["youth climate volunteers", "students planting trees", "young people environment"]),
+    (r"health|medical|medicine|nurs|public health|wellbeing|mental",
+     ["medical students", "young health workers", "nurses students"]),
+    (r"tech|computer|\bai\b|data|software|coding|robot|digital|innovation",
+     ["students coding computer", "young engineers workshop", "technology students"]),
+    (r"business|entrepreneur|finance|econom|management|startup|leadership",
+     ["young entrepreneurs meeting", "business students workshop", "startup team meeting"]),
+    (r"law|policy|governance|human rights|diplom|politics",
+     ["law students", "youth conference debate", "young leaders panel"]),
+    (r"art|design|music|film|creative|culture|media|journalism|writing",
+     ["students art workshop", "young artists", "young journalists"]),
+    (r"research|science|laboratory|stem|physics|chemistry|biology|math",
+     ["students laboratory research", "young scientists", "university research students"]),
+    (r"women|girls|female|gender",
+     ["young women students", "girls education", "women leadership meeting"]),
+    (r"africa|african|kenya|nigeria|ghana|rwanda|uganda|ethiopia|south africa",
+     ["african students", "african youth meeting", "african community gathering"]),
+    (r"sport|football|soccer|athlet|basketball|olympic",
+     ["youth sports team", "students sports competition"]),
+    (r"engineer|mechanical|electrical|civil|architecture|construction",
+     ["engineering students project", "young engineers team"]),
+]
+_STOCK_GLOBAL_QUERIES = [
+    "happy youth students", "young people meeting", "students campus",
+    "youth workshop", "volunteers group photo", "young people teamwork",
+    "students group discussion", "youth volunteers community",
+]
+
+
+def reset_stock_state() -> None:
+    """Clear in-process stock caches (used by tests)."""
+    with _STOCK_LOCK:
+        _STOCK_USED.clear()
+    with _COMMONS_POOL_LOCK:
+        _COMMONS_POOLS.clear()
+    _COMMONS_LAST["at"] = 0.0
+
+
+def seed_used_stock(urls) -> None:
+    """Remember already-used stock URLs so new rows pick different pictures."""
+    with _STOCK_LOCK:
+        for u in urls or []:
+            key = _normalize_asset_url(str(u or ""))
+            if key:
+                _STOCK_USED.add(key)
+
+
+def _stock_key_used(*urls: str) -> bool:
+    keys = [_normalize_asset_url(str(u or "")) for u in urls]
+    with _STOCK_LOCK:
+        return any(k and k in _STOCK_USED for k in keys)
+
+
+def _mark_stock_used(*urls: str) -> None:
+    with _STOCK_LOCK:
+        for u in urls:
+            key = _normalize_asset_url(str(u or ""))
+            if key:
+                _STOCK_USED.add(key)
+
+
+def stock_queries(category: str, title: str = "") -> list[str]:
+    """Ordered thematic search queries for a category + opportunity title."""
+    key = (category or "").strip().title()
+    out = list(_STOCK_CATEGORY_QUERIES.get(key, _STOCK_CATEGORY_QUERIES["default"]))
+    text = f"{title or ''} {category or ''}".lower()
+    for pattern, queries in _STOCK_TOPIC_QUERIES:
+        if re.search(pattern, text, re.I):
+            out.extend(queries)
+    out.extend(_STOCK_GLOBAL_QUERIES)
+    # Broader fallback pool from every category so large catalogues stay varied.
+    for queries in _STOCK_CATEGORY_QUERIES.values():
+        out.extend(queries)
+    seen: set[str] = set()
+    ordered: list[str] = []
+    for q in out:
+        qn = " ".join(str(q).split()).strip()
+        if qn and qn.lower() not in seen:
+            seen.add(qn.lower())
+            ordered.append(qn)
+    return ordered
+
+
+def _image_is_colorful(img: Image.Image, min_saturation: float = 20.0) -> bool:
+    """Reject black-and-white / archival photos for the cheerful stock tier."""
+    try:
+        small = img.convert("RGB").resize((64, 36))
+        hsv = small.convert("HSV")
+        sat = float(ImageStat.Stat(hsv.getchannel("S")).mean[0])
+        gray = ImageStat.Stat(small.convert("L")).stddev[0]
+        # Flat/blank images are useless too.
+        return sat >= min_saturation and gray >= 12.0
+    except Exception:  # noqa: BLE001
+        return True
+
+
+def _clean_wikimedia_text(value: str) -> str:
+    text = re.sub(r"<[^>]+>", " ", str(value or ""))
+    text = (
+        text.replace("&amp;", "&").replace("&#039;", "'").replace("&quot;", '"')
+        .replace("&lt;", "<").replace("&gt;", ">").replace("&nbsp;", " ")
+    )
+    text = re.sub(r"\s+", " ", text).strip(" ,;.-")
+    return text
+
+
+def _commons_get_json(url: str, params: dict, timeout: float = 10.0):
+    """Rate-limited, retrying JSON GET for the free Wikimedia APIs."""
+    for attempt in range(3):
+        with _COMMONS_RATE_LOCK:
+            wait = _COMMONS_LAST["at"] + _COMMONS_MIN_INTERVAL - time.monotonic()
+            if wait > 0:
+                time.sleep(min(wait, 2.5))
+            _COMMONS_LAST["at"] = time.monotonic()
+        try:
+            r = requests.get(
+                url, params=params,
+                headers={"User-Agent": WIKIMEDIA_UA, "Accept": "application/json"},
+                timeout=timeout,
+            )
+        except Exception:  # noqa: BLE001
+            time.sleep(0.6 * (attempt + 1))
+            continue
+        if r.status_code == 200:
+            try:
+                return r.json()
+            except Exception:  # noqa: BLE001
+                return None
+        if r.status_code == 429:
+            try:
+                retry = float(r.headers.get("Retry-After") or 3)
+            except (TypeError, ValueError):
+                retry = 3.0
+            time.sleep(min(max(retry, 1.0), 10.0))
+            continue
+        if r.status_code >= 500:
+            time.sleep(0.8 * (attempt + 1))
+            continue
         return None
+    return None
+
+
+def _commons_pool(query: str, timeout: float = 10.0) -> list[dict]:
+    """Return (and cache) licensed HD landscape photo candidates for a query."""
+    qkey = " ".join(query.lower().split())
+    with _COMMONS_POOL_LOCK:
+        if qkey in _COMMONS_POOLS:
+            return list(_COMMONS_POOLS[qkey])
+        pool: list[dict] = []
+        search = _commons_get_json(
+            "https://commons.wikimedia.org/w/rest.php/v1/search/page",
+            {"q": query, "limit": 30}, timeout,
+        )
+        pages = search.get("pages", []) if isinstance(search, dict) else []
+        titles: list[str] = []
+        seen_titles: set[str] = set()
+        for p in pages:
+            title = str((p or {}).get("title") or "").strip()
+            if not title.startswith("File:") or title in seen_titles:
+                continue
+            if not re.search(r"\.(?:jpe?g|png|webp)$", title, re.I):
+                continue
+            if _BAD_STOCK_TITLE_RE.search(title):
+                continue
+            # Skip archival/historical collections (1800s/1900s) for the stock tier.
+            if re.search(r"\b(?:18|19)\d{2}\b", title):
+                continue
+            seen_titles.add(title)
+            titles.append(title)
+            if len(titles) >= 24:
+                break
+        if titles:
+            info = _commons_get_json(
+                "https://commons.wikimedia.org/w/api.php",
+                {
+                    "action": "query", "format": "json",
+                    "titles": "|".join(titles),
+                    "prop": "imageinfo",
+                    "iiprop": "url|size|mime|extmetadata|canonicaltitle",
+                    "iiurlwidth": 1600,
+                },
+                timeout,
+            )
+            order = {t: i for i, t in enumerate(titles)}
+            pages_map = (info.get("query") or {}).get("pages", {}) if isinstance(info, dict) else {}
+            rows: list[tuple[int, dict]] = []
+            for p in pages_map.values():
+                if not isinstance(p, dict):
+                    continue
+                title = str(p.get("title") or "").strip()
+                ii = (p.get("imageinfo") or [{}])[0]
+                if not isinstance(ii, dict):
+                    continue
+                width, height = int(ii.get("width") or 0), int(ii.get("height") or 0)
+                mime = str(ii.get("mime") or "").lower()
+                if mime not in ("image/jpeg", "image/png", "image/webp"):
+                    continue
+                if width < IDEAL_HERO_WIDTH or height < IDEAL_HERO_HEIGHT:
+                    continue
+                if not (HERO_ASPECT_MIN <= width / max(1, height) <= HERO_ASPECT_MAX):
+                    continue
+                em = ii.get("extmetadata") or {}
+                lic = _clean_wikimedia_text((em.get("LicenseShortName") or {}).get("value") or "")
+                if not re.match(r"^(?:cc0|public domain|pd|cc by)", lic, re.I):
+                    continue
+                if re.search(r"(?:^|[- ])(?:nc|nd)(?:[- ]|$)|noncommercial|no ?deriv", lic, re.I):
+                    continue
+                artist = _clean_wikimedia_text((em.get("Artist") or {}).get("value") or "")
+                if not artist:
+                    artist = _clean_wikimedia_text((em.get("Credit") or {}).get("value") or "")
+                if not artist:
+                    artist = "Wikimedia Commons contributor"
+                if len(artist) > 70:
+                    artist = artist[:67].rstrip() + "…"
+                original = str(ii.get("url") or "")
+                thumb = str(ii.get("thumburl") or "")
+                download = thumb if (width > 1700 and thumb) else (original or thumb)
+                if not download:
+                    continue
+                attribution = f"Photo: {artist} / Wikimedia Commons ({lic})"[:240]
+                rows.append((order.get(title, 999), {
+                    "url": original or download,
+                    "download_url": download,
+                    "landing_url": str(ii.get("descriptionurl") or original or download),
+                    "width": width, "height": height, "title": title,
+                    "license": lic, "artist": artist, "attribution": attribution,
+                }))
+            rows.sort(key=lambda item: item[0])
+            pool = [item[1] for item in rows]
+        _COMMONS_POOLS[qkey] = pool
+        return list(pool)
+
+
+def fetch_commons_stock_image(category: str, title: str = "", *,
+                              timeout=(6, 12)) -> dict | None:
+    """Free HD thematic stock fallback from Wikimedia Commons (no API key)."""
+    for query in stock_queries(category, title):
+        try:
+            pool = _commons_pool(query)
+        except Exception:  # noqa: BLE001
+            pool = []
+        for cand in pool:
+            download_url = str(cand.get("download_url") or "")
+            original_url = str(cand.get("url") or "")
+            landing_url = str(cand.get("landing_url") or "")
+            if _stock_key_used(download_url, original_url, landing_url):
+                continue
+            # Reserve before downloading so concurrent workers never pick the
+            # same stock picture for two different opportunities.
+            _mark_stock_used(download_url, original_url, landing_url)
+            fetched = fetch_image(download_url, timeout=timeout, ua=WIKIMEDIA_UA)
+            if (not fetched or fetched.get("kind") != "raster") and original_url and original_url != download_url:
+                fetched = fetch_image(original_url, timeout=timeout, ua=WIKIMEDIA_UA)
+            if not fetched or fetched.get("kind") != "raster":
+                continue
+            img = decode_raster(fetched["data"])
+            if img is None or hero_dimension_problem(img.width, img.height):
+                continue
+            if transparent_ratio(img) > 0.35:
+                continue
+            if not _image_is_colorful(img):
+                continue
+            return {
+                "data": fetched["data"], "img": img,
+                "url": str(cand.get("landing_url") or original_url or download_url),
+                "attribution": str(cand.get("attribution") or "")[:240],
+                "provider": "wikimedia_commons",
+            }
+    return None
+
+
+def _fetch_pexels_stock(category: str, title: str, api_key: str,
+                        timeout=(6, 12)) -> dict | None:
     query_map = {
-        "Scholarship": "graduation students university",
-        "Fellowship": "leadership teamwork meeting",
-        "Internship": "young professionals office",
-        "Grant": "community project teamwork",
+        "Scholarship": "happy students graduation university",
+        "Fellowship": "young leaders meeting teamwork",
+        "Internship": "young professionals office meeting",
+        "Grant": "community volunteers project teamwork",
         "Conference": "conference audience speaker",
-        "Competition": "award trophy celebration",
+        "Competition": "young people award celebration",
         "Exchange": "students travel airport",
     }
-    query = query_map.get((category or "").strip().title(), "students education campus")
+    query = query_map.get((category or "").strip().title(), "happy youth students campus")
     try:
         r = requests.get(
             "https://api.pexels.com/v1/search",
-            params={"query": query, "orientation": "landscape", "size": "large", "per_page": 8},
-            headers={"Authorization": key},
+            params={"query": query, "orientation": "landscape", "size": "large", "per_page": 12},
+            headers={"Authorization": api_key},
             timeout=timeout,
         )
         if r.status_code != 200:
@@ -1547,6 +1870,11 @@ def fetch_stock_image(category: str, title: str = "", *, api_key: str = "",
         url = src.get("original") or src.get("large2x") or src.get("large") or ""
         if not url:
             continue
+        key = _normalize_asset_url(url)
+        if _stock_key_used(url):
+            continue
+        landing = str(photo.get("url") or url)
+        _mark_stock_used(key, landing)  # reserve before download
         w = int(photo.get("width") or 0)
         h = int(photo.get("height") or 0)
         if w and h and hero_dimension_problem(w, h):
@@ -1559,10 +1887,28 @@ def fetch_stock_image(category: str, title: str = "", *, api_key: str = "",
             continue
         photographer = str(photo.get("photographer") or "Pexels contributor").strip()
         return {
-            "data": fetched["data"], "img": img, "url": fetched.get("final_url") or url,
-            "attribution": f"Photo by {photographer} on Pexels",
+            "data": fetched["data"], "img": img, "url": landing,
+            "attribution": f"Photo by {photographer} on Pexels", "provider": "pexels",
         }
     return None
+
+
+def fetch_stock_image(category: str, title: str = "", *, api_key: str = "",
+                      timeout=(6, 12)) -> dict | None:
+    """Free themed HD photo fallback.
+
+    Uses Pexels when ``PEXELS_API_KEY`` is set (free key), otherwise the free
+    Wikimedia Commons API (no key needed). Attribution is always returned.
+    Set ``MEDIA_STOCK=0`` to disable stock fallback entirely.
+    """
+    if os.getenv("MEDIA_STOCK", "1").strip().lower() in ("0", "false", "no", "off"):
+        return None
+    key = (api_key or os.getenv("PEXELS_API_KEY", "")).strip()
+    if key:
+        result = _fetch_pexels_stock(category, title, key, timeout)
+        if result is not None:
+            return result
+    return fetch_commons_stock_image(category, title, timeout=timeout)
 
 
 # -------------------------------------------------------------------- resolver
@@ -1589,7 +1935,9 @@ class MediaResolver:
         self.image_fetcher = image_fetcher or fetch_image
         self.page_fetcher = page_fetcher or fetch_html_page
         self.text_fetcher = text_fetcher or fetch_text
-        self.stock_fetcher = stock_fetcher or fetch_stock_image
+        # None disables the stock tier (unit tests stay fully offline); the
+        # production env builder injects fetch_stock_image by default.
+        self.stock_fetcher = stock_fetcher
         self.ua = ua
         self.timeout = timeout
         self.max_hero_candidates = max(1, int(max_hero_candidates))
@@ -1695,7 +2043,8 @@ class MediaResolver:
 
     # ------------------------------------------------------------------ resolver
     def resolve(self, row: dict, *, page_assets: dict | None = None,
-                html: bytes | str | None = None, html_url: str = "") -> MediaResolution:
+                html: bytes | str | None = None, html_url: str = "",
+                force_stock: bool = False) -> MediaResolution:
         title = str(row.get("title") or "").strip()
         organizer = str(row.get("organizer") or "").strip()
         category = str(row.get("category") or "").strip() or "Scholarship"
@@ -1715,6 +2064,31 @@ class MediaResolver:
             organizer = official_host or title or "Organisation"
 
         try:
+            # Re-upgrade a previous monogram fallback straight to the stock tier
+            # (no need to re-fetch pages/favicons that already produced nothing).
+            if force_stock:
+                stock = None
+                if self.stock_fetcher is not None:
+                    try:
+                        stock = self.stock_fetcher(category, title)
+                    except Exception as exc:  # noqa: BLE001
+                        notes.append(f"stock_failed:{str(exc)[:80]}")
+                        stock = None
+                if stock and stock.get("img") is not None:
+                    try:
+                        fields, report = self._finalize_stock(
+                            stock, row, title=title, organizer=organizer,
+                            official_host=official_host, report=report, notes=notes,
+                        )
+                        return MediaResolution(fields, report)
+                    except Exception as exc:  # noqa: BLE001
+                        notes.append(f"stock_finalize_failed:{str(exc)[:100]}")
+                fields, report = self._finalize_monogram(
+                    row, title=title, organizer=organizer, official_host=official_host,
+                    category=category, report=report, notes=notes,
+                )
+                return MediaResolution(fields, report)
+
             assets = ExtractedAssets()
             hero_seen: set[str] = set()
             logo_seen: set[str] = set()
@@ -1834,20 +2208,23 @@ class MediaResolver:
                 )
                 return MediaResolution(fields, report)
 
-            # ---- Tier 3: optional free stock (Pexels) — only if configured
+            # ---- Tier 3: free themed HD stock (Pexels if key, else Wikimedia Commons)
             stock = None
-            if os.getenv("PEXELS_API_KEY", "").strip() or self.stock_fetcher is not fetch_stock_image:
+            if self.stock_fetcher is not None:
                 try:
                     stock = self.stock_fetcher(category, title)
                 except Exception as exc:  # noqa: BLE001
                     notes.append(f"stock_failed:{str(exc)[:80]}")
                     stock = None
             if stock and stock.get("img") is not None:
-                fields, report = self._finalize_stock(
-                    stock, row, title=title, organizer=organizer, official_host=official_host,
-                    report=report, notes=notes,
-                )
-                return MediaResolution(fields, report)
+                try:
+                    fields, report = self._finalize_stock(
+                        stock, row, title=title, organizer=organizer, official_host=official_host,
+                        report=report, notes=notes,
+                    )
+                    return MediaResolution(fields, report)
+                except Exception as exc:  # noqa: BLE001
+                    notes.append(f"stock_finalize_failed:{str(exc)[:100]}")
 
             # ---- Tier 4: zero-network deterministic monogram card
             fields, report = self._finalize_monogram(
@@ -2317,4 +2694,8 @@ def apply_media_fields(opp: dict, fields: dict) -> dict:
 def build_resolver_from_env(*, dry_run: bool = False, uploader=None) -> MediaResolver:
     if uploader is None and not dry_run:
         uploader = build_uploader_from_env()
-    return MediaResolver(uploader=uploader, dry_run=dry_run)
+    stock_enabled = os.getenv("MEDIA_STOCK", "1").strip().lower() not in ("0", "false", "no", "off")
+    return MediaResolver(
+        uploader=uploader, dry_run=dry_run,
+        stock_fetcher=fetch_stock_image if stock_enabled else None,
+    )

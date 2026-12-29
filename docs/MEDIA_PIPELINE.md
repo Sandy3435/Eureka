@@ -26,8 +26,11 @@ official page HTML ──► candidate extractor (og:image, twitter:image, JSON-
         │           logo centred (white plate for opaque logos, light canvas for
         │           dark transparent logos, deep canvas for light logos)
         │
-        ├─ Tier 3  Optional free stock ──► Pexels API only when PEXELS_API_KEY
-        │           is set; stores + displays "Photo by … on Pexels" credit
+        ├─ Tier 3  Free themed stock ──► Pexels if PEXELS_API_KEY is set, else
+        │           the free Wikimedia Commons API (no key needed); HD
+        │           landscape photos (≥1200×630) matched by category + topic
+        │           (happy students, meetings, climate, health, tech, …);
+        │           CC0/PD/CC BY/CC BY-SA only; credit stored + shown on image
         │
         └─ Tier 4  Monogram card ──► zero-network deterministic 1200×675 SVG
                     category icon + 2-letter organiser initials (inlined as a
@@ -115,7 +118,9 @@ service-role key as well.
   - `MEDIA_TIMEOUT_S=30`
   - `MEDIA_LOCAL_DIR=public/opportunity-media` + `MEDIA_PUBLIC_BASE=/opportunity-media`
     (local dev/tests instead of Supabase Storage)
-  - `PEXELS_API_KEY` (free Pexels API; stock tier disabled when unset)
+  - `MEDIA_STOCK=1` (`0` disables the free stock tier)
+  - `PEXELS_API_KEY` (optional free Pexels API key; tried first when present,
+    otherwise Wikimedia Commons is used — no key required)
 - **Python packages**: `Pillow` added to `scraper/requirements.txt`; all other
   dependencies already existed (`lxml`, `requests`, `beautifulsoup4`, etc.).
   No new npm packages, no paid services, no AI image generation.
@@ -124,8 +129,13 @@ service-role key as well.
     re-hosted only for editorial opportunity discovery cards, with source
     provenance stored in `image_original_url`. Organiser logos are used as
     identifiers; admins can remove or replace any picture/logo at any time.
-  - Stock fallback (optional Pexels) is used only when the free key is set and
-    always stores + displays the photographer credit (`image_attribution`).
+  - Stock fallback uses free-licence photos: Pexels when its free key is set,
+    otherwise Wikimedia Commons (CC0 / public domain / CC BY / CC BY-SA only;
+    NC/ND rejected). Every stock picture stores + displays its credit line
+    (`image_attribution`: photographer + licence) and is never reused across
+    two opportunities. Requests to Wikimedia APIs are rate-limited with a
+    descriptive User-Agent and exponential backoff; curated query results are
+    cached per query to avoid repeat calls.
   - SVG uploads from admins are not accepted inline; only sanitized remote SVG
     or PNG/WebP uploads are allowed. Generated SVG cards are self-contained
     (no external references) and safe as `<img>` sources.
@@ -144,6 +154,9 @@ python scraper/backfill_media.py --dry-run --limit 10
 # Backfill published rows first, then drafts (admin dashboard):
 python scraper/backfill_media.py --published-only --concurrency 6
 python scraper/backfill_media.py --concurrency 6
+
+# Replace existing monogram fallback cards with free themed stock photos:
+python scraper/backfill_media.py --upgrade-monograms --concurrency 4
 
 # Force reprocess specific rows / all rows:
 python scraper/backfill_media.py --force --ids <uuid1>,<uuid2>
@@ -191,25 +204,33 @@ the 600×315 floor and is never upscaled.
 ## Live catalogue backfill
 
 The existing live catalogue was backfilled through `scraper/backfill_media.py`
-(published rows first, then drafts), with **0 failures**:
+(published rows first, then drafts), then all **103 monogram fallbacks were
+upgraded to free themed HD stock photos** with `--upgrade-monograms` and
+deduped with `--dedupe-stock`; **0 failures**:
 
-- **499 / 499** opportunities now have a re-hosted/stored managed picture
-  (272 published + 227 drafts); `needs_media` count is now **0**.
-- Final picture sources across the catalogue: `content_img` 122, `og_image`
-  104, `json_ld` 4 (230 verified official heroes, status `ready`), `logo_card`
-  166 and `monogram` 103 (269 generated fallbacks).
-- **482 / 482** unique stored picture URLs probed `HTTP 200` with an `image/*`
+- **499 / 499** opportunities have a re-hosted/stored picture (272 published +
+  227 drafts); `needs_media` count is **0** and **no monogram-only cards remain**.
+- Final picture sources: `content_img` 122, `og_image` 104, `json_ld` 4 (230
+  verified official heroes, status `ready`), `logo_card` 166 (official logo
+  cards, status `fallback`), `stock` 103 (free Wikimedia Commons HD photos,
+  status `ready`; **103 unique photos**, one per opportunity, each with a
+  stored + displayed photographer/licence credit).
+- Stock quality guard: photos must be landscape ≥1200×630, allowed free
+  licences only (CC0/PD/CC BY/CC BY-SA; NC/ND rejected), colourful (B&W/archival
+  and flat images rejected); the first pass identified 18 archival B&W images
+  which were replaced with colour photos, leaving **0 low-saturation** stock
+  images. Attribution is present on 103/103 stock rows.
+- **485 / 485** unique stored picture URLs probed `HTTP 200` with an `image/*`
   MIME type; **0** legacy/unmanaged third-party hotlinks remain.
-- The public bucket `opportunity-media` was created automatically via the
-  service-role key. The live database still stores the payload in the
-  `evidence.detail` bridge because `20261230000000_opportunity_detail_content.sql`
-  and `20261230010000_opportunity_media_pipeline.sql` have not yet been applied
-  in the Supabase SQL editor; run those two migrations to enable the dedicated
-  columns and browser-side admin Storage uploads (until then admin uploads fall
-  back to compressed embedded data URLs and still persist via the bridge).
+- The dedicated columns and public bucket are live (`image_source`,
+  `image_attribution`, etc. are populated); run
+  `20261230000000_opportunity_detail_content.sql` /
+  `20261230010000_opportunity_media_pipeline.sql` if you recreate the database
+  to get the columns and browser-side admin Storage upload policies.
 
 Visual QA (Playwright): public `/opportunities` cards show uniform 16:9 frames
 (`1.778` ratio) with `srcset` loaded and zero broken images/console errors;
-Admin → Opportunities → Edit previews the picture + logo in the 16:9 frame and
-delete → monogram fallback → upload (1200×675 WebP) → logo removal all worked
-without errors.
+each card shows the **host organisation's logo chip beside its name** (initials
+fallback when no logo ≥48px is available) and no generic category icon; Admin →
+Opportunities → Edit previews the picture + logo in the 16:9 frame and delete →
+fallback → upload (1200×675 WebP) → logo removal all worked without errors.

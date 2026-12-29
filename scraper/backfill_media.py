@@ -176,6 +176,13 @@ def existing_image_source(row: dict) -> str:
     return str(bridge_detail(row).get("imageSource") or "").strip().lower()
 
 
+def existing_image_original_url(row: dict) -> str:
+    url = str(row.get("image_original_url") or "").strip()
+    if url:
+        return url
+    return str(bridge_detail(row).get("imageOriginalUrl") or "").strip()
+
+
 def _is_managed_url(url: str) -> bool:
     """True when the picture is re-hosted by our pipeline/admin uploader."""
     u = str(url or "").strip()
@@ -261,6 +268,8 @@ def process_row(
     force: bool = False,
     progress: bool = True,
     index_label: str = "",
+    force_stock: bool = False,
+    require_stock: bool = False,
 ) -> dict:
     """Process one row. Never raises; returns a compact result + report."""
     rid = str(row.get("id") or "")
@@ -270,10 +279,17 @@ def process_row(
         "updated": False, "schema_fallback": False, "error": "",
     }
     try:
-        if not needs_media(row, force=force):
+        if not force_stock and not needs_media(row, force=force):
             return out
-        resolution = resolver.resolve(row)
+        resolution = resolver.resolve(row, force_stock=force_stock)
         fields = resolution.fields
+        if require_stock and fields.get("image_source") != "stock":
+            # Never downgrade an existing picture to a monogram when a stock
+            # upgrade/dedupe could not find a fresh photo; keep what's there.
+            report = dict(resolution.report or {})
+            out["tier"] = str(report.get("tier") or "stock_unavailable")
+            out["report"] = report
+            return out
         report = dict(resolution.report or {})
         report["id"] = rid
         out["tier"] = str(report.get("tier") or fields.get("image_source") or "")
@@ -330,7 +346,10 @@ def run_backfill(
     force: bool = False,
     concurrency: int = 3,
     progress: bool = True,
+    upgrade_monograms: bool = False,
+    force_stock_ids: set[str] | None = None,
 ) -> dict:
+    force_stock_ids = set(force_stock_ids or set())
     summary = {
         "scanned": len(rows), "processed": 0, "updated": 0, "would_update": 0,
         "skipped": 0, "failed": 0, "updated_columns": 0,
@@ -345,17 +364,37 @@ def run_backfill(
         resolver.seed_seen_heroes([r for r in rows if existing_image_url(r)])
     except Exception:  # noqa: BLE001
         pass
+    # Never reuse a stock photo that another opportunity already uses.
+    try:
+        media.seed_used_stock([
+            existing_image_original_url(r) for r in rows
+            if existing_image_source(r) == "stock" and existing_image_original_url(r)
+        ])
+    except Exception:  # noqa: BLE001
+        pass
     # Rows that already have images should still contribute their hash/url to the
     # generic-image detector even when they are not being reprocessed; the full
     # table is seeded by the CLI when available.
     lock = threading.Lock()
     workers = max(1, int(concurrency or 1))
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        def _force_stock_for(r: dict) -> bool:
+            rid = str(r.get("id") or "")
+            if rid and rid in force_stock_ids:
+                return True
+            return bool(
+                upgrade_monograms
+                and existing_image_source(r) == "monogram"
+                and existing_image_status(r) != "removed"
+            )
+
         futures = {
             pool.submit(
                 process_row, row, resolver, client,
                 dry_run=dry_run, force=force, progress=progress,
                 index_label=f"{i + 1}/{len(rows)}",
+                force_stock=_force_stock_for(row),
+                require_stock=_force_stock_for(row),
             ): row
             for i, row in enumerate(rows)
         }
@@ -406,6 +445,18 @@ def _build_arg_parser() -> argparse.ArgumentParser:
                    help="Only rows lacking a picture (default; admins' removed rows are skipped)")
     p.add_argument("--all", action="store_true", help="Scan all rows including ones that already have pictures")
     p.add_argument("--published-only", action="store_true", help="Only published opportunities (default: all incl. drafts)")
+    p.add_argument(
+        "--upgrade-monograms", action="store_true",
+        help="Replace existing deterministic monogram cards with a free themed stock photo (if available)",
+    )
+    p.add_argument(
+        "--dedupe-stock", action="store_true",
+        help="Replace duplicate stock photos so every stock-backed opportunity is unique",
+    )
+    p.add_argument(
+        "--refresh-stock", action="store_true",
+        help="Reprocess stock-backed rows with fresh unique stock photos (combine with --ids to target rows)",
+    )
     p.add_argument("--concurrency", type=int, default=3, help="Worker threads (default 3)")
     p.add_argument("--ids", default="", help="Comma-separated opportunity ids")
     p.add_argument("--json", action="store_true", help="Print only the JSON summary")
@@ -426,32 +477,74 @@ def main_entry(argv: list[str] | None = None) -> int:
         return 1
     client = SupabaseRest(supabase_url, service_key)
     ids = _parse_ids(args.ids)
+    id_set = set(ids) if ids else None
     try:
-        rows = client.fetch_rows(
-            ids=ids,
-            published_only=bool(args.published_only),
-        )
+        # Fetch the FULL table so used-stock/hero seeding is complete even when
+        # --ids targets a subset, then narrow the selection locally.
+        all_rows = client.fetch_rows(published_only=bool(args.published_only))
     except Exception as exc:  # noqa: BLE001
         print(f"Could not load opportunities: {str(exc)[:240]}")
         return 1
+    rows = [r for r in all_rows if str(r.get("id") or "") in id_set] if id_set else list(all_rows)
 
-    # Select rows to process; keep the full set around to seed generic hero dedup.
+    # Stock rows to force-replace: duplicates (keep the first/oldest) and/or
+    # explicit --refresh-stock targets.
+    force_stock_ids: set[str] = set()
+    if args.dedupe_stock:
+        seen_stock: set[str] = set()
+        for r in all_rows:
+            if existing_image_source(r) != "stock" or existing_image_status(r) == "removed":
+                continue
+            orig = existing_image_original_url(r).strip().lower()
+            if not orig:
+                continue
+            rid = str(r.get("id") or "")
+            if orig in seen_stock:
+                if rid and (id_set is None or rid in id_set):
+                    force_stock_ids.add(rid)
+            else:
+                seen_stock.add(orig)
+    if args.refresh_stock:
+        for r in rows:
+            rid = str(r.get("id") or "")
+            if rid and existing_image_source(r) == "stock" and existing_image_status(r) != "removed":
+                force_stock_ids.add(rid)
+
+    # Select rows to process.
     if args.all or args.force:
         selected = list(rows)
     else:
-        selected = [r for r in rows if needs_media(r, force=False)]
+        selected = [
+            r for r in rows
+            if needs_media(r, force=False)
+            or str(r.get("id") or "") in force_stock_ids
+            or (
+                args.upgrade_monograms
+                and existing_image_source(r) == "monogram"
+                and existing_image_status(r) != "removed"
+            )
+        ]
     if args.limit is not None:
         selected = selected[: max(0, int(args.limit))]
     if not args.json:
         print(
-            f"Loaded {len(rows)} row(s); selected {len(selected)} for media backfill "
+            f"Loaded {len(all_rows)} row(s); selected {len(selected)} for media backfill "
             f"(dry_run={bool(args.dry_run)}, concurrency={max(1, int(args.concurrency or 3))})",
             flush=True,
         )
 
     resolver = media.build_resolver_from_env(dry_run=bool(args.dry_run))
     try:
-        resolver.seed_seen_heroes([r for r in rows if existing_image_url(r)])
+        resolver.seed_seen_heroes([r for r in all_rows if existing_image_url(r)])
+    except Exception:  # noqa: BLE001
+        pass
+    # Seed the used-stock set from the FULL table (not just the selected subset)
+    # so dedupe/upgrade/refresh runs never pick a photo already used elsewhere.
+    try:
+        media.seed_used_stock([
+            existing_image_original_url(r) for r in all_rows
+            if existing_image_source(r) == "stock" and existing_image_original_url(r)
+        ])
     except Exception:  # noqa: BLE001
         pass
     summary = run_backfill(
@@ -462,6 +555,8 @@ def main_entry(argv: list[str] | None = None) -> int:
         force=bool(args.force),
         concurrency=max(1, int(args.concurrency or 3)),
         progress=not args.json,
+        upgrade_monograms=bool(args.upgrade_monograms),
+        force_stock_ids=force_stock_ids,
     )
     print(json.dumps(summary, sort_keys=True))
     return 1 if summary.get("failed") else 0

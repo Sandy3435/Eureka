@@ -7,6 +7,7 @@ import {
   organizerLabel,
 } from '../lib/discovery'
 import OpportunityImage from './OpportunityImage'
+import OrganizerLogo from './OrganizerLogo'
 
 type CardVariant = 'default' | 'featured-large' | 'featured-compact'
 
@@ -15,16 +16,6 @@ interface OpportunityCardProps {
   variant?: CardVariant
   onSave?: (opp: Opportunity) => void
   onOpen?: (opp: Opportunity) => void
-}
-
-const CATEGORY_ICON: Record<string, string> = {
-  Scholarship: 'school',
-  Fellowship: 'workspace_premium',
-  Internship: 'business_center',
-  Grant: 'payments',
-  Conference: 'groups',
-  Competition: 'emoji_events',
-  Exchange: 'flight_takeoff',
 }
 
 /*
@@ -136,13 +127,8 @@ export default function OpportunityCard({
           className="absolute right-4 top-4 sm:right-5 sm:top-5"
         />
         <div className="relative z-[1] p-5 sm:p-6">
-          <p className="flex items-center gap-1.5 truncate text-[12px] font-medium text-white/80">
-            <span
-              className="material-symbols-outlined text-[15px] text-white/85"
-              aria-hidden="true"
-            >
-              {CATEGORY_ICON[pill] ?? 'podcasts'}
-            </span>
+          <p className="flex min-w-0 items-center gap-2 text-[12px] font-medium text-white/85">
+            <OrganizerLogo opp={opp} size="sm" />
             <span className="truncate">{organizer}</span>
           </p>
           <Link
@@ -207,15 +193,8 @@ export default function OpportunityCard({
               className="pointer-events-auto shrink-0"
             />
           </div>
-          <p className="mt-2 flex min-w-0 items-center gap-2 text-[12px] leading-5 text-on-surface-variant sm:mt-1.5 sm:text-[13px] lg:mt-1.5 lg:gap-1.5 lg:text-[12px]">
-            <span
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] bg-gradient-to-br from-[#57b95f] to-[#2e9a44] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] lg:h-[22px] lg:w-[22px]"
-              aria-hidden="true"
-            >
-              <span className="material-symbols-outlined text-[15px] sm:text-[16px] lg:text-[14px]">
-                {CATEGORY_ICON[pill] ?? 'podcasts'}
-              </span>
-            </span>
+          <p className="mt-2 flex min-w-0 items-center gap-2 text-[12px] leading-5 text-on-surface-variant sm:mt-1.5 sm:text-[13px] lg:mt-1.5 lg:text-[12px]">
+            <OrganizerLogo opp={opp} size="sm" />
             <span className="truncate">{organizer}</span>
           </p>
           <div className="mt-auto pt-3 lg:pt-2.5">
@@ -245,7 +224,6 @@ export default function OpportunityCard({
             <OpportunityImage
               opp={opp}
               variant="thumb"
-              preferLogo
               sizes="(min-width: 1280px) 260px, (min-width: 640px) 230px, 38vw"
               className="h-full w-full"
               imageClassName="transition-transform duration-300 ease-out group-hover:scale-[1.03]"
@@ -293,13 +271,8 @@ export default function OpportunityCard({
         <h3 className="mt-2 line-clamp-3 text-[21px] font-bold leading-[1.22] tracking-[-0.02em] text-on-surface sm:mt-2.5 sm:text-[22px] sm:leading-[1.24]">
           {opp.title}
         </h3>
-        <p className="mt-3 flex min-w-0 items-center gap-1.5 text-[14px] leading-5 text-on-surface-variant sm:text-[15px]">
-          <span
-            className="material-symbols-outlined shrink-0 text-[20px] leading-none text-primary-container"
-            aria-hidden="true"
-          >
-            {CATEGORY_ICON[pill] ?? 'podcasts'}
-          </span>
+        <p className="mt-3 flex min-w-0 items-center gap-2 text-[14px] leading-5 text-on-surface-variant sm:text-[15px]">
+          <OrganizerLogo opp={opp} size="sm" />
           <span className="truncate">{organizer}</span>
         </p>
       </div>
