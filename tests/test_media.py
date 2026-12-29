@@ -1260,3 +1260,18 @@ def test_stock_query_plan_uses_title_topic_before_summary_topic():
         summary="Professional ethics program for journalists, lawyers and doctors",
     )
     assert any("art" in q or "film" in q or "photography" in q or "design" in q for q in qs[:5])
+
+
+def test_awards_category_allows_trophy_and_medal_photos():
+    photo = Image.open(io.BytesIO(make_image(1200, 630, color=(180, 140, 30))))
+    verdict = media.classify_photo_content(
+        photo,
+        url="https://example.org/winner-holding-trophy.jpg",
+        alt="Winner holding a golden trophy at an award ceremony",
+        title="Commonwealth Youth Awards",
+        category="Awards",
+        use_ai=False,
+    )
+    assert verdict["accepted"] is True and verdict["kind"] == "award"
+    qs = media.stock_queries("Awards", "Commonwealth Youth Awards 2027")
+    assert any("troph" in q for q in qs[:5])

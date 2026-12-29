@@ -1689,13 +1689,14 @@ ACCEPT only if the photo clearly illustrates this specific opportunity's theme/c
 - internship -> professionals at work, office/team, laboratory/research
 - grant / climate / health / research -> volunteers, solar/wind, medical lab/health workers, scientists
 - competition / entrepreneurship -> student teams, award ceremony, startup/pitch/workshop
+- awards / prizes (category Awards ONLY) -> real photographs of trophies, medals, award statuettes, plaques, winners holding trophies/awards, or an award ceremony/stage. This is the one exception to the people/infrastructure rule: return kind "award" for trophy/medal/award-imagery. Still reject illustrations, 3D renders, logos, flat graphics and flyers.
 REJECT generic or random buildings, anonymous skylines/real-estate shots, random crowds, unrelated stock photos, and anything only loosely connected to the opportunity.
 REJECT political/celebrity/religious/military/news-event photos (politicians, presidents, first ladies, Putin/Trump/Biden/Dalai Lama, soldiers, war, protests).
 REJECT images whose main subjects are children/minors, or whose visible region/demographic would clearly mislead about the opportunity's stated location or audience.
 
 Entry source: SOURCE_KIND
 Opportunity context: CONTEXT
-Return ONLY JSON: {"accept": true|false, "kind": "people"|"infrastructure"|"reject", "relevance": 0-10, "reason": "short"}.
+Return ONLY JSON: {"accept": true|false, "kind": "people"|"infrastructure"|"award"|"reject", "relevance": 0-10, "reason": "short"}.
 Accept only when it is a clean real photo AND relevance >= 7."""
 _VISION_LOGO_PROMPT = """You verify organisation logos. The organisation is: ORGANIZER (official website domain: DOMAIN).
 Look at the attached logo image. Does it belong to THIS organisation itself (its own name/wordmark/emblem/monogram or its own named programme), rather than being a sponsor, partner, funder, client, or unrelated company logo?
@@ -1938,8 +1939,10 @@ def classify_photo_content(img: Image.Image, *, url: str = "", alt: str = "",
     if meta and _UNSAFE_SUBJECT_RE.search(meta):
         return {"accepted": False, "kind": "reject", "reason": "unsafe_subject_metadata",
                 "source": "metadata", "relevance": 0}
+    award_context = str(category or "").strip().lower() in ("awards", "award")
+    award_meta = bool(re.search(r"troph|medal|award|plaque|ceremony|winner|prize", meta, re.I))
     flat_reason = _flat_graphic_reason(img)
-    if flat_reason:
+    if flat_reason and not (award_context and award_meta):
         return {"accepted": False, "kind": "reject", "reason": flat_reason,
                 "source": "image_metrics", "relevance": 0}
     try:
@@ -1979,14 +1982,16 @@ def classify_photo_content(img: Image.Image, *, url: str = "", alt: str = "",
         parsed = _vision_generate_json(jpeg, prompt)
         if isinstance(parsed, dict):
             raw_kind = str(parsed.get("kind") or "").strip().lower()
-            kind = raw_kind if raw_kind in ("people", "infrastructure") else "reject"
+            kind = raw_kind if raw_kind in ("people", "infrastructure", "award") else "reject"
+            if kind == "award" and not award_context:
+                kind = "reject"
             try:
                 relevance = float(parsed.get("relevance", 10))
             except (TypeError, ValueError):
                 relevance = 0.0
             accepted = (
                 parsed.get("accept") is True
-                and kind in ("people", "infrastructure")
+                and kind in ("people", "infrastructure", "award")
                 and relevance >= 7
             )
             verdict = {
@@ -2004,6 +2009,11 @@ def classify_photo_content(img: Image.Image, *, url: str = "", alt: str = "",
         # picture on the platform.
     # Metadata heuristic fallback (offline tests / AI intentionally disabled).
     blob = f"{url} {alt} {title} {category} {summary}".lower()
+    if award_context and re.search(
+        r"troph|medal|award|plaque|ceremony|winner|prize|statuette|cup", blob
+    ):
+        return {"accepted": True, "kind": "award", "reason": "award_metadata",
+                "source": "heuristic", "relevance": 8}
     if re.search(r"people|student|fellow|scholar|leader|team|women|girls|youth|"
                  r"audience|speaker|researcher|scientist|medical|volunteer|"
                  r"participant|graduate|intern|worker|crowd|conference|workshop|"
@@ -2105,8 +2115,9 @@ _STOCK_INFRASTRUCTURE_QUERIES: dict[str, list[str]] = {
         "wind turbines farm", "community garden volunteers",
     ],
     "Awards": [
-        "students award ceremony", "award ceremony students",
-        "conference speaker stage", "young people celebration",
+        "trophy award ceremony", "winner holding trophy",
+        "gold medal award", "award trophy close up",
+        "award ceremony stage",
     ],
     "Conference": [
         "conference audience", "conference speaker stage",
@@ -2143,8 +2154,8 @@ _STOCK_CATEGORY_QUERIES: dict[str, list[str]] = {
         "community meeting", "volunteers group photo",
     ],
     "Awards": [
-        "award ceremony students", "competition winners students",
-        "team celebration trophy", "young people celebration",
+        "trophy award", "person holding trophy", "gold medal winner",
+        "award trophy close up", "trophy cup", "award ceremony trophy",
     ],
     "Conference": [
         "conference audience", "youth forum speaker",
@@ -2389,11 +2400,18 @@ def stock_queries(category: str, title: str = "", *, organizer: str = "",
     out.extend(secondary_topics)
     people = list(_STOCK_CATEGORY_QUERIES.get(key, _STOCK_CATEGORY_QUERIES["default"]))
     infra = list(_STOCK_INFRASTRUCTURE_QUERIES.get(key, _STOCK_INFRASTRUCTURE_QUERIES["default"]))
+    category_queries: list[str] = []
     for i in range(max(len(people), len(infra))):
         if i < len(people):
-            out.append(people[i])
+            category_queries.append(people[i])
         if i < len(infra):
-            out.append(infra[i])
+            category_queries.append(infra[i])
+    if key == "Awards":
+        # Awards uses the trophy/medal/ceremony exception first regardless of
+        # incidental title topics (e.g. "Education" in an award name).
+        out = category_queries + out
+    else:
+        out.extend(category_queries)
     out.extend(_STOCK_GLOBAL_QUERIES)
     # Broader fallback pool from every category so large catalogues stay varied.
     for cat_key, queries in _STOCK_CATEGORY_QUERIES.items():
@@ -3626,7 +3644,7 @@ class MediaResolver:
                 "source": verdict.get("source") or "",
             }
         kind = str(verdict.get("kind") or "photo").strip().lower()
-        if kind not in ("people", "infrastructure", "photo"):
+        if kind not in ("people", "infrastructure", "award", "photo"):
             kind = "photo"
         # An explicit AI rejection is already handled above. If AI was
         # unavailable/quota-limited, metadata relevance checks are the fallback

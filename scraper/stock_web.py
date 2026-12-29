@@ -27,6 +27,7 @@ SKIP_ALT_RE = re.compile(
     r"\b(?:illustration|vector|drawing|cartoon|clipart|clip\s*art|logo|wordmark|"
     r"poster|flyer|banner|infographic|diagram|chart|graph|screenshot|mockup|"
     r"template|watermark|text\s+overlay|quote|typography|calligraphy|"
+    r"3d\s*render|rendering|cgi|"
     r"politician|president|prime\s+minister|first\s+lady|trump|putin|biden|"
     r"obama|macron|modi|zelensky|dalai\s+lama|celebrity|soldier|military|army|"
     r"navy|war|weapon|rifle|tank|protest|riot|police|prison|"

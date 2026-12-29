@@ -275,6 +275,7 @@ test('effectiveCategory and matchesCategory normalize plurals and handle Exchang
   assert.equal(matchesCategory(makeOpp({ category: 'Competition', title: 'Commonwealth Youth Awards' }), 'Awards'), true)
   assert.equal(matchesCategory(makeOpp({ category: 'Grant', tags: ['Awards'] }), 'Awards'), true)
   assert.equal(matchesCategory(makeOpp({ category: 'Competition', title: 'Essay Contest' }), 'Awards'), false)
+  assert.equal(matchesCategory(makeOpp({ category: 'Scholarship', tags: ['Automatic Award'] }), 'Awards'), false)
 })
 
 test('matchesAudience covers education levels, youth age, and women', () => {

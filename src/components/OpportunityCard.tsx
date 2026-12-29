@@ -173,7 +173,7 @@ export default function OpportunityCard({
 
   if (variant === 'featured-compact') {
     return (
-      <article className="group relative flex min-h-[148px] flex-1 items-stretch gap-1 overflow-hidden rounded-2xl border border-line bg-white shadow-[0_10px_28px_-20px_rgba(23,37,84,0.22)] transition-shadow duration-200 hover:shadow-[0_16px_36px_-22px_rgba(23,37,84,0.32)] sm:min-h-[160px] lg:min-h-[136px] xl:min-h-[142px]">
+      <article className="group relative flex min-h-[148px] flex-1 overflow-hidden rounded-2xl border border-line bg-white shadow-[0_10px_28px_-20px_rgba(23,37,84,0.22)] transition-shadow duration-200 hover:shadow-[0_16px_36px_-22px_rgba(23,37,84,0.32)] sm:min-h-[160px] lg:min-h-[136px] xl:min-h-[142px]">
         <Link
           to={detailPath}
           state={linkState}
@@ -181,7 +181,7 @@ export default function OpportunityCard({
           className="absolute inset-0 z-[1] rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container"
           aria-label={`View ${opp.title}`}
         />
-        <div className="pointer-events-none relative z-[2] flex min-w-0 flex-1 flex-col px-4 pb-3 pt-3.5 sm:px-5 sm:pb-3.5 sm:pt-4 lg:px-4 lg:pb-2.5 lg:pt-3 xl:px-5 xl:pb-3 xl:pt-3.5">
+        <div className="pointer-events-none relative z-[2] flex w-[64%] min-w-0 flex-col px-4 pb-3 pt-3.5 sm:px-5 sm:pb-3.5 sm:pt-4 lg:px-4 lg:pb-3 lg:pt-3 xl:px-5 xl:pb-3.5 xl:pt-4">
           <div className="flex items-start justify-between gap-2">
             <h3 className="line-clamp-2 min-w-0 flex-1 text-[18px] font-bold leading-[1.16] tracking-[-0.02em] text-on-surface sm:text-[20px] sm:leading-[1.15] lg:text-[17px] xl:text-[18px]">
               {opp.title}
@@ -193,12 +193,12 @@ export default function OpportunityCard({
               className="pointer-events-auto shrink-0"
             />
           </div>
-          <p className="mt-2 flex min-w-0 items-center gap-2 text-[12px] leading-5 text-on-surface-variant sm:mt-1.5 sm:text-[13px] lg:mt-1.5 lg:text-[12px]">
+          <p className="mt-2 flex min-w-0 items-center gap-2 pr-2 text-[12px] leading-5 text-on-surface-variant sm:mt-1.5 sm:text-[13px] lg:mt-1.5 lg:text-[12px]">
             <OrganizerLogo opp={opp} size="sm" />
             <span className="truncate">{organizer}</span>
           </p>
           <div className="mt-auto pt-3 lg:pt-2.5">
-            <div className="border-t border-[#e6e9ef] pt-2.5 lg:pt-2">
+            <div className="border-t border-[#e6e9ef] pt-2.5 pr-1 lg:pt-2">
               <p className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[12px] leading-5 text-on-surface-variant sm:text-[13px] lg:text-[12px] xl:text-[12.5px]">
                 <span className="truncate">{locationLabelText}</span>
                 <span aria-hidden="true" className="shrink-0 text-outline">
@@ -219,16 +219,17 @@ export default function OpportunityCard({
             </div>
           </div>
         </div>
-        <div className="pointer-events-none relative z-[0] flex w-[38%] shrink-0 items-center py-2.5 pr-2.5 sm:w-[40%] sm:pr-3">
-          <div className="aspect-[16/9] w-full overflow-hidden rounded-xl border border-line/70 bg-surface-container-low">
-            <OpportunityImage
-              opp={opp}
-              variant="thumb"
-              sizes="(min-width: 1280px) 260px, (min-width: 640px) 230px, 38vw"
-              className="h-full w-full"
-              imageClassName="transition-transform duration-300 ease-out group-hover:scale-[1.03]"
-            />
-          </div>
+        <div
+          className="pointer-events-none absolute inset-y-0 right-0 z-[0] w-[44%] overflow-hidden bg-surface-container-low"
+          style={{ clipPath: 'polygon(44% 0, 100% 0, 100% 100%, 0 100%)' }}
+        >
+          <OpportunityImage
+            opp={opp}
+            variant="card"
+            sizes="(min-width: 1280px) 250px, (min-width: 640px) 210px, 44vw"
+            className="h-full w-full"
+            imageClassName="transition-transform duration-300 ease-out group-hover:scale-[1.03]"
+          />
         </div>
       </article>
     )

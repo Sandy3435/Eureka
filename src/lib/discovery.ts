@@ -327,8 +327,11 @@ function mentionsExchange(opp: DiscoveryOpportunity): boolean {
 }
 
 function mentionsAward(opp: DiscoveryOpportunity): boolean {
-  const text = `${str(opp.title)} ${nonEmptyStrings(opp.tags).join(' ')}`
-  return AWARD_WORD.test(text)
+  const tags = nonEmptyStrings(opp.tags).map((tag) => tag.trim().toLowerCase())
+  if (tags.some((tag) => tag === 'awards' || tag === 'award' || tag === 'prize' || tag === 'prizes')) {
+    return true
+  }
+  return AWARD_WORD.test(str(opp.title))
 }
 
 export function effectiveCategory(opp: Opportunity): CategoryId | null {
