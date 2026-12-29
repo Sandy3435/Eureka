@@ -245,6 +245,7 @@ export default function OpportunityCard({
             <OpportunityImage
               opp={opp}
               variant="thumb"
+              preferLogo
               sizes="(min-width: 1280px) 260px, (min-width: 640px) 230px, 38vw"
               className="h-full w-full"
               imageClassName="transition-transform duration-300 ease-out group-hover:scale-[1.03]"

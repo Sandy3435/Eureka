@@ -924,11 +924,6 @@ export default function PublicOpportunitiesPage() {
               </span>{' '}
               with Eureka
             </h1>
-            <p className="mx-auto mt-2 max-w-[56ch] text-pretty text-[13px] leading-6 text-on-surface-variant">
-              Search verified scholarships, fellowships, grants and more for students and
-              young leaders.
-            </p>
-
             {/* Search bar with rotating suggestions */}
             <div className="relative mx-auto mt-6 max-w-[680px] text-left">
               <span

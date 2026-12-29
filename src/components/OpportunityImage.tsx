@@ -6,6 +6,7 @@ import {
   categoryTagline,
   heroImage,
   organizerInitials,
+  organizerLogo,
   organizerName,
 } from '../lib/opportunityDetail'
 
@@ -19,6 +20,12 @@ interface OpportunityImageProps {
   priority?: boolean
   /** Responsive sizes hint matching the rendered card width. */
   sizes?: string
+  /**
+   * Show the host organisation's actual logo on a clean canvas instead of the
+   * opportunity hero/banner (used for small compact tiles where promo banners
+   * become unreadable "tiny animations"). Falls back to the monogram card.
+   */
+  preferLogo?: boolean
 }
 
 const DEFAULT_SIZES: Record<OpportunityImageVariant, string> = {
@@ -41,16 +48,83 @@ export default function OpportunityImage({
   imageClassName = '',
   priority = false,
   sizes,
+  preferLogo = false,
 }: OpportunityImageProps) {
   const image = heroImage(opp)
+  const logo = preferLogo ? organizerLogo(opp) : null
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  const [failedLogoSrc, setFailedLogoSrc] = useState<string | null>(null)
   const src = image?.src ?? ''
   const failed = Boolean(src) && failedSrc === src
+  const logoFailed = Boolean(logo) && failedLogoSrc === logo
 
   useEffect(() => {
     // A new image source gets a fresh chance to load.
     setFailedSrc(null)
   }, [src])
+
+  const organizer = organizerName(opp)
+  const category = categoryKey(opp)
+  const icon = categoryIcon(category)
+  const tagline = categoryTagline(category)
+  const initials = organizerInitials(organizer)
+
+  if (preferLogo) {
+    if (logo && !logoFailed) {
+      return (
+        <div
+          className={`relative flex items-center justify-center overflow-hidden bg-[linear-gradient(145deg,#f8faff_0%,#e9f0ff_58%,#f6f9ff_100%)] ${className}`}
+        >
+          <div aria-hidden="true" className="eureka-media-grid absolute inset-0 opacity-60" />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-6 -right-3 text-primary-container/10"
+          >
+            <span className="material-symbols-outlined text-[86px]">{icon}</span>
+          </span>
+          <img
+            src={logo}
+            alt={`${organizer} logo`}
+            loading={priority ? 'eager' : 'lazy'}
+            decoding="async"
+            referrerPolicy="no-referrer"
+            draggable={false}
+            onLoad={(event) => {
+              const img = event.currentTarget
+              const isVector = /\.svg(\?|$)/i.test(logo) || logo.startsWith('data:image/svg')
+              // A 32px favicon would look blurry when scaled up; fall back to
+              // the crisp monogram card instead.
+              if (!isVector && img.naturalWidth > 0 && img.naturalWidth < 64) {
+                setFailedLogoSrc(logo)
+              }
+            }}
+            onError={() => setFailedLogoSrc(logo)}
+            className="relative max-h-[64%] max-w-[74%] object-contain p-1"
+          />
+        </div>
+      )
+    }
+    // No usable official logo: draw the deterministic monogram card rather than
+    // showing a shrunk promo banner/animation.
+    return (
+      <div
+        role="img"
+        aria-label={`${organizer} — ${tagline}`}
+        className={`relative flex h-full w-full items-center justify-center overflow-hidden bg-[linear-gradient(145deg,#0b2a66_0%,#0061EF_100%)] text-white ${className}`}
+      >
+        <div aria-hidden="true" className="eureka-media-grid absolute inset-0 opacity-35" />
+        <span
+          aria-hidden="true"
+          className="absolute -right-4 -top-6 text-[92px] leading-none text-white/10"
+        >
+          <span className="material-symbols-outlined text-[92px]">{icon}</span>
+        </span>
+        <span className="relative text-[22px] font-extrabold tracking-[-0.04em] text-white">
+          {initials}
+        </span>
+      </div>
+    )
+  }
 
   if (image && !failed) {
     return (
@@ -78,12 +152,6 @@ export default function OpportunityImage({
       </div>
     )
   }
-
-  const category = categoryKey(opp)
-  const icon = categoryIcon(category)
-  const tagline = categoryTagline(category)
-  const organizer = organizerName(opp)
-  const initials = organizerInitials(organizer)
 
   if (variant === 'thumb') {
     return (

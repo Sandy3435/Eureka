@@ -770,6 +770,13 @@ function sameSiteHost(a: string, b: string): boolean {
 export function organizerLogo(opp: Opportunity): string | null {
   const explicit = loadableImageUrl(opp.organizerLogoUrl)
   if (explicit) {
+    // Re-hosted pipeline logos (our Storage bucket / local media / data URLs) and
+    // admin uploads were already verified as the official organiser's logo.
+    const managedAsset =
+      explicit.startsWith('/opportunity-media/') ||
+      explicit.includes('/storage/v1/object/public/opportunity-media/') ||
+      /^data:image\//i.test(explicit)
+    if (managedAsset) return explicit
     const logoHost = hostOf(explicit)
     const sourceHost = hostOf(opp.sourceUrl)
     const appHost = hostOf(opp.applicationLink)
@@ -787,7 +794,7 @@ export function organizerLogo(opp: Opportunity): string | null {
   const candidateHosts = [hostOf(opp.applicationLink), hostOf(opp.sourceUrl)]
   for (const host of candidateHosts) {
     if (!host || isListingHost(host) || isGenericHost(host)) continue
-    return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=128`
+    return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=256`
   }
   return null
 }
