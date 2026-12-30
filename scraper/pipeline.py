@@ -1026,7 +1026,8 @@ async def run_vetting(
             official_assets=official_assets,
             page_text=page_text,
         )
-        # Official imagery pipeline: hero -> logo card -> free stock -> monogram.
+        # Official imagery pipeline: opportunity OG/hero (headless render when
+        # needed) -> host homepage -> clean logo_card (no stock/web search).
         # Runs before insert so the new row carries its picture from day one;
         # bounded timeout and never blocks/fails the insert on media errors.
         if MEDIA_ENABLED and not args.dry_run:

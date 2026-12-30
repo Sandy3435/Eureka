@@ -215,11 +215,21 @@ def needs_media(row: dict, *, force: bool = False) -> bool:
         return True
     if source == "admin_upload":
         return False
+    # Legacy stock / monogram / listing / official hotlinks are no longer
+    # acceptable: re-resolve to official media or a clean logo_card fallback.
+    if source in ("stock", "monogram", "listing", "official", ""):
+        return True
     managed = _is_managed_url(url)
-    if managed and status in ("ready", "fallback"):
-        return False
-    if managed and source in ("og_image", "json_ld", "content_img", "logo_card", "stock", "monogram"):
-        return False
+    if managed and status in ("ready", "fallback") and source in ("og_image", "json_ld", "content_img", "logo_card"):
+        # Also repair missing or legacy (non-strict) organiser logos.
+        logo_source = str(row.get("logo_source") or "").strip().lower()
+        if not logo_source:
+            logo_source = str(bridge_detail(row).get("logoSource") or "").strip().lower()
+        logo_url = str(row.get("organizer_logo_url") or "").strip() or str(
+            bridge_detail(row).get("organizerLogoUrl") or ""
+        ).strip()
+        if logo_url and logo_source in media.VALID_LOGO_SOURCES:
+            return False
     return True
 
 
@@ -283,13 +293,8 @@ def process_row(
             return out
         resolution = resolver.resolve(row, force_stock=force_stock)
         fields = resolution.fields
-        if require_stock and fields.get("image_source") != "stock":
-            # Never downgrade an existing picture to a monogram when a stock
-            # upgrade/dedupe could not find a fresh photo; keep what's there.
-            report = dict(resolution.report or {})
-            out["tier"] = str(report.get("tier") or "stock_unavailable")
-            out["report"] = report
-            return out
+        # Stock fallback is retired; every resolution now lands on official
+        # media or the clean logo_card canvas, so require_stock is obsolete.
         report = dict(resolution.report or {})
         report["id"] = rid
         out["tier"] = str(report.get("tier") or fields.get("image_source") or "")
@@ -323,9 +328,12 @@ def process_row(
             )
             print(
                 f"[{index_label or rid[:8]}] {out['status']} tier={out['tier'] or '-'} "
-                f"source={rep.get('image_source') or '-'} orig={orig} final={fin} "
+                f"source={rep.get('image_source') or '-'} host={rep.get('resolved_host') or '-'} "
+                f"orig={orig} final={fin} "
                 f"{rep.get('format') or '-'} {rep.get('bytes') or 0}B "
-                f"logo={rep.get('logo_source') or '-'}"
+                f"logo={rep.get('logo_source') or '-'} "
+                f"logo_orig={str(rep.get('logo_original_url') or '-')[:90]}"
+                + (" [MANUAL REVIEW]" if rep.get("manual_review") else "")
                 + (f" ({out['error']})" if out.get("error") else ""),
                 flush=True,
             )

@@ -89,7 +89,9 @@ except Exception:  # pragma: no cover
     pass
 warnings.filterwarnings("ignore", category=Image.DecompressionBombWarning)
 
-# Hosts that are never an organiser's own official site / image source.
+# Hosts that are never an organiser's own official site / image source:
+# third-party form/application portals, link shorteners, social networks,
+# login/OAuth portals, event platforms and PDF/asset hosts.
 GENERIC_HOSTS = (
     "forms.cloud.microsoft", "forms.office.com", "docs.google.com", "forms.gle",
     "google.com", "sites.google.com", "link.jobjack.co.za", "linkedin.com",
@@ -97,6 +99,18 @@ GENERIC_HOSTS = (
     "bit.ly", "tinyurl.com", "jotform.com", "jotfor.ms", "alison-static.net",
     "embark.com", "workable.com", "miniextensions.com", "survey.ohchr.org",
     "s0.wp.com",
+    # Form / application / event portals (never the host organisation's domain).
+    "submittable.com", "form.submittable.com", "typeform.com", "form.typeform.com",
+    "surveymonkey.com", "eventbrite.com", "tally.so", "airtable.com",
+    "paperform.co", "cognito-forms.com", "aidaform.com", "zohoforms.com",
+    "smartrecruiters.com", "greenhouse.io", "lever.co", "applyweb.com",
+    "notion.site", "forms.yandex.com", "wufoo.com", "123formbuilder.com",
+    "alison.com", "course.alison.com", "podio.com", "formstack.com",
+    "smapply.io", "smapply.us", "webportalapp.com", "elluciancrmrecruit.com", "auraams.app",
+    "oraclecloud.com", "lnkd.in", "myresearchapp.com", "fluidreview.com",
+    # Login / OAuth / SSO portals.
+    "login.microsoftonline.com", "accounts.google.com", "auth0.com",
+    "okta.com", "onelogin.com", "duosecurity.com",
 )
 # Third-party flyer / social / design platforms: never use as an opportunity
 # picture unless the image is actually hosted on the organiser's own domain.
@@ -119,6 +133,62 @@ EXTRA_LISTING_HOSTS = (
     "scholars4dev.com", "globalsouthopportunities.com", "opportunitiescorners.com",
     "scholarshiproar.com", "greatyop.com", "oyaop.com", "scholarshipunion.com",
     "opportunitiesforyouth.org", "youthop.com", "scholarshipregion.com",
+    # Aggregators / listing portals observed in the live catalogue that were
+    # previously mistaken for official hosts.
+    "app.tripdoc.net", "tripdoc.net", "sas.cas.moe", "opendoors.to",
+    "seamlesslife.co", "mindshipglobal.com", "theworldcontests.com",
+    "internshala.com", "un-internships.com", "borderless.so", "getfund.space",
+    "opportunityportal.com", "scholarshipdesk.com", "studyinternational.com",
+    "opportunitiesradar.com", "edutu.org", "worldscholarshub.com",
+)
+# Legacy / non-compliant logo provenance that must be re-resolved under the
+# strict browser-tab / site-icon policy.
+LEGACY_LOGO_SOURCES = ("svg_logo", "header_logo", "json_ld_logo", "official", "listing")
+VALID_LOGO_SOURCES = (
+    "apple_touch_icon", "icon", "favicon", "manifest_icon",
+    "google_s2", "duckduckgo", "monogram", "admin_upload",
+)
+# Platform default favicons that are never the host organisation's own icon.
+_DEFAULT_ICON_URL_RE = re.compile(
+    r"(?:assets\.squarespace\.com/universal/default-favicon|"
+    r"/universal/default-favicon|"
+    r"static\.wixstatic\.com/.*(?:default|blank)[-_]?favicon|"
+    r"wixstatic\.com/.*favicon\.ico|"
+    r"wordpress\.org/.*favicon|"
+    r"drupal\.org/.*favicon|"
+    r"joomla\.org/.*favicon|"
+    r"weebly\.com/.*favicon|"
+    r"webflow\.com/.*favicon|"
+    r"shopify\.com/.*favicon|"
+    r"godaddy\.com/.*favicon|"
+    r"default[-_]?favicon\.(?:ico|png)|"
+    r"/favicon[-_]default\.(?:ico|png))",
+    re.I,
+)
+# Curated organizer-name -> official domain hints used ONLY when the stored
+# application/source links point at a third-party form/aggregator host. Each
+# domain is verified by fetching its public homepage before use.
+ORG_DOMAIN_HINTS: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("massachusetts institute of technology", " mit ", "mit climate", "mit "), "mit.edu"),
+    (("royal society",), "royalsociety.org"),
+    (("osce", "organization for security and co-operation in europe",
+      "organisation for security and co-operation in europe"), "osce.org"),
+    (("kfupm", "king fahd university of petroleum and minerals"), "kfupm.edu.sa"),
+    (("kaust", "king abdullah university of science and technology"), "kaust.edu.sa"),
+    (("massey university",), "massey.ac.nz"),
+    (("e-just", "ejust", "egypt-japan university of science and technology"), "ejust.edu.eg"),
+    (("the do school", "do school fellowships"), "thedoschool.org"),
+    (("maastricht university",), "maastrichtuniversity.nl"),
+    (("durham university", "ruth first scholarship"), "dur.ac.uk"),
+    (("university of global health equity", "ughe"), "ughe.org"),
+    (("riken",), "riken.jp"),
+    (("okinawa institute of science and technology", "oist"), "oist.jp"),
+    (("harvard",), "harvard.edu"),
+    (("institute for law & ai", "institute for law and ai", "law & ai", "law-ai"), "law-ai.org"),
+    (("global peace chain",), "globalpeacechain.org"),
+    (("headway institute", "headwayinstitute"), "headwayinstitute.org"),
+    (("techleaders", "american councils"), "techleaderscetexchange.org"),
+    (("mastercard foundation", "ughe"), "ughe.org"),
 )
 PLACEHOLDER_HOSTS = (
     "placehold.co", "via.placeholder.com", "placeholder.com", "dummyimage.com",
@@ -143,7 +213,17 @@ _LOGO_HINT_RE = re.compile(r"(?:^|[\s_-])(?:logo|brand|site-logo|org-logo|wordma
 _BAD_LOGO_HINT_RE = re.compile(r"(?:sprite|placeholder|avatar|default|blank|grey|gray|pixel|tracker|badge)", re.I)
 _SKIP_IMG_HINT_RE = re.compile(
     r"(?:logo|icon|avatar|sprite|emoji|smiley|badge|spacer|pixel|tracker|"
-    r"placeholder|flag|qr|barcode|author|profile)",
+    r"placeholder|flag|qr|barcode|author|profile|sponsor|partner|funder|"
+    r"footer|social|share|facebook|twitter|instagram|linkedin|youtube|"
+    r"wordmark|brand-mark|brandmark|emblem|crest|shield|coat[-_ ]of[-_ ]arms)",
+    re.I,
+)
+# CSS classes / ids / alt text that mark a logo, sponsor, footer or social icon.
+_BAD_HERO_HINT_RE = re.compile(
+    r"(?<![a-z])(?:logos?|wordmarks?|sponsors?|sponsorships?|partners?|partners?hip|"
+    r"funders?|funded[-_ ]by|social[-_ ]?(?:icons?|links?|share|media)|share[-_ ]?(?:icons?|buttons?)|"
+    r"footer|site[-_ ]?header|navbar|menu[-_ ]?icon|icons?|emblems?|crests?|flags?|"
+    r"badges?|avatars?|favicons?|qr[-_ ]?codes?)(?![a-z])",
     re.I,
 )
 # File names / alt text that reveal a flyer, poster, logo, share card or
@@ -157,7 +237,28 @@ _GRAPHIC_METADATA_RE = re.compile(
     r"screenshots?|opengraph|open[-_ ]?graph|seo[-_ ]?(?:image|banner)|"
     r"share[-_ ]?(?:image|card)|website[-_ ]?banner|job[-_ ]?post|hiring|"
     r"call[-_ ]?for[-_ ]?applications?|market[-_ ]?place|gradient[-_ ]?image|"
-    r"awards?[-_ ]?funds?|flag)(?![a-z])",
+    r"awards?[-_ ]?funds?|flag|key[-_ ]?visual|main[-_ ]?visual|"
+    r"mobile[-_ ]?app(?:lication)?|google[-_ ]?play|app[-_ ]?store|"
+    r"download[-_ ]?(?:the|our)?[-_ ]?app|promo(?:tional)?[-_ ]?(?:banner|image|card)|"
+    r"hero[-_ ]?(?:graphic|illustration)|vector[-_ ]?(?:art|graphic)|"
+    r"getty[-_ ]?images?|istock|shutterstock|adobe[-_ ]?stock|alamy|dreamstime|"
+    r"depositphotos)(?![a-z])",
+    re.I,
+)
+# Filenames that reveal a main-visual poster or an embedded stock-photo asset
+# rather than an organisation's own real photo of people/infrastructure.
+_GRAPHIC_FILENAME_RE = re.compile(
+    r"(?:^|[-_.])(?:mv|kv)(?:[-_.]|$)|"
+    r"photo-\d{13}-[0-9a-f]{10,}|"
+    r"(?:^|[-_.])(?:websiteh\d|keyvisual|mainvisual)(?:[-_.]|$)",
+    re.I,
+)
+# Stock-agency asset filenames embedded on official pages are not the
+# organisation's own photo of people/infrastructure.
+_STOCK_ASSET_RE = re.compile(
+    r"(?:gettyimages|istockphoto|shutterstock|adobestock|dreamstime|depositphotos|"
+    r"alamy|123rf|pexels-photo|images\.unsplash|pixabay|stock[-_]?photo|"
+    r"shutterstock_|gettyimages-|istock-|adobe-stock)",
     re.I,
 )
 # Subjects that are never appropriate for an opportunity cover even when they
@@ -239,13 +340,67 @@ def _host(url: str) -> str:
 
 
 def _same_site(host_a: str, host_b: str) -> bool:
+    """True when both hosts belong to the same registrable organisation domain."""
     if not host_a or not host_b:
         return False
-    if host_a == host_b:
+    a = _registrable_domain(host_a)
+    b = _registrable_domain(host_b)
+    if not a or not b:
+        return host_a == host_b
+    return a == b
+
+
+_BLOCKED_OFFICIAL_HOSTS = (
+    "submittable.com", "typeform.com", "eventbrite.com", "jotform.com",
+    "surveymonkey.com", "forms.cloud.microsoft", "forms.office.com",
+    "docs.google.com", "forms.gle", "drive.google.com", "dropbox.com",
+    "linkedin.com", "facebook.com", "instagram.com", "x.com", "twitter.com",
+    "youtube.com", "tiktok.com", "bit.ly", "tinyurl.com", "canva.com",
+    "wufoo.com", "tally.so", "airtable.com", "paperform.co", "notion.site",
+    "googleusercontent.com", "supabase.co",
+)
+
+
+def _is_blocked_official_host(host: str) -> bool:
+    """Hosts that can never be the official organisation domain."""
+    h = (host or "").strip().lower().strip(".")
+    if not h:
         return True
-    a = host_a.split(".")
-    b = host_b.split(".")
-    return len(a) >= 2 and len(b) >= 2 and a[-2:] == b[-2:]
+    if _is_generic_host(h) or _is_placeholder_host(h):
+        return True
+    if any(h == b or h.endswith("." + b) for b in _BLOCKED_OFFICIAL_HOSTS):
+        return True
+    if h.split(".")[0] in ("login", "auth", "sso", "accounts", "signin", "oauth", "id"):
+        return True
+    return False
+
+
+_ICON_CDN_HOSTS = (
+    "cloudfront.net", "squarespace-cdn.com", "website-files.com", "wixstatic.com",
+    "wp.com", "azurewebsites.net", "netlify.app", "vercel.app", "herokuapp.com",
+    "s3.amazonaws.com", "storage.googleapis.com", "b-cdn.net", "fastly.net",
+    "cloudinary.com", "imgix.net", "github.io", "gitlab.io", "cdn.jsdelivr.net",
+)
+
+
+def _is_favicon_cdn(host: str) -> bool:
+    h = (host or "").strip().lower()
+    return bool(h) and any(h == c or h.endswith("." + c) for c in _ICON_CDN_HOSTS)
+
+
+def _is_default_icon_url(url: str) -> bool:
+    u = str(url or "").strip()
+    if not u:
+        return True
+    if _DEFAULT_ICON_URL_RE.search(u):
+        return True
+    low = u.lower()
+    if any(part in low for part in (
+        "google.com/s2/favicons", "icons.duckduckgo.com", "gstatic.com/favicon",
+        "facebook.com/tr", "google-analytics.com", "doubleclick.net",
+    )):
+        return True
+    return False
 
 
 def _is_generic_host(host: str) -> bool:
@@ -345,6 +500,7 @@ class ExtractedAssets:
     heroes: list[HeroCandidate] = field(default_factory=list)
     logos: list[LogoCandidate] = field(default_factory=list)
     manifest_url: str = ""
+    manifests: list[str] = field(default_factory=list)
     page_url: str = ""
     links: list[dict] = field(default_factory=list)
 
@@ -506,21 +662,28 @@ def extract_candidates(html: bytes | str, base_url: str) -> ExtractedAssets:
         if "image_src" in rel or "image_src" in rel.replace("-", "_"):
             _add_hero(url, "content_img", "link:image_src", 35)
         if "manifest" in rel_tokens:
-            result.manifest_url = _normalize_asset_url(url)
+            murl = _normalize_asset_url(url)
+            if murl:
+                if not result.manifest_url:
+                    result.manifest_url = murl
+                if murl not in result.manifests:
+                    result.manifests.append(murl)
         is_apple = "apple-touch-icon" in rel or "apple-touch-icon-precomposed" in rel
         is_icon = is_apple or "icon" in rel_tokens or "shortcut" in rel_tokens
         if not is_icon:
             continue
+        # Strict logo policy: only exact site icons (apple-touch-icon / icon /
+        # shortcut icon / manifest) from the official page or root domain.
+        if _is_default_icon_url(url):
+            continue
         size = _parse_sizes(sizes)
-        is_svg = low.split("?")[0].endswith(".svg")
-        if is_svg or "image/svg" in (link.get("type") or "").lower():
-            _add_logo(url, "svg_logo", 0, 1024)
-        elif is_apple:
-            prio = 6 if size >= 180 else 10
-            _add_logo(url, "apple_touch_icon", prio, size or 180)
+        is_svg = low.split("?")[0].endswith(".svg") or "image/svg" in (link.get("type") or "").lower()
+        if is_svg:
+            size = max(size, 1024)
+        if is_apple:
+            _add_logo(url, "apple_touch_icon", 10, size or 180)
         else:
-            prio = 16 if size >= 128 else 22
-            _add_logo(url, "icon", prio, size)
+            _add_logo(url, "icon", 12, size)
 
     # ---- JSON-LD image / logo
     try:
@@ -543,27 +706,39 @@ def extract_candidates(html: bytes | str, base_url: str) -> ExtractedAssets:
         for node in _walk_jsonld(data):
             if not isinstance(node, dict):
                 continue
-            if "logo" in node:
-                for val in _jsonld_asset_urls(node.get("logo")):
-                    url = urljoin(here, val)
-                    if url.lower().split("?")[0].endswith(".svg"):
-                        _add_logo(url, "svg_logo", 1, 1024)
-                    else:
-                        _add_logo(url, "json_ld_logo", 8, 256)
+            # JSON-LD "logo" is intentionally ignored as a logo source: the
+            # strict policy only accepts browser-tab/site icons + verified
+            # favicon endpoints + monogram badge.
             if "image" in node:
                 for val in _jsonld_asset_urls(node.get("image")):
                     _add_hero(urljoin(here, val), "json_ld", "json-ld", 35)
 
     # ---- <picture><source srcset> + <img> (logos + content images)
     try:
-        sources = tree.xpath("//picture//source[@srcset or @data-srcset]")
+        pictures = tree.xpath("//picture")
     except Exception:  # noqa: BLE001
-        sources = []
-    for source in sources:
-        srcset = source.get("srcset") or source.get("data-srcset") or ""
-        ranked = parse_srcset(srcset, here)
-        if ranked:
-            _add_hero(ranked[0][0], "content_img", "picture:srcset", 55)
+        pictures = []
+    for pic in pictures:
+        try:
+            in_pic_chrome = bool(pic.xpath("ancestor::header|ancestor::footer|ancestor::nav|ancestor::aside"))
+        except Exception:  # noqa: BLE001
+            in_pic_chrome = False
+        if in_pic_chrome:
+            continue
+        try:
+            pic_alts = [str(x).strip() for x in pic.xpath(".//img/@alt") if str(x).strip()]
+        except Exception:  # noqa: BLE001
+            pic_alts = []
+        pic_alt = pic_alts[0] if pic_alts else ""
+        try:
+            sources = pic.xpath(".//source[@srcset or @data-srcset]")
+        except Exception:  # noqa: BLE001
+            sources = []
+        for source in sources:
+            srcset = source.get("srcset") or source.get("data-srcset") or ""
+            ranked = parse_srcset(srcset, here)
+            if ranked:
+                _add_hero(ranked[0][0], "content_img", "picture:srcset", 55, pic_alt)
 
     try:
         imgs = tree.xpath("//img")
@@ -588,45 +763,11 @@ def extract_candidates(html: bytes | str, base_url: str) -> ExtractedAssets:
         low_src = (src or best_url).lower()
         if low_src.startswith(("data:", "javascript:", "blob:")):
             continue
-        # Only site chrome (header/nav/masthead) images can be the organiser's
-        # own logo. Body images whose filename contains "logo" are usually
-        # sponsors, partners or funders (e.g. a law firm on a university
-        # programme page) and must never replace the organiser's logo.
-        in_logo_chrome = False
-        ancestor_marker = ""
-        try:
-            in_logo_chrome = bool(img.xpath("ancestor::header|ancestor::nav"))
-            for anc in img.iterancestors():
-                tag = (anc.tag or "").lower() if isinstance(anc.tag, str) else ""
-                if tag in ("body", "html"):
-                    continue
-                classes = (anc.get("class") or "").lower()
-                aid = (anc.get("id") or "").lower()
-                ancestor_marker += f" {classes} {aid}"
-                if any(tok in classes.split() or tok in aid for tok in (
-                    "site-header", "header-inner", "masthead", "navbar",
-                    "site-nav", "site-navigation", "main-navigation",
-                    "primary-navigation", "top-bar", "topbar", "brand-bar",
-                )):
-                    in_logo_chrome = True
-        except Exception:  # noqa: BLE001
-            in_logo_chrome = False
-        looks_like_logo = bool(
-            _LOGO_HINT_RE.search(hint)
-            or _LOGO_HINT_RE.search(src or "")
-            or re.search(r"(?:logo|wordmark|brand|masthead)", f"{hint} {ancestor_marker}")
-        )
-        if looks_like_logo:
-            if _BAD_LOGO_HINT_RE.search(hint):
-                continue
-            if not in_logo_chrome:
-                continue
-            if best_url.lower().split("?")[0].endswith(".svg"):
-                _add_logo(best_url, "svg_logo", 2, 1024)
-            else:
-                _add_logo(best_url, "header_logo", 9, max(w_attr, h_attr) or 256)
-            continue
+        # Body/header <img> logos, sponsor/partner marks, footer/social icons
+        # are NEVER used as the organiser logo or as a cover photo.
         if _SKIP_IMG_HINT_RE.search(hint) or _SKIP_IMG_HINT_RE.search(src or ""):
+            continue
+        if _BAD_HERO_HINT_RE.search(hint):
             continue
         if (w_attr and w_attr < 300) or (h_attr and h_attr < 160):
             continue
@@ -640,6 +781,77 @@ def extract_candidates(html: bytes | str, base_url: str) -> ExtractedAssets:
         if best_rank and best_rank < 500:
             continue
         _add_hero(best_url, "content_img", "img", 60, alt, w_attr, h_attr)
+
+    # ---- CSS background-image banners (inline styles + <style> hero rules)
+    # and <video poster> banners. These are common on React/Next/Webflow sites
+    # where the hero is a CSS background rather than an <img>.
+    _css_url_re = re.compile(r"url\(\s*(['\"]?)(.*?)\1\s*\)", re.I)
+
+    def _el_marker(el) -> str:
+        try:
+            return " ".join(str(el.get(k) or "") for k in ("class", "id", "aria-label", "title", "data-testid")).lower()
+        except Exception:  # noqa: BLE001
+            return ""
+
+    def _in_site_chrome(el) -> bool:
+        try:
+            return bool(el.xpath("ancestor::header|ancestor::footer|ancestor::nav|ancestor::aside"))
+        except Exception:  # noqa: BLE001
+            return False
+
+    try:
+        all_els = list(tree.iter())
+    except Exception:  # noqa: BLE001
+        all_els = []
+    for el in all_els:
+        tag = (el.tag or "").lower() if isinstance(el.tag, str) else ""
+        if tag in ("html", "head", "body", "script", "link", "meta"):
+            continue
+        style_val = (el.get("style") or "").strip()
+        if "url(" not in style_val.lower():
+            continue
+        if _in_site_chrome(el):
+            continue
+        marker = _el_marker(el)
+        if marker and (_BAD_HERO_HINT_RE.search(marker) or _SKIP_IMG_HINT_RE.search(marker)):
+            continue
+        alt = (el.get("aria-label") or el.get("title") or "")[:300]
+        for m in _css_url_re.finditer(style_val):
+            raw = (m.group(2) or "").strip()
+            if not raw or raw.lower().startswith(("data:", "blob:", "javascript:", "#")):
+                continue
+            _add_hero(urljoin(here, raw), "content_img", "css_background", 50, alt)
+
+    for style_el in (tree.xpath("//style") if lxml_html is not None else []):
+        try:
+            css = style_el.text or ""
+        except Exception:  # noqa: BLE001
+            continue
+        for sel, decl in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+            sel_low = sel.lower()
+            if not re.search(r"hero|banner|masthead|jumbotron|splash|page[-_]?cover|featured|landing", sel_low):
+                continue
+            if re.search(r"footer|sponsor|partner|logo|icon|navbar|site-header|navigation|social|share|widget", sel_low):
+                continue
+            if "url(" not in decl.lower():
+                continue
+            for m in _css_url_re.finditer(decl):
+                raw = (m.group(2) or "").strip()
+                if not raw or raw.lower().startswith(("data:", "blob:", "javascript:", "#")):
+                    continue
+                _add_hero(urljoin(here, raw), "content_img", "css_style_banner", 58)
+
+    try:
+        videos = tree.xpath("//video[@poster]")
+    except Exception:  # noqa: BLE001
+        videos = []
+    for video in videos:
+        poster = (video.get("poster") or "").strip()
+        if not poster or poster.lower().startswith(("data:", "blob:")):
+            continue
+        if _in_site_chrome(video):
+            continue
+        _add_hero(urljoin(here, poster), "content_img", "video:poster", 48)
 
     # ---- same-page links (used later to discover relevant subpages on the
     # organisation's official website when the announcement page has no photo)
@@ -694,13 +906,10 @@ def extract_manifest_icons(manifest_text: str, manifest_url: str, page_url: str 
         sizes = icon.get("sizes") or ""
         size = _parse_sizes(sizes)
         is_svg = url.lower().split("?")[0].endswith(".svg") or "svg" in str(icon.get("type") or "").lower()
-        if is_svg:
-            out.append(LogoCandidate(url=url, source="svg_logo", priority=1, declared_size=1024, page_url=page_url))
-        else:
-            out.append(LogoCandidate(
-                url=url, source="manifest_icon", priority=5 if size >= 256 else 11,
-                declared_size=size or 192, page_url=page_url,
-            ))
+        out.append(LogoCandidate(
+            url=url, source="manifest_icon", priority=10,
+            declared_size=1024 if is_svg else (size or 192), page_url=page_url,
+        ))
     out.sort(key=lambda c: (c.priority, -c.declared_size))
     return out
 
@@ -902,12 +1111,18 @@ def hero_dimension_problem(width: int, height: int) -> str:
 
 
 def _hero_quality_score(width: int, height: int, priority: int) -> float:
-    """Larger genuine resolution wins; priority breaks ties."""
-    w_score = min(width, 2400) / IDEAL_HERO_WIDTH
-    h_score = min(height, 1350) / IDEAL_HERO_HEIGHT
-    ratio = width / height
-    ratio_penalty = abs(ratio - TARGET_ASPECT) * 25
-    return w_score * 1000.0 + h_score * 300.0 + (100 - min(priority, 90)) * 1.2 - ratio_penalty
+    """Pick the best 16:9 cover source.
+
+    Resolution is capped at the delivery target (extra pixels beyond ~1400w
+    do not improve a 1200x675 crop) and landscape closeness to 16:9 is
+    weighted strongly so a near-square portrait/headshot never beats a real
+    landscape hero/banner photo.
+    """
+    w_score = min(width, 1400) / IDEAL_HERO_WIDTH
+    h_score = min(height, 800) / IDEAL_HERO_HEIGHT
+    ratio = width / height if height else 0.0
+    ratio_penalty = abs(ratio - TARGET_ASPECT) * 130
+    return w_score * 1000.0 + h_score * 300.0 + (100 - min(priority, 90)) * 1.8 - ratio_penalty
 
 
 def decode_raster(data: bytes):
@@ -1102,13 +1317,17 @@ def detect_svg_theme(svg_bytes: bytes) -> str:
 
 
 # ----------------------------------------------------------- raster logos
-def inspect_raster_logo(data: bytes) -> dict | None:
-    """Validate a raster logo (>=128px) and detect its theme/opacity."""
+def inspect_raster_logo(data: bytes, *, min_dim: int = MIN_LOGO_DIM) -> dict | None:
+    """Validate a raster logo and detect its theme/opacity.
+
+    Site icons must be >=128px (never a blurry 16px favicon when a larger icon
+    exists). Verified favicon-endpoint fallbacks may pass a lower ``min_dim``.
+    """
     img = decode_raster(data)
     if img is None:
         return None
     w, h = img.size
-    if max(w, h) < MIN_LOGO_DIM or min(w, h) < 16:
+    if max(w, h) < max(16, int(min_dim)) or min(w, h) < 16:
         return None
     rgba = img.convert("RGBA")
     alpha = rgba.getchannel("A")
@@ -1132,57 +1351,91 @@ def inspect_raster_logo(data: bytes) -> dict | None:
             "transparent": transparent, "luminance": lum, "size": max(w, h)}
 
 
-def process_logo_bytes(fetched: dict) -> dict | None:
+def process_logo_bytes(fetched: dict, *, min_dim: int = MIN_LOGO_DIM) -> dict | None:
     """Turn fetched logo bytes into a sanitized/processed logo descriptor."""
     kind = fetched.get("kind")
     data = fetched.get("data") or b""
     mime = fetched.get("mime") or ""
+
+    def _raster_result(info: dict) -> dict | None:
+        img: Image.Image = info["img"]
+        w, h = img.size
+        orig_w, orig_h = w, h
+        # Downscale very large logos (never upscale) and store as optimized PNG.
+        max_dim = max(w, h)
+        if max_dim > 512:
+            scale = 512 / max_dim
+            nw, nh = max(1, int(round(w * scale))), max(1, int(round(h * scale)))
+            img = img.resize((nw, nh), Image.Resampling.LANCZOS)
+            w, h = nw, nh
+        # Light/white transparent logos disappear on the white organiser-logo
+        # chip; bake a deep neutral tile behind them so they stay visible.
+        transparent = bool(info["transparent"])
+        opaque = not transparent
+        theme = info["theme"]
+        if transparent and theme == "light":
+            base = Image.new("RGBA", img.size, (15, 23, 42, 255))
+            base.alpha_composite(img.convert("RGBA"))
+            img = base
+            transparent = False
+            opaque = True
+        buf = io.BytesIO()
+        try:
+            img.save(buf, format="PNG", optimize=True)
+        except Exception:  # noqa: BLE001
+            return None
+        png = buf.getvalue()
+        return {
+            "kind": "raster", "mime": "image/png", "ext": "png", "data": png,
+            "width": w, "height": h, "orig_width": orig_w, "orig_height": orig_h,
+            "theme": theme, "transparent": transparent,
+            "opaque": opaque, "size": info["size"], "low_res": info["size"] < PREFERRED_LOGO_DIM,
+        }
+
     if kind == "svg":
+        # Some site icons are SVG wrappers around an embedded base64 raster
+        # (<image xlink:href="data:image/png;base64,...">). Extract the safe
+        # raster bytes instead of letting SVG sanitisation blank the icon.
+        m = re.search(
+            r"data:image/(?:png|jpe?g|webp|gif);base64,([A-Za-z0-9+/=\s]+)",
+            data.decode("utf-8", errors="ignore"), re.I,
+        )
+        if m:
+            try:
+                raw = base64.b64decode(re.sub(r"\s+", "", m.group(1)), validate=False)
+            except Exception:  # noqa: BLE001
+                raw = b""
+            if raw:
+                info = inspect_raster_logo(raw, min_dim=min_dim)
+                if info is not None:
+                    return _raster_result(info)
+                # Wrapper held only an invalid/tiny raster -> reject this icon.
+                return None
         clean = sanitize_svg(data)
         if not clean:
+            return None
+        clean_text = clean.decode("utf-8", errors="ignore").lower()
+        # A sanitized SVG with no drawable element left (e.g. only an external
+        # <image href> that was stripped) must not be stored as a blank icon.
+        if not re.search(
+            r"<(?:path|rect|circle|ellipse|polygon|polyline|line|text|image|use)\b",
+            clean_text,
+        ):
             return None
         w, h = svg_dimensions(clean)
         return {
             "kind": "svg", "mime": "image/svg+xml", "ext": "svg", "data": clean,
-            "width": int(round(w)), "height": int(round(h)), "theme": detect_svg_theme(clean),
+            "width": int(round(w)), "height": int(round(h)),
+            "orig_width": int(round(w)), "orig_height": int(round(h)),
+            "theme": detect_svg_theme(clean),
             "transparent": True, "opaque": False, "size": max(w, h), "low_res": False,
         }
-    if kind != "raster":
+    if kind not in ("raster", "ico"):
         return None
-    info = inspect_raster_logo(data)
+    info = inspect_raster_logo(data, min_dim=min_dim)
     if info is None:
         return None
-    img: Image.Image = info["img"]
-    w, h = img.size
-    # Downscale very large logos (never upscale) and store as optimized PNG.
-    max_dim = max(w, h)
-    if max_dim > 512:
-        scale = 512 / max_dim
-        nw, nh = max(1, int(round(w * scale))), max(1, int(round(h * scale)))
-        img = img.resize((nw, nh), Image.Resampling.LANCZOS)
-        w, h = nw, nh
-    # Light/white transparent logos disappear on the white organiser-logo chip;
-    # bake a deep neutral tile behind them so they stay visible everywhere.
-    transparent = bool(info["transparent"])
-    opaque = not transparent
-    theme = info["theme"]
-    if transparent and theme == "light":
-        base = Image.new("RGBA", img.size, (15, 23, 42, 255))
-        base.alpha_composite(img.convert("RGBA"))
-        img = base
-        transparent = False
-        opaque = True
-    buf = io.BytesIO()
-    try:
-        img.save(buf, format="PNG", optimize=True)
-    except Exception:  # noqa: BLE001
-        return None
-    png = buf.getvalue()
-    return {
-        "kind": "raster", "mime": "image/png", "ext": "png", "data": png,
-        "width": w, "height": h, "theme": theme, "transparent": transparent,
-        "opaque": opaque, "size": info["size"], "low_res": info["size"] < PREFERRED_LOGO_DIM,
-    }
+    return _raster_result(info)
 
 
 # ------------------------------------------------------------------- cropping
@@ -1446,11 +1699,14 @@ def build_logo_card_svg(*, logo: dict, organizer: str, domain: str, category: st
     if opaque:
         max_box = min(max_box, 300.0) if logo.get("low_res") else 370.0
     scale = min(max_box / lw, max_box / lh)
-    # Never display tiny raster assets far above ~2x their native size.
-    if logo.get("kind") == "raster" and not logo.get("low_res"):
+    # Never display tiny raster assets far above their native size (keeps a
+    # 32–48px verified favicon crisp instead of a blurry 270px upscale).
+    if logo.get("kind") == "raster":
         native_max = max(lw, lh)
-        if native_max < max_box:
-            scale = min(scale, 1.0) if native_max < 200 else scale
+        if logo.get("low_res"):
+            scale = min(scale, 2.5)
+        elif native_max < max_box and native_max < 200:
+            scale = min(scale, 1.0)
     dw, dh = lw * scale, lh * scale
     x = (1200 - dw) / 2
     y = (675 - dh) / 2
@@ -1483,6 +1739,41 @@ def build_logo_card_svg(*, logo: dict, organizer: str, domain: str, category: st
   <image x="{x:.1f}" y="{y:.1f}" width="{dw:.1f}" height="{dh:.1f}" preserveAspectRatio="xMidYMid meet" href="{href}"/>
 </svg>"""
     return svg.encode("utf-8")
+
+
+def build_monogram_badge_svg(*, organizer: str, domain: str = "") -> bytes:
+    """Clean 2-letter monogram badge used when no verified site icon exists."""
+    initials = _initials(organizer or domain or "Eureka")
+    seed = _hash_bytes(f"{organizer}|{domain}|monogram")
+    # Eureka blue family with deterministic subtle hue variation.
+    h1 = 221 + (seed[0] % 9) - 4
+    c1 = _hsl_hex(h1, 0.82, 0.46)
+    c2 = _hsl_hex(h1 + 12, 0.84, 0.30)
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="{xml_escape(organizer or domain or 'Organisation')} monogram">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{c1}"/>
+      <stop offset="1" stop-color="{c2}"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="496" height="496" rx="112" fill="url(#bg)"/>
+  <rect x="24" y="24" width="464" height="464" rx="98" fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="4"/>
+  <circle cx="392" cy="118" r="118" fill="none" stroke="#ffffff" stroke-opacity="0.10" stroke-width="6"/>
+  <text x="256" y="326" text-anchor="middle" font-family="Poppins, 'Segoe UI', Arial, Helvetica, sans-serif" font-size="208" font-weight="800" letter-spacing="-6" fill="#ffffff">{xml_escape(initials)}</text>
+</svg>"""
+    return svg.encode("utf-8")
+
+
+def make_monogram_logo(organizer: str, domain: str = "") -> dict:
+    """Descriptor for the deterministic 2-letter monogram badge (no network)."""
+    data = build_monogram_badge_svg(organizer=organizer, domain=domain)
+    return {
+        "kind": "svg", "mime": "image/svg+xml", "ext": "svg", "data": data,
+        "width": 512, "height": 512, "orig_width": 512, "orig_height": 512,
+        "theme": "dark", "transparent": False, "opaque": False, "size": 512,
+        "low_res": False, "source": "monogram", "origin_url": "",
+        "hash": _sha256_hex(data),
+    }
 
 
 def build_monogram_card_svg(*, organizer: str, title: str, domain: str, category: str) -> bytes:
@@ -2428,26 +2719,89 @@ def stock_queries(category: str, title: str = "", *, organizer: str = "",
 
 
 def _flat_graphic_reason(img: Image.Image) -> str:
-    """Detect obvious logos/flat gradient cards/blank graphics without vision.
+    """Detect logos / illustrations / flyers / app-promo cards without vision.
 
-    Real photographs have many colours and luminance variation; flat brand
-    banners, logo cards, flags and blank gradient placeholders are dominated by
-    one tone. This deterministic guard runs when no AI verdict is available.
+    Deterministic guard used when no AI verdict is available:
+      * one dominant colour covering most of the canvas => flat graphic / logo;
+      * top three colours covering most of the canvas => vector illustration;
+      * a large share of near-uniform 8x8 blocks => text-heavy poster/banner
+        or flat app-promo card;
+      * almost no luminance variation => blank gradient placeholder.
     """
     if os.getenv("MEDIA_FLAT_GUARD", "1").strip().lower() in ("0", "false", "no", "off"):
         return ""
     try:
-        small = img.convert("RGB").resize((64, 36), Image.Resampling.BILINEAR)
-        quant = small.quantize(colors=16).convert("RGB")
-        colors = quant.getcolors(64 * 36) or []
-        top = max((count for count, _color in colors), default=0) / float(64 * 36)
-        gray = ImageStat.Stat(small.convert("L")).stddev[0]
+        base = img.convert("RGB")
+        w, h = base.size
+        if w <= 0 or h <= 0:
+            return ""
+        tw = 96 if w >= h else max(32, int(round(96 * w / h)))
+        th = max(32, int(round(tw * h / w)))
+        small = base.resize((tw, th), Image.Resampling.BILINEAR)
+        total = tw * th
+        quant16 = small.quantize(colors=16).convert("RGB")
+        c16 = sorted((c for c, _ in (quant16.getcolors(total) or [])), reverse=True)
+        top1 = (c16[0] if c16 else 0) / float(total)
+        quant8 = small.quantize(colors=8).convert("RGB")
+        c8 = sorted((c for c, _ in (quant8.getcolors(total) or [])), reverse=True)
+        top3 = sum(c8[:3]) / float(total)
+        gray_img = small.convert("L")
+        gray_std = ImageStat.Stat(gray_img).stddev[0]
+        raw = list(gray_img.tobytes())
+        gray = [raw[y * tw:(y + 1) * tw] for y in range(th)]
+        flat = 0
+        blocks = 0
+        for by in range(0, max(0, th - 7), 4):
+            for bx in range(0, max(0, tw - 7), 4):
+                vals = [gray[by + dy][bx + dx] for dy in range(8) for dx in range(8)]
+                if not vals:
+                    continue
+                mean = sum(vals) / 64.0
+                std = (sum((v - mean) ** 2 for v in vals) / 64.0) ** 0.5
+                blocks += 1
+                if std < 6.0:
+                    flat += 1
+        flat_share = flat / blocks if blocks else 0.0
+        try:
+            unique_colors = len(small.getcolors(total) or [])
+        except Exception:  # noqa: BLE001
+            unique_colors = total
+        # Text-line detector: posters/flyers have rows with dozens of sharp
+        # alternating dark/light transitions (letters); real photos rarely do.
+        lw = 320
+        lh = max(32, int(round(lw * h / w)))
+        line_img = base.convert("L").resize((lw, lh), Image.Resampling.BILINEAR)
+        line_px = list(line_img.tobytes())
+        max_changes = 0
+        for y in range(lh):
+            row = line_px[y * lw:(y + 1) * lw]
+            changes = 0
+            prev_sign = 0
+            for x in range(1, lw):
+                d = row[x] - row[x - 1]
+                if d >= 28 or d <= -28:
+                    sign = 1 if d > 0 else -1
+                    if prev_sign and sign != prev_sign:
+                        changes += 1
+                    prev_sign = sign
+            if changes > max_changes:
+                max_changes = changes
     except Exception:  # noqa: BLE001
         return ""
-    if top >= 0.48:
+    if top1 >= 0.48:
         return "flat_graphic_or_logo"
-    if gray < 8.0:
+    if gray_std < 8.0:
         return "blank_or_flat_placeholder"
+    if top3 >= 0.58:
+        return "flat_illustration_or_graphic"
+    if max_changes >= 95:
+        return "text_heavy_flyer_or_poster"
+    if flat_share >= 0.44:
+        return "flat_graphic_or_banner"
+    # Flat canvases with a small colour palette are promo cards/app banners/3D
+    # graphics (photos with dark/plain backdrops keep thousands of colours).
+    if flat_share >= 0.23 and unique_colors < 3800:
+        return "flat_graphic_or_banner"
     return ""
 
 
@@ -2945,18 +3299,22 @@ class MediaResolver:
 
     def __init__(self, uploader=None, *, dry_run: bool = False,
                  image_fetcher=None, page_fetcher=None, text_fetcher=None,
-                 stock_fetcher=None, ua: str = DEFAULT_UA,
-                 timeout=(5, 10), max_hero_candidates: int = 8,
-                 max_logo_candidates: int = 8, content_classifier=None,
+                 stock_fetcher=None, media_renderer=None, ua: str = DEFAULT_UA,
+                 timeout=(5, 10), max_hero_candidates: int = 12,
+                 max_logo_candidates: int = 10, content_classifier=None,
                  logo_validator=None):
         self.uploader = uploader
         self.dry_run = bool(dry_run)
         self.image_fetcher = image_fetcher or fetch_image
         self.page_fetcher = page_fetcher or fetch_html_page
         self.text_fetcher = text_fetcher or fetch_text
-        # None disables the stock tier (unit tests stay fully offline); the
-        # production env builder injects fetch_stock_image by default.
+        # Stock/web-search fallback is retired: keep the attribute only for
+        # backwards-compatible constructor calls; resolve() never uses it.
         self.stock_fetcher = stock_fetcher
+        # Headless renderer (Playwright) used only when static HTML finds zero
+        # valid large images; injected by build_resolver_from_env, disabled by
+        # default so unit tests stay fully offline.
+        self.media_renderer = media_renderer
         self.content_classifier = content_classifier or classify_photo_content
         self.logo_validator = logo_validator or validate_logo_identity
         self.ua = ua
@@ -2965,6 +3323,8 @@ class MediaResolver:
         self.max_logo_candidates = max(1, int(max_logo_candidates))
         self._image_cache: dict[str, dict | None] = {}
         self._page_cache: dict[str, dict | None] = {}
+        self._render_cache: dict[str, dict | None] = {}
+        self._default_favicon_hashes: dict[str, str] = {}
         self._domain_logo: dict[str, dict] = {}
         self._domain_card: dict[tuple[str, str], dict] = {}
         self._seen_hero_urls: dict[str, set[str]] = {}
@@ -3002,10 +3362,36 @@ class MediaResolver:
                 self._image_cache[url] = fetched
         return fetched
 
+    @staticmethod
+    def _www_variant(url: str) -> str:
+        """Toggle leading www. on a URL host (many sites only serve one of the two)."""
+        try:
+            p = urlparse(url)
+            host = (p.netloc or "").lower()
+            if not host or p.scheme not in ("http", "https"):
+                return ""
+            if host.startswith("www."):
+                new_host = host[4:]
+            else:
+                new_host = "www." + host
+            if new_host == host:
+                return ""
+            return p._replace(netloc=new_host).geturl()
+        except Exception:  # noqa: BLE001
+            return ""
+
     def _cached_page(self, url: str) -> dict | None:
         if url in self._page_cache:
             return self._page_cache[url]
         page = self.page_fetcher(url, timeout=(4, 8), ua=self.ua)
+        if not page or not page.get("html"):
+            alt = self._www_variant(url)
+            if alt:
+                alt_page = self.page_fetcher(alt, timeout=(4, 8), ua=self.ua)
+                if alt_page and alt_page.get("html"):
+                    page = alt_page
+                    if len(self._page_cache) < 100:
+                        self._page_cache[alt] = alt_page
         if len(self._page_cache) < 100:
             self._page_cache[url] = page
         return page
@@ -3034,49 +3420,213 @@ class MediaResolver:
 
     # ------------------------------------------------------------- official URLs
     @staticmethod
-    def _official_context(row: dict) -> tuple[str, str, list[str]]:
-        """Return (official_host, official_base_url, page_urls_to_inspect)."""
+    def _looks_like_login_url(url: str, host: str) -> bool:
+        h = (host or "").lower()
+        if h.split(".")[0] in ("login", "auth", "sso", "accounts", "signin", "oauth", "id"):
+            return True
+        path = (urlparse(url).path or "").lower()
+        query = (urlparse(url).query or "").lower()
+        if any(tok in path for tok in ("oauth", "b2c_", "signin", "sign-in", "/login", "/sso", "/saml", "/auth")):
+            return True
+        if "client_id=" in query and "redirect_uri=" in query:
+            return True
+        return False
+
+    @staticmethod
+    def _hint_domain_for_organizer(organizer: str) -> str:
+        """Curated organizer -> official domain hint (verified later by fetch)."""
+        def _norm(s: str) -> str:
+            return " " + " ".join(re.findall(r"[a-z0-9]+", (s or "").lower())) + " "
+        blob = _norm(organizer)
+        if not blob.strip():
+            return ""
+        for needles, domain in ORG_DOMAIN_HINTS:
+            for needle in needles:
+                n = _norm(needle)
+                if n.strip() and n in blob:
+                    return domain
+        return ""
+
+    @staticmethod
+    def _resolved_official_context(row: dict) -> tuple[str, str, list[str], bool]:
+        """Return ``(org_domain, official_base_url, page_urls, from_hint)``.
+
+        ``from_hint`` is True when the stored links were all third-party and
+        the official domain came from the curated organizer hint, i.e. there is
+        no stored official opportunity page (only the host homepage is known).
+        """
         app = str(row.get("application_link") or "").strip()
         src = str(row.get("source_url") or "").strip()
-        official: list[str] = []
+        organizer = str(row.get("organizer") or "").strip()
+        org_domain = ""
         pages: list[str] = []
+        first_scheme = "https"
+        from_hint = False
         for u in (app, src):
             if not u.startswith(("http://", "https://")):
                 continue
             if _is_listing_url(u):
                 continue
             h = _host(u)
-            if not h or _is_generic_host(h):
+            if not h or _is_blocked_official_host(h):
                 continue
-            if u not in official:
-                official.append(u)
-        # Source/application page URLs that are not listing/aggregator hosts can
-        # be inspected for assets even when the application link is a form host.
-        for u in (app, src):
-            if not u.startswith(("http://", "https://")):
+            dom = _registrable_domain(h)
+            if not dom or _is_blocked_official_host(dom):
                 continue
-            if _is_listing_url(u):
+            if not org_domain:
+                org_domain = dom
+                first_scheme = urlparse(u).scheme or "https"
+            if dom != org_domain:
                 continue
-            h = _host(u)
-            if not h or _is_generic_host(h):
+            if MediaResolver._looks_like_login_url(u, h):
                 continue
-            if u not in pages:
-                pages.append(u)
-        base = official[0] if official else ""
-        return (_host(base) if base else ""), base, pages[:2]
+            norm = _normalize_asset_url(u)
+            if norm and norm not in pages:
+                pages.append(norm)
+        if not org_domain:
+            hint = MediaResolver._hint_domain_for_organizer(organizer)
+            if hint and not _is_blocked_official_host(hint):
+                org_domain = hint
+                from_hint = True
+        if not org_domain:
+            return "", "", [], False
+        home = f"{first_scheme}://{org_domain}/"
+        if not pages:
+            pages = [home]
+            from_hint = True
+        elif not any(_normalize_asset_url(p) == _normalize_asset_url(home) for p in pages):
+            # Always also inspect the root domain so root-level site icons and
+            # manifest.json icons are discovered (e.g. cep.mit.edu -> mit.edu).
+            if len(pages) < 2:
+                pages.append(home)
+        base = pages[0]
+        return org_domain, base, pages[:2], from_hint
+
+    @staticmethod
+    def _official_context(row: dict) -> tuple[str, str, list[str]]:
+        """Return (org_domain, official_base_url, page_urls_to_inspect)."""
+        host, base, pages, _from_hint = MediaResolver._resolved_official_context(row)
+        return host, base, pages
+
+    @staticmethod
+    def _extract_rendered_assets(rendered: dict, base_url: str = "") -> ExtractedAssets:
+        """Convert Playwright-rendered DOM media (imgs/backgrounds/icons/meta) to candidates."""
+        out = ExtractedAssets(page_url=str(rendered.get("url") or base_url or ""))
+        if not rendered or rendered.get("error"):
+            return out
+        here = out.page_url or base_url
+        # Reuse the static HTML extractor for head tags (meta / JSON-LD / icons).
+        html = rendered.get("html") or ""
+        if html:
+            try:
+                base_assets = extract_candidates(html, here)
+                out.heroes.extend(base_assets.heroes)
+                out.logos.extend(base_assets.logos)
+                out.links.extend(base_assets.links)
+                out.manifest_url = base_assets.manifest_url
+                out.manifests.extend(base_assets.manifests)
+            except Exception:  # noqa: BLE001
+                pass
+        seen_hero = {c.url for c in out.heroes}
+        seen_logo = {c.url for c in out.logos}
+
+        def _add_hero(url: str, origin: str, priority: int, alt: str = "",
+                      width: int = 0, height: int = 0, source: str = "content_img") -> None:
+            norm = _normalize_asset_url(urljoin(here, str(url or "")))
+            if not norm or norm in seen_hero:
+                return
+            seen_hero.add(norm)
+            out.heroes.append(HeroCandidate(
+                url=norm, source=source, origin=origin, priority=priority,
+                alt=(alt or "")[:300], declared_width=int(width or 0),
+                declared_height=int(height or 0), page_url=here,
+            ))
+
+        # Client-side/updated meta tags (og:image / twitter:image / dimensions).
+        meta_rows = rendered.get("meta") or []
+        meta_vals = {}
+        for m in meta_rows:
+            try:
+                meta_vals[str(m.get("key") or "").lower()] = str(m.get("content") or "")
+            except Exception:  # noqa: BLE001
+                continue
+        alt = meta_vals.get("og:image:alt") or meta_vals.get("twitter:image:alt") or ""
+        try:
+            mw = int(_int_from_header(meta_vals.get("og:image:width")))
+            mh = int(_int_from_header(meta_vals.get("og:image:height")))
+        except Exception:  # noqa: BLE001
+            mw = mh = 0
+        for key in ("og:image", "og:image:url", "og:image:secure_url"):
+            if meta_vals.get(key):
+                _add_hero(meta_vals[key], "og:image", 10, alt, mw, mh, source="og_image")
+        for key in ("twitter:image", "twitter:image:src"):
+            if meta_vals.get(key):
+                _add_hero(meta_vals[key], "twitter:image", 20, alt, 0, 0, source="og_image")
+        for v in rendered.get("videos") or []:
+            try:
+                _add_hero(v.get("poster") or "", "video:poster", 48)
+            except Exception:  # noqa: BLE001
+                continue
+
+        for img in rendered.get("images") or []:
+            try:
+                if img.get("inChrome"):
+                    continue
+                hint = " ".join(str(img.get(k) or "") for k in ("hint", "alt", "url")).lower()
+                if _SKIP_IMG_HINT_RE.search(hint) or _BAD_HERO_HINT_RE.search(hint):
+                    continue
+                w = int(img.get("naturalWidth") or img.get("width") or 0)
+                h = int(img.get("naturalHeight") or img.get("height") or 0)
+                url = img.get("currentSrc") or img.get("src") or img.get("bestSrcset") or ""
+                _add_hero(url, "rendered_img", 50, str(img.get("alt") or ""), w, h)
+            except Exception:  # noqa: BLE001
+                continue
+        for bg in rendered.get("backgrounds") or []:
+            try:
+                if bg.get("inChrome"):
+                    continue
+                hint = " ".join(str(bg.get(k) or "") for k in ("hint", "url")).lower()
+                if _SKIP_IMG_HINT_RE.search(hint) or _BAD_HERO_HINT_RE.search(hint):
+                    continue
+                _add_hero(bg.get("url") or "", "rendered_background", 52,
+                          str(bg.get("hint") or "")[:120],
+                          int(bg.get("width") or 0), int(bg.get("height") or 0))
+            except Exception:  # noqa: BLE001
+                continue
+        for icon in rendered.get("icons") or []:
+            try:
+                url = _normalize_asset_url(urljoin(here, str(icon.get("url") or "")))
+                if not url or url in seen_logo or _is_default_icon_url(url):
+                    continue
+                rel = str(icon.get("rel") or "").lower()
+                size = int(icon.get("size") or _parse_sizes(icon.get("sizes") or "") or 0)
+                is_svg = url.lower().split("?")[0].endswith(".svg") or "svg" in str(icon.get("type") or "").lower()
+                if is_svg:
+                    size = max(size, 1024)
+                source = "apple_touch_icon" if ("apple-touch" in rel or "apple-touch-icon" in rel) else "icon"
+                seen_logo.add(url)
+                out.logos.append(LogoCandidate(
+                    url=url, source=source, priority=10 if source == "apple_touch_icon" else 12,
+                    declared_size=size, page_url=here,
+                ))
+            except Exception:  # noqa: BLE001
+                continue
+        out.heroes.sort(key=lambda c: (c.priority, -c.declared_area))
+        out.logos.sort(key=lambda c: (c.priority, -c.declared_size))
+        return out
 
     def _collect_assets(self, row: dict, *, page_assets: dict | None = None,
                         html: bytes | str | None = None, html_url: str = "",
                         official_host: str = "", official_base: str = "",
                         page_urls: list[str] | None = None,
                         notes: list | None = None) -> ExtractedAssets:
-        """Extract hero/logo candidates from the official page(s)."""
+        """Extract hero/logo candidates from the official page(s) only."""
         notes = notes if notes is not None else []
         assets = ExtractedAssets()
         hero_seen: set[str] = set()
         logo_seen: set[str] = set()
+        manifest_seen: set[str] = set()
         fetched_pages = 0
-
         merged_links: set[str] = set()
 
         def _merge_assets(new: ExtractedAssets) -> None:
@@ -3093,6 +3643,10 @@ class MediaResolver:
                 if url and url not in merged_links and len(assets.links) < 250:
                     merged_links.add(url)
                     assets.links.append(dict(link))
+            for m in ([new.manifest_url] if new.manifest_url else []) + list(new.manifests or []):
+                if m and m not in manifest_seen:
+                    manifest_seen.add(m)
+                    assets.manifests.append(m)
             if new.manifest_url and not assets.manifest_url:
                 assets.manifest_url = new.manifest_url
             if new.page_url and not assets.page_url:
@@ -3104,71 +3658,79 @@ class MediaResolver:
             html_url_norm = _normalize_asset_url(url_for_html)
             _merge_assets(extract_candidates(html, url_for_html))
             fetched_pages = 1
-        # The scraper may already have the page assets — merge them as
-        # additional candidates after any full HTML extraction. Only accept
-        # assets hosted on the official organiser domain so an aggregator's
-        # listing image/logo can never sneak in as the official picture.
+        # Scraper page assets are only trusted when hosted on the official
+        # organiser domain; the page "logo" asset is ignored under the strict
+        # browser-tab/site-icon policy.
         seen_page_assets_urls: set[str] = set()
-        if page_assets:
-            for key, src_hint, is_logo in (("image", "og_image", False), ("logo", "header_logo", True)):
-                raw = _normalize_asset_url(str(page_assets.get(key) or ""))
-                if not raw or raw in seen_page_assets_urls:
-                    continue
-                # Never trust scraper page assets when there is no official
-                # organiser domain (e.g. only a Google Form + aggregator post).
-                if not official_host or not _same_site(_host(raw), official_host):
-                    continue
+        if page_assets and official_host:
+            raw = _normalize_asset_url(str(page_assets.get("image") or ""))
+            if (raw and raw not in seen_page_assets_urls and raw not in hero_seen
+                    and _same_site(_host(raw), official_host)
+                    and not _is_flyer_host(_host(raw), official_host)):
                 seen_page_assets_urls.add(raw)
-                if is_logo:
-                    if raw not in logo_seen:
-                        logo_seen.add(raw)
-                        assets.logos.append(LogoCandidate(url=raw, source=src_hint, priority=14, declared_size=256))
-                elif raw not in hero_seen:
-                    hero_seen.add(raw)
-                    source = "og_image" if key == "image" else "content_img"
-                    alt = str(page_assets.get("image_alt") or "")
-                    assets.heroes.append(HeroCandidate(url=raw, source=source, origin="page_asset", priority=30, alt=alt))
+                hero_seen.add(raw)
+                alt = str(page_assets.get("image_alt") or "")
+                assets.heroes.append(HeroCandidate(
+                    url=raw, source="og_image", origin="page_asset", priority=30, alt=alt,
+                ))
 
-        for page_url in (page_urls or []):
+        for page_idx, page_url in enumerate(page_urls or []):
             if fetched_pages >= 2:
                 break
             if not official_host:
                 break
+            if not _same_site(_host(page_url), official_host):
+                continue
             if html_url_norm and _normalize_asset_url(page_url) == html_url_norm:
                 continue
             page = self._cached_page(page_url)
             if not page or not page.get("html"):
                 notes.append(f"page_unreachable:{_host(page_url)}")
                 continue
+            final_url = str(page.get("url") or page_url)
+            if not _same_site(_host(final_url), _host(page_url)):
+                # Redirected to a parking/registrar/third-party domain: never
+                # trust its icons, manifest or media as the official site.
+                notes.append(f"page_redirected_off_domain:{_host(page_url)}->{_host(final_url)}")
+                notes.append(f"page_unreachable:{_host(page_url)}")
+                continue
             fetched_pages += 1
+            extracted = extract_candidates(page["html"], final_url)
+            if page_idx > 0:
+                # Extra root-domain page: only its icons/manifest/links feed the
+                # logo + link discovery; its hero images belong to Tier 2
+                # ("host_homepage"), not the opportunity page tier.
+                extracted = ExtractedAssets(
+                    logos=extracted.logos, manifest_url=extracted.manifest_url,
+                    manifests=extracted.manifests, links=extracted.links,
+                    page_url=extracted.page_url,
+                )
             if not assets.page_url:
                 assets.page_url = page.get("url") or page_url
-            _merge_assets(extract_candidates(page["html"], page.get("url") or page_url))
+            _merge_assets(extracted)
 
-        # Manifest icons (small JSON request, optional).
-        if assets.manifest_url and official_host:
-            manifest_text = self.text_fetcher(assets.manifest_url, timeout=(5, 8), ua=self.ua)
-            if manifest_text:
-                for c in extract_manifest_icons(manifest_text, assets.manifest_url, assets.page_url):
-                    if c.url not in logo_seen:
-                        logo_seen.add(c.url)
-                        assets.logos.append(c)
-        if official_host and not _is_generic_host(official_host):
-            # Prefer the official subdomain's own verified logo, then fall back
-            # to the organisation's root domain (cep.mit.edu -> mit.edu) so a
-            # programme/sponsor image can never masquerade as the org logo.
-            root = _registrable_domain(official_host)
-            domains: list[tuple[str, int]] = [(official_host, 40)]
-            if root and root != official_host:
-                domains.append((root, 42))
-            for dom, base_prio in domains:
-                for url, src, prio, size in (
-                    (f"https://www.google.com/s2/favicons?domain={dom}&sz=256", "google_s2", base_prio, 192),
-                    (f"https://icons.duckduckgo.com/ip3/{dom}.ico", "duckduckgo", base_prio + 1, 48),
-                ):
-                    if url not in logo_seen:
-                        logo_seen.add(url)
-                        assets.logos.append(LogoCandidate(url=url, source=src, priority=prio, declared_size=size))
+        # Manifest icons (small JSON request, optional) from official pages.
+        if official_host:
+            for murl in list(assets.manifests)[:3]:
+                if not _same_site(_host(murl), official_host) and not _is_favicon_cdn(_host(murl)):
+                    continue
+                manifest_text = self.text_fetcher(murl, timeout=(5, 8), ua=self.ua)
+                if manifest_text:
+                    for c in extract_manifest_icons(manifest_text, murl, assets.page_url):
+                        if c.url not in logo_seen and not _is_default_icon_url(c.url):
+                            logo_seen.add(c.url)
+                            assets.logos.append(c)
+        if official_host and not _is_blocked_official_host(official_host):
+            # Verified favicon endpoints strictly for the host org's domain
+            # (tried only after the page/root's own icons).
+            dom = _registrable_domain(official_host)
+            for url, src, prio, size in (
+                (f"https://www.google.com/s2/favicons?domain={dom}&sz=128", "google_s2", 40, 128),
+                (f"https://icons.duckduckgo.com/ip3/{dom}.ico", "duckduckgo", 42, 48),
+            ):
+                if url not in logo_seen:
+                    logo_seen.add(url)
+                    assets.logos.append(LogoCandidate(url=url, source=src, priority=prio, declared_size=size))
         return assets
 
     @staticmethod
@@ -3231,9 +3793,11 @@ class MediaResolver:
         home_urls = [f"{scheme}://{home_host}/"] if home_host else []
 
         fetched_here: list[ExtractedAssets] = []
+        fetched_homes: set[str] = set()
         for home in home_urls:
-            if home in seen_urls:
+            if home in fetched_homes:
                 continue
+            fetched_homes.add(home)
             page = self._cached_page(home)
             if not page or not page.get("html"):
                 notes.append(f"official_site_unreachable:{_host(home)}")
@@ -3297,9 +3861,9 @@ class MediaResolver:
         subpages: list[str] = []
         for _score, url in scored:
             norm = _normalize_asset_url(url)
-            if norm and norm not in seen_urls and norm not in subpages:
+            if norm and norm not in seen_urls and norm not in subpages and _same_site(_host(norm), official_host):
                 subpages.append(norm)
-            if len(subpages) >= 1:
+            if len(subpages) >= 2:
                 break
         for sub in subpages:
             page = self._cached_page(sub)
@@ -3342,17 +3906,29 @@ class MediaResolver:
         return site
 
     def _logo_fields_for(self, assets: ExtractedAssets, official_host: str, *,
-                         organizer: str, notes: list, rejected: list) -> dict:
-        """Resolve + store the organiser's own logo (best effort, never raises)."""
+                         organizer: str, notes: list, rejected: list
+                         ) -> tuple[dict, dict]:
+        """Resolve + store the organiser's own logo; returns (fields, descriptor).
+
+        Always returns a descriptor: verified site icon -> verified favicon
+        endpoint -> clean 2-letter monogram badge (never a wrong logo).
+        """
+        logo_info: dict | None = None
         try:
             logo_info = self._resolve_logo(
                 assets, official_host, notes=notes, rejected=rejected, organizer=organizer,
             )
-            if logo_info:
-                return self._store_logo(logo_info, notes=notes) or {}
         except Exception as exc:  # noqa: BLE001
             notes.append(f"logo_resolve_failed:{str(exc)[:100]}")
-        return {}
+        if not logo_info:
+            logo_info = make_monogram_logo(organizer or official_host, official_host)
+            notes.append("logo_monogram_fallback")
+        try:
+            fields = self._store_logo(logo_info, notes=notes) or {}
+        except Exception as exc:  # noqa: BLE001
+            notes.append(f"logo_store_failed:{str(exc)[:100]}")
+            fields = {}
+        return fields, logo_info
 
     @staticmethod
     def _existing_logo_fields(row: dict) -> dict:
@@ -3375,6 +3951,9 @@ class MediaResolver:
             fields.update(logo_fields)
             report["logo_source"] = logo_fields.get("logo_source") or ""
             report["logo_url"] = logo_fields.get("organizer_logo_url") or ""
+            report["logo_original_url"] = logo_fields.get("logo_original_url") or ""
+            report["logo_width"] = logo_fields.get("logo_width") or 0
+            report["logo_height"] = logo_fields.get("logo_height") or 0
         return fields, report
 
     def resolve_logo_only(self, row: dict, *, page_assets: dict | None = None,
@@ -3389,36 +3968,141 @@ class MediaResolver:
         report: dict = {
             "id": row_id, "title": title[:120], "tier": "logo_only",
             "image_source": "", "logo_source": "", "logo_url": "",
-            "notes": notes, "rejected": rejected,
+            "resolved_host": "", "logo_original_url": "", "logo_width": 0,
+            "logo_height": 0, "notes": notes, "rejected": rejected,
         }
         official_host, official_base, page_urls = self._official_context(row)
+        report["resolved_host"] = official_host
         if not organizer:
             organizer = official_host or title or "Organisation"
         if not official_host:
-            return MediaResolution({}, report)
+            # No verifiable official domain -> clean 2-letter monogram badge.
+            logo_fields, _logo = self._logo_fields_for(
+                ExtractedAssets(), "", organizer=organizer, notes=notes, rejected=rejected,
+            )
+            report = {**report, **{k: logo_fields.get(k) for k in (
+                "logo_source", "logo_original_url", "logo_width", "logo_height")}}
+            report["logo_url"] = logo_fields.get("organizer_logo_url") or ""
+            return MediaResolution(logo_fields, report)
         try:
             assets = self._collect_assets(
                 row, page_assets=page_assets, html=html, html_url=html_url,
                 official_host=official_host, official_base=official_base,
                 page_urls=page_urls, notes=notes,
             )
-            logo_fields = self._logo_fields_for(
+            # JS-only / unreachable static page: render once for site icons.
+            if self.media_renderer is not None and self._page_failed(notes, official_base):
+                rendered = self._render_assets(official_base, notes)
+                if rendered is not None:
+                    assets = self._merge_extracted(assets, rendered)
+            logo_fields, _logo = self._logo_fields_for(
                 assets, official_host, organizer=organizer, notes=notes, rejected=rejected,
             )
         except Exception as exc:  # noqa: BLE001
             notes.append(f"logo_resolve_failed:{str(exc)[:100]}")
-            logo_fields = {}
+            logo_fields, _logo = self._logo_fields_for(
+                ExtractedAssets(), official_host, organizer=organizer, notes=notes, rejected=rejected,
+            )
         report["logo_source"] = logo_fields.get("logo_source") or ""
         report["logo_url"] = logo_fields.get("organizer_logo_url") or ""
+        report["logo_original_url"] = logo_fields.get("logo_original_url") or ""
+        report["logo_width"] = logo_fields.get("logo_width") or 0
+        report["logo_height"] = logo_fields.get("logo_height") or 0
         return MediaResolution(logo_fields, report)
 
+    # ------------------------------------------------------- render / merge utils
+    def _page_failed(self, notes: list, url: str) -> bool:
+        host = _host(url)
+        return bool(host) and f"page_unreachable:{host}" in notes
+
+    def _render_assets(self, url: str, notes: list) -> ExtractedAssets | None:
+        """Render a page with a headless browser and extract DOM media."""
+        if not url or self.media_renderer is None:
+            return None
+        norm = _normalize_asset_url(url) or url
+        with self._lock:
+            cached = self._render_cache.get(norm, "__miss__")
+        if cached != "__miss__":
+            rendered = cached
+        else:
+            try:
+                rendered = self.media_renderer(url)
+            except Exception as exc:  # noqa: BLE001
+                notes.append(f"headless_render_error:{str(exc)[:80]}")
+                rendered = None
+            if not rendered or rendered.get("error"):
+                alt = self._www_variant(url)
+                if alt:
+                    try:
+                        alt_rendered = self.media_renderer(alt)
+                    except Exception:  # noqa: BLE001
+                        alt_rendered = None
+                    if alt_rendered and not alt_rendered.get("error"):
+                        rendered = alt_rendered
+            with self._lock:
+                if len(self._render_cache) < 120:
+                    self._render_cache[norm] = rendered
+        if not rendered or rendered.get("error"):
+            err = str((rendered or {}).get("error") or "unavailable")[:80]
+            notes.append(f"headless_render_failed:{err}")
+            return None
+        final_host = _host(rendered.get("url") or url)
+        if final_host and not _same_site(final_host, _host(url)):
+            notes.append(f"headless_render_off_domain:{_host(url)}->{final_host}")
+            with self._lock:
+                if len(self._render_cache) < 120:
+                    self._render_cache[norm] = None
+            return None
+        title_low = str(rendered.get("title") or "").lower()
+        html_low = str(rendered.get("html") or "")[:4000].lower()
+        if any(tok in title_low for tok in ("client challenge", "just a moment", "attention required")) or any(
+            tok in html_low for tok in ("cf-challenge", "challenges.cloudflare.com/cdn-cgi", "px-captcha")
+        ):
+            notes.append(f"headless_render_bot_challenge:{final_host or _host(url)}")
+            with self._lock:
+                if len(self._render_cache) < 120:
+                    self._render_cache[norm] = None
+            return None
+        assets = self._extract_rendered_assets(rendered, rendered.get("url") or url)
+        notes.append(f"headless_render_used:{_host(rendered.get('url') or url)}")
+        return assets
+
+    @staticmethod
+    def _merge_extracted(base: ExtractedAssets, new: ExtractedAssets) -> ExtractedAssets:
+        hero_seen = {c.url for c in base.heroes}
+        logo_seen = {c.url for c in base.logos}
+        link_seen = {str(l.get("url") or "") for l in base.links}
+        for c in new.heroes:
+            if c.url not in hero_seen:
+                hero_seen.add(c.url)
+                base.heroes.append(c)
+        for c in new.logos:
+            if c.url not in logo_seen:
+                logo_seen.add(c.url)
+                base.logos.append(c)
+        for link in new.links or []:
+            u = str(link.get("url") or "")
+            if u and u not in link_seen and len(base.links) < 250:
+                link_seen.add(u)
+                base.links.append(dict(link))
+        for m in ([new.manifest_url] if new.manifest_url else []) + list(new.manifests or []):
+            if m and m not in base.manifests:
+                base.manifests.append(m)
+        if new.manifest_url and not base.manifest_url:
+            base.manifest_url = new.manifest_url
+        if new.page_url and not base.page_url:
+            base.page_url = new.page_url
+        base.heroes.sort(key=lambda c: (c.priority, -c.declared_area))
+        base.logos.sort(key=lambda c: (c.priority, -c.declared_size))
+        return base
+
     def _fetch_stock(self, category: str, title: str, context: dict) -> dict | None:
+        """Legacy stock hook kept for API compatibility; never used by resolve()."""
         if self.stock_fetcher is None:
             return None
         try:
             return self.stock_fetcher(category, title, context=context)
         except TypeError:
-            # Backwards-compatible with simple custom/test stock fetchers.
             return self.stock_fetcher(category, title)
 
     # ------------------------------------------------------------------ resolver
@@ -3426,6 +4110,18 @@ class MediaResolver:
                 html: bytes | str | None = None, html_url: str = "",
                 force_stock: bool = False,
                 keep_existing_logo: bool = False) -> MediaResolution:
+        """Resolve the cover picture + organiser logo under the strict policy.
+
+        Cover cascade:
+          1. official opportunity page: og:image / twitter:image / JSON-LD first,
+             then visible hero <img>/<picture>/srcset/CSS background banners;
+             if static HTTP finds zero valid large images, render the page with
+             a headless browser and extract the rendered DOM media;
+          2. host organisation's official homepage (+ up to 2 relevant internal
+             pages such as /about or /programs) when (1) has no valid photo;
+          3. clean Eureka-branded `logo_card` with the verified host logo (or
+             2-letter monogram badge) centred on it — NEVER stock/web-search.
+        """
         title = str(row.get("title") or "").strip()
         organizer = str(row.get("organizer") or "").strip()
         category = str(row.get("category") or "").strip() or "Scholarship"
@@ -3433,74 +4129,99 @@ class MediaResolver:
         notes: list[str] = []
         rejected: list[dict] = []
         report: dict = {
-            "id": row_id, "title": title[:120], "tier": "", "image_source": "",
-            "logo_source": "", "original_width": 0, "original_height": 0,
+            "id": row_id, "title": title[:120], "tier": "", "image_tier": "",
+            "image_source": "", "logo_source": "", "resolved_host": "",
+            "logo_original_url": "", "logo_width": 0, "logo_height": 0,
+            "original_width": 0, "original_height": 0,
             "final_width": 0, "final_height": 0, "aspect_ratio": 0.0,
             "format": "", "bytes": 0, "stored_url": "", "logo_url": "",
-            "page_url": "", "notes": notes, "rejected": rejected,
+            "page_url": "", "manual_review": False,
+            "notes": notes, "rejected": rejected,
         }
-        official_host, official_base, page_urls = self._official_context(row)
+        official_host, official_base, page_urls, from_hint = self._resolved_official_context(row)
+        report["resolved_host"] = official_host
         report["page_url"] = official_base or (page_urls[0] if page_urls else "")
         if not organizer:
             organizer = official_host or title or "Organisation"
         context = self._row_context(row, title=title, organizer=organizer, category=category)
 
         logo_fields: dict = {}
+        logo_info: dict | None = None
         try:
-            # Re-upgrade a previous monogram/logo-card fallback straight to the
-            # HD relevance-checked stock tier.
-            if force_stock:
-                stock = None
-                try:
-                    stock = self._fetch_stock(category, title, context)
-                except Exception as exc:  # noqa: BLE001
-                    notes.append(f"stock_failed:{str(exc)[:80]}")
-                    stock = None
-                if stock and stock.get("img") is not None:
-                    try:
-                        fields, report = self._finalize_stock(
-                            stock, row, title=title, organizer=organizer,
-                            official_host=official_host, report=report, notes=notes,
-                        )
-                        fields, report = self._attach_logo(
-                            fields, report, self._existing_logo_fields(row),
-                        )
-                        return MediaResolution(fields, report)
-                    except Exception as exc:  # noqa: BLE001
-                        notes.append(f"stock_finalize_failed:{str(exc)[:100]}")
-                fields, report = self._finalize_monogram(
-                    row, title=title, organizer=organizer, official_host=official_host,
-                    category=category, report=report, notes=notes,
-                )
-                fields, report = self._attach_logo(
-                    fields, report, self._existing_logo_fields(row),
-                )
-                return MediaResolution(fields, report)
-
             assets = self._collect_assets(
                 row, page_assets=page_assets, html=html, html_url=html_url,
                 official_host=official_host, official_base=official_base,
                 page_urls=page_urls, notes=notes,
             )
-            # Resolve the organiser's own logo first (cached per domain) so the
-            # logo chip is populated for every picture tier, including stock.
-            if keep_existing_logo:
-                logo_fields = self._existing_logo_fields(row)
+            rendered_official = False
+            # Static page might be JS-only / blocked; render once so page icons
+            # and hero images are still discovered before falling back.
+            if (self.media_renderer is not None and official_host
+                    and self._page_failed(notes, official_base)):
+                rendered = self._render_assets(official_base, notes)
+                rendered_official = rendered is not None
+                if rendered is not None:
+                    assets = self._merge_extracted(assets, rendered)
+            # Hint-derived domains (stored links were all third-party) must be
+            # verified live and on-domain; otherwise fall back to a monogram
+            # badge rather than trusting a parked/unrelated domain.
+            if from_hint and official_host:
+                render_ok = any(n.startswith("headless_render_used:") for n in notes)
+                if self._page_failed(notes, official_base) and not render_ok:
+                    notes.append(f"hint_domain_unverified:{official_host}")
+                    report["hint_domain_rejected"] = official_host
+                    official_host = ""
+                    official_base = ""
+                    page_urls = []
+                    rendered_official = True
+            report["resolved_host"] = official_host
+
+            # ---- Logo first (strict icon policy) so every tier has its logo.
+            existing_logo = self._existing_logo_fields(row)
+            if keep_existing_logo and existing_logo and (
+                existing_logo.get("logo_source") in VALID_LOGO_SOURCES
+            ):
+                logo_fields = existing_logo
+                logo_info = {"kind": "raster", "data": b"", "theme": "dark"}
             else:
-                logo_fields = self._logo_fields_for(
+                logo_fields, logo_info = self._logo_fields_for(
                     assets, official_host, organizer=organizer, notes=notes, rejected=rejected,
                 )
-                if not logo_fields:
-                    # Never wipe a previously stored logo when resolution fails now.
-                    logo_fields = self._existing_logo_fields(row)
 
-            # ---- Tier 1: picture from the original announcement page
-            hero = self._pick_hero(
-                assets, row_id=row_id, official_host=official_host, organizer=organizer,
-                category=category, title=title, notes=notes, rejected=rejected,
-                context=context, context_kind="official_announcement",
-                tier_label="hero",
-            )
+            # ---- Tier 1: official opportunity page (OG/JSON-LD -> hero -> render).
+            # When the official domain came only from an organizer hint (stored
+            # links were all third-party), there is no official opportunity page:
+            # its homepage images belong to Tier 2 (host_homepage).
+            hero = None
+            if not from_hint:
+                hero = self._pick_hero(
+                    assets, row_id=row_id, official_host=official_host, organizer=organizer,
+                    category=category, title=title, notes=notes, rejected=rejected,
+                    context=context, context_kind="official_announcement",
+                    tier_label="opportunity",
+                )
+            if (not hero and not from_hint and not rendered_official
+                    and self.media_renderer is not None and official_base):
+                rendered = self._render_assets(official_base, notes)
+                if rendered is not None:
+                    rendered_official = True
+                    # Re-resolve the logo if we only had a monogram before and the
+                    # rendered page exposes real site icons.
+                    if logo_fields.get("logo_source") in ("monogram", "", None):
+                        assets = self._merge_extracted(assets, rendered)
+                        new_logo_fields, new_logo_info = self._logo_fields_for(
+                            assets, official_host, organizer=organizer, notes=notes,
+                            rejected=rejected,
+                        )
+                        if new_logo_fields.get("logo_source") not in ("monogram", "", None):
+                            logo_fields, logo_info = new_logo_fields, new_logo_info
+                    hero = self._pick_hero(
+                        rendered, row_id=row_id, official_host=official_host,
+                        organizer=organizer, category=category, title=title,
+                        notes=notes, rejected=rejected, context=context,
+                        context_kind="official_announcement",
+                        tier_label="opportunity",
+                    )
             if hero:
                 try:
                     fields, report = self._finalize_hero(
@@ -3512,68 +4233,94 @@ class MediaResolver:
                 except Exception as exc:  # noqa: BLE001
                     notes.append(f"hero_finalize_failed:{str(exc)[:120]}")
 
-            # ---- Tier 2: relevant picture from the official organisation site
+            # ---- Tier 2: host organisation's official homepage (+ subpages)
             site_assets = self._collect_official_site_assets(
                 assets, official_host, official_base, page_urls,
                 title=title, category=category, organizer=organizer, notes=notes,
             )
+            site_hero = None
             if site_assets.heroes:
                 site_hero = self._pick_hero(
                     site_assets, row_id=row_id, official_host=official_host,
                     organizer=organizer, category=category, title=title,
                     notes=notes, rejected=rejected, context=context,
-                    context_kind="official_site", tier_label="official_site",
+                    context_kind="official_site", tier_label="host_homepage",
                 )
-                if site_hero:
-                    try:
-                        fields, report = self._finalize_hero(
-                            site_hero, row, title=title, organizer=organizer,
-                            official_host=official_host, report=report,
-                            notes=notes, rejected=rejected,
-                        )
-                        fields, report = self._attach_logo(fields, report, logo_fields)
-                        return MediaResolution(fields, report)
-                    except Exception as exc:  # noqa: BLE001
-                        notes.append(f"site_hero_finalize_failed:{str(exc)[:120]}")
-
-            # ---- Tier 3: relevant free HD stock photo (Pexels / Unsplash /
-            # Pixabay, vision-checked for topical relevance; no random Commons).
-            stock = None
-            try:
-                stock = self._fetch_stock(category, title, context)
-            except Exception as exc:  # noqa: BLE001
-                notes.append(f"stock_failed:{str(exc)[:80]}")
-                stock = None
-            if stock and stock.get("img") is not None:
+            if not site_hero and official_host and self.media_renderer is not None:
+                home = f"{(urlparse(official_base or '').scheme or 'https')}://{official_host}/"
+                rendered_home = self._render_assets(home, notes)
+                if rendered_home is not None:
+                    for cand in rendered_home.heroes:
+                        cand.origin = f"official_site_home:{cand.origin}"
+                        cand.priority += 12
+                    site_hero = self._pick_hero(
+                        rendered_home, row_id=row_id, official_host=official_host,
+                        organizer=organizer, category=category, title=title,
+                        notes=notes, rejected=rejected, context=context,
+                        context_kind="official_site", tier_label="host_homepage",
+                    )
+            if site_hero:
                 try:
-                    fields, report = self._finalize_stock(
-                        stock, row, title=title, organizer=organizer, official_host=official_host,
-                        report=report, notes=notes,
+                    fields, report = self._finalize_hero(
+                        site_hero, row, title=title, organizer=organizer,
+                        official_host=official_host, report=report,
+                        notes=notes, rejected=rejected,
                     )
                     fields, report = self._attach_logo(fields, report, logo_fields)
                     return MediaResolution(fields, report)
                 except Exception as exc:  # noqa: BLE001
-                    notes.append(f"stock_finalize_failed:{str(exc)[:100]}")
+                    notes.append(f"site_hero_finalize_failed:{str(exc)[:120]}")
 
-            # ---- Tier 4: clean deterministic Eureka fallback card
-            fields, report = self._finalize_monogram(
-                row, title=title, organizer=organizer, official_host=official_host,
-                category=category, report=report, notes=notes,
+            # ---- Tier 3: NO stock / web-search fallback. Clean Eureka logo card
+            # with the verified host logo (or 2-letter monogram badge) centred.
+            if not logo_info or not logo_info.get("data"):
+                usable: dict | None = None
+                ex_url = str(existing_logo.get("organizer_logo_url") or "")
+                if existing_logo.get("logo_source") in VALID_LOGO_SOURCES and ex_url.startswith(("http://", "https://")):
+                    fetched_ex = self._cached_image(ex_url)
+                    if fetched_ex:
+                        usable = process_logo_bytes(fetched_ex)
+                        if usable:
+                            usable["source"] = existing_logo.get("logo_source") or "icon"
+                            usable["origin_url"] = existing_logo.get("logo_original_url") or ex_url
+                            usable["hash"] = _sha256_hex(usable["data"])
+                if usable:
+                    logo_info = usable
+                elif logo_fields.get("logo_source") == "monogram" or not logo_fields:
+                    if not (logo_fields.get("logo_source") == "monogram" and logo_info and logo_info.get("data")):
+                        logo_info = make_monogram_logo(organizer or official_host, official_host)
+                else:
+                    # Keep the stored verified logo chip; draw the monogram badge
+                    # on the fallback card if the stored logo bytes are unavailable.
+                    logo_info = make_monogram_logo(organizer or official_host, official_host)
+            fields, report = self._finalize_logo_card(
+                logo_info, row, title=title, organizer=organizer,
+                official_host=official_host, category=category, report=report,
+                notes=notes, logo_fields=logo_fields,
             )
-            fields, report = self._attach_logo(fields, report, logo_fields)
+            notes.append("manual_review:no_verified_photo")
             return MediaResolution(fields, report)
         except Exception as exc:  # noqa: BLE001
             notes.append(f"resolver_error:{str(exc)[:140]}")
             try:
-                fields, report = self._finalize_monogram(
-                    row, title=title, organizer=organizer, official_host=official_host,
-                    category=category, report=report, notes=notes,
+                fallback_logo = logo_info if (logo_info and logo_info.get("data")) else make_monogram_logo(
+                    organizer or official_host, official_host,
                 )
-                fields, report = self._attach_logo(fields, report, logo_fields)
+                fields, report = self._finalize_logo_card(
+                    fallback_logo, row, title=title, organizer=organizer,
+                    official_host=official_host, category=category, report=report,
+                    notes=notes, logo_fields=logo_fields,
+                )
+                notes.append("manual_review:no_verified_photo")
                 return MediaResolution(fields, report)
             except Exception:  # noqa: BLE001
-                return MediaResolution(self._empty_fields("monogram", "fallback"),
-                                       {**report, "tier": "monogram", "image_source": "monogram"})
+                out = self._empty_fields("logo_card", "fallback")
+                out.update(logo_fields or {})
+                return MediaResolution(
+                    out,
+                    {**report, "tier": "logo_card", "image_tier": "logo_card",
+                     "image_source": "logo_card", "manual_review": True},
+                )
 
     # ----------------------------------------------------------------- hero pick
     def _hero_candidate_blocked(self, cand: HeroCandidate, official_host: str) -> str:
@@ -3598,8 +4345,12 @@ class MediaResolver:
         if re.search(r"(?:^|/)(?:pixel|tracker|beacon|spacer|1x1)(?:[._/-]|$)", path):
             return "tracking_pixel"
         filename = path.rsplit("/", 1)[-1]
-        if _BAD_HERO_NAME_RE.search(filename):
-            return "logo_or_icon_name"
+        if _STOCK_ASSET_RE.search(url):
+            return "stock_photo_asset"
+        if _BAD_HERO_NAME_RE.search(filename) or _BAD_HERO_HINT_RE.search(filename):
+            return "logo_or_sponsor_name"
+        if _GRAPHIC_FILENAME_RE.search(filename):
+            return "flyer_or_graphic_name"
         if re.search(
             r"(?<![a-z])(?:flyers?|posters?|share[-_]?cards?|social[-_]?cards?|"
             r"og[-_]?cards?|wordmarks?|infographics?|illustrations?|diagrams?|"
@@ -3719,24 +4470,20 @@ class MediaResolver:
             if blocked:
                 rejected.append({"url": cand.url[:200], "reason": blocked})
                 continue
+            if cand.alt and _BAD_HERO_HINT_RE.search(cand.alt):
+                rejected.append({"url": cand.url[:200], "reason": "logo_or_sponsor_alt"})
+                continue
             if cand.url in logo_urls:
                 rejected.append({"url": cand.url[:200], "reason": "same_as_site_logo"})
                 continue
-            if (context_kind == "official_site"
-                    and cand.origin.startswith("official_site_home:")
-                    and not self._homepage_candidate_relevant(cand, title, organizer, category)):
-                rejected.append({"url": cand.url[:200], "reason": "homepage_media_not_relevant"})
-                continue
-            # Atomically claim per-host hero URLs so two concurrent opportunities
-            # from the same organisation cannot end up with the same default
-            # homepage picture (and generic defaults across rows are rejected).
+            # Per-host dedup: a picture already used by another opportunity from
+            # the same organisation is a generic site-wide default and rejected.
             if official_host:
                 with self._lock:
                     bucket = self._seen_hero_urls.setdefault(official_host, set())
                     if cand.url in bucket:
                         rejected.append({"url": cand.url[:200], "reason": "generic_site_default"})
                         continue
-                    bucket.add(cand.url)
             checked += 1
             fetched = self._cached_image(cand.url)
             if not fetched:
@@ -3783,12 +4530,34 @@ class MediaResolver:
                     "detail": str(verdict.get("reason") or "")[:120],
                 })
                 continue
+            # Claim the URL for this host only after it passed every check, so
+            # invalid candidates never masquerade as generic defaults later.
+            if official_host:
+                with self._lock:
+                    bucket = self._seen_hero_urls.setdefault(official_host, set())
+                    if cand.url in bucket:
+                        rejected.append({"url": cand.url[:200], "reason": "generic_site_default"})
+                        continue
+                    bucket.add(cand.url)
             score = _hero_quality_score(img.width, img.height, cand.priority)
+            if (context_kind == "official_site"
+                    and self._homepage_candidate_relevant(cand, title, organizer, category)):
+                score += 45.0  # prefer a topical host-homepage hero on ties
+            # Tier label required by the media policy:
+            #   opportunity_og | opportunity_hero | host_homepage | logo_card
+            if tier_label == "host_homepage":
+                tier_value = "host_homepage"
+            elif (cand.source in ("og_image", "json_ld")
+                  or cand.origin in ("og:image", "twitter:image", "json-ld",
+                                     "meta:image", "link:image_src", "page_asset")):
+                tier_value = "opportunity_og"
+            else:
+                tier_value = "opportunity_hero"
             evaluation = {
                 "cand": cand, "fetched": fetched, "img": img, "hash": src_hash,
                 "width": img.width, "height": img.height, "score": score,
                 "content_kind": verdict.get("kind") or "photo",
-                "tier": tier_label,
+                "tier": tier_value,
             }
             if best is None or score > best["score"]:
                 best = evaluation
@@ -3802,10 +4571,12 @@ class MediaResolver:
         src_hash = hero["hash"]
         orig_w, orig_h = img.width, img.height
         report.update({
-            "tier": hero.get("tier") or "hero", "image_source": cand.source,
-            "origin": cand.origin,
+            "tier": hero.get("tier") or "opportunity_hero",
+            "image_tier": hero.get("tier") or "opportunity_hero",
+            "image_source": cand.source, "origin": cand.origin,
             "original_width": orig_w, "original_height": orig_h,
             "content_kind": hero.get("content_kind") or "",
+            "manual_review": False,
             "notes": notes, "rejected": rejected,
         })
         try:
@@ -3866,6 +4637,7 @@ class MediaResolver:
             "image_format": "webp",
             "image_variants": variant_urls,
             "image_original_url": hotlink if hotlink.startswith(("http://", "https://")) else "",
+            "media_tier": hero.get("tier") or "opportunity_hero",
         })
         report.update({
             "final_width": max_width, "final_height": final_h,
@@ -3879,107 +4651,191 @@ class MediaResolver:
         return fields, report
 
     # ------------------------------------------------------------------ logo pick
+    def _favicon_endpoint_is_default(self, service: str, data: bytes, sha: str) -> bool:
+        """Compare a favicon-endpoint response to the service's blank-globe default."""
+        if service == "google_s2":
+            sentinel = "https://www.google.com/s2/favicons?domain=nonexistent-eureka-sentinel-9f8a7b6c.invalid&sz=128"
+        else:
+            sentinel = "https://icons.duckduckgo.com/ip3/nonexistent-eureka-sentinel-9f8a7b6c.invalid.ico"
+        key = service
+        default_hash = self._default_favicon_hashes.get(key)
+        if default_hash is None:
+            with self._lock:
+                default_hash = self._default_favicon_hashes.get(key)
+            if default_hash is None:
+                fetched = self._cached_image(sentinel)
+                default_hash = _sha256_hex(fetched["data"]) if (fetched and fetched.get("data")) else ""
+                with self._lock:
+                    self._default_favicon_hashes[key] = default_hash
+        return bool(default_hash) and default_hash == sha
+
     def _resolve_logo(self, assets: ExtractedAssets, official_host: str, *,
                       notes: list, rejected: list, organizer: str = "") -> dict | None:
+        """Strict logo priority:
+          1. apple-touch-icon / icon / shortcut icon / manifest icon directly
+             from the host organisation's official page or root domain
+             (highest-resolution valid PNG/SVG/ICO, >=128px preferred);
+          2. verified favicon endpoint strictly for the host org domain
+             (Google s2 sz=128, else DuckDuckGo), rejecting blank-globe defaults;
+          3. caller renders a clean 2-letter monogram badge when None is returned.
+        Header/body/footer logos, JSON-LD logos and sponsor/partner marks are
+        never considered.
+        """
         if not official_host:
             return None
+        org_domain = _registrable_domain(official_host)
         with self._lock:
             cached = self._domain_logo.get(official_host)
             if cached:
                 return cached
-        cands = list(assets.logos)
-        # SVG candidates always win; then icon sizes / source priority.
-        def _rank(c: LogoCandidate):
-            is_svg = c.source == "svg_logo" or c.url.lower().split("?")[0].endswith(".svg")
-            return (0 if is_svg else 1, c.priority, -c.declared_size)
-        cands.sort(key=_rank)
+
+        # ---- Priority 1: exact site icons from the official page / root domain
+        site_cands = [
+            c for c in assets.logos
+            if c.source in ("apple_touch_icon", "icon", "manifest_icon", "favicon")
+        ]
+        # Never accept icon links that point at third-party form/aggregator hosts.
+        def _site_rank(c: LogoCandidate):
+            is_svg = c.url.lower().split("?")[0].endswith(".svg")
+            src_rank = {"apple_touch_icon": 0, "manifest_icon": 1, "icon": 2, "favicon": 3}.get(c.source, 4)
+            return (0 if is_svg else 1, -c.declared_size, src_rank, c.url)
+        site_cands.sort(key=_site_rank)
+
         best: dict | None = None
         checked = 0
         seen: set[str] = set()
-        for cand in cands:
+        for cand in site_cands:
             if checked >= self.max_logo_candidates:
                 break
             if cand.url in seen:
                 continue
             seen.add(cand.url)
             host = _host(cand.url)
-            if not host or _is_placeholder_host(host) or _is_flyer_host(host, official_host):
+            if (not host or _is_default_icon_url(cand.url) or _is_placeholder_host(host)
+                    or _is_flyer_host(host, official_host) or _is_generic_host(host)
+                    or _is_listing_url(cand.url)
+                    or _is_blocked_official_host(host)):
                 rejected.append({"url": cand.url[:200], "reason": "logo_host_blocked"})
+                continue
+            # Icons linked from the official page must live on the official org
+            # domain or a site-asset CDN (never a third-party listing/portal).
+            if not (_same_site(host, official_host) or _is_favicon_cdn(host)):
+                rejected.append({"url": cand.url[:200], "reason": "logo_third_party_host"})
                 continue
             checked += 1
             fetched = self._cached_image(cand.url)
             if not fetched:
                 rejected.append({"url": cand.url[:200], "reason": "logo_fetch_failed"})
                 continue
-            processed = process_logo_bytes(fetched)
+            # Site icons must be at least 48px (>=128px preferred and scored
+            # higher). Tiny 16/32px favicons are rejected in favour of the
+            # verified endpoint or a clean monogram badge.
+            processed = process_logo_bytes(fetched, min_dim=48)
             if not processed:
                 rejected.append({"url": cand.url[:200], "reason": "logo_invalid_or_too_small"})
                 continue
             processed["source"] = cand.source
             processed["origin_url"] = fetched.get("final_url") or cand.url
             processed["hash"] = _sha256_hex(processed["data"])
-            if processed["kind"] != "svg" and self.logo_validator is not None:
-                try:
-                    verdict = self.logo_validator(
-                        processed, organizer=organizer, domain=official_host,
-                    )
-                except Exception:  # noqa: BLE001
-                    verdict = None
-                if isinstance(verdict, dict) and verdict.get("match") is False:
-                    rejected.append({
-                        "url": cand.url[:200],
-                        "reason": "logo_identity_mismatch",
-                        "detail": str(verdict.get("reason") or "")[:120],
-                    })
-                    continue
-            if processed["kind"] == "svg":
-                best = processed
-                break  # vector always wins
-            score = min(processed["size"], 1024) + (120 if cand.source in (
-                "apple_touch_icon", "manifest_icon", "json_ld_logo", "header_logo",
-            ) else 0) + (80 if processed["size"] >= PREFERRED_LOGO_DIM else 0)
+            is_svg = processed["kind"] == "svg"
+            size = 2048 if is_svg else int(processed.get("size") or 0)
+            score = min(size, 2048) + (
+                60 if cand.source in ("apple_touch_icon", "manifest_icon") else 0
+            ) + (40 if size >= PREFERRED_LOGO_DIM else 0)
             if best is None or score > best.get("_score", -1):
                 processed["_score"] = score
                 best = processed
-            # Once we hold a 256px+ icon, skip the tiny favicon endpoints at
-            # the tail of the list rather than spending two extra requests.
-            if (processed["size"] >= PREFERRED_LOGO_DIM
-                    and cand.source not in ("google_s2", "duckduckgo", "icon", "favicon")):
+            if score >= 2048 or (size >= 512):
                 break
         if best:
             best.pop("_score", None)
             with self._lock:
                 self._domain_logo[official_host] = best
-        return best
+            return best
+
+        # ---- Priority 2: verified favicon endpoint strictly for org_domain
+        endpoint_cands: list[tuple[str, str]] = [
+            (f"https://www.google.com/s2/favicons?domain={org_domain}&sz=128", "google_s2"),
+            (f"https://icons.duckduckgo.com/ip3/{org_domain}.ico", "duckduckgo"),
+        ]
+        for url, service in endpoint_cands:
+            if url in seen:
+                continue
+            seen.add(url)
+            fetched = self._cached_image(url)
+            if not fetched:
+                rejected.append({"url": url[:200], "reason": f"favicon_endpoint_unavailable:{service}"})
+                continue
+            raw_data = fetched.get("data") or b""
+            sha = _sha256_hex(raw_data)
+            if self._favicon_endpoint_is_default(service, raw_data, sha):
+                rejected.append({"url": url[:200], "reason": f"favicon_default_globe:{service}"})
+                continue
+            # Endpoint favicons can legitimately be 32–128px (the service decides
+            # the largest available); reject only 16px or smaller blanks.
+            processed = process_logo_bytes(fetched, min_dim=32)
+            if not processed:
+                rejected.append({"url": url[:200], "reason": f"favicon_endpoint_too_small:{service}"})
+                continue
+            processed["source"] = service
+            processed["origin_url"] = url
+            processed["hash"] = _sha256_hex(processed["data"])
+            with self._lock:
+                self._domain_logo[official_host] = processed
+            return processed
+        return None
 
     def _store_logo(self, logo: dict, *, notes: list) -> dict:
         """Upload the processed logo once per domain and return logo fields."""
         logo_url = ""
+        logo_hash = logo.get("hash") or _sha256_hex(logo.get("data") or b"")
+        logo["hash"] = logo_hash
         if self.uploader is not None and not self.dry_run:
             try:
-                path = f"logos/{logo['hash'][:2]}/{logo['hash']}.{logo['ext']}"
-                logo_url = self._store_bytes(path, logo["data"], logo["mime"])
+                path = f"logos/{logo_hash[:2]}/{logo_hash}.{logo.get('ext') or 'png'}"
+                logo_url = self._store_bytes(path, logo["data"], logo.get("mime") or "image/png")
             except Exception as exc:  # noqa: BLE001
                 notes.append(f"logo_upload_failed:{str(exc)[:80]}")
         if not logo_url:
-            # no storage: keep official logo hotlink (or data URL for safe raster)
-            logo_url = logo.get("origin_url") or ""
+            # no storage: keep the verified source URL, or inline the safe SVG
+            # badge (monogram) so the chip still renders.
+            origin = str(logo.get("origin_url") or "")
+            if origin.startswith(("http://", "https://")):
+                logo_url = origin
+            elif logo.get("kind") == "svg" and logo.get("data"):
+                logo_url = _data_uri(logo["data"], logo.get("mime") or "image/svg+xml")
         return {
             "organizer_logo_url": logo_url,
-            "logo_source": logo.get("source") or "official",
+            "logo_source": logo.get("source") or "monogram",
+            "logo_original_url": str(logo.get("origin_url") or ""),
+            "logo_width": int(logo.get("orig_width") or logo.get("width") or 0),
+            "logo_height": int(logo.get("orig_height") or logo.get("height") or 0),
         }
 
     def _finalize_logo_card(self, logo: dict, row: dict, *, title: str, organizer: str,
-                            official_host: str, category: str, report: dict, notes: list):
+                            official_host: str, category: str, report: dict, notes: list,
+                            logo_fields: dict | None = None):
         domain = official_host or _host(logo.get("origin_url") or "") or organizer
-        cache_key = (domain, category)
+        cache_key = (domain, category, logo.get("hash") or "")
         with self._lock:
             cached = self._domain_card.get(cache_key)
         if cached:
             fields = dict(cached["fields"])
-            report.update({k: v for k, v in cached["report"].items() if k not in ("notes", "rejected")})
+            if logo_fields:
+                fields.update(logo_fields)
+            report.update({
+                k: v for k, v in cached["report"].items()
+                if k not in ("notes", "rejected", "resolved_host", "logo_original_url",
+                             "logo_width", "logo_height", "logo_source", "logo_url")
+            })
+            if logo_fields:
+                report["logo_source"] = logo_fields.get("logo_source") or ""
+                report["logo_url"] = logo_fields.get("organizer_logo_url") or ""
+                report["logo_original_url"] = logo_fields.get("logo_original_url") or ""
+                report["logo_width"] = logo_fields.get("logo_width") or 0
+                report["logo_height"] = logo_fields.get("logo_height") or 0
             report["notes"] = notes
-            report["rejected"] = []
+            report["rejected"] = report.get("rejected") or []
             notes.append("logo_card_cached")
             return fields, report
         svg = build_logo_card_svg(
@@ -3987,7 +4843,8 @@ class MediaResolver:
         )
         svg_hash = _sha256_hex(svg)
         url, uploaded = self._store_or_inline_svg(f"cards/{svg_hash[:2]}/{svg_hash[:16]}-logo.svg", svg)
-        logo_fields = self._store_logo(logo, notes=notes)
+        if not logo_fields:
+            logo_fields = self._store_logo(logo, notes=notes)
         fields = self._empty_fields("logo_card", "fallback")
         fields.update({
             "image_url": "" if self.dry_run else url,
@@ -4001,14 +4858,21 @@ class MediaResolver:
             "image_bytes": len(svg),
             "image_format": "svg",
             "image_variants": {},
-            "image_original_url": logo.get("origin_url") or "",
+            "image_original_url": (
+                logo.get("origin_url") or ""
+                if str(logo.get("origin_url") or "").startswith(("http://", "https://")) else ""
+            ),
+            "media_tier": "logo_card",
             **logo_fields,
         })
         report.update({
-            "tier": "logo_card", "image_source": "logo_card",
-            "logo_source": logo.get("source") or "",
-            "original_width": logo.get("width") or 0,
-            "original_height": logo.get("height") or 0,
+            "tier": "logo_card", "image_tier": "logo_card",
+            "image_source": "logo_card", "manual_review": True,
+            "logo_source": logo_fields.get("logo_source") or logo.get("source") or "",
+            "logo_original_url": logo_fields.get("logo_original_url") or "",
+            "logo_width": logo_fields.get("logo_width") or logo.get("width") or 0,
+            "logo_height": logo_fields.get("logo_height") or logo.get("height") or 0,
+            "original_width": 0, "original_height": 0,
             "final_width": 1200, "final_height": 675, "aspect_ratio": 1.778,
             "format": "svg", "bytes": len(svg), "stored_url": "" if self.dry_run else url,
             "logo_url": logo_fields.get("organizer_logo_url") or "",
@@ -4138,6 +5002,7 @@ class MediaResolver:
             "image_original_url": "",
             "organizer_logo_url": "",
             "logo_source": "",
+            "media_tier": "",
         }
 
 
@@ -4161,11 +5026,24 @@ def apply_media_fields(opp: dict, fields: dict) -> dict:
     return out
 
 
+def default_media_renderer(url: str) -> dict | None:
+    """Lazy headless renderer (Playwright) used only when static HTML has no valid image."""
+    if os.getenv("MEDIA_HEADLESS", "1").strip().lower() in ("0", "false", "no", "off"):
+        return None
+    try:
+        import browser
+        return browser.render_media(url)
+    except Exception as exc:  # noqa: BLE001
+        return {"error": f"renderer unavailable: {str(exc)[:120]}"}
+
+
 def build_resolver_from_env(*, dry_run: bool = False, uploader=None) -> MediaResolver:
     if uploader is None and not dry_run:
         uploader = build_uploader_from_env()
-    stock_enabled = os.getenv("MEDIA_STOCK", "1").strip().lower() not in ("0", "false", "no", "off")
+    # Stock / web-search fallback is intentionally retired: no-verified-photo
+    # opportunities fall back to the clean `logo_card` canvas instead.
     return MediaResolver(
         uploader=uploader, dry_run=dry_run,
-        stock_fetcher=fetch_stock_image if stock_enabled else None,
+        stock_fetcher=None,
+        media_renderer=default_media_renderer,
     )

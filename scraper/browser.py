@@ -20,6 +20,11 @@ except Exception:  # noqa: BLE001
 
 _LOCK = threading.Lock()
 _STATE: dict = {"pw": None, "browser": None, "context": None, "started": 0.0}
+# Playwright's sync API is thread-affine, so every worker thread gets its own
+# media browser/context (used only by the media pipeline's render fallback).
+_MEDIA_LOCAL = threading.local()
+_MEDIA_STATES: list[dict] = []
+_MEDIA_STATES_LOCK = threading.Lock()
 
 _BLOCK_TYPES = {"image", "media", "font", "stylesheet"}
 _BLOCK_URL_PARTS = (
@@ -90,9 +95,238 @@ def _close_locked() -> None:
         _STATE["pw"] = None
 
 
+def _media_state() -> dict:
+    st = getattr(_MEDIA_LOCAL, "state", None)
+    if st is None:
+        st = {"pw": None, "browser": None, "context": None, "started": 0.0}
+        _MEDIA_LOCAL.state = st
+        with _MEDIA_STATES_LOCK:
+            _MEDIA_STATES.append(st)
+    return st
+
+
+def _close_media_state(st: dict) -> None:
+    for key in ("context", "browser"):
+        obj = st.get(key)
+        if obj is not None:
+            try:
+                obj.close()
+            except Exception:  # noqa: BLE001
+                pass
+            st[key] = None
+    pw = st.get("pw")
+    if pw is not None:
+        try:
+            pw.stop()
+        except Exception:  # noqa: BLE001
+            pass
+        st["pw"] = None
+
+
+def _ensure_media_context():
+    """Thread-local context for media extraction: images + CSS ARE allowed so
+    rendered hero/banner images and computed background-image URLs exist."""
+    if sync_playwright is None:
+        raise RuntimeError("playwright is not installed")
+    st = _media_state()
+    if st["browser"] is not None and st["browser"].is_connected() and st["context"] is not None:
+        return st["context"]
+    _close_media_state(st)
+    pw = sync_playwright().start()
+    browser = pw.chromium.launch(
+        headless=True,
+        args=["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu"],
+    )
+    context = browser.new_context(
+        user_agent=webfetch.DEFAULT_UA,
+        viewport={"width": 1366, "height": 900},
+        java_script_enabled=True,
+    )
+
+    def _route(route):
+        req = route.request
+        try:
+            rtype = req.resource_type
+            url = (req.url or "").lower()
+        except Exception:  # noqa: BLE001
+            route.abort()
+            return
+        # Block only heavy media/fonts and analytics; allow images + stylesheets.
+        if rtype in ("media", "font") or any(p in url for p in _BLOCK_URL_PARTS):
+            try:
+                route.abort()
+            except Exception:  # noqa: BLE001
+                pass
+            return
+        try:
+            route.continue_()
+        except Exception:  # noqa: BLE001
+            pass
+
+    context.route("**/*", _route)
+    st.update({"pw": pw, "browser": browser, "context": context, "started": time.monotonic()})
+    return context
+
+
+def _close_media_locked() -> None:
+    with _MEDIA_STATES_LOCK:
+        states = list(_MEDIA_STATES)
+    for st in states:
+        _close_media_state(st)
+
+
+def close_media_thread() -> None:
+    """Close the calling thread's media browser (safe to call from that thread)."""
+    st = getattr(_MEDIA_LOCAL, "state", None)
+    if st is not None:
+        _close_media_state(st)
+
+
 def close() -> None:
     with _LOCK:
         _close_locked()
+        _close_media_locked()
+
+
+_MEDIA_EXTRACT_JS = r"""() => {
+  const abs = (u) => { try { return new URL(u, location.href).href; } catch (e) { return ''; } };
+  const metaRows = [...document.querySelectorAll('meta[property],meta[name],meta[itemprop]')].map(m => ({
+    key: (m.getAttribute('property') || m.getAttribute('name') || m.getAttribute('itemprop') || '').trim().toLowerCase(),
+    content: (m.getAttribute('content') || '').trim(),
+  })).filter(x => x.key && x.content);
+  const jsonld = [...document.querySelectorAll('script[type*="ld+json"]')].map(s => (s.textContent || '').trim()).filter(Boolean).slice(0, 20);
+  const icons = [...document.querySelectorAll('link[rel*="icon"],link[rel="manifest"]')].map(l => {
+    const sizes = l.getAttribute('sizes') || '';
+    const m = sizes.match(/(\d+)\s*[xX]\s*(\d+)/);
+    return {
+      url: abs(l.getAttribute('href') || ''),
+      rel: (l.getAttribute('rel') || '').toLowerCase(),
+      sizes: sizes,
+      size: m ? parseInt(m[1], 10) : 0,
+      type: l.getAttribute('type') || '',
+    };
+  }).filter(x => x.url && /^https?:/i.test(x.url));
+  const imgs = [...document.querySelectorAll('img')].map(img => {
+    const srcs = (img.getAttribute('srcset') || '').split(',').map(s => s.trim().split(/\s+/)[0]).filter(Boolean);
+    const cur = img.currentSrc || img.getAttribute('src') || srcs[srcs.length - 1] || '';
+    const rect = img.getBoundingClientRect();
+    const hint = ((img.className && img.className.baseVal !== undefined ? img.className.baseVal : img.className) || '') + ' ' + (img.id || '') + ' ' + (img.alt || '') + ' ' + cur;
+    return {
+      src: img.getAttribute('src') ? abs(img.getAttribute('src')) : '',
+      currentSrc: cur ? abs(cur) : '',
+      bestSrcset: srcs.length ? abs(srcs[srcs.length - 1]) : '',
+      alt: img.alt || '',
+      width: parseInt(img.getAttribute('width') || '0', 10) || 0,
+      height: parseInt(img.getAttribute('height') || '0', 10) || 0,
+      naturalWidth: img.naturalWidth || 0,
+      naturalHeight: img.naturalHeight || 0,
+      rect: { x: rect.x, y: rect.y, w: rect.width, h: rect.height },
+      inChrome: !!img.closest('header,footer,nav,aside'),
+      hint: hint.toLowerCase(),
+    };
+  }).filter(x => x.currentSrc && /^https?:/i.test(x.currentSrc));
+  const backgrounds = [];
+  const bgRe = /url\(\s*(['"]?)(.*?)\1\s*\)/gi;
+  const all = document.querySelectorAll('body *');
+  const limit = Math.min(all.length, 3500);
+  for (let i = 0; i < limit; i++) {
+    const el = all[i];
+    let bg = '';
+    try { bg = getComputedStyle(el).backgroundImage || ''; } catch (e) { continue; }
+    if (!bg || bg === 'none' || bg.indexOf('url(') === -1) continue;
+    const rect = el.getBoundingClientRect();
+    const tag = (el.tagName || '').toLowerCase();
+    const cls = (el.className && el.className.baseVal !== undefined ? el.className.baseVal : el.className) || '';
+    const hint = (cls + ' ' + (el.id || '') + ' ' + (el.getAttribute('aria-label') || '') + ' ' + tag).toLowerCase();
+    const heroish = /hero|banner|masthead|jumbotron|splash|cover|featured|landing/.test(hint);
+    if (!heroish && !(rect.width >= 300 && rect.height >= 160 && rect.top < window.innerHeight * 1.5 && rect.bottom > 0)) continue;
+    bgRe.lastIndex = 0;
+    let m;
+    while ((m = bgRe.exec(bg)) !== null) {
+      const raw = (m[2] || '').trim();
+      if (!raw || /^data:|^blob:/i.test(raw)) continue;
+      backgrounds.push({
+        url: abs(raw), width: Math.round(rect.width), height: Math.round(rect.height),
+        top: Math.round(rect.top), hint: hint,
+        inChrome: !!el.closest('header,footer,nav,aside'),
+      });
+    }
+  }
+  const videos = [...document.querySelectorAll('video[poster]')].map(v => ({ poster: abs(v.getAttribute('poster') || '') })).filter(x => x.poster && /^https?:/i.test(x.poster));
+  return {
+    title: document.title || '',
+    url: location.href,
+    meta: metaRows,
+    jsonld: jsonld,
+    icons: icons,
+    imgs: imgs,
+    backgrounds: backgrounds,
+    videos: videos,
+    html: document.documentElement ? document.documentElement.outerHTML : '',
+  };
+}"""
+
+
+def render_media(url: str, timeout_ms: int = 25000, wait_ms: int = 1200) -> dict:
+    """Full headless render (images + CSS enabled) for cover/logo extraction.
+
+    Returns ``{url, title, html, meta, jsonld, icons, images, backgrounds, videos, error}``.
+    Only used when the static HTTP fetch finds zero valid large images.
+    """
+    out = {
+        "url": url, "title": "", "html": "", "meta": [], "jsonld": [],
+        "icons": [], "images": [], "backgrounds": [], "videos": [],
+        "error": None, "rendered": True,
+    }
+    if not url or not str(url).startswith(("http://", "https://")):
+        out["error"] = "bad url"
+        return out
+    try:
+        if not webfetch.is_safe_public_url(url):
+            out["error"] = "unsafe URL"
+            return out
+    except Exception:  # noqa: BLE001
+        out["error"] = "unsafe URL"
+        return out
+    if sync_playwright is None:
+        out["error"] = "playwright not installed"
+        return out
+    try:
+        context = _ensure_media_context()
+    except Exception as exc:  # noqa: BLE001
+        out["error"] = f"browser launch failed: {str(exc)[:140]}"
+        return out
+    page = None
+    try:
+        page = context.new_page()
+        page.goto(url, timeout=timeout_ms, wait_until="load")
+        try:
+            page.wait_for_load_state("networkidle", timeout=4500)
+        except Exception:  # noqa: BLE001
+            pass
+        if wait_ms:
+            page.wait_for_timeout(wait_ms)
+        data = page.evaluate(_MEDIA_EXTRACT_JS) or {}
+        out["url"] = str(data.get("url") or page.url or url)
+        out["title"] = str(data.get("title") or "")
+        html = str(data.get("html") or "")
+        out["html"] = html[:1_800_000]
+        meta = data.get("meta") or []
+        out["meta"] = meta
+        # Normalise rendered imgs -> "images" used by media._extract_rendered_assets.
+        out["images"] = data.get("imgs") or []
+        out["backgrounds"] = data.get("backgrounds") or []
+        out["icons"] = data.get("icons") or []
+        out["videos"] = data.get("videos") or []
+    except Exception as exc:  # noqa: BLE001
+        out["error"] = str(exc)[:200]
+    finally:
+        if page is not None:
+            try:
+                page.close()
+            except Exception:  # noqa: BLE001
+                pass
+    return out
 
 
 def render(url: str, timeout_ms: int = 25000, wait_ms: int = 800) -> dict:

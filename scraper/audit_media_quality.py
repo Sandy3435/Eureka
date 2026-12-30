@@ -41,7 +41,7 @@ load_dotenv()
 import backfill_media  # noqa: E402
 import media  # noqa: E402
 
-VALID_PICTURE_SOURCES = ("og_image", "json_ld", "content_img", "stock", "monogram")
+VALID_PICTURE_SOURCES = ("og_image", "json_ld", "content_img", "logo_card")
 _LOGO_AUDIT_CACHE: dict[tuple[str, str, str], dict] = {}
 _LOGO_AUDIT_LOCK = threading.Lock()
 
@@ -83,13 +83,16 @@ def audit_picture(row: dict, classifier, *, replace_stock: bool = False,
         return {"ok": False, "reason": "forced_reprocess"}
     if not url:
         return {"ok": False, "reason": "missing"}
-    if source == "stock" and replace_stock:
-        return {"ok": False, "reason": "legacy_stock_replaced"}
+    # Stock/web-search cover photos are retired and must be replaced with
+    # official media or the clean logo_card fallback.
+    if source == "stock":
+        return {"ok": False, "reason": "legacy_stock_removed"}
     if source == "monogram":
-        # Clean deterministic Eureka fallback is always an acceptable state.
-        return {"ok": True, "protected": "monogram_fallback"}
+        return {"ok": False, "reason": "legacy_monogram_replaced_with_logo_card"}
     if source == "logo_card":
-        return {"ok": False, "reason": f"non_photo_source:{source}"}
+        return {"ok": True, "protected": "logo_card_fallback"}
+    if source not in VALID_PICTURE_SOURCES:
+        return {"ok": False, "reason": f"invalid_source:{source}"}
     img = _download_raster(url)
     if img is None:
         return {"ok": False, "reason": "current_image_unreadable"}
@@ -140,43 +143,17 @@ def audit_logo(row: dict, validator) -> dict:
         return {"ok": True, "protected": "admin_upload"}
     if not url:
         return {"ok": False, "reason": "missing"}
+    if source not in media.VALID_LOGO_SOURCES:
+        return {"ok": False, "reason": f"legacy_logo_source:{source or 'none'}"}
+    if source == "monogram":
+        return {"ok": True, "reason": "monogram_badge"}
     if url.startswith("data:"):
         return {"ok": True, "reason": "inline_data"}
     if not url.startswith(("http://", "https://")):
         return {"ok": True, "reason": "local_or_relative"}
-    if source == "svg_logo" or url.lower().split("?")[0].endswith(".svg"):
-        return {"ok": True, "reason": "vector_svg"}
-    official_host, _, _ = media.MediaResolver._official_context(row)
-    organizer = str(row.get("organizer") or "").strip() or official_host
-    cache_key = (url, organizer.lower(), official_host.lower())
-    with _LOGO_AUDIT_LOCK:
-        cached = _LOGO_AUDIT_CACHE.get(cache_key)
-    if cached:
-        return dict(cached)
-    fetched = media.fetch_image(url, timeout=(6, 12))
-    if not fetched:
-        result = {"ok": False, "reason": "logo_unreadable"}
-    else:
-        processed = media.process_logo_bytes(fetched)
-        if not processed:
-            result = {"ok": False, "reason": "logo_invalid_or_too_small"}
-        elif processed.get("kind") == "svg":
-            result = {"ok": True, "reason": "vector_svg"}
-        else:
-            try:
-                verdict = validator(processed, organizer=organizer, domain=official_host)
-            except Exception as exc:  # noqa: BLE001
-                result = {"ok": True, "reason": f"validator_error:{str(exc)[:80]}"}
-            else:
-                if isinstance(verdict, dict) and verdict.get("match") is False:
-                    result = {"ok": False, "reason": str(verdict.get("reason") or "wrong_logo")[:140],
-                              "source": source}
-                else:
-                    result = {"ok": True, "reason": (verdict or {}).get("reason", "unverified")
-                              if isinstance(verdict, dict) else "unverified"}
-    with _LOGO_AUDIT_LOCK:
-        _LOGO_AUDIT_CACHE[cache_key] = dict(result)
-    return result
+    # Strict site icons / verified favicon endpoints are accepted as-is; the
+    # source method already proves they came from the host org domain.
+    return {"ok": True, "reason": f"verified_source:{source}"}
 
 
 def _patch_row(client, row_id: str, row: dict, fields: dict) -> str:
@@ -223,7 +200,7 @@ def process_one(row: dict, row_lookup: dict, resolver: media.MediaResolver,
             out["status"] = "ok"
             return out
         if needs_pic:
-            resolution = resolver.resolve(row, keep_existing_logo=True)
+            resolution = resolver.resolve(row, keep_existing_logo=not needs_logo)
             fields = dict(resolution.fields or {})
             report = dict(resolution.report or {})
             out["tier"] = str(report.get("tier") or fields.get("image_source") or "")

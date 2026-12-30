@@ -1,0 +1,4089 @@
+{
+  "applied_at": "2026-12-30T05:27:20+00:00",
+  "rows": 423,
+  "failed": 0,
+  "applied": [
+    {
+      "id": "ed0ea21c-3fc2-4a53-ba7c-b0a98cd27bdf",
+      "title": "Fully Funded France Excellence Eiffel Scholarship Program",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "dae3d4c9-07c8-4910-9e17-d38d226d964a",
+      "title": "World Health Organization (WHO) Internship Programme",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "78fc6e8f-6e18-495d-bbda-0cc00efcac6e",
+      "title": "Fully Funded Max Planck Institutes Computer Science Research Internships",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "29bace4b-153a-4d21-8334-3b20a3735b91",
+      "title": "Fully Funded FASPE Journalism Fellowship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "04188c5a-602d-4854-a5f8-8f8d455735fd",
+      "title": "Up to 10,000 USD Graduate Women In Science (GWIS) National Fellowship Program",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "74b3e07c-8d65-4949-ad10-849534e8e635",
+      "title": "Fully Funded FASPE (Fellowships at Auschwitz for the Study of Professional Ethics) 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "1f8db5d2-6e6b-4a93-8a30-7d286c2c5efd",
+      "title": "7,000 GBP University of Sheffield International Postgraduate Scholarship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "3a838147-7793-46eb-8641-d9e29a44a50a",
+      "title": "5,000 GBP WMG Excellence Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "30439198-7791-4281-a6c1-e8b354941bff",
+      "title": "Fully Funded Stipendium Hungaricum Scholarship Programme",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "ef73a5e4-1494-4e49-acbc-e4a032b6cdf8",
+      "title": "Fully Funded Yenching Global Symposium 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "cfe7ba10-8aee-41f0-8c7e-ecb016293be2",
+      "title": "Fully Funded World Press Institute (WPI) Fellowship Program",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "a1e75153-23ca-4a49-aa98-1446b9ca858c",
+      "title": "Fully Funded Sustainability and Conservation Science Postdoctoral Fellowship at the University of Pennsylvania",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "2007f7f8-7fd2-4bec-8c58-a7ed3bc0ea31",
+      "title": "Fully Funded Global Democracy Fellowship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "2db310b7-67d0-48b7-bd43-281b897c9905",
+      "title": "Little Big Fellowship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "e504c3af-f474-4402-8879-fa45aa3882db",
+      "title": "Fully Funded Bocconi University PhD Programs (43rd Cycle, 2027/2028)",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "0fd7a2e6-e08f-4cd5-a497-079583380fcb",
+      "title": "Fully Funded DESY Summer Student Programme 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "60868b9b-e863-49de-afbe-4f38c0e37759",
+      "title": "Fully Funded SJTU CSC Scholarship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "32691930-8133-4f32-8906-7e7ef2abff51",
+      "title": "Fully Funded Mercedes-Benz beVisioneers Fellowship Program 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "37d1540d-2e4a-4e54-85c0-8ca2c0409e39",
+      "title": "28,000 USD New Israel Fund Social Justice Fellowships",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "66c8e04b-4e08-4f9e-8f80-c95e9e36eb72",
+      "title": "25,000 USD Sony World Photography Awards - Series Competition",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "38b44b0d-3e14-409d-aa00-84f84434d0b3",
+      "title": "Fully Funded Amgen Scholars Programme at the University of Cambridge",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "267dd452-7a36-4db2-a1a7-806da36e08c4",
+      "title": "Fully Funded Jefferson Scholars Foundation National Fellowship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "e9259e4b-ee70-4699-9bfe-f3dadc837cd3",
+      "title": "Fully Funded African STARS Fellowship Programme - Advanced and Translational Training (ATT) Fellowship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "e5f3d416-672a-4389-a527-58844894ae5b",
+      "title": "Fully Funded University of Rochester iScholar Program",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "46e69cb3-bb1f-443c-811a-6fd9ffed7005",
+      "title": "5,907 EUR The Guillaume Dupaix International Excellence Scholarship at University of Luxembourg",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "d6914280-2dcc-477e-952d-d0d66a5abf53",
+      "title": "Govern For America Fellowship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "cb098719-552d-46d3-a6ef-0a3b12c0c9a2",
+      "title": "Fully Funded Truist Foundation Fellowship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "3b0ac7c8-cdcb-4f8f-82d3-9680a1ca6bac",
+      "title": "Fully Funded Fortis Fellowship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "5cb6c84c-183b-4c9b-9709-a8c3d323a32f",
+      "title": "Fully Funded Trinity Leadership Fellows 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "030a8f6d-ff8c-4789-b06a-84d6e914d442",
+      "title": "Fully Funded Gates Cambridge Scholarship for Postgraduate Study",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "fc53f891-6bb9-48e8-8a8a-1a098c9f6584",
+      "title": "Up to 5,000 USD The Resolution Project Social Venture Challenge & Fellowship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "cd8aa806-af51-46cb-8e30-37dcd1c5a588",
+      "title": "Fully Funded RC Trust Research Internship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "34eae9c0-21cb-4dcb-9cdb-13219a0a29dd",
+      "title": "Fully Funded Stanford University Summer Undergraduate Research Fellowship (SURF) 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "off_domain_image:a-us.storyblok.com"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "174a698e-fb29-4cd8-bbb5-bafb5171fb33",
+      "title": "Fully Funded Kochi Institute of Technology Special Scholarship Program (SSP)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "2fbc26e5-7b92-4b97-840c-80c2984b1c77",
+      "title": "2027 Africa Climate Mobility Academy",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "8ae49b54-8a7e-48e7-a157-504f4dc2bd40",
+      "title": "DELTAS Africa Platform: Expanding African-led Research and Accelerating Translation Impact",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "9f1a0099-c107-49b3-bbdf-402075fb8063",
+      "title": "Fully Funded Thriving Girls Fellowship Program",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "7c4d5c5b-5c86-4ab4-bff6-0ab64e0c154f",
+      "title": "Fully Funded MEXT Scholarship for Teacher Training Student (Embassy Recommendation)",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "03937765-74ea-448c-9fff-97c27d76d00b",
+      "title": "Fully Funded The Brandtech Group AI For Good Scholarship 2026",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "2e123c10-e306-4ca5-9eb3-458e016b1be1",
+      "title": "Fully Funded MATS Summer Fellowship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "9e548004-0246-4d15-98ee-ebe7f5f07527",
+      "title": "15,000 GBP Imperial Inspires Scholarships (Undergraduate & Postgraduate)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "1ff5c825-5732-4dd8-a507-08e4155cb932",
+      "title": "United Nations University (UNU-IAS) Master of Science in Sustainability",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "582b6922-e568-41d4-908f-f05962b427bf",
+      "title": "Fast Retailing's Global Management Program 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "cf68235f-16d7-4a82-bac3-5931e4ddaba9",
+      "title": "Up to 1.5 million EUR Hospital Partnerships Alliance Global Innovation Challenge 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "7347070e-7c19-46c9-91db-2ddbcf10c613",
+      "title": "Elevate Africa Fellowship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "bee998a8-6fb7-4fca-9937-00811db875da",
+      "title": "Up to 200,000 USD Physical AI Fellowship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "55225d91-6824-4f6d-ba88-7fa373c9bab8",
+      "title": "1,000 USD Constellations Fellowship Spring 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "1a789ca9-80c9-4d3c-beb7-8dc8e310f5b4",
+      "title": "Up to 10,000 USD AIJN Investigative Story Grants & Mentorship Programme",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "783c0394-8dfe-4019-bfce-70b721ab42f1",
+      "title": "Fully Funded BlueDot Impact Deep Field Fellowship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "logo_from_third_party_link:google_s2"
+      ]
+    },
+    {
+      "id": "5fbfc319-fca3-40db-8d30-bce9154274ec",
+      "title": "UNIDIR Women in AI Bootcamp 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "6a4ad272-23bf-4649-b4e1-1462a26ec064",
+      "title": "40,000 USD UNESCO Kalinga Prize for the Popularization of Science 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "cd34f471-74e4-47c3-a2a8-f5343a9b83ce",
+      "title": "Sasol Women In Mining Incubator Programme 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "e7fca711-2d87-4c69-ba38-480165064dae",
+      "title": "50,000 USD UNESCO Prize for Global Citizenship Education 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "44d573df-1212-4bf7-a281-073aebd107b8",
+      "title": "1,500 USD PIN@20 Essay Competition",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "aa48c66b-ac64-4d93-918b-3890058e1555",
+      "title": "Alliance for Medical Access Call for Proposals",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "off_domain_image:images.unsplash.com"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "e5cc0fae-e814-4925-ad6d-cf71641da925",
+      "title": "1,000 USD Public AI Policy Fellowship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "dbe825a3-2ed1-4e9c-a872-a5037c3f0958",
+      "title": "10,000 USD Rosalynn Carter Fellowships for Mental Health Journalism",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "logo_from_third_party_link:google_s2"
+      ]
+    },
+    {
+      "id": "e04ef7d7-b9a9-407f-a7a5-3782d679818f",
+      "title": "200,000 USD Africa AiPreneur Prize 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "690b12a1-7ccf-42a4-af1e-38d9437804b1",
+      "title": "UNESCO-UNEVOC Global Awards for Innovation in TVET 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "a6563834-36f1-4cce-8ba2-739c17e2be98",
+      "title": "AILA International Fellowship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "unresolved_official_host_for_image:prod.smassets.net"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "3cad92cb-e37a-45cc-9447-82a00d7d69c1",
+      "title": "Coasted Code STEM Educators Fellowship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "325fd8e3-6b99-494b-a3cc-c2497b049af3",
+      "title": "Amujae Initiative (Sixth Cohort)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "a871fb8d-233e-4496-bb92-d8b8290fadbf",
+      "title": "Funded Traineeship for Young Graduates at the EU Delegation to Uruguay",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "a9619cfc-2780-4673-ab75-4a81c8c0adba",
+      "title": "Up to 5,000 EUR Endowment Fellowship at the GIGA Institute for Latin American Studies",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "5be5e963-e94b-4d35-800d-dd4a276d91c0",
+      "title": "Vital Voices (VV) Visionaries Program",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "69fb517c-0868-4a49-a655-52f6ab60436c",
+      "title": "10,000–20,000 USD Richard C. Longworth Media Fellowships",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "911927ea-e188-4ee7-85ad-0a8f72a93812",
+      "title": "Presidential Precinct Corporate Leaders Program",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "b7b38978-a34d-479f-bde8-78bf5ce917c4",
+      "title": "15,000 CHF GCSP Prize for Transformative Futures in Peace and Security",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "94f9b2c0-015a-4d64-81fb-a3c9d61e3e17",
+      "title": "100,000+ USD MIT Climate & Energy Prize 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "3cf2b468-ed7c-4a68-bc2b-b82737e255a7",
+      "title": "70,000 USD Penn-TNC Sustainability and Conservation Science Postdoctoral Fellowship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "068abb27-92fc-4cf1-a42f-604c26ba82f7",
+      "title": "5,000 EUR Prince Claus Fund Seed Award 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "db4da695-a09b-4cdb-b22a-39cc7ce30397",
+      "title": "2,000 USD Running Start Fellowship Program",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "b8cb1aa3-bfd1-4f71-ab5a-e7935efa0e12",
+      "title": "Up to 5,000 GBP Commonwealth Youth Awards for Excellence in Development Work",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "a0ebb4ba-1434-471d-bba7-bbb132af1881",
+      "title": "32,000 AUD L'Oréal Paris Women for Worth Awards",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "48460a45-3fa1-44c9-a115-cb4be8985836",
+      "title": "Fully Funded Vienna BioCenter Summer School & Boehringer Ingelheim Stiftung Talents for Future Program",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "e384ae0d-0799-415a-9be3-1c9c0a46ee63",
+      "title": "Fully Funded CREATE Regional Journalist Resilience Training 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "31b908f3-bb2f-4d7f-9440-bfaf73d9b085",
+      "title": "1,000 USD UNCCD Land Hero 2027-2028",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "ad2a4d03-23ae-4a0c-8fb2-d7875612a6db",
+      "title": "5,000 EUR International Transport Forum Young Researcher Award 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "b5337a31-5bec-4ab5-9b6b-de31898a2d18",
+      "title": "Third Youth Human Rights Challenge 2026",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "de17c41e-ec2a-410d-8134-3978638c1826",
+      "title": "ICLA Postdoctoral Research Fellowship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "8410be5d-4f59-4635-a99c-4508f8fc55e2",
+      "title": "Fully Funded TechLeaders: Critical Emerging Technologies Exchange 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "ff9eaa45-e31f-48f8-aad3-3a8f0cf5aee0",
+      "title": "IEP Ambassador Program 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "d2fc3f9b-ca1b-4cd2-a0c3-52ab37b9feb5",
+      "title": "100,000 USD CJF Indigenous Health Journalism Fellowship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "18eb753b-9e04-4c3f-a574-f6a0b34b933e",
+      "title": "35,000 USD Canadian Journalism Foundation Black Journalism Fellowships",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "5539ee72-1f52-4e27-9f15-f475c0b3e404",
+      "title": "60,000 USD Allbritton Journalism Institute (AJI) Fellowship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "020d6e56-932d-42a4-b078-1cdc1dab7d83",
+      "title": "10,000 USD Data & Society New Futures Fellowship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "9a998717-c2b3-47af-a633-f7c42d11585f",
+      "title": "American Innovation Project (AIP) Policy Innovation Fellowship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "9468b10c-c877-4a8b-bce4-51896e6a388f",
+      "title": "Up to 10,000 USD Kamaran Awards 2026",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "111e7f97-9c50-472f-bcdd-e0c5243c60c6",
+      "title": "Up to 11,000 EUR World Press Photo Contest 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "052aa60d-bf2b-4e40-8c87-b91ecdda94c6",
+      "title": "IAPS Congressional AI Fellowship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "952ac505-24f7-47bc-98f2-ffbbbc3c3853",
+      "title": "International Monetary Fund Research Analyst Program (RAP) 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "858c629b-4372-42ef-9910-626185e9f925",
+      "title": "Young Voices Anthology 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "logo_from_third_party_link:icon"
+      ]
+    },
+    {
+      "id": "b9cf35db-28e5-469a-8940-96b9de71aa68",
+      "title": "SYNAPSE Youth Facilitator",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "9a6211fc-af35-4766-8f61-8c87e5a05ef1",
+      "title": "600 EUR Society of Audiovisual Authors EU Public Affairs and Communication Internship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "bdbe1eb0-ff2d-4e53-a249-ae9f3491ab35",
+      "title": "UN DESA Fellowships Programme for Technical Cooperation Capacity Building and Human Resources Development",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "09497b80-169b-4048-8d8d-1109de9aec0c",
+      "title": "King Center Predoctoral Research Fellows Program",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "76809cea-56d9-45e8-b774-f60e91872233",
+      "title": "1,169,728 KRW UNDP Seoul Policy Centre Internship - Applied Innovation and Technologies Unit",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "unresolved_official_host_for_image:undp.org"
+      ],
+      "logo_reasons": [
+        "logo_from_third_party_link:google_s2"
+      ]
+    },
+    {
+      "id": "280031e9-6072-4f9b-bed9-ae2349e83b9a",
+      "title": "18.00 USD/hour United States Senate Sergeant at Arms Summer Internship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "f0051c29-b2c2-4517-8396-e27a3cf96f28",
+      "title": "Up to 3,500 USD Alicia C. Shepard Legacy Fellowship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "logo_from_third_party_link:google_s2"
+      ]
+    },
+    {
+      "id": "0b7b9910-06f6-4bb3-ad6f-9d2d03428633",
+      "title": "University of Nottingham Developing Solutions Masters Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "off_domain_image:nottingham.scene7.com"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "dd7f46c1-28d8-4b9e-b4d5-2f64f526326e",
+      "title": "Up to 50,000 USD CFI AI Research Fellows Program",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "18746605-add8-43ab-a886-25b01a60bd7c",
+      "title": "1,000 GBP Wisden Cricket Photograph of the Year Competition",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "5bffec18-7b19-4b31-9fd3-acf20a3199f0",
+      "title": "1,000 GBP/week Cambridge Digital Minds Fellowship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "ff755467-55c2-4342-8afb-ea46957bc624",
+      "title": "Fully Funded Claude Ake Visiting Chair",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "1e01f556-b6f0-46ed-8356-8572a244b3f5",
+      "title": "OpenAI Foundation Fellowship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "de4600f2-c714-4db3-be4b-537863d16cd4",
+      "title": "5,000 USD 4th Rebecca H. Rhodes African Inclusive Literacy Research Prize 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "008a9b1a-5995-4dd4-8bfb-32feb65dc756",
+      "title": "1,500 USD Istanbul Photo Awards 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "b7779d61-1734-4275-92f3-5b0ff849b19b",
+      "title": "Digital Life Initiative Postdoc Fellowship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "aff22ee4-6dd7-42fa-bb77-ad6ac0a29948",
+      "title": "5,000 USD Qualcomm Make in Africa Startup Mentorship Program",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "fa2b2039-0df9-4768-af3f-9ef60598a30f",
+      "title": "Fully Funded U.S. Department of State Global Undergraduate Exchange Program (Global UGRAD)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "6eb545d9-8247-4b4e-ba74-d87a79f7bae5",
+      "title": "25,000 EUR Bayer Foundation Women Entrepreneurs Award",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "28bfa97d-3ca4-4c1c-b719-0404470280ee",
+      "title": "AWS re/Start Cloud Programme",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "off_domain_image:cdn.sanity.io"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "729e2576-0d4f-4047-9208-4c7dc81f5bca",
+      "title": "362,000 JPY JSPS–UNU Postdoctoral Fellowship Programme",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "67b5368b-8060-45f4-9f1a-318ef6e479a3",
+      "title": "17,000 USD SVRI Early Career Research Fellowships",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "31b1c458-d105-4801-8c1a-10ece764abd6",
+      "title": "Fully Funded Beit Trust Postgraduate Scholarships",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "2ef711a5-f5ff-4000-983f-28cfa3de2650",
+      "title": "UN OHCHR Minorities Fellowship Program 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "logo_from_third_party_link:apple_touch_icon"
+      ]
+    },
+    {
+      "id": "d7d58e58-efe0-48f9-9968-981fe03faa5b",
+      "title": "15,000 GBP Royal Society Africa Prize 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "logo_from_third_party_link:google_s2"
+      ]
+    },
+    {
+      "id": "385df55c-e27e-494c-bf1b-ddbde517856c",
+      "title": "310 EUR/month Ghent University Special Research Fund - Doctoral Scholarships for Candidates from the Global South 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "a120a14d-ea8c-4b9a-b4ea-b3e0e0fd456c",
+      "title": "Fully Funded TaiwanICDF International Higher Education Scholarship Program 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "1e9fd1dd-f51a-4ba3-9338-606b1c1a9788",
+      "title": "5,000 USD ren Artist-in-residence Program 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "1eabb30a-2b0e-40c8-be7d-0e66f6fd0c57",
+      "title": "5,000 USD 2027 ICFJ/ONE Michael Elliott Award for Excellence in African Storytelling",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "2b24f567-b3ec-4365-a455-07fce83b74d9",
+      "title": "2027 West Africa Regional Public Health Emergency Management (PHEM) Intermediate Training Program",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "606c8ecd-2323-45fb-a973-fac9cfd0ee49",
+      "title": "Public Health Emergency Preparedness, Response and Recovery (PHEPRR) Fellowship Program",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "6ebb6874-82bc-43dc-be8b-e49b5804f103",
+      "title": "National Treasury Internship Programme",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "22ee0ddf-c3d6-4650-b721-483a37607b2b",
+      "title": "UAC Chemical and Allied Products PLC (CAP) Management Trainee Programme",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "cefd1684-f984-4c4c-bc9b-612352f888fb",
+      "title": "Olam Food Ingredients (ofi) Regional Management Trainee Programme",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "off_domain_image:images.ctfassets.net"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "0a685e20-531c-4009-affb-7bae85bb8355",
+      "title": "Olam Agri Graduate Trainee Programme (Miller Trainee)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "14bead8c-8698-4fc7-a0c8-b1012dd243f3",
+      "title": "Baker Hughes LEAD Field Engineer Development Program",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "c5b1174b-84ff-4f47-aa12-e9f2613953dc",
+      "title": "UNESCO-TWAS-FAPESP Postdoctoral Fellowships",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "4549962b-bcbe-4a21-9fd2-3944636cfe71",
+      "title": "Heineken Supply Chain Management Trainee Programme (Nigerian Breweries)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "off_domain_image:content.cdn.sap.com"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "64f4de7f-4654-4b43-953c-c425dc5aa9a4",
+      "title": "Fully Funded Islamic Development Bank (IsDB) Undergraduate, Masters & PhD Scholarship Programme",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "9c9e6bcd-a890-4086-b19b-2b69bf509450",
+      "title": "Professional Provident Society (PPS) Pioneer Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "b9af9713-4c3f-4dc5-80d3-2011b3261972",
+      "title": "Coronation Fund Managers Graduate Programme 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "fc16fb96-98c5-4bf2-b96c-19304b921e12",
+      "title": "Up to 2,000 USD UNAOC Generation Dialogue 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "8d513e96-57eb-407c-a534-4eb02de1deea",
+      "title": "iDICE Digital and Creative Skills Bootcamp 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "e342fcf8-da3d-4add-8d85-3642049cb2a0",
+      "title": "50,000 EUR iF Design Student Award 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "6913a52d-121f-4bc0-9034-b450140cdfef",
+      "title": "NLNG Undergraduate Scholarship Scheme",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "logo_from_third_party_link:icon"
+      ]
+    },
+    {
+      "id": "634deacf-8287-4be4-b9d1-83c7d6edf45d",
+      "title": "Up to 400,000 EUR LVMH Prize",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "7deb552a-4c04-49f7-8540-f37fc3c2e210",
+      "title": "25,000 USD UNESCO-Equatorial Guinea Fellowship Programme for Young Women Scientists in Africa",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "f584eb32-6ef4-4a06-9464-e40bf3c10904",
+      "title": "1,200 EUR Changemakers for Responsible Tech & AI Programme 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "ca86451a-dc24-4bfb-80ea-d138709abf74",
+      "title": "Up to 25,000 EUR Merck Group Innovation Cup 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "bdb3a6c8-7a4a-4c33-8026-99c3aa61d22b",
+      "title": "1 million NGN Innocent Chukwuma Social Impact Chair and Fellowship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "3647b10f-691a-47e1-9785-715fb229f701",
+      "title": "Mono Fellowship Programme",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "1dc48347-9db0-4a1e-b023-f613c1f1b12a",
+      "title": "IIASA Young Scientists Summer Program (YSSP)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "c20f41ac-6090-4299-93ea-e164d60e6f51",
+      "title": "WEF Hoffmann Leaders for Planetary Futures Programme",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "bd41eada-abc5-4c30-a88c-88ce40d918f5",
+      "title": "ICMA Scholarship Programme",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "04bed9a8-3c3b-479a-a1d7-34e176488498",
+      "title": "African Reinsurance Corporation (Africa Re) Young Insurance Professionals Programme",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "ade7cb13-8c8b-4c9f-a764-64c47553e7d1",
+      "title": "10,000 USD Harry Frank Guggenheim African Fellow Awards",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "e27e78f8-5e62-4d54-95ac-6841e4d7c384",
+      "title": "Fully Funded Queen Elizabeth Commonwealth Scholarships",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "99b4ca45-d7ab-4740-b1b1-51b537298acb",
+      "title": "2,000 USD/month ARUA Early Career Research Fellowship Programme",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "3eaf8113-62d0-43f8-910f-2754d015379a",
+      "title": "IARC Summer School in Lyon",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "8f56f13e-8756-468c-a3cf-9837350d037a",
+      "title": "Aradel Undergraduate and Graduate Internship Program",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "off_domain_image:rmkcdn.successfactors.com"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "53a66ad5-9d2e-426e-b11d-e504de077352",
+      "title": "Iso Lomso Fellowships 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "127d52af-3a64-40d3-90bc-b811294ac9b0",
+      "title": "SAP Young Professionals Program Egypt / South Africa / Morocco / Tunisia 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "ad7c816f-3293-456b-b6ba-6eec46467c02",
+      "title": "Up to 600 USD Leadership & Advocacy for Women in Africa (LAWA) Fellowship Program 2027/2028",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "05188086-9541-40c1-ba71-02ef88b1488c",
+      "title": "Fully Funded Robertson Foundation for Government (RFG) Global Governance Leadership Lab",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "cdb2e705-e8a4-40d0-92bc-115be517e02a",
+      "title": "10,000 GBP The Caine Prize for African Writing",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "b4d2987c-dd95-4b4e-9b6c-77232a84bd37",
+      "title": "Fully Funded ANSO-CAS-TWAS/UNESCO PhD Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "feb79310-1db0-47d9-b992-def8358413be",
+      "title": "Yale Council on African Scholars Visiting African Scholars Fellowship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "60e0916d-7ce0-4f63-bd92-2434d09656b6",
+      "title": "500–250,000 USD SHE WINS Rapid Response Fund (RRF)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "5f6307dd-b1ea-4de9-a84d-1766f34c5681",
+      "title": "ITU Secretary-General's Youth Advisory Board",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "ca3e5c83-3343-4631-97c5-99c35265d393",
+      "title": "20,000 EUR Africa–EU Space Partnership Programme (AESPP) Business Innovation Programme",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "off_domain_image:awardforce.com"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "6b9e3fe2-3aed-4911-9f23-e3e9fe83dc36",
+      "title": "Up to 1,500 USD 2027 SADC Secondary School Essay Competition",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "6c46867a-a619-4b7d-a960-18579ec26321",
+      "title": "Fully Funded Science Geneva Media Registration and Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "8302909d-270c-4e40-91c6-0e3632a4b3eb",
+      "title": "Up to 25,000 GBP Cambridge Africa Climate Collaborative Research Fund",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "144633f0-d718-47c0-9db1-bbc3d0ad0890",
+      "title": "1 million CHF Klaus J. Jacobs Research Prize",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "3feaf39b-ccc4-441b-8a9d-42f5a98f998a",
+      "title": "KTH Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "5670340c-7acd-46ae-9bba-6e14c1c606fc",
+      "title": "Up to 3,000 USD WMI Scholars Program",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "cf837898-db17-45aa-bac3-dc481a535642",
+      "title": "ASBS Global Impact Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "b9013c35-96fd-44fb-ac49-6eb884dd8d3b",
+      "title": "Fully Funded Ruth First Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "35e56557-f505-4819-bb91-fc75b1978acc",
+      "title": "120,000 JPY/month JFUNU Scholarship for MSc in Sustainability",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "f67eb5d0-4c1d-4e0a-b4d2-b5076134b7ff",
+      "title": "18,000 CHF Geneva Academy LLM-MAS Scholarships",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "349ae079-d20b-40f1-9d1c-6cbdaf72baa3",
+      "title": "21,805 GBP Mica and Ahmet Ertegun Graduate Scholarship Programme",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "439ac263-fb67-4f80-b680-55d6d18b9f4c",
+      "title": "4,300 SGD Nanyang President's Graduate Scholarship (NPGS)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "6b56e1b9-6c96-41c3-8d27-38c6ec7336b8",
+      "title": "44,293 AUD University of Sydney International Stipend Scholarship (USYDIS) & RTP",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "3ad62ca5-5b2a-47a0-9e78-c35f6dfc1612",
+      "title": "Fully Funded Karsh International Scholars Program",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "458f1719-0447-457d-81be-3c7f1cfca88d",
+      "title": "21,805 GBP/year Oxford-Pershing Square Graduate Scholarships",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "ea43739a-ee3c-4833-aff5-19454b95bb82",
+      "title": "21,805 GBP Mastercard Foundation AfOx Graduate Scholarships",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "ec54e4bd-5eb6-4e6b-928d-bf22ada01b77",
+      "title": "27,036 GBP/year President's PhD Scholarships at Imperial College London",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "9a35fce1-28d9-4784-9121-dbdb5e2d7438",
+      "title": "12,000 SEK Swedish Institute Scholarships for Global Professionals (SISGP)",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "a62f0e82-8a34-4ca3-9de6-01fb20846a7f",
+      "title": "Danish Government Scholarships at the University of Copenhagen",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "2a997b4d-86a5-4615-b759-930ecd94ae21",
+      "title": "Fully Funded AU Emerging Global Leader Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "21f0b6e4-f1c1-4b8c-968e-18261ed44ece",
+      "title": "300–750 EUR Central European University Master's Financial Aid",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "8dae214d-d37b-44b3-83bf-ec9e938836bf",
+      "title": "5,000–14,178 CAD/year Carleton University Prestige Scholarships",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "071eb1fb-7b3b-4251-9cdf-1f164685b30d",
+      "title": "Fully Funded Asian Development Bank–Japan Scholarship Program (University of Auckland)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "e8f10a83-ed75-4b21-b08f-77d9fcf50cdb",
+      "title": "Fully Funded Recanati-Kaplan Foundation / University of Oxford Scholarships",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "55f2d7b1-6167-4c25-9803-f7223598394d",
+      "title": "2,500 ILS/month MSc in Marine Geosciences Scholarships",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "35fdd082-304e-4720-b3c6-9c9f8bae0f81",
+      "title": "Wharton MBA Fellowships",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "40017fdd-4956-4d59-aa1a-8f460c54e6b7",
+      "title": "Emergency Refugee Assistance Scholarship Fund",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "8315dd1c-c82f-4804-b1fa-e2c057655ff0",
+      "title": "University of the People Tuition-Free Degree Programs & Need-Based Scholarships",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "164bb2f4-3cc3-4600-8b15-d4e601ca0635",
+      "title": "Barcelona School of Economics Master's Funding",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "638b6a79-92bc-4c08-b912-9055596782f7",
+      "title": "8,000 GBP University of Dundee Global Excellence Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "371fecb0-a3e7-4c24-a946-7a74e07618e3",
+      "title": "Mo Ibrahim Foundation Scholarship for Africa",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "4acd991b-5a6a-4023-a7a6-56048d853219",
+      "title": "Fully Funded Skoll Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "c0837ae7-5071-4ee7-a1b6-db531e6aac84",
+      "title": "4,670 GBP Faculty of Engineering International Scholarship (Undergraduate)",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "421d89f8-f1e8-41b4-91a3-a1fb5c40c969",
+      "title": "Boustany Foundation Cambridge University MBA Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "04f49781-f212-4d82-bd1a-2e72cc5dea0e",
+      "title": "200 USD Holiday Creative Challenge 2026",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "5962669b-6c9a-42fa-8916-a6cff2f02e34",
+      "title": "10,000 USD/year Nuclear Engineering Undergraduate Award 2026/2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "f0d2c614-8a9b-4b26-8b17-7535a8ecfb7d",
+      "title": "Fully Funded Quantum Informatics CDT PhD Studentships (Cohort 3)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "f848eec4-d7af-4306-8582-6785100e8b2a",
+      "title": "Fully Funded GIST Undergraduate Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "148a2fb4-d311-4c3b-96da-98fbf6f86ead",
+      "title": "Coe College Global Leadership Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "32824cfe-cf54-4bc5-ab28-e7abe009bd1e",
+      "title": "Up to 40,000 USD Iowa State University International Merit Scholarships",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "b45a2b9a-454f-4484-a389-9e151445b795",
+      "title": "2027–2028 Addressing the Challenges of Changing Environments – ACCE+ Doctoral Landscape Award (DLA)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "d8ad5147-f37f-4330-8403-8009be8bec4d",
+      "title": "DPhil in Linguistics, Philology and Phonetics",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "dddb603d-131b-451b-a3c8-021207a6760f",
+      "title": "JWU Global Full Tuition Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "cd7691f4-2313-4ecc-99ba-0a30feab4f09",
+      "title": "Skempton Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "6e11b6eb-f301-43fb-a956-ff4f2b79daa1",
+      "title": "1,400 EUR Erasmus Mundus EMLex Joint Master Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "028638f7-84f1-47fd-a75a-c5b373be17b7",
+      "title": "25,000 EUR/year Research Ireland Empower PhD Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "43e93e7e-6df2-408b-9000-1eab9622468f",
+      "title": "WHOI Summer Student Fellowship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "0217f540-7e83-4c96-b730-6db3706ced17",
+      "title": "3 million NGN National Quizathon 2027 (Quizathon 4.0)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "63bebb7c-770e-4bcd-bad3-bdad4961f273",
+      "title": "1,000 USD ARSO Continental Essay Competition",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "14ac024d-78dd-4221-8479-1b9b7ba98f77",
+      "title": "Fully Funded Atlantic Fellows for Social and Economic Equity (AFSEE) Programme",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "4501f503-ea63-46a2-a18e-12a18606f38d",
+      "title": "30,000 TWD/month Taiwan International Internship Program (TIIP)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "a35a3148-e341-4139-9a27-21400e1d29ca",
+      "title": "Davidson Oturu Law School Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "6d5d4ba3-a9f5-4161-a95d-075df78e9307",
+      "title": "3,000 GBP Birmingham Masters Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "6a29509d-b8e9-4f93-890f-b3c9e4b7f1f9",
+      "title": "3,000 EUR/month KWI International Fellowship Program",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "35c6c534-9939-49b5-b05a-c55acfaae31c",
+      "title": "University of Cambridge CRASSH Visiting Fellowships",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "13683fe3-2457-4158-8aef-b1d94cfc8af7",
+      "title": "Up to 300,000 GBP Royal Society Wolfson Fellowship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "9e43a528-239c-43f7-a608-11e4bbeb4088",
+      "title": "7,500 GBP Vice-Chancellor's Future Leaders Award (Postgraduate)",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "3ec65076-8773-466c-a92b-e39baf45f3e4",
+      "title": "5,000 GBP International Excellence Award (Postgraduate)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "1b246bea-39f1-4012-9c0b-098f2c5e6f33",
+      "title": "8,000 GBP Physics Masters Scholarships for International Students",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "cdcaaab7-0ac0-4a34-a648-92df34219522",
+      "title": "Bachelor in Business Administration (BSc) Scholarships & Admissions",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "ec4342ed-b92e-4579-ad57-e2b28f3ec42c",
+      "title": "YouthX Global Campus Innovation Competition",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "87350d5a-6c1f-499b-a4b7-c16ae5ae8e18",
+      "title": "HUGE Gallery Berlin & International Open Calls 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "3ff465b7-82ea-485b-8213-f14ffd6f5163",
+      "title": "ASEAN Future Catalyst Fellowship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "b4a820c0-969a-4108-bdc2-80d5f297115b",
+      "title": "Pharos Prize",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "2787eac4-2bf1-48ba-98ac-9681c6271e40",
+      "title": "TotalEnergies EP Nigeria Pharmacy Internship Programme",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "b9fc39c7-af79-43db-b216-2c0574a30f71",
+      "title": "4.5 million NGN Adavize Alao LAWYARD Essay Competition",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "d2b5e034-607d-4e26-8ce2-bc250ed92da2",
+      "title": "Up to 750,000 NGN IEHF Undergraduate Scholarship Programme 2026/2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "bcbd0d49-1fd4-490f-92be-dade5684796b",
+      "title": "Israel Ezeadiruo Foundation (ISEF) Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "37cccb50-add6-45e2-8e6f-82a055bfe0d8",
+      "title": "2,500 USD KINDLING Global Summit",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "5209a494-75a4-4fc5-ba23-e41980d47fa2",
+      "title": "20,000 USD Dalhousie Master's Research Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "643ce787-3994-4ec4-b551-6476a71aeb1b",
+      "title": "Up to 350,000 NGN/year Femi Bewaji Undergraduate Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "ab84a9d7-fbd8-4896-a006-1c4c0ebb6905",
+      "title": "Inclusive Education Fellowship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "cb04b787-4a0d-42b9-b3fc-0e99e5b8740a",
+      "title": "Rise Academy (Cohort 3)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "27a7b438-c314-4688-9591-1d5d5c2b710f",
+      "title": "Woven by Toyota Internship Programme (Japan Tracks)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "61845d26-de73-4d0b-bd47-e82ab4cddc68",
+      "title": "10,000 GBP GREAT Scholarships 2027 at Cranfield University",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "63187b82-db78-40a6-8224-a5851b4fa03f",
+      "title": "Merchandiser (40 Hour)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "e652253e-9bf8-4aef-b1af-8f43c7a1a3ee",
+      "title": "Merchandiser Fixed Contract (Reliever) PnP Springs Mall",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "5563f40e-a5f2-4605-876e-319b86b98e96",
+      "title": "Merchandiser (Surge)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "bd2f9b03-7fd5-4f5c-9a97-2da9fac3e6d3",
+      "title": "Merchandiser Temp position (Reliever)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "7bae8ac7-b85e-4c6d-a2b6-3d7a53f3129f",
+      "title": "Part-Time Sales Assistant",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "ce65d274-8f88-42de-b0b0-34db3e235dcf",
+      "title": "Mental Health Awareness and Peer Support for Teens",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo",
+        "logo_from_third_party_link:svg_logo"
+      ]
+    },
+    {
+      "id": "bf21bfcf-84f6-46eb-8487-3722b5b1d080",
+      "title": "Music Education for Children with Developmental Disabilities",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo",
+        "logo_from_third_party_link:svg_logo"
+      ]
+    },
+    {
+      "id": "3013df51-10fe-4659-8bd1-8bb89dc5604d",
+      "title": "Personal Well-being and Healthy Habits for Teens",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo",
+        "logo_from_third_party_link:svg_logo"
+      ]
+    },
+    {
+      "id": "38f086b8-4b9c-432b-acb2-400c4602f88a",
+      "title": "Social Dynamics and Digital Wellbeing for Teens",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo",
+        "logo_from_third_party_link:svg_logo"
+      ]
+    },
+    {
+      "id": "f0139a03-cd15-475b-8850-a61e99d2ccd8",
+      "title": "Retail Assistant (People with Disabilities) Learnership Programme - GC06",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "5175e533-c284-4849-b99c-ae0491dff1c4",
+      "title": "Istanbul 2027 European Games Volunteer Programme",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "960105f4-32e1-4bc3-a994-5dbacdb17687",
+      "title": "Fully Funded Dubai Business Associates Programme 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "4ce6ed07-455f-4979-8a52-97996706fa89",
+      "title": "Commonwealth Study Conference 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "c31ca164-0270-473a-86cc-30e61354ba85",
+      "title": "24,000 GBP Asia House Fellowship 2027–2028",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "logo_from_third_party_link:google_s2"
+      ]
+    },
+    {
+      "id": "32426532-9986-4e45-8464-2ae3ef37fa06",
+      "title": "Fully Funded UMY International Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "b47e4bab-a85f-4593-b480-f074faeb2c1d",
+      "title": "Fully Funded Australia Awards Scholarships",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "5dc9163d-1334-4f6d-b7a8-5554feacd892",
+      "title": "Fully Funded IMU Breakout Graduate Fellowship Program",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "79cfc423-89c5-46f0-bca6-3365e277859d",
+      "title": "20,780 GBP/year Leeds Doctoral Scholarships",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "1da160ac-c0e0-46a7-b0fc-a48a0a6d41ee",
+      "title": "Boustany MBA Harvard Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "a53dcf1f-dacf-4006-af4d-cf3691fb8941",
+      "title": "Fully Funded A*STAR Graduate Scholarship (AGS)",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "e2aee82b-a825-46e1-91b2-1c7555c85147",
+      "title": "Fully Funded Simmons University Kotzen Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "634607a2-62e2-4fdb-a17e-1d9a65b3851a",
+      "title": "6,500 GBP University of Bristol Think Big Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "f7f428dd-327d-4621-8d1a-3a4dfc1cef71",
+      "title": "Lund University Global Scholarship and Swedish Institute Scholarships",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "7319daf6-6c9f-4ecc-b737-26d8ad90a9e1",
+      "title": "Fully Funded Chulalongkorn University Graduate Scholarship Program for ASEAN or Non-ASEAN Countries",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "2bdd84d8-d1c7-49e5-94f4-c83c2901deb7",
+      "title": "Fully Funded Shanghai Government Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "off_domain_image:gov.cn"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "aa608bf1-a62f-47b7-a6d8-8ac4c2bf9b50",
+      "title": "Up to 10,000 CNY/year Hubei Government Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "b4beee0a-46f2-4bbd-8578-58af3e0adf5c",
+      "title": "Fully Funded Yangzhou University Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "a1385bc7-e09f-4ab1-bd27-9e0babc286b5",
+      "title": "Up to 3,500 CNY Qingdao University President Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "1785afd8-3845-4ad4-9b32-41d9724ee20e",
+      "title": "Fully Funded Shandong University Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "9004f63c-193a-411d-a34f-1d245a9dc35b",
+      "title": "100,000 HKD International Postgraduate Scholarship (IPS) at HKBU School of Business",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "af6ca41b-ada2-44ae-a652-ed3c3e43e9f7",
+      "title": "Up to 40,000 CNY Beijing Government Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "f3458839-c3f4-45ac-9477-9152ae1777ed",
+      "title": "10,000 CHF EPFL Excellence Fellowships",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "12bb2bf7-c3c7-4ad1-80c0-9add610d14c4",
+      "title": "Provost’s Assistantship and Dean’s Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "4b1ccc3e-edbe-4228-8ff8-38a26f3691d0",
+      "title": "Up to 21,000 EUR Webster Vienna Private University Scholarships",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "off_domain_image:news.webster.edu"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "21fc75ba-7162-438a-869e-285f2a2071e8",
+      "title": "3,900–23,454 USD University of Mississippi International Undergraduate Scholarships",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "d9b4a8ae-8b47-4e1a-bf3a-6e9be07a1b8b",
+      "title": "Fully Funded Shanghai Jiao Tong University Scholarships",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "e12da04b-8bda-43ed-b46d-e8fdc1e4fff2",
+      "title": "A*STAR International Fellowship (AIF)",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "ceaa02b9-5880-4978-bedb-0b872bcc25fe",
+      "title": "17,500 EUR/year Leiden University Excellence Scholarship (LExS)",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "852a6531-543c-448d-989a-433e8a9849bd",
+      "title": "Up to 1,000 USD AYFN Japan Spring Culture Camp 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "a8d49762-b81e-40d9-9c6d-e95520df331e",
+      "title": "Fully Funded FuSEP Summer Research Program 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "b26332ce-b8c4-46cf-8662-8d2200016f27",
+      "title": "Fully Funded Global Peace Summit London 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "73ad4446-d713-4543-87b9-7d0909296c22",
+      "title": "Up to 200,000 JPY NIG Summer Internship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "a62dcfd2-8a6d-415b-a40b-ef4ecb788ca2",
+      "title": "Fully Funded Youth Empowerment Fellowship Türkiye 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "31ef8134-5a4c-4ca3-8b71-3b7cfc990c22",
+      "title": "1,200 SGD/month NUS Singapore IRIS Internship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "c3099907-25f5-4704-b6e9-d6af8822fb38",
+      "title": "Fully Funded Global Change Summit 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "0b8f7519-c997-41fc-862d-4ab463291983",
+      "title": "European Diplomacy Summit 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "170120cc-4b81-4e8f-8bc0-1c653c9a48ab",
+      "title": "Fully Funded Global Youth Convention 2027 Berlin",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "5b0b36ee-cbff-49de-9bd0-ac6f261167b9",
+      "title": "Fully Funded Law AI Summer Fellowship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "a38ed20c-e227-4966-870a-2769f4402a93",
+      "title": "Fully Funded RIPS Summer Internship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "c324b571-4241-444a-b906-61542dabe920",
+      "title": "Fully Funded Erasmus Mundus European Master in Law and Economics (EMLE) Scholarship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "f0b417f5-4b6a-437b-abba-c41e5cab4d4e",
+      "title": "Fully Funded UNIQLO Global Management Program 2027 in Japan",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "aggregator_image:opportunitiesradar.com"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo",
+        "logo_from_third_party_link:json_ld_logo"
+      ]
+    },
+    {
+      "id": "fea7f10b-b818-4acf-9343-403f65ab7be7",
+      "title": "HZDR Summer Student Program 2027 in Germany",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "b2999e50-595d-41e1-be29-139237285a5c",
+      "title": "Fully Funded OIST Research Internship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "57d7e9bd-5599-47eb-b95c-146171772cd5",
+      "title": "Fully Funded CERN Openlab Summer Student Program 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "68bc1f06-043b-4475-ba7b-6f2b2d6cb078",
+      "title": "European Youth Summit 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "2b40019e-afb5-4090-b6df-ccf63c838eba",
+      "title": "Fully Funded RIKEN CBS Summer Program",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "cd1c16a3-3346-43bb-bdcf-ffc0eafaee2c",
+      "title": "Fully Funded Kyoto University Amgen Scholars Internship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "01098618-4806-4a2c-bbd7-03eddde3e96c",
+      "title": "Fully Funded Santa Fe Institute Undergraduate Complexity Research Program 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "d400010d-2838-416c-b5fe-9b3a3557303c",
+      "title": "Fully Funded NUS Amgen Scholars Program 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "862d9474-c1ef-451e-816c-43f8d5592d7a",
+      "title": "Fully Funded Caltech Summer Research Program (SURF) 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "30edd342-8c05-4675-8e1d-5305a3494040",
+      "title": "Fully Funded UTokyo Amgen Scholars Program 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "ba591e20-cd1f-4da8-8536-1260047e2c78",
+      "title": "Fully Funded St. Gallen Symposium Global Ideas Competition",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "0b38029b-32e5-4790-9a41-23aabfc193c6",
+      "title": "Fully Funded Youth of Excellence Scheme of China (YES China) Master's Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "2e3be9b2-43ec-44a7-b183-c943a62e5050",
+      "title": "Fully Funded 2027 STEM Tertiary Bursary Programme",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo",
+        "logo_from_third_party_link:header_logo"
+      ]
+    },
+    {
+      "id": "9cc2e4c0-0fe1-4056-b278-eb6857768347",
+      "title": "65th Graduate Study Programme (GSP) 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "unresolved_official_host_for_image:prod.smassets.net"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "98fc7429-61ce-4356-981d-4bedc2a278df",
+      "title": "Fully Funded GIGA International Summer School 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "c4276370-57a8-4f0c-8cdc-56abeac1bf64",
+      "title": "150,000 CHF Jacobs CIFAR Research Fellowship Program",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "642f8910-150a-4521-8315-781dca0f37d3",
+      "title": "1,550 GBP Researching Gender-Based Violence: Methods and Meaning (Short Course)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "3bdd69e7-6fd3-4d0c-b246-548cc0ba2675",
+      "title": "IFOAM Organics Europe Traineeship and Volunteering Placements",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "beb1995e-ee87-41ce-b9b6-975dfd875ec1",
+      "title": "VinUniversity Research Emerging Fellowship (VinREF)",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "86f6cf21-2d0a-489f-b5bd-0eaa5e79b17a",
+      "title": "SHIFT Programme Baseline Study and Impact Measurement Framework",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "bc74b5b7-d103-4964-ab53-c1a1a77957af",
+      "title": "80,000 USD DDI End-of-Project Outcome Harvesting Consultancy",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "9c09567a-dd8b-49e6-a61e-1f086a94f297",
+      "title": "Spatial Ethnography Fellowship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "1a7c961e-ce2b-4709-b162-bb646bed2b1c",
+      "title": "Space4Youth Consultant",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "1b4c54d4-383e-493c-a782-d8a15ccd38f5",
+      "title": "Women in Technology (WIT) Program",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "e2728106-a546-4602-b317-e03ff0c7e2c4",
+      "title": "Commonwealth Young Leaders Fellowship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "797c0b5d-6140-4be8-aa21-025baa9ae732",
+      "title": "UIDAI Technology Centre Internship Programme",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "3285e3d8-1e34-4486-aa18-4b244ff194c5",
+      "title": "Business Development Fellow",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "8941c62f-60cb-4060-a446-4a2931b5ab49",
+      "title": "Master of Science (MSc) in Crop Protection",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "de445192-20b8-4060-b8be-1880bbb79d2a",
+      "title": "9,650 GBP Global Development and Humanitarian Practice Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "849282d3-0edc-454e-ba47-3b442e853484",
+      "title": "Independent Research Fellow at the Barcelona Collaboratorium",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "2d1a3e37-ea01-4c78-b0d5-4fbfdbeb2e83",
+      "title": "Up to 400,000 GBP Wellcome Early-Career Awards",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "edbefff8-e97a-41f1-83cb-6ce22dbdd992",
+      "title": "Social Media Specialist Individual Consultancy",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "822f46de-ef03-47cc-b7bd-3f1acc04e470",
+      "title": "ATS 2027 Early Career Programs",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "d8b0b9fe-a28b-4f6b-aa79-54643256056b",
+      "title": "UN English Interpreter Recruitment 2027 (Global Language Register)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "fbb9b500-7cd9-4cb4-808d-6cc388c88b31",
+      "title": "GLF Internship Program 2027 - Community & Action Program Intern",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "118789e2-d9ad-4429-bdfc-ded99437d83a",
+      "title": "PRISM AI Safety Research Fellowship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "529866c0-04c0-4033-ad87-3e1fb64a90c5",
+      "title": "250,000 USD 2027 Millennium Fellowship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "92f95e1c-7044-4b4c-a883-5e2beb078e65",
+      "title": "39,560–46,970 GBP Postdoctoral Research Fellow in Renal Epidemiology and Health Data Science",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "81898ceb-c109-496d-af3d-1277756cacbf",
+      "title": "Fully Funded European Master in Law, Data and Artificial Intelligence (EMILDAI) Scholarships",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "0d26c24f-4c01-48d0-95b5-16bfc5869b13",
+      "title": "21,805 GBP Funded PhD Studentship in Public Leadership and Social Enterprise",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "81afcd29-b562-4e23-848b-510994a0e9e2",
+      "title": "Postdoctoral Research Fellowships in Foundations of Agency (FoundAgent)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "46988960-8e97-48df-befb-652df5e8bfe1",
+      "title": "Graduate Internship Programme 2027 (Supply Chain Management, Communications, Human Resources)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "2b4542ce-14e1-4096-91a3-f5d1ef063d25",
+      "title": "2,560 JPY/day NIMS Internship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "2051b862-078e-4dfe-b8e7-3ed1da730203",
+      "title": "16,000 TWD TMU Graduate Scholarships and Admissions 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "161d4901-a815-40f6-9911-7ed5c6a42af0",
+      "title": "2,500–5,500 USD Trent University International Entrance and Prestigious Scholarships",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "257c0aa6-7f9e-4c3b-888e-ed265c58c9fa",
+      "title": "200,000 USD Défi Generation Regen 2027 (BMO)",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "6c1b03bd-9e02-4ce8-beda-d2c1ba345642",
+      "title": "CampusArt Network Online Applications for Art and Architecture Studies",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "25ea7f10-2e42-4945-a38b-19637628582a",
+      "title": "600,000 USD 2027 Fellows-to-Faculty Award Program",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "9cc62ac0-23a1-49a7-98f0-20384cb15a52",
+      "title": "6,000 USD Iliad Research Fellowship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "79f2274a-db80-45c7-a6f5-c3475881d1fb",
+      "title": "Youth Leaders Summit 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "86ef3d56-da7c-424b-a765-094a6f2224d5",
+      "title": "Fully Funded DKU Global Leaders Full Scholarship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "logo_from_third_party_link:manifest_icon"
+      ]
+    },
+    {
+      "id": "6eeda416-ad73-45fe-a84f-d94e208371af",
+      "title": "15,000 GBP Exeter Excellence Scholarships 2027/28 - Undergraduate (Round 1)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "82d5730c-14ad-41b8-9870-27fea6287e68",
+      "title": "12,500 GBP Allan and Nesta Ferguson Charitable Trust Masters Scholarships",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "19752a46-95ad-4c40-8d7a-d4d4f603e1b1",
+      "title": "Fully Funded Makerere CHUSS-Gerda Henkel PhD Scholarships",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "03f70760-b015-4c48-84a0-59f191ef960a",
+      "title": "TU Berlin President's Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "fc7a57c0-e1f9-4b72-a18a-2f0b905d5297",
+      "title": "London Critical Theory Summer School 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "89e1d66f-8043-4c9f-b4c0-696908d91b23",
+      "title": "Fully Funded FIPDes Erasmus Mundus Scholarships 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "ca292402-b8d2-49dc-ab81-b7991ae9c655",
+      "title": "180,000 USD President's International Scholarship of Excellence",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "517b4119-7ef6-4c9f-a05d-b4c816621dc7",
+      "title": "2027 ZIUSA Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "796932d7-160c-42c1-98e5-52f81abe3b2d",
+      "title": "Fully Funded Visiting Student Research Program (VSRP)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "aggregator_image:un-internships.com"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "41d0c041-21a3-4240-8018-e3c0237bbac6",
+      "title": "Adolphe Merkle Institute Undergraduate Summer Research Internship Program",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "caca5104-3a1e-41ee-b497-14eb6988db3a",
+      "title": "Global Diversity Lab Summer Research Internship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "off_domain_image:bpb-us-e1.wpmucdn.com"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "049187a7-b85c-44ef-8c2f-084987698757",
+      "title": "Research Excellence Program for Asia (RExPA)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "20d4b3da-1ada-42e6-b242-0af5bac86377",
+      "title": "20,000 INR IAESTE International Internship (IN-2027-A5202-JC)",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "49ca32ad-4c9f-4d03-a310-5b0e01d4c0e3",
+      "title": "International Business Internship Program in London",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "1583be1d-61f8-4acc-ad0e-d55b7f3b7c45",
+      "title": "5,000 USD Business Research - Chicago",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "7cbcef67-cc01-47bf-9687-0dd8ee0694e2",
+      "title": "5,375 EUR Master Mind Scholarships",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "c3b7a34c-9bd0-4389-af7b-d8ef17932cd4",
+      "title": "UM NL Brightlands Talent Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "bf6c3e81-5b19-4cf9-805e-2adef01fc81d",
+      "title": "Deakin Vice-Chancellor's International Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "0d28d81a-33b0-4ffe-bb17-245fa21fe1ea",
+      "title": "Halmstad University Scholarships",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "off_domain_image:si.se"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "36573bb2-23c2-42a7-8ee5-55050daab75e",
+      "title": "13,000 SEK/month LKAB Scholarships at Luleå University of Technology",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "891c869f-aa2c-447b-8e0b-770e4e4bc95c",
+      "title": "ECU Creative Excellence Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "bf775ffa-000b-4610-b5f4-fa09c328749c",
+      "title": "10,000 CAD York Science Scholars Award (YSSA)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "daa40346-b7fe-47cb-b177-d7b9434e899a",
+      "title": "NNPC AKK Oil and Gas Training (Human Capacity Development Program)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "659aeca4-f2ce-45eb-a62d-785158381894",
+      "title": "2027 Student Global Leadership Conference",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "fb124e75-8de0-46ab-8379-a13e3e1b45f0",
+      "title": "DLL2027 Zanzibar Conference",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "7688170b-774b-45ad-95c7-3564046156a3",
+      "title": "Global Youth Entrepreneurship Challenge (GYEC) 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "aggregator_image:borderless.so"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo",
+        "logo_from_third_party_link:svg_logo"
+      ]
+    },
+    {
+      "id": "28e9fd61-128c-4a6e-b3ea-874aee747e27",
+      "title": "YouthX Global Campus Innovation Challenge 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "0b2541c0-056e-45e4-8d3c-ee53a94a4ff5",
+      "title": "Japan Youth Summit 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "05829826-cada-4e79-9213-2ddc6918dc6c",
+      "title": "1,000 GBP TSL International Student Essay Competition 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "b2ae50a0-2d15-48aa-a508-6f0d99781678",
+      "title": "3,000–7,500 USD Global Scholar Awards",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "85bd72a4-e66b-44bf-9646-28466b2f280d",
+      "title": "500–10,000 USD Lee Global Education Awards",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "0f154c08-1068-4f50-b22c-38fef61b3e1d",
+      "title": "Innovation for Impact Competition 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "6c6de473-3af3-4f3e-9beb-5a3b8fed6a74",
+      "title": "IFAMA Student Case Competition 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "3cad96d2-0017-4944-8a31-80b8cc728d71",
+      "title": "World Science Competition 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "aggregator_image:theworldcontests.com"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo",
+        "logo_from_third_party_link:json_ld_logo"
+      ]
+    },
+    {
+      "id": "2ff4335a-1735-4ca6-b940-cefa21070d03",
+      "title": "Up to 150 USD International Earth Science Competition 2027 (IESC)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "aggregator_image:internshala.com"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo",
+        "logo_from_third_party_link:json_ld_logo"
+      ]
+    },
+    {
+      "id": "644c9bd9-32f1-4395-836d-ff42d4185408",
+      "title": "Global Citizen Awards 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "a57c433a-3cd1-48d7-92b1-d40b1466bd48",
+      "title": "1,000 GBP TSL International Student Competition 2027: Navigating El Niño",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "bed8d79d-d1fa-4368-ad3b-8955864a8e27",
+      "title": "Up to 10,000 EUR V4 Gen Mini-Grants",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "f5de1216-c9b1-4e70-b7a7-ff19a5751c8e",
+      "title": "5,000 EUR INNOCUP 2027 - UBImedical Seed Funding",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "e8d28837-8001-4b77-bd98-abfaf0dbfe95",
+      "title": "1,000 Young Entrepreneurs (1000 YE)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "aggregator_image:getfund.space"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo",
+        "logo_from_third_party_link:svg_logo"
+      ]
+    },
+    {
+      "id": "ffbc44f2-86f4-4645-9e01-b3bdff4d42b1",
+      "title": "Up to 18,000 GBP UnLtd Awards for Social Entrepreneurs",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "af5fd06a-4695-459a-9cff-e33ca57881bb",
+      "title": "AT Spark Africa 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "09b36a37-e7ca-495a-b30a-8c141bd3735a",
+      "title": "Changemaker Youth Grants",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "6c30c21f-af3a-4b0f-8192-3fc58586243c",
+      "title": "African Youth Climate Hub Incubation Programme",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "f9768af7-8637-4570-806c-1f31738d75e6",
+      "title": "Fully Funded Hansen Leadership Institute 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "4721348b-f36e-4861-8bbb-e6f8b169753c",
+      "title": "Global Futures Explore Programme",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "81b9a484-399c-4659-a7a4-68546e735834",
+      "title": "Student Diplomacy Corps Program Leadership",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "9c182055-0a81-485f-bf7f-393229198dbf",
+      "title": "TikTok Global Youth Council 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "4620255c-fe79-4258-bb09-840e52c9149f",
+      "title": "10,000 USD McGill University UAE Summer Research Traineeships",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "4d02130a-1b21-49e8-8760-9ffc7612c15e",
+      "title": "HarvardX Free Online Courses",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "50730cee-493a-4c42-966d-4f00fd5402a8",
+      "title": "Up to 300 USD Buffalo Undergraduate Conference on South Asia",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "76b66dde-bfc1-458c-b953-90830149e40e",
+      "title": "International Student Economics Journal (ISEJ) Submissions",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "20f11930-a7c8-4e6a-891c-1cb8322647d2",
+      "title": "Up to 600 USD Academic Conference Fund (ACF)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "a4feca39-030f-4759-aa25-94caf3694ff3",
+      "title": "Up to 500 USD Office for Undergraduate Research (OUR) Travel Funding",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "5dd384f6-e53f-4acd-b37f-d418e992e78e",
+      "title": "Simon Fraser University Undergraduate Admission - Summer 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "31ce20e1-d38d-4f49-898c-a5a2286c7fa5",
+      "title": "Up to 8,000 USD University of Alberta Undergraduate Entrance Scholarships & Awards",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "off_domain_image:you.ubc.ca"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "6fc9ebf2-da45-4158-a77a-d9377881c006",
+      "title": "45,000 USD University of Ottawa International Doctoral Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "b8968a7a-41bf-4dbb-8c6a-1f51eb5f71dd",
+      "title": "15,000–38,000 USD/year Illinois Wesleyan University International Scholarships",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "a4a68880-1498-4334-9db4-dc318762e9dd",
+      "title": "JPMorgan Chase ReEntry Fellowship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "logo_from_third_party_link:icon"
+      ]
+    },
+    {
+      "id": "13840197-3ac5-4ce7-a6c3-4ed6768fb305",
+      "title": "11,000 EUR FMJH Sophie Germain Scholarship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "aa531bb2-8ac1-476c-97fa-0deb43ec9b1d",
+      "title": "Fully Funded QUARMEN Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "1a45e860-c8fd-4f25-a113-cc17a027fe3e",
+      "title": "AI & Cybersecurity Technology and Innovation Training Programme",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "b3cbf650-0133-4c2b-a007-72d63f9cecb9",
+      "title": "2,400 USD SpHERES High School Research Program",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "f5d01e9e-f300-43c7-838f-92fc733d6aed",
+      "title": "1,000 GBP Food Science and Nutrition Undergraduate Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "795b5943-62f5-48be-808d-41733f176784",
+      "title": "Up to 15,000 GBP School of Management Taught Postgraduate Scholarships",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "49798069-05e1-430e-a877-542e7496f79e",
+      "title": "Executive Dean's Awards for MBA Programmes",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "6362b0d3-7ac4-4caf-8b65-790a14a12e7d",
+      "title": "Master's Future Leader Scholarship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "bc400bd4-307d-4dcb-a41a-3813cd0fc014",
+      "title": "KRAFTON AI Fellowship",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "65d38372-64cc-41ab-8f18-0f279e440d63",
+      "title": "CALIBIR Summer Research Internship",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "e3660cee-79fb-4f2d-a668-2f8280f6d933",
+      "title": "5,000–20,000 USD Africa Youth Climate Fund (AYCF)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "73868802-5dc3-4256-9c02-29f38d5beebc",
+      "title": "YWEA Grants and Resource Mobilization",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:header_logo"
+      ]
+    },
+    {
+      "id": "f6326ddb-a0b9-40a3-b291-ae2fbb038e65",
+      "title": "Going Beyond Youth Leadership Program 2027",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "dc4c4faf-6c9c-4907-9731-17ece5f3d0e8",
+      "title": "250 USD World Historian Student Essay Competition",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "off_domain_image:orieladmissions.com"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "a22025a2-bdd1-44eb-9012-eb3b7c1833f3",
+      "title": "Harvard Summer School High School Programs",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "26e10a31-8f7f-4ec0-b502-5d56a7ba4458",
+      "title": "Harvard Pre-College Program",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo"
+      ]
+    },
+    {
+      "id": "eb811d9b-90f7-4fc7-adbc-01961c8e74b4",
+      "title": "Fully Funded AFS Global STEM Academies 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "aggregator_image:seamlesslife.co"
+      ],
+      "logo_reasons": [
+        "legacy_logo_source:json_ld_logo"
+      ]
+    },
+    {
+      "id": "eb9a325c-9d7b-4712-9a9a-bdaf99acb5b3",
+      "title": "Westlake Exchange and Visiting International Student Program (WEVISP)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "7807f06f-193f-40cd-a919-ceb93f9e509c",
+      "title": "OSCE Junior Professional Officer Programme 2027-2029",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "1d3f5099-ce70-4a60-a55d-29e676ce9ef5",
+      "title": "Fully Funded 2027 Fellowship For Change (FFC) Program (Qichuang Elite Program)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "9ac52577-f884-42c0-92a2-2bbb62d88801",
+      "title": "Fully Funded KFUPM Graduate Scholarship (Full-Time MS and PhD)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:stock"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "60dd7270-9a22-4dad-ae2d-7e635ed5fdcc",
+      "title": "Up to 15,000 EUR The DO School Fellowships (funded by Mercedes-Benz)",
+      "how": "updated_columns",
+      "picture_reasons": [],
+      "logo_reasons": [
+        "legacy_logo_source:svg_logo",
+        "logo_from_third_party_link:svg_logo"
+      ]
+    },
+    {
+      "id": "0739ce6f-bb1f-425e-bd7d-6e2ebdf6255d",
+      "title": "Fully Funded KAUST Fellowship for MS and PhD Students (Fall 2027 Round 2)",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:monogram"
+      ],
+      "logo_reasons": []
+    },
+    {
+      "id": "672abee7-cf27-41aa-8437-f8dde8bd072d",
+      "title": "Massey University Masters Research Scholarship 2027",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "off_domain_image:otwygboikourbojqyhfq.supabase.co"
+      ],
+      "logo_reasons": [
+        "logo_from_third_party_link:duckduckgo"
+      ]
+    },
+    {
+      "id": "bca582c2-6d3e-4b39-9d01-08eca09f8973",
+      "title": "Fully Funded TICAD9 Scholarships 2027 at E-JUST",
+      "how": "updated_columns",
+      "picture_reasons": [
+        "legacy_picture_source:monogram"
+      ],
+      "logo_reasons": []
+    }
+  ]
+}

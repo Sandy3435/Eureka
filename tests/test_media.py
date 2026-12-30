@@ -129,18 +129,20 @@ def test_extract_candidates_resolves_relative_urls_and_ranks_sources():
     og = next(c for c in extracted.heroes if c.url.endswith("/og-hero.jpg"))
     assert og.source == "og_image" and og.alt == "Fellows on campus" and og.priority == 10
     assert extracted.heroes[0].url.endswith("/og-hero.jpg")
-    # Logos: SVG first, manifest recorded, touch icons sorted by size.
+    # Logos: strict browser-tab/site icons only (apple-touch / icon / manifest).
+    # Header <img> logos and JSON-LD "logo" are ignored.
     logo_urls = [c.url for c in extracted.logos]
     assert "https://example.org/program/apply/icons/logo.svg" in logo_urls
     assert "https://example.org/icons/touch-512.png" in logo_urls
     assert "https://example.org/icons/touch-180.png" in logo_urls
-    assert "https://example.org/images/site-logo.png" in logo_urls
-    assert "https://example.org/images/org-logo.png" in logo_urls
+    assert "https://example.org/images/site-logo.png" not in logo_urls
+    assert "https://example.org/images/org-logo.png" not in logo_urls
     assert "https://example.org/program/apply/images/org-logo.png" not in logo_urls
     assert extracted.manifest_url == "https://example.org/site.webmanifest"
-    svg_logo = next(c for c in extracted.logos if c.url.endswith("logo.svg"))
-    assert svg_logo.source == "svg_logo" and svg_logo.priority == 0
-    assert extracted.logos[0].url == svg_logo.url
+    svg_icon = next(c for c in extracted.logos if c.url.endswith("logo.svg"))
+    assert svg_icon.source == "icon" and svg_icon.declared_size == 1024
+    touch512 = next(c for c in extracted.logos if c.url.endswith("touch-512.png"))
+    assert touch512.source == "apple_touch_icon" and touch512.declared_size == 512
     # srcset picks the largest candidate (1600w), not the first or last.
     assert "https://example.org/images/pic-1600.jpg" in hero_urls
 
@@ -165,7 +167,7 @@ def test_extract_manifest_icons_chooses_sizes_and_svg():
     })
     icons = media.extract_manifest_icons(manifest, "https://example.org/manifest.webmanifest")
     assert icons[0].url == "https://example.org/icons/vector.svg"
-    assert icons[0].source == "svg_logo"
+    assert icons[0].source == "manifest_icon" and icons[0].declared_size == 1024
     big = next(c for c in icons if c.url.endswith("512.png"))
     assert big.source == "manifest_icon" and big.declared_size == 512
     assert media.extract_manifest_icons("not json", "https://example.org/m.json") == []
@@ -222,11 +224,12 @@ def test_tiny_tracking_pixels_and_junk_names_are_rejected_by_resolver(tmp_path):
     res = resolver.resolve(row())
     reasons = {r["reason"] for r in res.report["rejected"]}
     assert "tracking_pixel" in reasons or "logo_or_icon_name" in reasons or "too_small" in reasons
-    # No valid people/infrastructure photo and no stock tier in this unit test ->
-    # deterministic monogram fallback (logo cards are no longer used as covers).
-    assert res.fields["image_source"] == "monogram"
-    assert res.report["tier"] == "monogram"
+    # No valid official photo -> clean logo_card with the verified site icon
+    # centered on the Eureka canvas (never stock/web-search imagery).
+    assert res.fields["image_source"] == "logo_card"
+    assert res.report["tier"] == "logo_card"
     assert res.fields["image_status"] == "fallback"
+    assert res.fields["logo_source"] == "apple_touch_icon"
     assert (tmp_path / "cards").exists()
 
 
@@ -248,14 +251,18 @@ def test_too_small_and_extreme_aspect_heroes_route_to_fallback():
         dry_run=False,
     )
     res = resolver.resolve(row())
-    assert res.fields["image_source"] == "monogram"
-    assert res.report["tier"] == "monogram"
+    assert res.fields["image_source"] == "logo_card"
+    assert res.report["tier"] == "logo_card"
     reasons = {r["reason"] for r in res.report["rejected"]}
     assert "too_small" in reasons and "aspect_ratio_out_of_range" in reasons
-    # Zero-network monogram still yields a safe inline SVG picture (no storage).
+    # Zero-network fallback still yields a safe inline SVG logo card (no storage),
+    # embedding the 2-letter monogram badge.
     assert res.fields["image_url"].startswith("data:image/svg+xml;base64,")
     svg = base64.b64decode(res.fields["image_url"].split(",", 1)[1]).decode("utf-8")
-    assert "<svg" in svg and "EF" in svg  # organiser initials
+    assert "<svg" in svg and "<image" in svg
+    assert res.fields["logo_source"] == "monogram"
+    badge = base64.b64decode(res.fields["organizer_logo_url"].split(",", 1)[1]).decode("utf-8")
+    assert ">EF<" in badge  # organiser initials
 
 
 def test_multiple_og_images_pick_largest_genuine_candidate_and_never_upscale(tmp_path):
@@ -319,7 +326,7 @@ def test_broken_404_and_hotlink_403_images_fall_back_cleanly(tmp_path):
     )
     res = resolver.resolve(row())
     assert res.fields["image_source"] == "og_image"
-    assert res.report["tier"] == "hero"
+    assert res.report["tier"] == "opportunity_og"
     assert res.fields["image_original_url"].endswith("/ok.jpg")
     failed = [r for r in res.report["rejected"] if r["reason"] == "fetch_or_mime_failed"]
     assert len(failed) == 2
@@ -336,11 +343,14 @@ def test_js_only_or_unreachable_page_still_produces_generated_card(tmp_path):
     rel = res.fields["image_url"].removeprefix("/opportunity-media/")
     assert (tmp_path / rel).exists()
     svg = (tmp_path / rel).read_text(encoding="utf-8")
-    assert "<svg" in svg and ">EF<" in svg
-    assert res.fields["image_source"] == "monogram"
+    assert "<svg" in svg and "<image" in svg
+    assert res.fields["image_source"] == "logo_card"
     assert res.fields["image_status"] == "fallback"
     assert res.fields["image_width"] == 1200 and res.fields["image_height"] == 675
     assert res.fields["image_format"] == "svg"
+    assert res.fields["logo_source"] == "monogram"
+    assert res.report["manual_review"] is True
+    assert "manual_review:no_verified_photo" in res.report["notes"]
     # Missing page also leaves a note for debugging.
     assert any(n.startswith("page_unreachable") for n in res.report["notes"])
 
@@ -359,7 +369,7 @@ def test_js_rendered_page_assets_can_seed_the_hero(tmp_path):
     )
     assert res.fields["image_source"] == "og_image"
     assert res.fields["image_alt"] == "Rendered hero"
-    assert res.report["tier"] == "hero"
+    assert res.report["tier"] == "opportunity_og"
 
 
 def test_generic_site_default_image_is_rejected_and_reused_as_logo_card(tmp_path):
@@ -390,8 +400,8 @@ def test_generic_site_default_image_is_rejected_and_reused_as_logo_card(tmp_path
     # image must not reuse it as a hero -> deterministic monogram fallback, while
     # the organiser's own logo is still resolved and stored for its chip.
     second = resolver.resolve(row(id="r2", title="Another Programme", application_link="https://example.org/programme-two"))
-    assert second.fields["image_source"] == "monogram"
-    assert second.report["tier"] == "monogram"
+    assert second.fields["image_source"] == "logo_card"
+    assert second.report["tier"] == "logo_card"
     assert second.fields["logo_source"] == "apple_touch_icon"
     assert second.fields["organizer_logo_url"].startswith("/opportunity-media/logos/")
     reasons = {r["reason"] for r in second.report["rejected"]}
@@ -414,9 +424,9 @@ def test_og_image_equal_to_logo_candidate_is_not_used_as_hero(tmp_path):
         page_fetcher=FakePageFetcher({"https://example.org/fellowship/apply": page(html)}),
     )
     res = resolver.resolve(row())
-    assert res.fields["image_source"] == "monogram"
+    assert res.fields["image_source"] == "logo_card"
     assert any(
-        r["reason"] in ("same_as_site_logo", "logo_or_icon_name")
+        r["reason"] in ("same_as_site_logo", "logo_or_icon_name", "logo_or_sponsor_name")
         for r in res.report["rejected"]
     )
     assert "same_as_site_logo" in {r["reason"] for r in res.report["rejected"]} or any(
@@ -483,8 +493,10 @@ def test_logo_prefers_svg_then_large_icons_and_rejects_tiny_rasters(tmp_path):
         page_fetcher=FakePageFetcher({"https://example.org/fellowship/apply": page(html)}),
     )
     res = resolver.resolve(row())
-    assert res.fields["image_source"] == "monogram"
-    assert res.fields["logo_source"] == "svg_logo"
+    assert res.fields["image_source"] == "logo_card"
+    # Strict priority: the SVG site icon wins over the 32px favicon and apple-touch.
+    assert res.fields["logo_source"] == "icon"
+    assert res.fields["logo_original_url"] == "https://example.org/logo.svg"
     assert res.fields["organizer_logo_url"].endswith(".svg")
     assert res.fields["organizer_logo_url"].startswith("/opportunity-media/logos/")
     # The stored logo is the sanitized official SVG; the cover fallback is safe.
@@ -493,7 +505,7 @@ def test_logo_prefers_svg_then_large_icons_and_rejects_tiny_rasters(tmp_path):
     assert "<svg" in svg and "<script" not in svg.lower()
     cover_path = tmp_path / res.fields["image_url"].removeprefix("/opportunity-media/")
     assert "<svg" in cover_path.read_text(encoding="utf-8")
-    # Tiny 32px favicon alone is rejected -> monogram, no blurry upscale.
+    # Tiny 32px favicon alone is rejected -> clean 2-letter monogram badge.
     resolver2 = media.MediaResolver(
         uploader=media.LocalMediaStorage(str(tmp_path / "b")), dry_run=False,
         image_fetcher=FakeImageFetcher({
@@ -504,7 +516,8 @@ def test_logo_prefers_svg_then_large_icons_and_rejects_tiny_rasters(tmp_path):
         page_fetcher=FakePageFetcher({"https://example.org/fellowship/apply": page(html)}),
     )
     res2 = resolver2.resolve(row())
-    assert res2.fields["image_source"] == "monogram"
+    assert res2.fields["image_source"] == "logo_card"
+    assert res2.fields["logo_source"] == "monogram"
     assert any(r["reason"] == "logo_invalid_or_too_small" for r in res2.report["rejected"])
 
 
@@ -538,7 +551,7 @@ def test_logo_card_theme_contrast_and_determinism():
     assert b"<svg" in m1 and b"EF" in m1  # two-letter monogram
 
 
-def test_stock_fallback_is_optional_and_attribute_visible(tmp_path):
+def test_stock_fallback_is_retired_and_never_used(tmp_path):
     stock_img = Image.open(io.BytesIO(make_image(1600, 900, color=(80, 140, 90))))
     calls = []
 
@@ -550,28 +563,29 @@ def test_stock_fallback_is_optional_and_attribute_visible(tmp_path):
             "attribution": "Photo by Ada Lens on Pexels",
         }
 
-    # No official host/pages/images -> logo tier skipped, stock tier wins.
+    # No official host/pages/images -> NO stock/web-search fallback; clean
+    # Eureka logo_card with the 2-letter monogram badge instead.
     resolver = media.MediaResolver(
         uploader=media.LocalMediaStorage(str(tmp_path)), dry_run=False,
         image_fetcher=FakeImageFetcher({}), page_fetcher=FakePageFetcher({}),
         stock_fetcher=fake_stock,
     )
     res = resolver.resolve(row(application_link="https://forms.gle/abc123", source_url=""))
-    assert res.report["tier"] == "stock"
-    assert res.fields["image_source"] == "stock"
-    assert res.fields["image_attribution"] == "Photo by Ada Lens on Pexels"
-    assert res.fields["image_status"] == "ready"
-    assert res.fields["image_variants"] and res.fields["image_format"] == "webp"
-    assert calls and calls[0][0] == "Fellowship"
+    assert res.report["tier"] == "logo_card"
+    assert res.fields["image_source"] == "logo_card"
+    assert res.fields["image_status"] == "fallback"
+    assert res.fields["image_format"] == "svg"
+    assert res.fields["logo_source"] == "monogram"
+    assert not calls  # stock provider was never invoked
 
-    # Stock failure still falls through to the zero-network monogram card.
     resolver2 = media.MediaResolver(
         uploader=media.LocalMediaStorage(str(tmp_path / "b")), dry_run=False,
         image_fetcher=FakeImageFetcher({}), page_fetcher=FakePageFetcher({}),
-        stock_fetcher=lambda c, t: None,
+        stock_fetcher=fake_stock,
     )
     res2 = resolver2.resolve(row(application_link="https://forms.gle/abc123"))
-    assert res2.fields["image_source"] == "monogram"
+    assert res2.fields["image_source"] == "logo_card"
+    assert not calls
 
 
 def test_stock_queries_are_thematic_and_unique():
@@ -662,37 +676,33 @@ def test_wikimedia_commons_stock_provider_picks_licensed_hd_photos(monkeypatch):
     media.reset_stock_state()
 
 
-def test_force_stock_upgrade_skips_page_fetch_and_uses_stock(tmp_path, monkeypatch):
-    media.reset_stock_state()
-    stock_img = Image.open(io.BytesIO(make_image(1600, 900, color=(70, 130, 90))))
+def test_force_stock_flag_is_ignored_and_strict_pipeline_runs(tmp_path):
+    called = {"stock": 0, "pages": []}
 
     def fake_stock(category, title):
-        return {
-            "data": make_image(1600, 900, color=(70, 130, 90)),
-            "img": stock_img, "url": "https://commons.wikimedia.org/wiki/File:Meeting",
-            "attribution": "Photo: Ada / Wikimedia Commons (CC BY 4.0)",
-            "provider": "wikimedia_commons",
-        }
+        called["stock"] += 1
+        raise AssertionError("stock fallback must never be called")
 
-    def boom_page(url, **kwargs):
-        raise AssertionError("force_stock must not re-fetch the official page")
+    def page_fetcher(url, **kwargs):
+        called["pages"].append(url)
+        return page(
+            '<html><head><meta property="og:image" content="https://example.org/hero.jpg"></head></html>',
+            "https://example.org/fellowship/apply",
+        )
 
+    hero = make_image(1400, 800, color=(70, 130, 90))
     resolver = media.MediaResolver(
         uploader=media.LocalMediaStorage(str(tmp_path)), dry_run=False,
-        image_fetcher=FakeImageFetcher({}), page_fetcher=boom_page,
+        image_fetcher=FakeImageFetcher({"https://example.org/hero.jpg": fetched(hero, "image/jpeg")}),
+        page_fetcher=page_fetcher,
         stock_fetcher=fake_stock,
     )
     res = resolver.resolve(row(), force_stock=True)
-    assert res.report["tier"] == "stock"
-    assert res.fields["image_source"] == "stock"
-    assert res.fields["image_attribution"].startswith("Photo: Ada / Wikimedia Commons")
-    assert res.fields["image_original_url"].startswith("https://commons.wikimedia.org/")
+    assert called["stock"] == 0
+    assert called["pages"]
+    assert res.report["tier"] == "opportunity_og"
+    assert res.fields["image_source"] == "og_image"
     assert res.fields["image_variants"] and res.fields["image_format"] == "webp"
-    # MEDIA_STOCK=0 disables stock even when key-based providers are absent.
-    monkeypatch.setenv("MEDIA_STOCK", "0")
-    assert media.fetch_stock_image("Scholarship", "Graduation") is None
-    monkeypatch.delenv("MEDIA_STOCK", raising=False)
-    media.reset_stock_state()
 
 
 def test_collector_never_uses_aggregator_listing_assets_or_third_party_flyers(tmp_path):
@@ -710,7 +720,9 @@ def test_collector_never_uses_aggregator_listing_assets_or_third_party_flyers(tm
         row(application_link="https://forms.gle/x", source_url="https://www.opportunitydesk.org/2027/01/01/post/"),
         page_assets={"image": "https://opportunitydesk.org/wp-content/uploads/flyer.jpg", "logo": "https://opportunitydesk.org/logo.png"},
     )
-    assert res.fields["image_source"] == "monogram"
+    assert res.fields["image_source"] == "logo_card"
+    assert res.report["tier"] == "logo_card"
+    assert res.fields["logo_source"] == "monogram"
     # Third-party flyer/design hosts on an official page are also blocked.
     html = """
     <html><head>
@@ -776,7 +788,7 @@ def test_local_storage_paths_and_dry_run_writes_nothing(tmp_path):
         page_fetcher=FakePageFetcher({"https://example.org/fellowship/apply": page(html)}),
     )
     res = resolver.resolve(row())
-    assert res.report["tier"] == "hero"
+    assert res.report["tier"] == "opportunity_og"
     assert res.fields["image_url"] == ""  # dry-run uploads/writes nothing
     assert not (tmp_path / "dry").exists()
     assert res.report["final_width"] == 1200 and res.report["format"] == "webp"
@@ -895,9 +907,12 @@ def test_backfill_skips_existing_and_removed_skips_and_patches_bridge(tmp_path):
     import backfill_media
 
     managed = "/storage/v1/object/public/opportunity-media/opportunities/ab/x-1200.webp"
-    r_existing = row(id="has-img", image_url=managed, image_source="og_image", image_status="ready")
+    logo = "/storage/v1/object/public/opportunity-media/logos/ab/x.svg"
+    r_existing = row(id="has-img", image_url=managed, image_source="og_image", image_status="ready",
+                     organizer_logo_url=logo, logo_source="apple_touch_icon")
     r_bridge = row(id="has-bridge", evidence={"detail": {
         "imageUrl": managed, "imageSource": "og_image", "imageStatus": "ready",
+        "organizerLogoUrl": logo, "logoSource": "apple_touch_icon",
     }})
     r_removed = row(id="removed", image_url="", image_status="removed")
     r_admin = row(id="admin", image_url="https://cdn.example.org/admin-upload.webp",
@@ -912,6 +927,13 @@ def test_backfill_skips_existing_and_removed_skips_and_patches_bridge(tmp_path):
     assert not backfill_media.needs_media(r_bridge)
     assert not backfill_media.needs_media(r_removed)
     assert not backfill_media.needs_media(r_admin)
+    # Legacy stock / legacy logos need reprocessing under the strict policy.
+    r_stock = row(id="stock", image_url=managed, image_source="stock", image_status="ready",
+                  organizer_logo_url=logo, logo_source="apple_touch_icon")
+    r_legacy_logo = row(id="legacy-logo", image_url=managed, image_source="og_image",
+                        image_status="ready", organizer_logo_url=logo, logo_source="header_logo")
+    assert backfill_media.needs_media(r_stock)
+    assert backfill_media.needs_media(r_legacy_logo)
     assert backfill_media.needs_media(r_legacy)       # legacy hotlink upgraded
     assert backfill_media.needs_media(r_bridge_legacy)
     assert backfill_media.needs_media(r_missing)
@@ -935,7 +957,7 @@ def test_backfill_skips_existing_and_removed_skips_and_patches_bridge(tmp_path):
     client = FakeBackfillClient(fail_columns=True)
     out = backfill_media.process_row(r_missing_with_detail, res_write, client, dry_run=False, progress=False)
     assert out["status"] == "updated_evidence_fallback" and out["schema_fallback"] is True
-    assert out["tier"] == "hero"
+    assert out["tier"] == "opportunity_og"
     assert len(client.patches) == 2
     second = client.patches[1][1]
     assert set(second) == {"evidence"}
@@ -954,7 +976,7 @@ def test_backfill_skips_existing_and_removed_skips_and_patches_bridge(tmp_path):
     client2 = FakeBackfillClient()
     out2 = backfill_media.process_row(r_missing, res_dry, client2, dry_run=True, progress=False)
     assert out2["status"] == "would_update" and client2.patches == []
-    assert out2["tier"] == "hero" and not (tmp_path / "dry").exists()
+    assert out2["tier"] == "opportunity_og" and not (tmp_path / "dry").exists()
     # Existing column path patches extended columns + evidence in one request.
     client3 = FakeBackfillClient(fail_columns=False)
     out3 = backfill_media.process_row(r_missing, res_write, client3, dry_run=False, progress=False)
@@ -990,7 +1012,7 @@ def test_flyer_hero_is_rejected_and_next_people_photo_wins(tmp_path):
         content_classifier=classify,
     )
     res = resolver.resolve(row())
-    assert res.report["tier"] == "hero"
+    assert res.report["tier"] == "opportunity_hero"
     assert res.fields["image_source"] == "content_img"
     assert res.fields["image_original_url"].endswith("/lab-team.jpg")
     assert res.report["content_kind"] == "people"
@@ -998,8 +1020,7 @@ def test_flyer_hero_is_rejected_and_next_people_photo_wins(tmp_path):
     assert "not_people_or_infrastructure:reject" in reasons
 
 
-def test_official_flyer_routes_to_stock_before_logo_fallback_and_keeps_logo(tmp_path):
-    stock_img = Image.open(io.BytesIO(make_image(1600, 900, color=(80, 140, 90))))
+def test_official_flyer_routes_to_logo_card_and_keeps_verified_logo(tmp_path):
     flyer = make_image(1600, 900, color=(250, 210, 120))
     html = """
     <html><head>
@@ -1011,13 +1032,11 @@ def test_official_flyer_routes_to_stock_before_logo_fallback_and_keeps_logo(tmp_
     def classify(img, *, url="", alt="", title="", organizer=""):
         return {"accepted": False, "kind": "reject", "reason": "flyer"}
 
+    stock_calls = []
+
     def fake_stock(category, title):
-        return {
-            "data": make_image(1600, 900, color=(80, 140, 90)), "img": stock_img,
-            "url": "https://commons.wikimedia.org/wiki/File:Students_campus.jpg",
-            "attribution": "Photo: Ada / Wikimedia Commons (CC BY 4.0)",
-            "provider": "wikimedia_commons", "content_kind": "people",
-        }
+        stock_calls.append((category, title))
+        raise AssertionError("stock fallback must never be called")
 
     resolver = media.MediaResolver(
         uploader=media.LocalMediaStorage(str(tmp_path)), dry_run=False,
@@ -1030,13 +1049,21 @@ def test_official_flyer_routes_to_stock_before_logo_fallback_and_keeps_logo(tmp_
         stock_fetcher=fake_stock, content_classifier=classify,
     )
     res = resolver.resolve(row())
-    assert res.report["tier"] == "stock"
-    assert res.fields["image_source"] == "stock"
-    assert res.fields["image_status"] == "ready"
-    assert res.fields["image_attribution"].startswith("Photo: Ada / Wikimedia Commons")
-    # The organiser's own logo is still stored even when the stock tier wins.
+    assert not stock_calls
+    assert res.report["tier"] == "logo_card"
+    assert res.report["image_tier"] == "logo_card"
+    assert res.fields["image_source"] == "logo_card"
+    assert res.fields["image_status"] == "fallback"
+    assert res.fields["image_format"] == "svg"
+    assert res.report["manual_review"] is True
+    assert res.fields["image_attribution"] == ""
+    # The organiser's verified site icon is stored + used on the logo card.
     assert res.fields["logo_source"] == "apple_touch_icon"
+    assert res.fields["logo_original_url"] == "https://example.org/touch.png"
     assert res.fields["organizer_logo_url"].startswith("/opportunity-media/logos/")
+    # The generated card embeds the verified logo bytes as a data URI.
+    card = (tmp_path / res.fields["image_url"].removeprefix("/opportunity-media/")).read_text(encoding="utf-8")
+    assert "<image" in card and "data:image/png;base64," in card
 
 
 def test_content_metadata_rejects_flyer_sharecards_and_accepts_people_photos():
@@ -1100,7 +1127,7 @@ def test_stock_queries_include_people_and_infrastructure_terms():
     assert any("leaders meeting" in q for q in queries)
 
 
-def test_extract_candidates_ignores_body_sponsor_logos_and_reads_header_logo():
+def test_extract_candidates_ignores_header_sponsor_and_body_logos():
     html = """
     <html><body>
       <header><div class="header-inner"><h1 id="logoImage"><a href="/">
@@ -1109,46 +1136,93 @@ def test_extract_candidates_ignores_body_sponsor_logos_and_reads_header_logo():
       <main>
         <img src="/partners/mintz-logo-social-share.png" alt="Mintz">
         <img src="/partners/acme-logo.png" class="partner-logo" alt="">
+        <img src="/images/team.jpg" alt="Our team at work" width="1200" height="630">
       </main>
     </body></html>
     """
     extracted = media.extract_candidates(html, "https://cep.mit.edu/")
     logo_urls = [c.url for c in extracted.logos]
-    assert "https://cep.mit.edu/brand/MIT+CEP+Logo_White.png" in logo_urls
-    assert all("mintz" not in u and "acme" not in u for u in logo_urls)
+    # No icon links -> no logo candidates at all (header/body/sponsor logos ignored).
+    assert logo_urls == []
+    hero_urls = [c.url for c in extracted.heroes]
+    assert "https://cep.mit.edu/images/team.jpg" in hero_urls
+    assert all("logo" not in u.lower() for u in hero_urls)
+    # Default Squarespace favicon link is rejected as a logo candidate.
+    html_icon = """
+    <html><head>
+      <link rel="icon" href="https://assets.squarespace.com/universal/default-favicon.ico">
+      <link rel="apple-touch-icon" sizes="180x180" href="/custom-touch.png">
+    </head></html>
+    """
+    icons = media.extract_candidates(html_icon, "https://example.org/").logos
+    assert [c.url for c in icons] == ["https://example.org/custom-touch.png"]
+    assert icons[0].source == "apple_touch_icon"
 
 
-def test_logo_identity_validator_rejects_sponsor_logo_and_falls_back(tmp_path):
-    html = """
-    <html><body>
+def test_logo_strict_priority_icon_then_verified_favicon_endpoint_then_monogram(tmp_path):
+    png128 = fetched(make_image(128, 128, mode="RGBA", color=(30, 60, 120, 255)), "image/png")
+    default_globe = fetched(make_image(128, 128, color=(200, 200, 200)), "image/png")
+    sentinel = "https://www.google.com/s2/favicons?domain=nonexistent-eureka-sentinel-9f8a7b6c.invalid&sz=128"
+
+    # (a) Header <img> logo is ignored; page apple-touch icon wins.
+    html_icon = """
+    <html><head>
+      <link rel="apple-touch-icon" sizes="180x180" href="https://example.org/touch.png">
+    </head><body>
       <header><img src="https://example.org/header-logo.png" alt="Org logo" class="site-logo"></header>
     </body></html>
     """
-    images = {
-        "https://example.org/header-logo.png": fetched(
-            make_image(256, 256, mode="RGBA", color=(20, 100, 80, 255)), "image/png"),
-        "https://www.google.com/s2/favicons?domain=example.org&sz=256": fetched(
-            make_image(192, 192, color=(30, 60, 120)), "image/png"),
-        "https://icons.duckduckgo.com/ip3/example.org.ico": None,
-    }
-
-    def validate(logo, *, organizer="", domain=""):
-        if "header-logo" in str(logo.get("origin_url") or ""):
-            return {"match": False, "reason": "sponsor logo, not the organiser", "source": "test"}
-        return {"match": True, "reason": "organiser logo", "source": "test"}
-
     resolver = media.MediaResolver(
-        uploader=media.LocalMediaStorage(str(tmp_path)), dry_run=False,
-        image_fetcher=FakeImageFetcher(images),
-        page_fetcher=FakePageFetcher({"https://example.org/fellowship/apply": page(html)}),
-        logo_validator=validate,
+        uploader=media.LocalMediaStorage(str(tmp_path / "a")), dry_run=False,
+        image_fetcher=FakeImageFetcher({
+            "https://example.org/touch.png": fetched(
+                make_image(180, 180, mode="RGBA", color=(20, 100, 80, 255)), "image/png"),
+            "https://example.org/header-logo.png": png128,
+        }),
+        page_fetcher=FakePageFetcher({"https://example.org/fellowship/apply": page(html_icon)}),
     )
     res = resolver.resolve(row())
-    assert res.fields["image_source"] == "monogram"
-    assert res.fields["logo_source"] == "google_s2"
-    assert res.fields["organizer_logo_url"].startswith("/opportunity-media/logos/")
-    reasons = {r["reason"] for r in res.report["rejected"]}
-    assert "logo_identity_mismatch" in reasons
+    assert res.fields["logo_source"] == "apple_touch_icon"
+    assert res.fields["logo_original_url"] == "https://example.org/touch.png"
+    assert res.fields["logo_width"] == 180 and res.fields["logo_height"] == 180
+
+    # (b) Only a tiny 16px favicon -> verified google s2 sz=128 endpoint wins.
+    html_tiny = """
+    <html><head><link rel="icon" sizes="16x16" href="https://example.org/fav16.png"></head></html>
+    """
+    google_url = "https://www.google.com/s2/favicons?domain=example.org&sz=128"
+    resolver_b = media.MediaResolver(
+        uploader=media.LocalMediaStorage(str(tmp_path / "b")), dry_run=False,
+        image_fetcher=FakeImageFetcher({
+            "https://example.org/fav16.png": fetched(make_image(16, 16), "image/png"),
+            google_url: png128,
+        }),
+        page_fetcher=FakePageFetcher({"https://example.org/fellowship/apply": page(html_tiny)}),
+    )
+    res_b = resolver_b.resolve(row())
+    assert res_b.fields["logo_source"] == "google_s2"
+    assert res_b.fields["logo_original_url"] == google_url
+    assert res_b.fields["logo_width"] == 128 and res_b.fields["logo_height"] == 128
+    assert any(r["reason"] == "logo_invalid_or_too_small" for r in res_b.report["rejected"])
+
+    # (c) Endpoint only returns the default blank globe -> 2-letter monogram badge.
+    resolver_c = media.MediaResolver(
+        uploader=media.LocalMediaStorage(str(tmp_path / "c")), dry_run=False,
+        image_fetcher=FakeImageFetcher({
+            "https://example.org/fav16.png": fetched(make_image(16, 16), "image/png"),
+            google_url: default_globe,
+            sentinel: default_globe,
+        }),
+        page_fetcher=FakePageFetcher({"https://example.org/fellowship/apply": page(html_tiny)}),
+    )
+    res_c = resolver_c.resolve(row())
+    assert res_c.fields["logo_source"] == "monogram"
+    assert res_c.fields["logo_original_url"] == ""
+    reasons = {r["reason"] for r in res_c.report["rejected"]}
+    assert any(r.startswith("favicon_default_globe") for r in reasons)
+    badge = (tmp_path / "c" / res_c.fields["organizer_logo_url"].removeprefix("/opportunity-media/")).read_text(encoding="utf-8")
+    assert ">EF<" in badge  # clean 2-letter monogram badge
+    assert res_c.fields["image_source"] == "logo_card"
 
 
 def test_registrable_domain_handles_subdomains_and_multipart_suffixes():
@@ -1187,7 +1261,7 @@ def test_official_site_tier_finds_photo_when_announcement_has_no_picture(tmp_pat
         }),
     )
     res = resolver.resolve(row(title="Example Fellowship", organizer="Example University"))
-    assert res.report["tier"] == "official_site"
+    assert res.report["tier"] == "host_homepage"
     assert res.fields["image_source"] in ("og_image", "content_img")
     assert res.fields["image_original_url"].endswith("/students-campus.jpg")
 
@@ -1260,6 +1334,248 @@ def test_stock_query_plan_uses_title_topic_before_summary_topic():
         summary="Professional ethics program for journalists, lawyers and doctors",
     )
     assert any("art" in q or "film" in q or "photography" in q or "design" in q for q in qs[:5])
+
+
+def test_host_domain_resolution_ignores_forms_aggregators_and_login_portals():
+    # Aggregator links -> curated organizer hint resolves the real host org domain.
+    host, base, pages, from_hint = media.MediaResolver._resolved_official_context(row(
+        organizer="Massey University",
+        application_link="https://app.tripdoc.net/programs/massey",
+        source_url="https://app.tripdoc.net/funding/partially-funded",
+    ))
+    assert host == "massey.ac.nz" and from_hint is True
+    assert base == "https://massey.ac.nz/" and pages == ["https://massey.ac.nz/"]
+    # Google Form + Opportunity Desk aggregator -> MIT (root domain; official page = cep.mit.edu).
+    host2, base2, pages2, from_hint2 = media.MediaResolver._resolved_official_context(row(
+        organizer="MIT",
+        application_link="https://cep.mit.edu/",
+        source_url="https://opportunitydesk.org/2026/12/15/mit-climate-energy-prize-2027/",
+    ))
+    assert host2 == "mit.edu" and from_hint2 is False
+    assert base2 == "https://cep.mit.edu/"
+    assert "https://mit.edu/" in pages2
+    # OAuth/login portal link -> organization domain, never the login host.
+    host3, base3, _pages3, hint3 = media.MediaResolver._resolved_official_context(row(
+        organizer="The Royal Society",
+        application_link="https://login.royalsociety.org/b2c_1_oauth2/authorize?client_id=x",
+        source_url="https://opportunitydesk.org/2026/12/02/royal-society-africa-prize-2027/",
+    ))
+    # Login portal is not an opportunity page -> only the host homepage is known.
+    assert host3 == "royalsociety.org" and hint3 is True
+    assert base3 == "https://royalsociety.org/"
+    # Unknown organizer + third-party links only -> unresolved (monogram fallback).
+    host4, base4, pages4, hint4 = media.MediaResolver._resolved_official_context(row(
+        organizer="Qichuang",
+        application_link="https://opportunitytracker.ug/opportunity/x",
+        source_url="https://opportunitytracker.ug/opportunity/y",
+    ))
+    assert (host4, base4, pages4) == ("", "", [])
+    # Form portals are never official domains.
+    host5, base5, pages5, _ = media.MediaResolver._resolved_official_context(row(
+        organizer="Some Org",
+        application_link="https://form.typeform.com/to/abc",
+        source_url="https://submittable.com/submit/xyz",
+    ))
+    assert host5 == "" and base5 == "" and pages5 == []
+
+
+def test_css_background_banner_extracted_as_opportunity_hero(tmp_path):
+    html = """
+    <html><head><title>Programme</title></head>
+    <body>
+      <section class="hero-banner" style="background-image: url('/images/hero-bg.jpg')"></section>
+      <div class="page-bg" style="background: url(/images/pixel.gif)"></div>
+    </body></html>
+    """
+    hero = make_image(1600, 900, color=(30, 110, 160))
+    resolver = media.MediaResolver(
+        uploader=media.LocalMediaStorage(str(tmp_path)), dry_run=False,
+        image_fetcher=FakeImageFetcher({
+            "https://example.org/images/hero-bg.jpg": fetched(hero, "image/jpeg"),
+            "https://example.org/images/pixel.gif": fetched(make_image(1, 1, fmt="GIF"), "image/gif"),
+        }),
+        page_fetcher=FakePageFetcher({"https://example.org/fellowship/apply": page(html)}),
+    )
+    res = resolver.resolve(row())
+    assert res.report["tier"] == "opportunity_hero"
+    assert res.fields["image_original_url"].endswith("/images/hero-bg.jpg")
+    assert res.fields["image_source"] == "content_img"
+
+
+def test_headless_render_used_when_static_html_has_no_large_image(tmp_path):
+    static_html = """
+    <html><head><title>JS App</title></head>
+    <body><div id="root"></div></body></html>
+    """
+    render_calls = []
+
+    def fake_renderer(url):
+        render_calls.append(url)
+        return {
+            "url": url, "title": "JS App", "error": None,
+            "html": static_html,
+            "meta": [],
+            "icons": [{"url": "https://example.org/touch.png", "rel": "apple-touch-icon",
+                       "sizes": "180x180", "size": 180, "type": "image/png"}],
+            "images": [{
+                "currentSrc": "https://example.org/rendered-team.jpg",
+                "src": "https://example.org/rendered-team.jpg",
+                "alt": "Students building a solar car", "naturalWidth": 1600,
+                "naturalHeight": 900, "width": 1600, "height": 900,
+                "inChrome": False, "hint": "hero rendered-team.jpg",
+            }],
+            "backgrounds": [{
+                "url": "https://example.org/rendered-bg.jpg", "width": 1200,
+                "height": 600, "hint": "hero banner", "inChrome": False,
+            }],
+            "videos": [],
+        }
+
+    resolver = media.MediaResolver(
+        uploader=media.LocalMediaStorage(str(tmp_path)), dry_run=False,
+        image_fetcher=FakeImageFetcher({
+            "https://example.org/rendered-team.jpg": fetched(make_image(1600, 900), "image/jpeg"),
+            "https://example.org/rendered-bg.jpg": fetched(make_image(1200, 600), "image/jpeg"),
+            "https://example.org/touch.png": fetched(
+                make_image(180, 180, mode="RGBA", color=(20, 40, 80, 255)), "image/png"),
+        }),
+        page_fetcher=FakePageFetcher({"https://example.org/fellowship/apply": page(static_html)}),
+        media_renderer=fake_renderer,
+    )
+    res = resolver.resolve(row())
+    assert render_calls == ["https://example.org/fellowship/apply"]
+    assert res.report["tier"] == "opportunity_hero"
+    assert res.fields["image_original_url"] in (
+        "https://example.org/rendered-team.jpg", "https://example.org/rendered-bg.jpg",
+    )
+    assert res.fields["logo_source"] == "apple_touch_icon"
+    assert any(n.startswith("headless_render_used:") for n in res.report["notes"])
+
+
+def test_hint_domain_homepage_photo_is_host_homepage_tier_and_unverified_hint_falls_back(tmp_path):
+    hero = make_image(1200, 800, color=(50, 100, 150))
+    html_home = """
+    <html><head><meta property="og:image" content="https://massey.ac.nz/campus.jpg"></head></html>
+    """
+    resolver = media.MediaResolver(
+        uploader=media.LocalMediaStorage(str(tmp_path)), dry_run=False,
+        image_fetcher=FakeImageFetcher({
+            "https://massey.ac.nz/campus.jpg": fetched(hero, "image/jpeg"),
+            "https://www.google.com/s2/favicons?domain=massey.ac.nz&sz=128": fetched(
+                make_image(128, 128, color=(20, 40, 80)), "image/png"),
+        }),
+        page_fetcher=FakePageFetcher({
+            "https://massey.ac.nz/": page(html_home, "https://massey.ac.nz/"),
+        }),
+    )
+    res = resolver.resolve(row(
+        organizer="Massey University",
+        application_link="https://app.tripdoc.net/programs/massey",
+        source_url="https://app.tripdoc.net/funding/partially-funded",
+    ))
+    assert res.report["resolved_host"] == "massey.ac.nz"
+    assert res.report["tier"] == "host_homepage"
+    assert res.fields["image_original_url"].endswith("/campus.jpg")
+
+    # Hint domain redirects off-domain (parked/registrar) -> reject domain, monogram.
+    def parking_page(url, **kwargs):
+        if url == "https://globalpeacechain.org/":
+            return {"html": b"<html><body>Domain for sale</body></html>", "url": "https://forsale.godaddy.com/"}
+        return None
+
+    resolver2 = media.MediaResolver(
+        uploader=media.LocalMediaStorage(str(tmp_path / "b")), dry_run=False,
+        image_fetcher=FakeImageFetcher({}),
+        page_fetcher=parking_page,
+    )
+    res2 = resolver2.resolve(row(
+        organizer="Global Peace Chain",
+        application_link="https://opportunitydesk.org/post-x",
+        source_url="https://opportunitydesk.org/post-x",
+    ))
+    assert res2.report["resolved_host"] == ""
+    assert res2.fields["logo_source"] == "monogram"
+    assert res2.fields["image_source"] == "logo_card"
+    assert any(n.startswith("page_redirected_off_domain:") for n in res2.report["notes"])
+
+
+def test_enrichment_persists_media_tier_and_logo_provenance():
+    fields = {
+        "image_url": "https://cdn.example.org/x-1200.webp",
+        "image_source": "content_img",
+        "image_status": "ready",
+        "image_original_url": "https://example.org/hero.jpg",
+        "image_width": 1200,
+        "image_height": 675,
+        "organizer_logo_url": "https://cdn.example.org/logo.svg",
+        "logo_source": "apple_touch_icon",
+        "logo_original_url": "https://example.org/apple-touch-icon.png",
+        "logo_width": 180,
+        "logo_height": 180,
+        "media_tier": "opportunity_hero",
+    }
+    clean = enrichment.sanitize_detail_fields(fields)
+    assert clean["media_tier"] == "opportunity_hero"
+    assert clean["logo_original_url"] == "https://example.org/apple-touch-icon.png"
+    assert clean["logo_width"] == 180 and clean["logo_height"] == 180
+    detail = enrichment.detail_from_fields(clean)
+    assert detail["mediaTier"] == "opportunity_hero"
+    assert detail["logoOriginalUrl"] == "https://example.org/apple-touch-icon.png"
+    assert detail["logoWidth"] == 180 and detail["logoHeight"] == 180
+    back = enrichment.detail_to_fields(detail)
+    assert back["media_tier"] == "opportunity_hero"
+    assert back["logo_width"] == 180 and back["logo_height"] == 180
+
+
+def test_graphic_metadata_filename_and_text_guards_reject_flyers_and_promos(monkeypatch):
+    # Metadata + filename guards (no AI needed).
+    photo = Image.open(io.BytesIO(make_image(1200, 630, color=(180, 130, 90))))
+    app_promo = media.classify_photo_content(
+        photo, url="https://ejust.edu.eg/assets/img/websiteH1-05.jpg",
+        alt="E-JUST Mobile Application", title="Scholarship", use_ai=False,
+    )
+    assert app_promo["accepted"] is False and app_promo["reason"] == "graphic_metadata"
+    resolver = media.MediaResolver(image_fetcher=FakeImageFetcher({}), page_fetcher=FakePageFetcher({}))
+    for bad_name, expected in (
+        ("https://cbs.riken.jp/en/summer/img/mv_summer_2027.webp", "flyer_or_graphic_name"),
+        ("https://dur.ac.uk/media/photo-1519681393784-d120267933ba.jpeg", "flyer_or_graphic_name"),
+    ):
+        cand = media.HeroCandidate(url=bad_name, source="content_img", origin="img")
+        assert resolver._hero_candidate_blocked(cand, "example.org") == expected
+    # Deterministic flat-graphic guard (enabled outside unit-test default).
+    monkeypatch.setenv("MEDIA_FLAT_GUARD", "1")
+    solid = Image.open(io.BytesIO(make_image(1200, 630, color=(20, 60, 180))))
+    assert media._flat_graphic_reason(solid) == "flat_graphic_or_logo"
+    # A dense multi-colour flat illustration (few dominant colours) is rejected.
+    illus = Image.new("RGB", (400, 240), (245, 240, 230))
+    d = ImageDraw.Draw(illus)
+    for i in range(0, 400, 40):
+        d.rectangle([i, 80, i + 20, 160], fill=(240, 190, 80))
+    for i in range(0, 400, 30):
+        d.rectangle([i, 180, i + 15, 200], fill=(60, 60, 70))
+    assert media._flat_graphic_reason(illus) in (
+        "flat_illustration_or_graphic", "flat_graphic_or_banner", "flat_graphic_or_logo",
+    )
+
+
+def test_quality_score_prefers_landscape_hero_over_large_near_square_portrait():
+    landscape = media._hero_quality_score(1402, 789, 72)
+    near_square = media._hero_quality_score(2002, 1728, 72)
+    assert landscape > near_square
+
+
+def test_picture_srcset_inherits_img_alt_text():
+    html = """
+    <html><body><main>
+      <picture>
+        <source srcset="/img/poster-1600.webp 1600w" type="image/webp">
+        <img src="/img/poster-800.jpg" alt="Summer Program 2027 poster">
+      </picture>
+    </main></body></html>
+    """
+    extracted = media.extract_candidates(html, "https://example.org/summer/")
+    cand = next(c for c in extracted.heroes if c.url.endswith("poster-1600.webp"))
+    assert cand.alt == "Summer Program 2027 poster"
 
 
 def test_awards_category_allows_trophy_and_medal_photos():

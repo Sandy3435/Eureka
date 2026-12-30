@@ -64,9 +64,12 @@ IMAGE_SOURCES = (
 )
 IMAGE_STATUSES = ("ready", "fallback", "failed", "missing", "removed")
 LOGO_SOURCES = (
-    "svg_logo", "apple_touch_icon", "manifest_icon", "json_ld_logo", "header_logo",
-    "icon", "favicon", "google_s2", "duckduckgo", "official", "listing", "admin_upload",
+    "apple_touch_icon", "manifest_icon", "icon", "favicon",
+    "google_s2", "duckduckgo", "monogram",
+    # legacy values kept readable so old rows still display until repaired
+    "svg_logo", "json_ld_logo", "header_logo", "official", "listing", "admin_upload",
 )
+MEDIA_TIERS = ("opportunity_og", "opportunity_hero", "host_homepage", "logo_card")
 
 DETAIL_SNAKE_KEYS = (
     "about",
@@ -90,6 +93,10 @@ DETAIL_SNAKE_KEYS = (
     "image_original_url",
     "organizer_logo_url",
     "logo_source",
+    "media_tier",
+    "logo_original_url",
+    "logo_width",
+    "logo_height",
 )
 DETAIL_CAMEL_KEYS = (
     "about",
@@ -113,6 +120,10 @@ DETAIL_CAMEL_KEYS = (
     "imageOriginalUrl",
     "organizerLogoUrl",
     "logoSource",
+    "mediaTier",
+    "logoOriginalUrl",
+    "logoWidth",
+    "logoHeight",
 )
 _SNAKE_TO_CAMEL = {
     "about": "about",
@@ -136,6 +147,10 @@ _SNAKE_TO_CAMEL = {
     "image_original_url": "imageOriginalUrl",
     "organizer_logo_url": "organizerLogoUrl",
     "logo_source": "logoSource",
+    "media_tier": "mediaTier",
+    "logo_original_url": "logoOriginalUrl",
+    "logo_width": "logoWidth",
+    "logo_height": "logoHeight",
 }
 _CAMEL_TO_SNAKE = {v: k for k, v in _SNAKE_TO_CAMEL.items()}
 
@@ -439,6 +454,14 @@ def sanitize_detail_fields(opp: dict) -> dict:
     logo_source = _text(_first_value(out, "logo_source", "logoSource"), MAX_IMAGE_SOURCE_CHARS).lower()
     if logo_source not in LOGO_SOURCES:
         logo_source = ""
+    media_tier = _text(_first_value(out, "media_tier", "mediaTier"), MAX_IMAGE_SOURCE_CHARS).lower()
+    if media_tier not in MEDIA_TIERS:
+        media_tier = ""
+    logo_original_url = sanitize_http_url(
+        _first_value(out, "logo_original_url", "logoOriginalUrl")
+    )
+    logo_width = _sanitize_int(_first_value(out, "logo_width", "logoWidth"))
+    logo_height = _sanitize_int(_first_value(out, "logo_height", "logoHeight"))
     if not image_url:
         image_source = ""
         image_variants = {}
@@ -474,6 +497,10 @@ def sanitize_detail_fields(opp: dict) -> dict:
         "image_original_url": image_original_url,
         "organizer_logo_url": organizer_logo_url,
         "logo_source": logo_source,
+        "media_tier": media_tier,
+        "logo_original_url": logo_original_url,
+        "logo_width": logo_width,
+        "logo_height": logo_height,
     })
     return out
 
@@ -531,6 +558,10 @@ def detail_from_fields(opp) -> dict:
         "imageOriginalUrl": clean["image_original_url"],
         "organizerLogoUrl": clean["organizer_logo_url"],
         "logoSource": clean["logo_source"],
+        "mediaTier": clean["media_tier"],
+        "logoOriginalUrl": clean["logo_original_url"],
+        "logoWidth": clean["logo_width"],
+        "logoHeight": clean["logo_height"],
     }
 
 
