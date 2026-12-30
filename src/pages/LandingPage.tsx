@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import Logo from '../components/Logo'
+import { Link, useLocation } from 'react-router-dom'
+import AuthPromptModal from '../components/AuthPromptModal'
+import OpportunityCard from '../components/OpportunityCard'
+import PublicFooter from '../components/PublicFooter'
+import PublicHeader from '../components/PublicHeader'
 import { StatementChipGrid, TileField } from '../components/LandingTileField'
 import { getPublishedOpportunities } from '../lib/store'
-import { daysUntil, shortDeadline } from '../lib/format'
+import { clearPendingSave, queuePendingSave } from '../lib/pendingAction'
 import type { Opportunity } from '../data/mockData'
 
 /* ------------------------------------------------------------------ */
@@ -108,142 +111,6 @@ function HandUnderline({ className = '' }: { className?: string }) {
         opacity=".55"
       />
     </svg>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/* Header                                                              */
-/* ------------------------------------------------------------------ */
-
-function LandingNav() {
-  const links: { label: string; href?: string; to?: string }[] = [
-    { href: '#how-it-works', label: 'How It Works' },
-    { to: '/opportunities', label: 'Opportunities' },
-    { href: '#faq', label: 'FAQ' },
-  ]
-
-  const [scrolled, setScrolled] = useState(
-    () => typeof window !== 'undefined' && window.scrollY > 8,
-  )
-  const [menuOpen, setMenuOpen] = useState(false)
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8)
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [])
-
-  useEffect(() => {
-    if (!menuOpen) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenuOpen(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [menuOpen])
-
-  return (
-    <header
-      className={`sticky top-0 z-40 border-b transition-[background-color,border-color,padding] duration-200 ease-out ${
-        scrolled
-          ? 'border-transparent bg-transparent px-3 py-2 xl:px-[clamp(6px,1vw,12px)] xl:py-[clamp(3px,0.55vw,8px)]'
-          : 'border-black/[0.06] bg-white/90 px-0 py-0 backdrop-blur-xl'
-      }`}
-    >
-      <div
-        className={`mx-auto flex max-w-[1200px] items-center justify-between gap-3 transition-all duration-200 ease-out xl:gap-[clamp(4px,1vw,16px)] ${
-          scrolled
-            ? 'h-14 rounded-full border border-black/[0.08] bg-white/95 px-4 shadow-[0_20px_44px_-28px_rgba(20,22,28,0.45)] backdrop-blur-xl xl:h-[clamp(36px,3.9vw,56px)] xl:px-[clamp(6px,1.4vw,20px)]'
-            : 'h-16 rounded-none border border-transparent px-4 xl:h-[clamp(42px,5vw,72px)] xl:px-[clamp(6px,2.4vw,32px)]'
-        }`}
-      >
-        <Link
-          to="/"
-          aria-label="Eureka home"
-          className="shrink-0 rounded-md transition-opacity hover:opacity-80 xl:[&>div]:gap-[clamp(2px,0.65vw,10px)] xl:[&_img]:h-[clamp(18px,2.2vw,32px)] xl:[&_img]:w-[clamp(18px,2.2vw,32px)] xl:[&_span]:text-[clamp(10.5px,1.25vw,18px)]"
-        >
-          <Logo size="md" withWordmark />
-        </Link>
-
-        <nav
-          aria-label="Landing"
-          className="hidden min-w-0 items-center gap-[clamp(0px,0.25vw,4px)] xl:flex"
-        >
-          {links.map((link) =>
-            link.to ? (
-              <Link
-                key={link.label}
-                to={link.to}
-                className="whitespace-nowrap rounded-full px-[clamp(8px,0.95vw,14px)] py-2 text-[clamp(11px,1.083vw,13px)] font-medium text-[#4d525d] transition-colors hover:bg-black/[0.05] hover:text-[#14161c]"
-              >
-                {link.label}
-              </Link>
-            ) : (
-              <a
-                key={link.label}
-                href={link.href}
-                className="whitespace-nowrap rounded-full px-[clamp(8px,0.95vw,14px)] py-2 text-[clamp(11px,1.083vw,13px)] font-medium text-[#4d525d] transition-colors hover:bg-black/[0.05] hover:text-[#14161c]"
-              >
-                {link.label}
-              </a>
-            ),
-          )}
-        </nav>
-
-        <div className="flex shrink-0 items-center gap-2 xl:gap-[clamp(3px,0.9vw,16px)]">
-          <Link
-            to="/signup"
-            className="group/cta inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#14161c] px-4 text-[13px] font-semibold text-white transition-transform duration-200 hover:-translate-y-0.5 xl:h-[clamp(30px,3.2vw,44px)] xl:gap-[clamp(2px,0.45vw,6px)] xl:px-[clamp(6px,1.5vw,20px)] xl:text-[clamp(10px,1.083vw,13px)]"
-          >
-            Get started
-            <Arrow className="text-[16px] xl:text-[clamp(9px,1.15vw,16px)]" />
-          </Link>
-          <button
-            type="button"
-            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-            aria-expanded={menuOpen}
-            aria-controls="landing-mobile-menu"
-            onClick={() => setMenuOpen((open) => !open)}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-black/[0.08] bg-white text-[#14161c] transition-colors active:bg-black/[0.04] xl:hidden"
-          >
-            <span className="material-symbols-outlined text-[24px]" aria-hidden="true">
-              {menuOpen ? 'close' : 'menu'}
-            </span>
-          </button>
-        </div>
-      </div>
-
-      {menuOpen && (
-        <div
-          id="landing-mobile-menu"
-          className="absolute inset-x-3 top-full z-50 mt-2 rounded-2xl border border-black/[0.08] bg-white p-2 shadow-[0_24px_60px_-24px_rgba(20,22,28,0.35)] xl:hidden"
-        >
-          <nav aria-label="Mobile landing" className="flex flex-col">
-            {links.map((link) =>
-              link.to ? (
-                <Link
-                  key={link.label}
-                  to={link.to}
-                  onClick={() => setMenuOpen(false)}
-                  className="flex h-12 items-center rounded-xl px-4 text-[15px] font-medium text-[#14161c] transition-colors hover:bg-[#f4f7ff] active:bg-[#eef4ff]"
-                >
-                  {link.label}
-                </Link>
-              ) : (
-                <a
-                  key={link.label}
-                  href={link.href}
-                  onClick={() => setMenuOpen(false)}
-                  className="flex h-12 items-center rounded-xl px-4 text-[15px] font-medium text-[#14161c] transition-colors hover:bg-[#f4f7ff] active:bg-[#eef4ff]"
-                >
-                  {link.label}
-                </a>
-              ),
-            )}
-          </nav>
-        </div>
-      )}
-    </header>
   )
 }
 
@@ -372,7 +239,7 @@ function HeroCollage() {
 
 function Hero() {
   return (
-    <section className="relative overflow-hidden">
+    <section id="home" className="relative overflow-hidden">
       <div className="relative mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-10 px-5 pb-14 pt-10 xl:grid-cols-[1.26fr_0.74fr] xl:gap-[clamp(8px,3.89vw,56px)] xl:px-[clamp(12px,2.78vw,40px)] xl:pb-[clamp(28px,7.78vw,112px)] xl:pt-[clamp(20px,5.55vw,80px)]">
         <div className="min-w-0">
           <h1 className="text-[clamp(30px,8.6vw,44px)] font-bold leading-[1.06] tracking-[-0.04em] text-[#14161c] text-balance xl:text-[clamp(18px,5.55vw,80px)]">
@@ -608,32 +475,28 @@ function StatementBand() {
 /* Closing soon (live catalogue)                                       */
 /* ------------------------------------------------------------------ */
 
-function deadlineLabel(opp: Opportunity): string {
-  if (opp.deadlineDate) {
-    const days = daysUntil(opp.deadlineDate)
-    const base = shortDeadline(opp.deadline) || shortDeadline(opp.deadlineDate) || 'Deadline'
-    if (days === null) return base
-    if (days < 0) return base
-    if (days === 0) return `${base} · closes today`
-    return `${base} · ${days} ${days === 1 ? 'day' : 'days'} left`
-  }
-  if (opp.deadline && /rolling|ongoing|varies/i.test(opp.deadline)) return 'Rolling deadline'
-  return 'Deadline varies'
-}
-
 function OpportunitySkeleton() {
   return (
-    <div className="h-[190px] w-[280px] shrink-0 animate-pulse rounded-2xl border border-black/[0.06] bg-white p-4 xl:h-[clamp(170px,15vw,200px)] xl:w-[clamp(240px,23vw,310px)] xl:rounded-[clamp(8px,1.33vw,16px)] xl:p-[clamp(12px,1.5vw,20px)]">
-      <div className="h-[16px] w-[32%] rounded-full bg-black/[0.06] xl:h-[clamp(10px,1.33vw,16px)]" />
-      <div className="mt-3 h-[20px] w-3/4 rounded bg-black/[0.06] xl:mt-[clamp(8px,1vw,14px)] xl:h-[clamp(12px,1.67vw,20px)]" />
-      <div className="mt-2 h-[14px] w-1/2 rounded bg-black/[0.05] xl:mt-[clamp(4px,0.67vw,8px)] xl:h-[clamp(8px,1.11vw,14px)]" />
-      <div className="mt-9 h-[14px] w-2/5 rounded bg-black/[0.05] xl:mt-[clamp(20px,2.67vw,36px)] xl:h-[clamp(8px,1.11vw,14px)]" />
+    <div className="w-[300px] shrink-0 animate-pulse overflow-hidden rounded-2xl border border-line bg-white sm:w-[340px] xl:w-[380px]">
+      <div className="aspect-[16/9] w-full bg-surface-container-low" />
+      <div className="space-y-2.5 px-5 pb-5 pt-10">
+        <div className="h-3.5 w-1/3 rounded bg-black/[0.06]" />
+        <div className="h-5 w-11/12 rounded bg-black/[0.06]" />
+        <div className="h-5 w-2/3 rounded bg-black/[0.06]" />
+        <div className="h-4 w-1/2 rounded bg-black/[0.05]" />
+      </div>
     </div>
   )
 }
 
 function ClosingSoon() {
   const [opps, setOpps] = useState<Opportunity[] | null>(null)
+  const [authPrompt, setAuthPrompt] = useState<Opportunity | null>(null)
+
+  const openSavePrompt = (opp: Opportunity) => {
+    queuePendingSave(opp.id)
+    setAuthPrompt(opp)
+  }
 
   useEffect(() => {
     let alive = true
@@ -700,52 +563,17 @@ function ClosingSoon() {
               <div
                 key={copy}
                 aria-hidden={copy === 1 || undefined}
-                className="flex shrink-0 gap-3 pr-3 xl:gap-[clamp(10px,1.2vw,16px)] xl:pr-[clamp(10px,1.2vw,16px)]"
+                className="flex shrink-0 gap-4 pr-4 xl:gap-6 xl:pr-6"
               >
-                {marqueeOpps.map((opp) => {
-                  const days = daysUntil(opp.deadlineDate)
-                  const urgent = days !== null && days <= 21
-                  return (
-                    <Link
-                      key={`${copy}-${opp.id}`}
-                      to={`/opportunities/${opp.id}`}
-                      tabIndex={copy === 1 ? -1 : undefined}
-                      className="group flex h-[190px] w-[280px] shrink-0 flex-col justify-between rounded-2xl border border-black/[0.07] bg-white p-4 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-black/[0.14] hover:shadow-[0_18px_40px_-28px_rgba(20,22,28,0.35)] xl:h-[clamp(170px,15vw,200px)] xl:w-[clamp(240px,23vw,310px)] xl:rounded-[clamp(8px,1.33vw,16px)] xl:p-[clamp(12px,1.5vw,20px)]"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center justify-between gap-2 xl:gap-[clamp(3px,0.67vw,8px)]">
-                          <span className="rounded-full bg-[#eef2ff] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#0061EF] xl:px-[clamp(5px,0.7vw,9px)] xl:py-[clamp(2px,0.25vw,4px)] xl:text-[clamp(8px,0.76vw,10.5px)]">
-                            {opp.category ?? 'Opportunity'}
-                          </span>
-                          {opp.fullRide && (
-                            <span className="shrink-0 text-[10px] font-medium text-[#127a47] xl:text-[clamp(8px,0.76vw,10.5px)]">
-                              Fully funded
-                            </span>
-                          )}
-                        </div>
-                        <h3 className="mt-3 line-clamp-2 text-[15px] font-bold leading-[1.35] tracking-[-0.015em] text-[#14161c] xl:mt-[clamp(8px,1vw,14px)] xl:text-[clamp(12px,1.15vw,17px)]">
-                          {opp.title}
-                        </h3>
-                        <p className="mt-1.5 line-clamp-2 text-[12px] leading-[1.55] text-[#5d626d] xl:mt-[clamp(4px,0.55vw,8px)] xl:text-[clamp(9px,0.88vw,12px)]">
-                          {opp.award}
-                        </p>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2 border-t border-black/[0.06] pt-2.5 xl:gap-[clamp(4px,1vw,12px)] xl:pt-[clamp(6px,1vw,12px)]">
-                        <span
-                          className={`min-w-0 truncate text-[11px] font-medium tabular-nums xl:text-[clamp(8.5px,0.82vw,11px)] ${
-                            urgent ? 'text-[#8a4b08]' : 'text-[#6b7280]'
-                          }`}
-                        >
-                          {deadlineLabel(opp)}
-                        </span>
-                        <span className="material-symbols-outlined shrink-0 text-[16px] text-[#0061EF] transition-transform group-hover:translate-x-0.5 xl:text-[clamp(11px,1.15vw,15px)]">
-                          arrow_forward
-                        </span>
-                      </div>
-                    </Link>
-                  )
-                })}
+                {marqueeOpps.map((opp) => (
+                  <div
+                    key={`${copy}-${opp.id}`}
+                    inert={copy === 1 ? true : undefined}
+                    className="w-[300px] shrink-0 sm:w-[340px] xl:w-[380px]"
+                  >
+                    <OpportunityCard opp={opp} onSave={openSavePrompt} />
+                  </div>
+                ))}
               </div>
             ))}
           </div>
@@ -766,6 +594,18 @@ function ClosingSoon() {
           </div>
         </div>
       )}
+
+      <AuthPromptModal
+        open={authPrompt !== null}
+        onClose={() => {
+          clearPendingSave()
+          setAuthPrompt(null)
+        }}
+        variant="save"
+        opportunityTitle={authPrompt?.title}
+        opportunityId={authPrompt?.id}
+        nextPath="/opportunities?filter=saved"
+      />
     </section>
   )
 }
@@ -846,120 +686,36 @@ function Faq() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Footer                                                              */
-/* ------------------------------------------------------------------ */
-
-function LandingFooter() {
-  return (
-    <footer className="bg-[#14161c] text-white">
-      <div className="mx-auto max-w-[1200px] px-5 pb-8 pt-12 xl:px-[clamp(12px,2.67vw,32px)] xl:pb-[clamp(24px,3.5vw,48px)] xl:pt-[clamp(40px,6vw,88px)]">
-        <div className="[&>div]:gap-2 [&_img]:h-10 [&_img]:w-10 [&_span]:text-[22px] xl:[&>div]:gap-[clamp(6px,0.7vw,10px)] xl:[&_img]:h-[clamp(34px,3.2vw,44px)] xl:[&_img]:w-[clamp(34px,3.2vw,44px)] xl:[&_span]:text-[clamp(18px,1.7vw,24px)]">
-          <Logo size="lg" withWordmark tone="light" />
-        </div>
-
-        <p className="mt-4 max-w-[26ch] text-[18px] font-medium leading-[1.45] tracking-[-0.015em] text-white/85 xl:mt-[clamp(14px,1.8vw,24px)] xl:text-[clamp(15px,1.5vw,21px)]">
-          Guided pathways to winning applications.
-        </p>
-
-        <div className="mt-10 grid grid-cols-1 gap-7 sm:grid-cols-3 xl:mt-[clamp(32px,4.5vw,64px)] xl:gap-[clamp(24px,4vw,64px)]">
-          <div className="min-w-0">
-            <p className="text-[15px] font-bold text-white xl:text-[clamp(13px,1.15vw,16px)]">Contact</p>
-            <ul className="mt-3 space-y-2.5 text-[14px] font-medium leading-[1.5] text-white/80 xl:mt-[clamp(10px,1.2vw,16px)] xl:space-y-[clamp(8px,0.9vw,12px)] xl:text-[clamp(11px,1.05vw,15px)]">
-              <li>
-                <a
-                  href="mailto:eurekaglobalopps@gmail.com"
-                  className="break-all transition-colors hover:text-white"
-                >
-                  eurekaglobalopps@gmail.com
-                </a>
-              </li>
-            </ul>
-          </div>
-
-          <div className="min-w-0">
-            <p className="text-[15px] font-bold text-white xl:text-[clamp(13px,1.15vw,16px)]">Socials</p>
-            <ul className="mt-3 space-y-2.5 text-[14px] font-medium leading-[1.5] text-white/80 xl:mt-[clamp(10px,1.2vw,16px)] xl:space-y-[clamp(8px,0.9vw,12px)] xl:text-[clamp(11px,1.05vw,15px)]">
-              <li>
-                <a
-                  href="https://www.tiktok.com/@eurekaglobalopp?_r=1&_t=ZN-9CE8WgV9mf0"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-[clamp(5px,0.5vw,8px)] transition-colors hover:text-white"
-                >
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="currentColor"
-                    aria-hidden="true"
-                    className="h-[1.1em] w-[1.1em] shrink-0"
-                  >
-                    <path d="M16.6 5.82A4.28 4.28 0 0 1 15.54 3h-3.09v12.4a2.59 2.59 0 1 1-2.59-2.59c.27 0 .53.04.78.12V9.78a5.7 5.7 0 0 0-.78-.05 5.7 5.7 0 1 0 5.7 5.7V9.01a7.35 7.35 0 0 0 4.3 1.38V7.3a4.3 4.3 0 0 1-3.26-1.48Z" />
-                  </svg>
-                  TikTok
-                </a>
-              </li>
-              <li>
-                <a
-                  href="https://www.instagram.com/eurekaglobalopps?cnvx=MWRhNWtyOG90MnAzaQ=="
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-[clamp(5px,0.5vw,8px)] transition-colors hover:text-white"
-                >
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    aria-hidden="true"
-                    className="h-[1.1em] w-[1.1em] shrink-0"
-                  >
-                    <rect x="3" y="3" width="18" height="18" rx="5" />
-                    <circle cx="12" cy="12" r="4" />
-                    <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
-                  </svg>
-                  Instagram
-                </a>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        <div className="mt-10 xl:mt-[clamp(36px,5vw,72px)]">
-          <p className="text-[12px] text-white/50 xl:text-[clamp(10px,0.85vw,12px)]">
-            © 2026 Eureka. All rights reserved.
-          </p>
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] font-medium text-white/85 xl:mt-[clamp(10px,1.2vw,16px)] xl:gap-x-[clamp(10px,1.2vw,16px)] xl:text-[clamp(11px,0.95vw,13.5px)]">
-            <a href="#privacy-policy" className="transition-colors hover:text-white">
-              Privacy Policy
-            </a>
-            <span aria-hidden="true" className="text-white/35">
-              ·
-            </span>
-            <a href="#terms-of-use" className="transition-colors hover:text-white">
-              Terms of Use
-            </a>
-          </div>
-        </div>
-      </div>
-    </footer>
-  )
-}
-
-/* ------------------------------------------------------------------ */
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
 
 export default function LandingPage() {
+  const location = useLocation()
+
+  /* Deep links from other pages (e.g. /#how-it-works) scroll after mount. */
+  useEffect(() => {
+    const id = location.hash.replace(/^#/, '')
+    if (!id) return
+    const frame = window.requestAnimationFrame(() => {
+      const el = document.getElementById(id)
+      if (!el) return
+      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [location.hash, location.key])
+
   return (
     <div className="min-h-dvh overflow-x-clip bg-white text-[#14161c] antialiased">
-      <LandingNav />
+      <PublicHeader />
       <main id="main-content" className="relative isolate">
         <Hero />
         <StatementBand />
-        <HowItWorks />
         <ClosingSoon />
+        <HowItWorks />
         <Faq />
       </main>
-      <LandingFooter />
+      <PublicFooter />
     </div>
   )
 }

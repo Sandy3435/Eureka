@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import AuthPromptModal from '../components/AuthPromptModal'
-import Logo from '../components/Logo'
 import OpportunityCard from '../components/OpportunityCard'
+import PublicFooter from '../components/PublicFooter'
 import PublicHeader from '../components/PublicHeader'
 import type { Opportunity } from '../data/mockData'
 import {
@@ -310,87 +310,6 @@ function LoadingSections() {
         </div>
       ))}
     </div>
-  )
-}
-
-function DiscoveryFooter() {
-  return (
-    <footer className="bg-[#14161c] text-white">
-      <div className="mx-auto max-w-[1200px] px-5 pb-8 pt-12 md:px-8">
-        <Logo size="lg" withWordmark tone="light" />
-        <p className="mt-4 max-w-[26ch] text-[18px] font-medium leading-[1.45] tracking-[-0.015em] text-white/85">
-          Guided pathways to winning applications.
-        </p>
-
-        <div className="mt-10 grid grid-cols-1 gap-7 sm:grid-cols-3">
-          <div className="min-w-0">
-            <p className="text-[15px] font-bold text-white">Contact</p>
-            <ul className="mt-3 space-y-2.5 text-[14px] font-medium leading-[1.5] text-white/80">
-              <li>
-                <a
-                  href="mailto:eurekaglobalopps@gmail.com"
-                  className="break-all transition-colors hover:text-white"
-                >
-                  eurekaglobalopps@gmail.com
-                </a>
-              </li>
-            </ul>
-          </div>
-
-          <div className="min-w-0">
-            <p className="text-[15px] font-bold text-white">Explore</p>
-            <ul className="mt-3 space-y-2.5 text-[14px] font-medium leading-[1.5] text-white/80">
-              <li>
-                <Link to="/opportunities" className="transition-colors hover:text-white">
-                  Opportunities
-                </Link>
-              </li>
-              <li>
-                <Link to="/#how-it-works" className="transition-colors hover:text-white">
-                  How it works
-                </Link>
-              </li>
-              <li>
-                <Link to="/#faq" className="transition-colors hover:text-white">
-                  FAQ
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div className="min-w-0">
-            <p className="text-[15px] font-bold text-white">Account</p>
-            <ul className="mt-3 space-y-2.5 text-[14px] font-medium leading-[1.5] text-white/80">
-              <li>
-                <Link to="/login" className="transition-colors hover:text-white">
-                  Sign in
-                </Link>
-              </li>
-              <li>
-                <Link to="/signup" className="transition-colors hover:text-white">
-                  Join free
-                </Link>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        <div className="mt-10">
-          <p className="text-[12px] text-white/50">© 2026 Eureka. All rights reserved.</p>
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] font-medium text-white/85">
-            <a href="#privacy-policy" className="transition-colors hover:text-white">
-              Privacy Policy
-            </a>
-            <span aria-hidden="true" className="text-white/35">
-              ·
-            </span>
-            <a href="#terms-of-use" className="transition-colors hover:text-white">
-              Terms of Use
-            </a>
-          </div>
-        </div>
-      </div>
-    </footer>
   )
 }
 
@@ -1324,7 +1243,7 @@ export default function PublicOpportunitiesPage() {
         </div>
       </main>
 
-      <DiscoveryFooter />
+      <PublicFooter />
 
       <AuthPromptModal
         open={authPrompt !== null}

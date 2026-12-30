@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useSearchParams } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import Header from './components/Header'
 import Sidebar from './components/Sidebar'
@@ -74,9 +74,21 @@ function AuthFrame({ children }: { children: React.ReactNode }) {
   )
 }
 
+/** Reset scroll on route changes; hash deep links are handled by the target page. */
+function PublicScrollReset() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    if (window.location.hash) return
+    window.scrollTo(0, 0)
+  }, [pathname])
+  return null
+}
+
 function PublicRoutes() {
   return (
-    <Suspense fallback={<FullPageLoading />}>
+    <>
+      <PublicScrollReset />
+      <Suspense fallback={<FullPageLoading />}>
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/opportunities" element={<PublicOpportunitiesPage />} />
@@ -112,6 +124,7 @@ function PublicRoutes() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>
+    </>
   )
 }
 
