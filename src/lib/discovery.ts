@@ -10,12 +10,14 @@ import type { Opportunity } from '../data/mockData'
 export type CategoryId =
   | 'Scholarship'
   | 'Fellowship'
-  | 'Internship'
   | 'Grant'
-  | 'Awards'
-  | 'Conference'
+  | 'Internship'
+  | 'Award'
   | 'Competition'
+  | 'Conference'
+  | 'Workshop'
   | 'Exchange'
+  | 'Volunteer'
 
 export type FundingId = 'fully' | 'partial' | 'none'
 export type AudienceId =
@@ -34,7 +36,14 @@ export type SortId =
   | 'closing-latest'
 export type CollectionId = 'featured' | 'closing' | 'recent' | 'all'
 
-export type DiscoveryOption<T extends string = string> = { id: T; label: string }
+export type DiscoveryOption<T extends string = string> = {
+  id: T
+  label: string
+  /** Plain-language definition used to guide search and category selection. */
+  description?: string
+  /** Older ids/labels kept readable so bookmarked filtered URLs still work. */
+  aliases?: string[]
+}
 
 export type DiscoveryFilters = {
   q: string
@@ -53,14 +62,67 @@ export const CLOSING_SOON_DAYS = 10
 export const DEADLINE_CRITICAL_DAYS = 5
 
 export const CATEGORY_OPTIONS: DiscoveryOption<CategoryId>[] = [
-  { id: 'Scholarship', label: 'Scholarships' },
-  { id: 'Fellowship', label: 'Fellowships' },
-  { id: 'Internship', label: 'Internships' },
-  { id: 'Grant', label: 'Grants' },
-  { id: 'Awards', label: 'Awards' },
-  { id: 'Conference', label: 'Conferences' },
-  { id: 'Competition', label: 'Competitions' },
-  { id: 'Exchange', label: 'Exchanges' },
+  {
+    id: 'Scholarship',
+    label: 'Scholarships',
+    description:
+      'Financial aid awarded to students to cover tuition, living expenses, or academic costs for a degree or study program. Could be full or partial.',
+  },
+  {
+    id: 'Fellowship',
+    label: 'Fellowships',
+    description:
+      'A merit-based, multi-month cohort program offering professional development, mentorship, research support, or a living stipend.',
+  },
+  {
+    id: 'Grant',
+    label: 'Grants',
+    description:
+      'Non-repayable seed funding awarded to individuals, startups, or community initiatives to execute a specific project or research proposal.',
+  },
+  {
+    id: 'Internship',
+    label: 'Internships',
+    description:
+      'A temporary, structured work placement with an organization designed to give students or graduates practical job experience.',
+  },
+  {
+    id: 'Award',
+    label: 'Award',
+    aliases: ['Awards'],
+    description:
+      'Formal recognition, honors, or prize money given to individuals or groups for past achievements, leadership, or community impact.',
+  },
+  {
+    id: 'Competition',
+    label: 'Competitions',
+    description:
+      'A merit-based contest—such as a hackathon, pitch challenge, or essay prize—where participants submit work or compete against others to win.',
+  },
+  {
+    id: 'Conference',
+    label: 'Conferences',
+    description:
+      'A large-scale, multi-day summit, forum, or symposium featuring keynote speakers, panels, and networking across a broad industry or theme.',
+  },
+  {
+    id: 'Workshop',
+    label: 'Workshops',
+    description:
+      'A short, hands-on learning session, bootcamp, or skill-building course focused on teaching practical tools or leadership skills.',
+  },
+  {
+    id: 'Exchange',
+    label: 'Exchanges',
+    description:
+      'A structured cross-cultural immersion program—in-person or virtual—designed to connect participants from different countries for mutual learning.',
+  },
+  {
+    id: 'Volunteer',
+    label: 'Volunteer',
+    description:
+      "An unpaid service, advocacy, or campus representation role where participants contribute their time and network to support an organization's mission.",
+  },
 ]
 
 export const QUICK_CATEGORY_IDS: CategoryId[] = [
@@ -68,8 +130,10 @@ export const QUICK_CATEGORY_IDS: CategoryId[] = [
   'Fellowship',
   'Internship',
   'Grant',
-  'Awards',
+  'Award',
   'Conference',
+  'Workshop',
+  'Volunteer',
 ]
 
 export const FUNDING_OPTIONS: DiscoveryOption<FundingId>[] = [
@@ -308,12 +372,20 @@ const CATEGORY_BY_KEY: Record<string, CategoryId> = {
   internships: 'Internship',
   grant: 'Grant',
   grants: 'Grant',
-  award: 'Awards',
-  awards: 'Awards',
+  award: 'Award',
+  awards: 'Award',
+  prize: 'Award',
+  prizes: 'Award',
   conference: 'Conference',
   conferences: 'Conference',
   competition: 'Competition',
   competitions: 'Competition',
+  workshop: 'Workshop',
+  workshops: 'Workshop',
+  bootcamp: 'Workshop',
+  volunteer: 'Volunteer',
+  volunteers: 'Volunteer',
+  volunteering: 'Volunteer',
   exchange: 'Exchange',
   exchanges: 'Exchange',
 }
@@ -352,8 +424,8 @@ export function matchesCategory(opp: Opportunity, id: CategoryId): boolean {
   if (id === 'Exchange') {
     return effective === 'Exchange' || mentionsExchange(entry)
   }
-  if (id === 'Awards') {
-    return effective === 'Awards' || mentionsAward(entry)
+  if (id === 'Award') {
+    return effective === 'Award' || mentionsAward(entry)
   }
   return effective === id
 }
@@ -485,7 +557,12 @@ export function searchText(opp: Opportunity): string {
 function optionId<T extends string>(raw: string, options: DiscoveryOption<T>[]): T | null {
   const key = raw.trim().toLowerCase()
   if (!key) return null
-  const found = options.find((option) => option.id.toLowerCase() === key)
+  const found = options.find(
+    (option) =>
+      option.id.toLowerCase() === key ||
+      option.label.toLowerCase() === key ||
+      option.aliases?.some((alias) => alias.toLowerCase() === key),
+  )
   return found ? found.id : null
 }
 

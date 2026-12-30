@@ -36,6 +36,7 @@ import threading
 import time
 import warnings
 from dataclasses import dataclass, field
+from html import escape as html_escape
 from urllib.parse import quote, urljoin, urlparse
 from xml.sax.saxutils import escape as xml_escape
 
@@ -96,9 +97,9 @@ GENERIC_HOSTS = (
     "forms.cloud.microsoft", "forms.office.com", "docs.google.com", "forms.gle",
     "google.com", "sites.google.com", "link.jobjack.co.za", "linkedin.com",
     "facebook.com", "instagram.com", "twitter.com", "x.com", "youtube.com",
-    "bit.ly", "tinyurl.com", "jotform.com", "jotfor.ms", "alison-static.net",
+    "bit.ly", "tinyurl.com", "jotform.com", "jotfor.ms", "myjotform.com", "alison-static.net",
     "embark.com", "workable.com", "miniextensions.com", "survey.ohchr.org",
-    "s0.wp.com",
+    "s0.wp.com", "site-ym.com", "yourmembership.com",
     # Form / application / event portals (never the host organisation's domain).
     "submittable.com", "form.submittable.com", "typeform.com", "form.typeform.com",
     "surveymonkey.com", "eventbrite.com", "tally.so", "airtable.com",
@@ -108,6 +109,11 @@ GENERIC_HOSTS = (
     "alison.com", "course.alison.com", "podio.com", "formstack.com",
     "smapply.io", "smapply.us", "webportalapp.com", "elluciancrmrecruit.com", "auraams.app",
     "oraclecloud.com", "lnkd.in", "myresearchapp.com", "fluidreview.com",
+    "myworkdayjobs.com", "workday.com", "csod.com", "csodfed.com", "qualtrics.com",
+    "erecruit.co", "successfactors.com", "sapsf.com", "icims.com", "taleo.net",
+    "brassring.com", "jobvite.com", "bamboohr.com", "recruitee.com", "breezy.hr",
+    "jazzhr.com", "applytojob.com", "ultipro.com", "ukg.com", "adp.com",
+    "sharepoint.com", "sharepoint.cn",
     # Login / OAuth / SSO portals.
     "login.microsoftonline.com", "accounts.google.com", "auth0.com",
     "okta.com", "onelogin.com", "duosecurity.com",
@@ -128,7 +134,7 @@ FLYER_HOSTS = (
 # their pages, logos or flyers as the organiser's official media.
 EXTRA_LISTING_HOSTS = (
     "opportunitytracker.ug", "yournextopportunity.org", "studentcompetitions.com",
-    "workinrwanda.com", "atexpoafrica.com", "afri-carrieres.com",
+    "workinrwanda.com", "afri-carrieres.com",
     "opportunitydesk.org", "opportunitiesforafricans.com", "afterschoolafrica.com",
     "scholars4dev.com", "globalsouthopportunities.com", "opportunitiescorners.com",
     "scholarshiproar.com", "greatyop.com", "oyaop.com", "scholarshipunion.com",
@@ -189,6 +195,14 @@ ORG_DOMAIN_HINTS: tuple[tuple[tuple[str, ...], str], ...] = (
     (("headway institute", "headwayinstitute"), "headwayinstitute.org"),
     (("techleaders", "american councils"), "techleaderscetexchange.org"),
     (("mastercard foundation", "ughe"), "ughe.org"),
+    (("aisca", "aisc africa", "africa aipreneur", "aipreneur prize"), "aiscafrica.org"),
+    (("unltd", "un ltd"), "unltd.org.uk"),
+    (("ellen johnson sirleaf", "ejs center", "amujae"), "ejscenter.org"),
+    (("trust for sustainable living",), "trustforsustainableliving.org"),
+    (("unesco-unevoc", "unevoc"), "unevoc.unesco.org"),
+    (("graduate women in science", "gwis"), "gwis.org"),
+    (("stipendium hungaricum",), "stipendiumhungaricum.hu"),
+    (("bevisioneers",), "bevisioneers.world"),
 )
 PLACEHOLDER_HOSTS = (
     "placehold.co", "via.placeholder.com", "placeholder.com", "dummyimage.com",
@@ -237,7 +251,7 @@ _GRAPHIC_METADATA_RE = re.compile(
     r"screenshots?|opengraph|open[-_ ]?graph|seo[-_ ]?(?:image|banner)|"
     r"share[-_ ]?(?:image|card)|website[-_ ]?banner|job[-_ ]?post|hiring|"
     r"call[-_ ]?for[-_ ]?applications?|market[-_ ]?place|gradient[-_ ]?image|"
-    r"awards?[-_ ]?funds?|flag|key[-_ ]?visual|main[-_ ]?visual|"
+    r"awards?[-_ ]?funds?|announcements?|flag|key[-_ ]?visual|main[-_ ]?visual|"
     r"mobile[-_ ]?app(?:lication)?|google[-_ ]?play|app[-_ ]?store|"
     r"download[-_ ]?(?:the|our)?[-_ ]?app|promo(?:tional)?[-_ ]?(?:banner|image|card)|"
     r"hero[-_ ]?(?:graphic|illustration)|vector[-_ ]?(?:art|graphic)|"
@@ -352,6 +366,12 @@ def _same_site(host_a: str, host_b: str) -> bool:
 
 _BLOCKED_OFFICIAL_HOSTS = (
     "submittable.com", "typeform.com", "eventbrite.com", "jotform.com",
+    "jotfor.ms", "myjotform.com", "site-ym.com", "yourmembership.com",
+    "myworkdayjobs.com", "workday.com", "csod.com", "csodfed.com", "qualtrics.com",
+    "erecruit.co", "successfactors.com", "sapsf.com", "icims.com", "taleo.net",
+    "brassring.com", "jobvite.com", "bamboohr.com", "recruitee.com", "breezy.hr",
+    "jazzhr.com", "applytojob.com", "ultipro.com", "ukg.com", "adp.com",
+    "sharepoint.com", "sharepoint.cn",
     "surveymonkey.com", "forms.cloud.microsoft", "forms.office.com",
     "docs.google.com", "forms.gle", "drive.google.com", "dropbox.com",
     "linkedin.com", "facebook.com", "instagram.com", "x.com", "twitter.com",
@@ -420,6 +440,41 @@ def _is_listing_url(url: str) -> bool:
         pass
     host = _host(url)
     return bool(host) and any(host == h or host.endswith("." + h) for h in EXTRA_LISTING_HOSTS)
+
+
+def _looks_like_spa_shell(value) -> bool:
+    """True for an empty client-rendered shell (Vite/CRA/Next/root div).
+
+    Static fetches of these pages contain no real content images even when the
+    HTTP response is 200; they must be rendered with Playwright.
+    """
+    if not value:
+        return False
+    try:
+        text = value.decode("utf-8", errors="ignore") if isinstance(value, (bytes, bytearray)) else str(value)
+    except Exception:  # noqa: BLE001
+        return False
+    low = text[:120_000].lower()
+    img_count = len(re.findall(r"<img\b", low))
+    vite_module = bool(re.search(
+        r'<script[^>]+type=["\']module["\'][^>]*src=["\'][^"\']*/assets/',
+        low,
+    )) or "/assets/index-" in low
+    if vite_module and img_count <= 2:
+        return True
+    shell_marker = any(
+        marker in low
+        for marker in (
+            'id="root"', "id='root'", 'id="__next"', "id='__next'",
+            'id="app"', "id='app'", "<app-root",
+        )
+    )
+    if shell_marker and img_count <= 1:
+        visible = re.sub(r"<script[\s\S]*?</script>|<style[\s\S]*?</style>", " ", low)
+        visible = re.sub(r"<[^>]+>", " ", visible)
+        if len(re.sub(r"\s+", " ", visible).strip()) < 600:
+            return True
+    return False
 
 
 def _is_flyer_host(host: str, official_host: str = "") -> bool:
@@ -982,9 +1037,23 @@ def fetch_image(url: str, *, timeout=(6, 12), max_bytes: int = MAX_IMAGE_BYTES,
         except Exception:  # noqa: BLE001
             pass
     r = None
+    for attempt in range(3):
+        r = None
+        try:
+            r, final_url = webfetch._get(url, headers, timeout, 5)
+            if r.status_code != 200:
+                if r.status_code >= 500 and attempt < 2:
+                    time.sleep(0.4 * (attempt + 1))
+                    continue
+                return None
+            break
+        except Exception:  # noqa: BLE001
+            if attempt < 2:
+                time.sleep(0.45 * (attempt + 1))
+                continue
+            return None
     try:
-        r, final_url = webfetch._get(url, headers, timeout, 5)
-        if r.status_code != 200:
+        if r is None:
             return None
         ctype = (r.headers.get("content-type") or "").split(";")[0].strip().lower()
         if ctype and not (ctype.startswith("image/") or ctype in (
@@ -1033,40 +1102,110 @@ def fetch_html_page(url: str, *, timeout=(4, 8), max_bytes: int = MAX_PAGE_BYTES
             return None
     except Exception:  # noqa: BLE001
         return None
-    r = None
-    try:
+    # Some hosts close the first connection abruptly (flaky HTTP/2 edge/WAF).
+    # Retry briefly before giving up or falling through to Playwright.
+    for attempt in range(3):
+        r = None
         try:
-            webfetch.polite_wait(url)
-        except Exception:  # noqa: BLE001
-            pass
-        r, final_url = webfetch._get(url, {
-            "User-Agent": ua,
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-            "Accept-Language": "en-US,en;q=0.9",
-        }, timeout, 5)
-        if r.status_code != 200:
-            return None
-        ctype = (r.headers.get("content-type") or "").lower()
-        if ctype and "html" not in ctype and "xml" not in ctype:
-            return None
-        buf = bytearray()
-        for chunk in r.iter_content(65536):
-            if not chunk:
-                continue
-            buf.extend(chunk)
-            if len(buf) >= max_bytes:
-                break
-        if not buf:
-            return None
-        return {"html": bytes(buf[:max_bytes]), "url": final_url or url}
-    except Exception:  # noqa: BLE001
-        return None
-    finally:
-        if r is not None:
             try:
-                r.close()
+                webfetch.polite_wait(url)
             except Exception:  # noqa: BLE001
                 pass
+            r, final_url = webfetch._get(url, {
+                "User-Agent": ua,
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                "Accept-Language": "en-US,en;q=0.9",
+            }, timeout, 5)
+            if r.status_code != 200:
+                if r.status_code >= 500 and attempt < 2:
+                    time.sleep(0.5 * (attempt + 1))
+                    continue
+                return None
+            ctype = (r.headers.get("content-type") or "").lower()
+            if ctype and "html" not in ctype and "xml" not in ctype:
+                return None
+            buf = bytearray()
+            for chunk in r.iter_content(65536):
+                if not chunk:
+                    continue
+                buf.extend(chunk)
+                if len(buf) >= max_bytes:
+                    break
+            if not buf:
+                if attempt < 2:
+                    time.sleep(0.4 * (attempt + 1))
+                    continue
+                return None
+            return {"html": bytes(buf[:max_bytes]), "url": final_url or url}
+        except Exception:  # noqa: BLE001
+            if attempt < 2:
+                time.sleep(0.45 * (attempt + 1))
+                continue
+            return None
+        finally:
+            if r is not None:
+                try:
+                    r.close()
+                except Exception:  # noqa: BLE001
+                    pass
+    return None
+
+
+def _tinyfish_fetch_text(url: str, timeout=(8, 20)) -> str:
+    """Managed TinyFetch fallback for bot-protected official JSON/API pages."""
+    key = os.getenv("TINYFISH_API_KEY", "").strip()
+    if not key or not url.startswith(("http://", "https://")):
+        return ""
+    try:
+        resp = requests.post(
+            "https://api.fetch.tinyfish.ai",
+            headers={"X-API-Key": key, "Content-Type": "application/json"},
+            json={"urls": [url], "format": "html", "ttl": 0},
+            timeout=timeout,
+        )
+        if resp.status_code != 200:
+            return ""
+        data = resp.json()
+        results = data.get("results") or []
+        if results and isinstance(results[0], dict):
+            return str(results[0].get("text") or "")
+    except Exception:  # noqa: BLE001
+        return ""
+    return ""
+
+
+def _tinyfish_search(query: str, max_results: int = 8) -> list[dict]:
+    """Managed web search used only to locate the official organiser domain."""
+    key = os.getenv("TINYFISH_API_KEY", "").strip()
+    if not key or not query.strip():
+        return []
+    try:
+        resp = requests.get(
+            "https://api.search.tinyfish.ai",
+            params={"query": query[:240]},
+            headers={"X-API-Key": key},
+            timeout=(6, 14),
+        )
+        if resp.status_code != 200:
+            return []
+        data = resp.json()
+        out: list[dict] = []
+        for item in (data.get("results") or [])[: max_results * 2]:
+            if not isinstance(item, dict):
+                continue
+            url = str(item.get("url") or "").strip()
+            if not url.startswith(("http://", "https://")):
+                continue
+            out.append({
+                "url": url,
+                "title": str(item.get("title") or ""),
+                "snippet": str(item.get("snippet") or ""),
+            })
+            if len(out) >= max_results:
+                break
+        return out
+    except Exception:  # noqa: BLE001
+        return []
 
 
 def fetch_text(url: str, *, timeout=(5, 8), max_bytes: int = 300_000, ua: str = DEFAULT_UA) -> str:
@@ -1075,26 +1214,38 @@ def fetch_text(url: str, *, timeout=(5, 8), max_bytes: int = 300_000, ua: str = 
     try:
         if not webfetch.is_safe_public_url(url):
             return ""
-        webfetch.polite_wait(url)
-        r, _ = webfetch._get(url, {"User-Agent": ua, "Accept": "application/manifest+json,application/json,*/*;q=0.8"}, timeout, 4)
     except Exception:  # noqa: BLE001
         return ""
-    try:
-        if r.status_code != 200:
-            return ""
-        buf = bytearray()
-        for chunk in r.iter_content(32768):
-            buf.extend(chunk)
-            if len(buf) >= max_bytes:
-                break
-        return bytes(buf[:max_bytes]).decode("utf-8", errors="ignore")
-    except Exception:  # noqa: BLE001
-        return ""
-    finally:
+    for attempt in range(3):
+        r = None
         try:
-            r.close()
+            webfetch.polite_wait(url)
+            r, _ = webfetch._get(url, {"User-Agent": ua, "Accept": "application/manifest+json,application/json,*/*;q=0.8"}, timeout, 4)
+            if r.status_code != 200:
+                if r.status_code >= 500 and attempt < 2:
+                    time.sleep(0.45 * (attempt + 1))
+                    continue
+                return ""
+            buf = bytearray()
+            for chunk in r.iter_content(32768):
+                if not chunk:
+                    continue
+                buf.extend(chunk)
+                if len(buf) >= max_bytes:
+                    break
+            return bytes(buf[:max_bytes]).decode("utf-8", errors="ignore")
         except Exception:  # noqa: BLE001
-            pass
+            if attempt < 2:
+                time.sleep(0.45 * (attempt + 1))
+                continue
+            return ""
+        finally:
+            if r is not None:
+                try:
+                    r.close()
+                except Exception:  # noqa: BLE001
+                    pass
+    return ""
 
 
 # ---------------------------------------------------------------- validation
@@ -1570,17 +1721,23 @@ _CATEGORY_HUE = {
     "Fellowship": 252,
     "Internship": 192,
     "Grant": 162,
+    "Award": 42,
     "Awards": 42,
     "Conference": 24,
     "Competition": 286,
+    "Workshop": 318,
     "Exchange": 198,
+    "Volunteer": 130,
 }
 _CATEGORY_ICON_PATHS = {
     "Scholarship": "M12 3 1 9l11 6 9-4.91V17h2V9L12 3zm0 13.5L5 12.8v3.7l7 3.5 7-3.5v-3.7L12 16.5z",
     "Fellowship": "M12 2l2.9 6.26L21.5 9.3l-4.9 4.6 1.3 6.7L12 17.3 6.1 20.6l1.3-6.7L2.5 9.3l6.6-1.04L12 2z",
     "Internship": "M9 3h6a2 2 0 0 1 2 2v2h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h3V5a2 2 0 0 1 2-2zm0 4h6V5H9v2zm-5 4v2h16v-2H4zm7 2h2v2h-2v-2z",
     "Grant": "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15.9V19h-2v-1.1a4 4 0 0 1-3-3.9h2a2 2 0 0 0 4 0c0-1.1-.9-2-2-2-2.2 0-4-1.8-4-4a4 4 0 0 1 3-3.9V3h2v1.1a4 4 0 0 1 3 3.9h-2a2 2 0 0 0-4 0c0 1.1.9 2 2 2 2.2 0 4 1.8 4 4a4 4 0 0 1-3 3.9z",
+    "Award": "M7 3h10v2h4v4a5 5 0 0 1-4.6 5A6 6 0 0 1 13 16.9V19h3v2H8v-2h3v-2.1A6 6 0 0 1 7.6 14 5 5 0 0 1 3 9V5h4V3zm0 4H5v2a3 3 0 0 0 2 2.8V7zm10 0v4.8A3 3 0 0 0 19 9V7h-2z",
     "Awards": "M7 3h10v2h4v4a5 5 0 0 1-4.6 5A6 6 0 0 1 13 16.9V19h3v2H8v-2h3v-2.1A6 6 0 0 1 7.6 14 5 5 0 0 1 3 9V5h4V3zm0 4H5v2a3 3 0 0 0 2 2.8V7zm10 0v4.8A3 3 0 0 0 19 9V7h-2z",
+    "Workshop": "M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z",
+    "Volunteer": "M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z",
     "Conference": "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 6h-3a15.7 15.7 0 0 0-1.4-3.1A8 8 0 0 1 18.9 8zM12 4c.8 1 1.4 2.3 1.8 4h-3.6C10.6 6.3 11.2 5 12 4zM4.3 14a8 8 0 0 1 0-4h3.4a16.6 16.6 0 0 0 0 4H4.3zm.8 2h3a15.7 15.7 0 0 0 1.4 3.1A8 8 0 0 1 5.1 16zm3.5-2a14.7 14.7 0 0 1 0-4h6.8a14.7 14.7 0 0 1 0 4H8.6zm3.4 6c-.8-1-1.4-2.3-1.8-4h3.6c-.4 1.7-1 3-1.8 4zm1.5-2.2A15.7 15.7 0 0 0 15.1 16h3a8 8 0 0 1-5.4 3.1zM16.3 12a16.6 16.6 0 0 0 0-4h3.4a8 8 0 0 1 0 4h-3.4zm-.6-8.1c.6.9 1.1 2 1.4 3.1h3a8 8 0 0 0-4.4-3.1z",
     "Competition": "M7 3h10v2h4v4a5 5 0 0 1-4.6 5A6 6 0 0 1 13 16.9V19h3v2H8v-2h3v-2.1A6 6 0 0 1 7.6 14 5 5 0 0 1 3 9V5h4V3zm0 4H5v2a3 3 0 0 0 2 2.8V7zm10 0v4.8A3 3 0 0 0 19 9V7h-2z",
     "Exchange": "M21 3 3 10.5l7.2 2.3L12.5 20 21 3zM9.6 11.8l7.4-5-5 7.4-.5 2.8-1.9-5.2z",
@@ -1787,10 +1944,13 @@ def build_monogram_card_svg(*, organizer: str, title: str, domain: str, category
         "Fellowship": "LEADERSHIP PROGRAMME",
         "Internship": "CAREER EXPERIENCE",
         "Grant": "PROJECT FUNDING",
+        "Award": "AWARD & RECOGNITION",
         "Awards": "AWARD & RECOGNITION",
         "Conference": "GLOBAL GATHERING",
         "Competition": "CHALLENGE & PRIZE",
+        "Workshop": "HANDS-ON LEARNING",
         "Exchange": "INTERNATIONAL EXCHANGE",
+        "Volunteer": "SERVICE & ADVOCACY",
     }.get((category or "").strip().title(), "OPPORTUNITY")
     # Decorative icon ring top-left/right based on hash for subtle variety.
     ring_x = 950 + (seed[2] % 80)
@@ -1980,7 +2140,7 @@ ACCEPT only if the photo clearly illustrates this specific opportunity's theme/c
 - internship -> professionals at work, office/team, laboratory/research
 - grant / climate / health / research -> volunteers, solar/wind, medical lab/health workers, scientists
 - competition / entrepreneurship -> student teams, award ceremony, startup/pitch/workshop
-- awards / prizes (category Awards ONLY) -> real photographs of trophies, medals, award statuettes, plaques, winners holding trophies/awards, or an award ceremony/stage. This is the one exception to the people/infrastructure rule: return kind "award" for trophy/medal/award-imagery. Still reject illustrations, 3D renders, logos, flat graphics and flyers.
+- awards / prizes (category Award ONLY) -> real photographs of trophies, medals, award statuettes, plaques, winners holding trophies/awards, or an award ceremony/stage. This is the one exception to the people/infrastructure rule: return kind "award" for trophy/medal/award-imagery. Still reject illustrations, 3D renders, logos, flat graphics and flyers.
 REJECT generic or random buildings, anonymous skylines/real-estate shots, random crowds, unrelated stock photos, and anything only loosely connected to the opportunity.
 REJECT political/celebrity/religious/military/news-event photos (politicians, presidents, first ladies, Putin/Trump/Biden/Dalai Lama, soldiers, war, protests).
 REJECT images whose main subjects are children/minors, or whose visible region/demographic would clearly mislead about the opportunity's stated location or audience.
@@ -2405,10 +2565,23 @@ _STOCK_INFRASTRUCTURE_QUERIES: dict[str, list[str]] = {
         "community volunteers project", "solar panels field",
         "wind turbines farm", "community garden volunteers",
     ],
+    "Award": [
+        "trophy award ceremony", "winner holding trophy",
+        "gold medal award", "award trophy close up",
+        "award ceremony stage",
+    ],
     "Awards": [
         "trophy award ceremony", "winner holding trophy",
         "gold medal award", "award trophy close up",
         "award ceremony stage",
+    ],
+    "Workshop": [
+        "students workshop classroom", "hands-on training session",
+        "youth leadership workshop", "bootcamp participants laptops",
+    ],
+    "Volunteer": [
+        "community volunteers group", "volunteers planting trees",
+        "students volunteering community", "volunteer team charity work",
     ],
     "Conference": [
         "conference audience", "conference speaker stage",
@@ -2444,9 +2617,21 @@ _STOCK_CATEGORY_QUERIES: dict[str, list[str]] = {
         "community volunteers project", "young people teamwork",
         "community meeting", "volunteers group photo",
     ],
+    "Award": [
+        "trophy award", "person holding trophy", "gold medal winner",
+        "award trophy close up", "trophy cup", "award ceremony trophy",
+    ],
     "Awards": [
         "trophy award", "person holding trophy", "gold medal winner",
         "award trophy close up", "trophy cup", "award ceremony trophy",
+    ],
+    "Workshop": [
+        "students workshop", "hands-on training workshop",
+        "youth workshop discussion", "skills training session",
+    ],
+    "Volunteer": [
+        "volunteers group", "community volunteers project",
+        "students volunteering", "charity volunteers teamwork",
     ],
     "Conference": [
         "conference audience", "youth forum speaker",
@@ -2697,8 +2882,8 @@ def stock_queries(category: str, title: str = "", *, organizer: str = "",
             category_queries.append(people[i])
         if i < len(infra):
             category_queries.append(infra[i])
-    if key == "Awards":
-        # Awards uses the trophy/medal/ceremony exception first regardless of
+    if key in ("Award", "Awards"):
+        # Award uses the trophy/medal/ceremony exception first regardless of
         # incidental title topics (e.g. "Education" in an award name).
         out = category_queries + out
     else:
@@ -3330,6 +3515,7 @@ class MediaResolver:
         self._seen_hero_urls: dict[str, set[str]] = {}
         self._seen_hero_hashes: dict[str, set[str]] = {}
         self._hero_owner: dict[str, str] = {}
+        self._render_failed_hosts: set[str] = set()
         self._lock = threading.Lock()
 
     # ----------------------------------------------------------- cache helpers
@@ -3357,6 +3543,26 @@ class MediaResolver:
             if url in self._image_cache:
                 return self._image_cache[url]
         fetched = self.image_fetcher(url, timeout=self.timeout, referer="")
+        if not fetched and "/wp-content/uploads/" in str(url):
+            # Jetpack/WordPress CDN mirrors official uploads when the origin
+            # host's WAF intermittently drops data-centre connections.
+            try:
+                p = urlparse(url)
+                mirror = f"https://i0.wp.com/{p.netloc}{p.path}"
+                if p.query:
+                    mirror += f"?{p.query}"
+                fetched = self.image_fetcher(mirror, timeout=self.timeout, referer="")
+            except Exception:  # noqa: BLE001
+                fetched = None
+            if not fetched:
+                try:
+                    p = urlparse(url)
+                    fetched = self.image_fetcher(
+                        f"https://i1.wp.com/{p.netloc}{p.path}",
+                        timeout=self.timeout, referer="",
+                    )
+                except Exception:  # noqa: BLE001
+                    fetched = None
         with self._lock:
             if len(self._image_cache) < 300:
                 self._image_cache[url] = fetched
@@ -3380,10 +3586,80 @@ class MediaResolver:
         except Exception:  # noqa: BLE001
             return ""
 
+    def _wordpress_fallback_page(self, url: str) -> dict | None:
+        """Fetch a WordPress post's featured image via its official JSON API.
+
+        Some WordPress sites (e.g. ejscenter.org) intermittently drop plain
+        HTML connections from data-centre IPs while their own wp-json endpoint
+        stays reachable. The featured image is the post's official cover image.
+        """
+        if self.page_fetcher is not fetch_html_page:
+            return None
+        try:
+            parsed = urlparse(url)
+            host = parsed.netloc
+            segments = [s for s in (parsed.path or "").split("/") if s]
+            slug = segments[-1] if segments else ""
+            if not host or not slug or "." in slug:
+                return None
+            for api_host in dict.fromkeys((host, host[4:] if host.startswith("www.") else "www." + host)):
+                api = f"https://{api_host}/wp-json/wp/v2/posts?slug={quote(slug)}&_embed"
+                raw = self.text_fetcher(api, timeout=(5, 10), ua=self.ua)
+                if not raw:
+                    raw = _tinyfish_fetch_text(api)
+                if not raw:
+                    continue
+                try:
+                    data = json.loads(raw)
+                except Exception:  # noqa: BLE001
+                    continue
+                if not isinstance(data, list) or not data:
+                    continue
+                item = data[0] if isinstance(data[0], dict) else {}
+                media = {}
+                emb = item.get("_embedded") if isinstance(item.get("_embedded"), dict) else {}
+                feats = emb.get("wp:featuredmedia")
+                if isinstance(feats, list) and feats and isinstance(feats[0], dict):
+                    media = feats[0]
+                src = str(media.get("source_url") or "").strip()
+                if not src:
+                    sizes = ((media.get("media_details") or {}).get("sizes") or {})
+                    for key in ("full", "large", "1536x1536", "1024x1024"):
+                        cand = (sizes.get(key) or {}).get("source_url") if isinstance(sizes, dict) else ""
+                        if cand:
+                            src = str(cand)
+                            break
+                title_obj = item.get("title") if isinstance(item.get("title"), dict) else {}
+                title = re.sub(r"<[^>]+>", "", str(title_obj.get("rendered") or ""))
+                if not src:
+                    continue
+                media_title = media.get("slug") or title or "featured image"
+                content = ((item.get("content") or {}).get("rendered") or "") if isinstance(item.get("content"), dict) else ""
+                extra_imgs = re.findall(r'<img[^>]+src=["\']([^"\']+)', content, re.I)[:4]
+                img_tags = "".join(
+                    f'<img src="{html_escape(u, quote=True)}" alt="{html_escape(str(media_title), quote=True)}">'
+                    for u in [src, *extra_imgs]
+                )
+                doc = (
+                    "<html><head><title>" + html_escape(title) + "</title>"
+                    f'<meta property="og:image" content="{html_escape(src, quote=True)}">'
+                    f'<meta property="og:image:alt" content="{html_escape(str(media_title), quote=True)}">'
+                    f'<meta property="og:title" content="{html_escape(title, quote=True)}">'
+                    "</head><body><main>" + img_tags + "</main></body></html>"
+                )
+                return {"html": doc.encode("utf-8"), "url": str(item.get("link") or url)}
+        except Exception:  # noqa: BLE001
+            return None
+        return None
+
     def _cached_page(self, url: str) -> dict | None:
         if url in self._page_cache:
             return self._page_cache[url]
         page = self.page_fetcher(url, timeout=(4, 8), ua=self.ua)
+        if not page or not page.get("html"):
+            wp_page = self._wordpress_fallback_page(url)
+            if wp_page and wp_page.get("html"):
+                page = wp_page
         if not page or not page.get("html"):
             alt = self._www_variant(url)
             if alt:
@@ -3395,6 +3671,253 @@ class MediaResolver:
         if len(self._page_cache) < 100:
             self._page_cache[url] = page
         return page
+
+    def _search_official_context(
+        self,
+        row: dict,
+        notes: list,
+    ) -> tuple[str, str, list[str], bool] | None:
+        """Locate an official organiser site when stored links are forms/aggregators."""
+        title = str(row.get("title") or "").strip()
+        organizer = str(row.get("organizer") or "").strip()
+        category = str(row.get("category") or "").strip()
+        query = f"{title} {organizer}".strip()
+        if not query:
+            return None
+        results = _tinyfish_search(query + " official")
+        if not results:
+            return None
+        stop = {
+            "the", "and", "for", "with", "from", "that", "this", "your", "you",
+            "fully", "funded", "program", "programme", "apply", "application",
+            "opportunity", "opportunities", "2026", "2027", "2028", "open",
+            "global", "international", "award", "awards", "prize", "grant",
+            "scholarship", "scholarships", "fellowship", "fellowships",
+            "internship", "internships", "conference", "competition", "workshop",
+            "volunteer", "exchange",
+        }
+        tokens = [
+            w for w in re.findall(r"[a-z0-9]{3,}", f"{title} {organizer} {category}".lower())
+            if w not in stop
+        ]
+        best: tuple[int, str] | None = None
+        for res in results:
+            url = str(res.get("url") or "")
+            host = _host(url)
+            if not host or _is_blocked_official_host(host) or _is_listing_url(url):
+                continue
+            if _is_placeholder_host(host) or _is_flyer_host(host):
+                continue
+            if url.lower().split("?")[0].endswith((".pdf", ".jpg", ".jpeg", ".png", ".webp", ".zip")):
+                continue
+            path = (urlparse(url).path or "").lower()
+            if any(tok in path for tok in ("/login", "/signin", "/register", "/privacy", "/terms")):
+                continue
+            host_plain = host.replace(".", "").replace("-", "").lower()
+            text_blob = f"{res.get('title','')} {res.get('snippet','')}".lower()
+            path_text = f"{path} {text_blob}".lower()
+            score = 0
+            for tok in tokens:
+                if tok in host_plain:
+                    score += 6
+                elif tok in path_text:
+                    score += 2
+            if re.search(
+                r"apply|application|award|prize|program|programme|fellow|grant|"
+                r"scholar|competit|conference|summit|workshop|volunteer|opportunit",
+                path_text,
+            ):
+                score += 2
+            if any(tok in host_plain for tok in (
+                "scholarship", "opportunit", "fellowship", "grants", "awards",
+                "jobs", "careers", "vacanc",
+            )):
+                score -= 6
+            reg = _registrable_domain(host) or host
+            if reg.endswith((".edu", ".gov", ".ac.uk", ".ac.za", ".edu.au")):
+                score += 5
+            elif reg.endswith(".org"):
+                score += 1
+            if score < 5:
+                continue
+            if best is None or score > best[0]:
+                best = (score, url)
+        if not best:
+            return None
+        url = best[1]
+        host = _registrable_domain(_host(url)) or _host(url)
+        if not host or _is_blocked_official_host(host):
+            return None
+        base_host = f"{(urlparse(url).scheme or 'https')}://{host}/"
+        pages = [url]
+        if _normalize_asset_url(url) != _normalize_asset_url(base_host):
+            pages.append(base_host)
+        notes.append(f"official_host_found_by_search:{host}")
+        return host, url, pages[:2], False
+
+    def _wordpress_media_assets(
+        self,
+        official_host: str,
+        *,
+        title: str,
+        organizer: str,
+        category: str,
+        notes: list,
+    ) -> ExtractedAssets:
+        """Find official WordPress media uploads when the site blocks HTML/render."""
+        out = ExtractedAssets()
+        if not official_host or self.page_fetcher is not fetch_html_page:
+            return out
+        stop = {
+            "the", "and", "for", "with", "from", "that", "this", "your", "you",
+            "fully", "funded", "program", "programme", "apply", "application",
+            "opportunity", "opportunities", "2026", "2027", "2028", "open",
+            "global", "international", "award", "awards", "prize", "grant",
+            "scholarship", "fellowship", "internship", "conference", "workshop",
+            "volunteer", "cohort", "sixth", "seventh", "eighth", "initiative",
+            "center", "centre", "foundation", "presidential", "development",
+            "women", "girls",
+        }
+        tokens: list[str] = []
+        for w in re.findall(r"[a-z0-9]{4,}", f"{title} {organizer}".lower()):
+            if w not in stop and w not in tokens:
+                tokens.append(w)
+        host = _registrable_domain(official_host) or official_host
+        seen_url: set[str] = set()
+        rendered_ok = any(n.startswith("headless_render_used:") for n in notes)
+        for term in tokens[:2]:
+            api = (
+                f"https://{host}/wp-json/wp/v2/media?"
+                f"search={quote(term)}&per_page=25&_fields=source_url,media_details,alt_text,title"
+            )
+            raw = self.text_fetcher(api, timeout=(5, 10), ua=self.ua)
+            if not raw and self.text_fetcher is fetch_text and not rendered_ok:
+                raw = _tinyfish_fetch_text(api)
+            if not raw:
+                continue
+            try:
+                rows = json.loads(raw)
+            except Exception:  # noqa: BLE001
+                continue
+            if not isinstance(rows, list):
+                continue
+            for item in rows[:25]:
+                if not isinstance(item, dict):
+                    continue
+                src = str(item.get("source_url") or "").strip()
+                if not src or src in seen_url or not src.lower().split("?")[0].endswith(
+                    (".jpg", ".jpeg", ".png", ".webp")
+                ):
+                    continue
+                seen_url.add(src)
+                details = item.get("media_details") if isinstance(item.get("media_details"), dict) else {}
+                alt_obj = item.get("title") if isinstance(item.get("title"), dict) else {}
+                alt = str(item.get("alt_text") or re.sub(r"<[^>]+>", "", str(alt_obj.get("rendered") or "")))
+                out.heroes.append(HeroCandidate(
+                    url=_normalize_asset_url(src) or src,
+                    source="content_img", origin="wordpress_media", priority=54,
+                    alt=alt[:300],
+                    declared_width=int(details.get("width") or 0),
+                    declared_height=int(details.get("height") or 0),
+                    page_url=f"https://{host}/",
+                ))
+            if len(out.heroes) >= 8:
+                break
+        if out.heroes:
+            notes.append(f"wordpress_media_api_used:{host}")
+        return out
+
+    def _discover_official_from_source(
+        self,
+        row: dict,
+        official_host: str,
+        notes: list,
+    ) -> tuple[str, str, list[str], bool] | None:
+        """Find the organiser's real page from an aggregator/form source page.
+
+        Many listings store a JotForm/Submittable application link and an
+        aggregator `source_url`. The aggregator article itself links to the
+        official organiser page (e.g. aiscafrica.org/aipreneur-prize). Follow
+        only outbound links to a real (non-listing, non-form, non-social) host.
+        """
+        source = str(row.get("source_url") or "").strip()
+        app = str(row.get("application_link") or "").strip()
+        title = str(row.get("title") or "").strip()
+        organizer = str(row.get("organizer") or "").strip()
+        token_blob = f"{title} {organizer} {row.get('category') or ''}".lower()
+        tokens = {
+            w for w in re.findall(r"[a-z0-9]{3,}", token_blob)
+            if w not in {
+                "the", "and", "for", "with", "from", "that", "this", "your", "you",
+                "fully", "funded", "program", "programme", "apply", "application",
+                "opportunity", "opportunities", "2026", "2027", "2028", "open",
+                "global", "international", "award", "awards", "prize", "grant",
+                "scholarship", "fellowship", "internship", "conference",
+            }
+        }
+        candidate_sources: list[str] = []
+        for u in (source, app):
+            if not u.startswith(("http://", "https://")):
+                continue
+            host = _host(u)
+            if official_host and _same_site(host, official_host) and not _is_listing_url(u):
+                continue
+            if _is_blocked_official_host(host) and not _is_listing_url(u):
+                continue
+            candidate_sources.append(u)
+        best: tuple[int, str] | None = None
+        for src in dict.fromkeys(candidate_sources):
+            page = self._cached_page(src)
+            if not page or not page.get("html"):
+                continue
+            try:
+                extracted = extract_candidates(page["html"], page.get("url") or src)
+            except Exception:  # noqa: BLE001
+                continue
+            for link in extracted.links or []:
+                url = str(link.get("url") or "")
+                if not url.startswith(("http://", "https://")) or url == src:
+                    continue
+                host = _host(url)
+                if not host or _is_blocked_official_host(host) or _is_listing_url(url):
+                    continue
+                if _is_placeholder_host(host) or _is_flyer_host(host, official_host):
+                    continue
+                if official_host and not _same_site(host, official_host):
+                    continue
+                path = (urlparse(url).path or "").lower()
+                if path.endswith((".pdf", ".jpg", ".jpeg", ".png", ".webp", ".zip", ".doc", ".docx")):
+                    continue
+                if any(tok in path for tok in ("/login", "/signin", "/sign-in", "/register", "/privacy", "/terms")):
+                    continue
+                text = str(link.get("text") or "").lower()
+                host_blob = host.replace(".", "").replace("-", "").lower()
+                blob = f"{path} {text} {host}".lower()
+                score = 0
+                if official_host and _same_site(host, official_host):
+                    score += 8
+                if any(tok in host_blob or tok in path or tok in text for tok in tokens):
+                    score += 4
+                if re.search(r"apply|application|award|prize|program|fellow|grant|scholar|competition|conference|summit|workshop|volunteer|opportunity", blob):
+                    score += 3
+                if any(tok in path for tok in ("/about", "/contact")):
+                    score -= 2
+                if not official_host and score < 4:
+                    continue
+                if score > 0 and (best is None or score > best[0]):
+                    best = (score, url)
+        if not best:
+            return None
+        url = best[1]
+        host = _registrable_domain(_host(url)) or _host(url)
+        if not host or _is_blocked_official_host(host):
+            return None
+        home = f"{(urlparse(url).scheme or 'https')}://{host}/"
+        pages = [url]
+        if _normalize_asset_url(url) != _normalize_asset_url(home):
+            pages.append(home)
+        notes.append(f"official_page_discovered_from_source:{host}")
+        return host, url, pages[:2], False
 
     # -------------------------------------------------------------- upload helpers
     def _store_bytes(self, path: str, data: bytes, mime: str) -> str:
@@ -3483,10 +4006,15 @@ class MediaResolver:
             norm = _normalize_asset_url(u)
             if norm and norm not in pages:
                 pages.append(norm)
-        if not org_domain:
-            hint = MediaResolver._hint_domain_for_organizer(organizer)
-            if hint and not _is_blocked_official_host(hint):
+        hint = MediaResolver._hint_domain_for_organizer(organizer)
+        if hint and not _is_blocked_official_host(hint):
+            # A curated organiser-domain hint is authoritative: if the stored
+            # link points at a referral/council/search host on another domain
+            # (e.g. UnLtd via bathnes.gov.uk), use the organiser's own site.
+            if not org_domain or not _same_site(org_domain, hint):
                 org_domain = hint
+                pages = []
+                first_scheme = "https"
                 from_hint = True
         if not org_domain:
             return "", "", [], False
@@ -3572,13 +4100,27 @@ class MediaResolver:
             try:
                 if img.get("inChrome"):
                     continue
-                hint = " ".join(str(img.get(k) or "") for k in ("hint", "alt", "url")).lower()
-                if _SKIP_IMG_HINT_RE.search(hint) or _BAD_HERO_HINT_RE.search(hint):
+                urls = [
+                    img.get("pictureSrcset"),
+                    img.get("srcset"),
+                    img.get("bestSrcset"),
+                    img.get("currentSrc"),
+                    img.get("src"),
+                ]
+                raw_hint = " ".join(
+                    str(img.get(k) or "") for k in ("hint", "alt", "bestSrcset", "currentSrc", "src")
+                ).lower()
+                if _SKIP_IMG_HINT_RE.search(raw_hint) or _BAD_HERO_HINT_RE.search(raw_hint):
                     continue
                 w = int(img.get("naturalWidth") or img.get("width") or 0)
                 h = int(img.get("naturalHeight") or img.get("height") or 0)
-                url = img.get("currentSrc") or img.get("src") or img.get("bestSrcset") or ""
-                _add_hero(url, "rendered_img", 50, str(img.get("alt") or ""), w, h)
+                seen_local: set[str] = set()
+                for url in urls:
+                    norm_url = _normalize_asset_url(urljoin(here, str(url or "")))
+                    if not norm_url or norm_url in seen_local:
+                        continue
+                    seen_local.add(norm_url)
+                    _add_hero(url, "rendered_img", 50, str(img.get("alt") or ""), w, h)
             except Exception:  # noqa: BLE001
                 continue
         for bg in rendered.get("backgrounds") or []:
@@ -3656,6 +4198,8 @@ class MediaResolver:
         if html:
             url_for_html = html_url or official_base or ((page_urls or [""])[0] if page_urls else "")
             html_url_norm = _normalize_asset_url(url_for_html)
+            if _looks_like_spa_shell(html):
+                notes.append(f"spa_shell_detected:{_host(url_for_html)}")
             _merge_assets(extract_candidates(html, url_for_html))
             fetched_pages = 1
         # Scraper page assets are only trusted when hosted on the official
@@ -3695,6 +4239,8 @@ class MediaResolver:
                 notes.append(f"page_unreachable:{_host(page_url)}")
                 continue
             fetched_pages += 1
+            if _looks_like_spa_shell(page["html"]):
+                notes.append(f"spa_shell_detected:{_host(final_url)}")
             extracted = extract_candidates(page["html"], final_url)
             if page_idx > 0:
                 # Extra root-domain page: only its icons/manifest/links feed the
@@ -4019,6 +4565,11 @@ class MediaResolver:
         """Render a page with a headless browser and extract DOM media."""
         if not url or self.media_renderer is None:
             return None
+        host_key = _host(url)
+        with self._lock:
+            if host_key and host_key in self._render_failed_hosts:
+                notes.append(f"headless_render_skipped:host_failed:{host_key}")
+                return None
         norm = _normalize_asset_url(url) or url
         with self._lock:
             cached = self._render_cache.get(norm, "__miss__")
@@ -4043,8 +4594,15 @@ class MediaResolver:
                 if len(self._render_cache) < 120:
                     self._render_cache[norm] = rendered
         if not rendered or rendered.get("error"):
-            err = str((rendered or {}).get("error") or "unavailable")[:80]
+            raw_err = str((rendered or {}).get("error") or "unavailable")
+            err = raw_err[:80]
             notes.append(f"headless_render_failed:{err}")
+            if host_key and any(tok in raw_err for tok in (
+                "ERR_HTTP2_PROTOCOL_ERROR", "ERR_CONNECTION_RESET",
+                "ERR_CONNECTION_REFUSED", "ERR_NAME_NOT_RESOLVED",
+            )):
+                with self._lock:
+                    self._render_failed_hosts.add(host_key)
             return None
         final_host = _host(rendered.get("url") or url)
         if final_host and not _same_site(final_host, _host(url)):
@@ -4139,6 +4697,17 @@ class MediaResolver:
             "notes": notes, "rejected": rejected,
         }
         official_host, official_base, page_urls, from_hint = self._resolved_official_context(row)
+        # If the stored link is a bare form/aggregator and we only have a host
+        # hint (or no host at all), follow the official link in the source
+        # article to the organiser's actual opportunity page.
+        if not official_host or from_hint:
+            discovered = self._discover_official_from_source(row, official_host, notes)
+            if discovered:
+                official_host, official_base, page_urls, from_hint = discovered
+        if not official_host:
+            searched = self._search_official_context(row, notes)
+            if searched:
+                official_host, official_base, page_urls, from_hint = searched
         report["resolved_host"] = official_host
         report["page_url"] = official_base or (page_urls[0] if page_urls else "")
         if not organizer:
@@ -4154,10 +4723,11 @@ class MediaResolver:
                 page_urls=page_urls, notes=notes,
             )
             rendered_official = False
+            spa_shell = any(n.startswith("spa_shell_detected:") for n in notes) or _looks_like_spa_shell(html or "")
             # Static page might be JS-only / blocked; render once so page icons
             # and hero images are still discovered before falling back.
             if (self.media_renderer is not None and official_host
-                    and self._page_failed(notes, official_base)):
+                    and (self._page_failed(notes, official_base) or spa_shell)):
                 rendered = self._render_assets(official_base, notes)
                 rendered_official = rendered is not None
                 if rendered is not None:
@@ -4247,14 +4817,37 @@ class MediaResolver:
                     context_kind="official_site", tier_label="host_homepage",
                 )
             if not site_hero and official_host and self.media_renderer is not None:
-                home = f"{(urlparse(official_base or '').scheme or 'https')}://{official_host}/"
-                rendered_home = self._render_assets(home, notes)
-                if rendered_home is not None:
-                    for cand in rendered_home.heroes:
-                        cand.origin = f"official_site_home:{cand.origin}"
-                        cand.priority += 12
+                scheme = (urlparse(official_base or "").scheme or "https")
+                home = f"{scheme}://{official_host}/"
+                targets = [
+                    ("home", home),
+                    ("about", urljoin(home, "about")),
+                ]
+                for label, target in targets:
+                    rendered_page = self._render_assets(target, notes)
+                    if rendered_page is None:
+                        continue
+                    for cand in rendered_page.heroes:
+                        cand.origin = f"official_site_{label}:{cand.origin}"
+                        cand.priority += 12 if label == "home" else 18
                     site_hero = self._pick_hero(
-                        rendered_home, row_id=row_id, official_host=official_host,
+                        rendered_page, row_id=row_id, official_host=official_host,
+                        organizer=organizer, category=category, title=title,
+                        notes=notes, rejected=rejected, context=context,
+                        context_kind="official_site", tier_label="host_homepage",
+                    )
+                    if site_hero:
+                        break
+            if not site_hero and official_host and self.page_fetcher is fetch_html_page:
+                # WordPress sites with bot protection may block rendered HTML
+                # while their official media library endpoint stays reachable.
+                wp_assets = self._wordpress_media_assets(
+                    official_host, title=title, organizer=organizer,
+                    category=category, notes=notes,
+                )
+                if wp_assets.heroes:
+                    site_hero = self._pick_hero(
+                        wp_assets, row_id=row_id, official_host=official_host,
                         organizer=organizer, category=category, title=title,
                         notes=notes, rejected=rejected, context=context,
                         context_kind="official_site", tier_label="host_homepage",

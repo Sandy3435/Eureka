@@ -227,9 +227,82 @@ export function stripValuePrefix(title: unknown): string {
   }
 }
 
+export const MAX_TITLE_WORDS = 10
+const TITLE_WORD_RE = /(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?\+?(?:\/\w+)?|\d+(?:\.\d+)?\+?(?:\/\w+)?|[\p{L}\p{N}_]+(?:['’\-/.][\p{L}\p{N}_]+)*)/gu
+const TITLE_DANGLING = new Set([
+  'a', 'an', 'and', 'at', 'by', 'for', 'from', 'in', 'into', 'of', 'on', 'or',
+  'the', 'to', 'with', '&', '–', '—', '-',
+])
+
+export function titleWordCount(title: unknown): number {
+  return (cleanText(title).match(TITLE_WORD_RE) ?? []).length
+}
+
+export function shortenTitle(title: unknown, maxWords: number = MAX_TITLE_WORDS): string {
+  let text = cleanText(title)
+  if (!text || titleWordCount(text) <= maxWords) return text
+  text = cleanText(text.replace(/\s*\([^)]*\)/g, ''))
+  if (titleWordCount(text) <= maxWords) return text
+  const typeRe = /\b(?:scholarships?|fellowships?|programmes?|programs?|awards?|prizes?|grants?|internships?|competitions?|conferences?|workshops?|exchanges?|volunteers?|challenges?|summits?|forums?|courses?)\b/i
+  const parts = text.split(/\s+[–—-]\s+|\s*:\s+/)
+  if (parts.length > 1 && titleWordCount(parts[0]) >= 4) {
+    let candidate = cleanText(parts[0])
+    if (!typeRe.test(candidate)) {
+      const tailWords = parts[1].split(/\s+/)
+      const extra = tailWords.slice(0, 2).join(' ')
+      if (typeRe.test(extra) && titleWordCount(`${candidate} ${extra}`) <= maxWords) {
+        candidate = `${candidate} ${extra}`
+      }
+    }
+    text = candidate
+    if (titleWordCount(text) <= maxWords) return text
+  }
+  if (text.includes(' & ')) {
+    const head = cleanText(text.split(' & ')[0])
+    if (titleWordCount(head) >= 4 && titleWordCount(head) <= maxWords) text = head
+  }
+  const yearless = text.replace(/(?:\s+|^)(?:19|20)\d{2}(?:[/–—-](?:19|20)?\d{2,4})?\s*$/u, '').trim()
+  if (yearless) text = yearless
+  if (titleWordCount(text) > maxWords) {
+    text = cleanText(text.replace(/\s+\d{1,2}(?:st|nd|rd|th)\b/i, ''))
+  }
+  const targetWords = 7
+  for (let pass = 0; pass < 3 && titleWordCount(text) > targetWords; pass++) {
+    const matches = Array.from(text.matchAll(TITLE_WORD_RE))
+    if (matches.length <= 4) break
+    let cutAt: string | null = null
+    for (let i = matches.length - 2; i >= 3; i--) {
+      const m = matches[i]
+      if (!/^(?:for|at|in|of|with|from|by|on|to)$/i.test(m[0])) continue
+      const idx = m.index ?? 0
+      const head = text.slice(0, idx).replace(/[ ,;:–—/|&-]+$/u, '').trim()
+      const tail = text.slice(idx)
+      if (typeRe.test(head) || !typeRe.test(tail)) {
+        cutAt = head
+        break
+      }
+    }
+    if (!cutAt || cutAt === text || titleWordCount(cutAt) < 3) break
+    text = cutAt
+  }
+  const matches = Array.from(text.matchAll(TITLE_WORD_RE))
+  if (matches.length > maxWords) {
+    const last = matches[maxWords - 1]
+    text = text.slice(0, (last.index ?? 0) + last[0].length).replace(/[ ,;:–—/&|-]+$/u, '')
+  }
+  while (true) {
+    const words = Array.from(text.matchAll(TITLE_WORD_RE))
+    if (!words.length) break
+    const last = words[words.length - 1]
+    if (!TITLE_DANGLING.has(last[0].toLowerCase())) break
+    text = text.slice(0, last.index ?? 0).replace(/[ ,;:–—/&|-]+$/u, '')
+  }
+  return text.replace(/^[ ,;:–—/|-]+|[ ,;:–—/|-]+$/gu, '').trim()
+}
+
 export function formatValueLedTitle(title: unknown, opp: ValueTitleContext): string {
   const base = stripValuePrefix(title)
   const label = fundingValueLabel(opp)
   if (!base) return label
-  return label ? `${label} ${base}` : base
+  return shortenTitle(label ? `${label} ${base}` : base)
 }

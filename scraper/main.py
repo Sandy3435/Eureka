@@ -355,7 +355,7 @@ _ASSET_EXT_RE = re.compile(r"(?i)\.(css|js|mjs|ico|png|jpe?g|gif|svg|webp|woff2?
 _PROGRAM_HINT_RE = re.compile(
     r"(?i)(scholarship|scholar|fellow|stipend|studentship|bursar|grant|award|"
     r"internship|apply|application|opportunit|fund|programme|program|course|"
-    r"degree|study|admission|tuition|aid)"
+    r"degree|study|admission|tuition|aid|conference|competition|workshop|volunteer)"
 )
 # Funding-specific hint: used to rank same-site links on an official hub page so we
 # pick scholarship pages over generic "degree programmes" navigation.
@@ -951,7 +951,7 @@ def directory_official_links(page_url: str, links: list[str], max_links: int = 6
             score += 2
         if re.search(
             r"apply|scholarship|fellowship|grant|internship|program|programme|"
-            r"admission|financial.aid|funding|award|mastercard|scholars",
+            r"admission|financial.aid|funding|award|workshop|volunteer|mastercard|scholars",
             u.lower(),
         ):
             score += 2
@@ -1028,7 +1028,7 @@ def aggregator_post_links(page_url: str, links: list[str], max_links: int = 8) -
             dated.append(lnk)
         elif re.search(
             r"/opportunit|/scholarship|/fellow|/internship|/vacanc|/award|/grant|"
-            r"/conference|/contest|/competition",
+            r"/conference|/contest|/competition|/workshop|/volunteer",
             path,
         ) and path.count("/") >= 3:
             keyword.append(lnk)
@@ -1143,7 +1143,7 @@ def sitemap_candidates(sitemap_url: str, max_urls: int = MAX_SITEMAP_URLS) -> li
                 break
 
     # Sitemaps list every page on a site, so score for opportunity-like slugs.
-    strong = re.compile(r"scholarship|fellowship|studentship|bursar|grant|award|apply|application", re.I)
+    strong = re.compile(r"scholarship|fellowship|studentship|bursar|grant|award|apply|application|workshop|volunteer", re.I)
     funding = re.compile(r"scholarship|fellowship|studentship|bursar|grant", re.I)
     dated = re.compile(r"20(2[6-9])")
     old_year = re.compile(r"20(1\d|2[0-5])")

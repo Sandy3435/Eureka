@@ -589,8 +589,12 @@ export function benefitHeadline(opp: Opportunity): string {
         return 'Gain a fully funded internship through this opportunity.'
       case 'Grant':
         return 'Secure a fully funded grant through this opportunity.'
-      case 'Awards':
+      case 'Award':
         return 'Win recognition and support through this award.'
+      case 'Workshop':
+        return 'Build practical skills with this fully funded workshop.'
+      case 'Volunteer':
+        return 'Contribute your time and skills through this opportunity.'
       case 'Exchange':
       case 'Conference':
         return 'Secure a fully funded international experience.'
@@ -622,8 +626,12 @@ export function benefitHeadline(opp: Opportunity): string {
       return 'Gain real experience through this internship.'
     case 'Grant':
       return 'Bring your idea to life with this grant.'
-    case 'Awards':
+    case 'Award':
       return 'Put your work forward for this award.'
+    case 'Workshop':
+      return 'Build practical skills through this workshop.'
+    case 'Volunteer':
+      return 'Make an impact through this volunteer opportunity.'
     case 'Competition':
       return 'Put your work in front of the judges.'
     case 'Conference':
@@ -831,8 +839,12 @@ export function categoryIcon(category: string): string {
       return 'business_center'
     case 'Grant':
       return 'payments'
-    case 'Awards':
+    case 'Award':
       return 'emoji_events'
+    case 'Workshop':
+      return 'build'
+    case 'Volunteer':
+      return 'volunteer_activism'
     case 'Conference':
       return 'groups'
     case 'Competition':
@@ -854,8 +866,12 @@ export function categoryTagline(category: string): string {
       return 'Career experience'
     case 'Grant':
       return 'Project funding'
-    case 'Awards':
+    case 'Award':
       return 'Award & recognition'
+    case 'Workshop':
+      return 'Hands-on learning'
+    case 'Volunteer':
+      return 'Service & advocacy'
     case 'Conference':
       return 'Global gathering'
     case 'Competition':

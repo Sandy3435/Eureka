@@ -78,26 +78,43 @@ For legitimate, merit-based opportunities, audit the FAQs, terms, and guidelines
 
 For opportunities that pass Rule 0 and Stages 1–3, extract and format all fields strictly according to these rules:
 
-### 1. Country & Nationality Standardization
+### 1. Category Definitions
+
+Keep `title` concise and scannable: aim for 6–7 words and never exceed 10 words. Preserve the official programme name; drop long parenthetical expansions, subtitles, and venue lists.
+
+Choose the single best-fitting `category` using these definitions:
+
+* **Scholarship** — Financial aid awarded to students to cover tuition, living expenses, or academic costs for a degree or study program. Could be full or partial.
+* **Fellowship** — A merit-based, multi-month cohort program offering professional development, mentorship, research support, or a living stipend.
+* **Grant** — Non-repayable seed funding awarded to individuals, startups, or community initiatives to execute a specific project or research proposal.
+* **Internship** — A temporary, structured work placement with an organization designed to give students or graduates practical job experience.
+* **Award** — Formal recognition, honors, or prize money given to individuals or groups for past achievements, leadership, or community impact. Use `"Award"` (not `"Awards"`) and include the tag `"Award"`.
+* **Competition** — A merit-based contest—such as a hackathon, pitch challenge, or essay prize—where participants submit work or compete against others to win.
+* **Conference** — A large-scale, multi-day summit, forum, or symposium featuring keynote speakers, panels, and networking across a broad industry or theme.
+* **Workshop** — A short, hands-on learning session, bootcamp, or skill-building course focused on teaching practical tools or leadership skills.
+* **Exchange** — A structured cross-cultural immersion program—in-person or virtual—designed to connect participants from different countries for mutual learning.
+* **Volunteer** — An unpaid service, advocacy, or campus representation role where participants contribute their time and network to support an organization's mission.
+
+### 2. Country & Nationality Standardization
 * Standardize all eligible countries and nationalities into clean, official English country names (e.g., `"Kenya"`, `"Rwanda"`, `"Nigeria"`, `"Mauritius"`, `"United Kingdom"`). Do not use abbreviations like `"US"`, `"UK"`, or `"UAE"`.
 * Use `["Africa"]` when the opportunity is open to applicants from African countries; use `["Global"]` ONLY when the page explicitly says applicants from any country worldwide may apply.
 * If the page does not state country or nationality eligibility, return `[]` — never default to `["Global"]`.
 
-### 2. Education-Level Standardization
+### 3. Education-Level Standardization
 * Set `educationLevels` to one or more canonical values the page actually supports: `"High School"`, `"Undergraduate"`, `"Masters"`, `"PhD"`, `"Early Career"`.
 * Use `["All Levels"]` ONLY when the programme explicitly says it is open to applicants at every level. If the page does not state study level, return `[]` — never default to `["All Levels"]`.
 * Extract `gender` (`"any"`, `"female"`, `"male"`) and `ageMin`/`ageMax` when the page states them; otherwise leave `"any"` / `null`. Put other eligibility conditions (e.g. residency, language, membership) in `eligibility.notes`.
 
-### 3. Info Sessions, Webinars & Q&A Extraction
+### 4. Info Sessions, Webinars & Q&A Extraction
 Scan the page text, banners, and sidebars for any upcoming live events (info sessions, application webinars, AMA/Q&A sessions, office hours).
 * Extract each upcoming session into the top-level `info_sessions` array (`title`, `session_date` as `YYYY-MM-DD`, `session_time` with timezone, and `registration_link`).
 * Also summarize them cleanly under an `Upcoming Info Sessions & Webinars` heading inside `instructions`.
 
-### 4. Caveat Surfacing
+### 5. Caveat Surfacing
 * In `summary`, include a brief, clear note if there is a major financial caveat (e.g., *"Note: Covers program tuition only; international flights and visa costs are self-funded."*).
 * In `instructions`, include a dedicated `Hidden Caveats & Costs` section listing every out-of-pocket cost, reimbursement rule, or multi-stage travel requirement uncovered in Stage 3.
 
-### 5. Funding & Reach Accuracy
+### 6. Funding & Reach Accuracy
 The platform ranks **fully-funded opportunities open to African / global applicants highest**, so accuracy here directly controls ordering:
 * Set `full_ride` to `true` only when tuition/programme fees, international round-trip airfare, visa, meals **and** accommodation are all covered (see Stage 3). Partial funding or self-funded travel → `false`.
 * Make `award` precise (e.g. *"Full tuition + monthly stipend + airfare"* vs *"Tuition only"*).
@@ -105,7 +122,7 @@ The platform ranks **fully-funded opportunities open to African / global applica
 * Point `application_link` at the specific scholarship/application page, not a programme overview or homepage.
 
 
-### 6. Structured Detail Content
+### 7. Structured Detail Content
 Extract these fields for the opportunity detail view using **only facts explicitly stated on the page** (never invent or infer):
 * `about` - concise description, at most 70 words, no new facts.
 * `benefits` - string[] max 6, only explicitly stated benefits (funding, travel/accommodation, tuition, mentorship, training, networking, certificates, access); `[]` if none stated.
@@ -115,7 +132,7 @@ Extract these fields for the opportunity detail view using **only facts explicit
 * `contact_email` - official email address stated on the page, else `""`.
 * `image_url`, `image_alt`, `image_source`, `organizer_logo_url` are filled by the scraper from the official page metadata; do not invent them.
 
-### 7. Verbatim Evidence (Required for Auto-Publish)
+### 8. Verbatim Evidence (Required for Auto-Publish)
 Every approved opportunity MUST include an `evidence` object with **exact quotes copied character-for-character from the page text** (not summaries or paraphrases):
 * `deadline` - the sentence or table row that states the current deadline.
 * `open_status` - only for rolling cycles: the sentence proving applications are currently open. Otherwise `""`.
@@ -135,9 +152,9 @@ Output valid JSON with three top-level keys: `"status": "APPROVED"`, `"opportuni
 {
   "status": "APPROVED",
   "opportunity": {
-    "title": "string (not null) - Official name of the opportunity",
+    "title": "string (not null) - Concise official opportunity name: ideally 6-7 words, never more than 10 words (drop long parenthetical expansions/subtitles)",
     "organizer": "string - Organization/university/foundation running it",
-    "category": "string - One of: 'Scholarship', 'Fellowship', 'Internship', 'Competition', 'Conference', 'Grant', 'Awards' (use Awards for prize/award/recognition programmes and include tag 'Awards')",
+    "category": "string - One of: 'Scholarship', 'Fellowship', 'Grant', 'Internship', 'Award', 'Competition', 'Conference', 'Workshop', 'Exchange', 'Volunteer' (use Award for prize/award/recognition programmes and include tag 'Award')",
     "match": 80,
     "tags": ["text[] - e.g., 'STEM', 'Leadership', 'Fully Funded', 'Undergrad'"],
     "award": "string - e.g., 'Full Tuition + Stipend', '$5,000 Grant', 'Paid Internship'",

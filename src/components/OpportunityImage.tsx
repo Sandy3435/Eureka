@@ -184,7 +184,7 @@ export default function OpportunityImage({
     <div
       role="img"
       aria-label={`${opp.title} — Eureka cover`}
-      className={`relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-[linear-gradient(145deg,#0b2a66_0%,#0d47b8_55%,#0061EF_100%)] text-white ${className}`}
+      className={`relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-[linear-gradient(145deg,#0b2a66_0%,#0d47b8_55%,#0061EF_100%)] pb-8 pt-1 text-white ${className}`}
     >
       <div aria-hidden="true" className="eureka-media-grid absolute inset-0 opacity-35" />
       <span

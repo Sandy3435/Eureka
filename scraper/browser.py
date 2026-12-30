@@ -206,16 +206,45 @@ _MEDIA_EXTRACT_JS = r"""() => {
       type: l.getAttribute('type') || '',
     };
   }).filter(x => x.url && /^https?:/i.test(x.url));
+  const bestFromSrcset = (raw) => {
+    const parts = String(raw || '').split(',').map(s => s.trim()).filter(Boolean).map(s => {
+      const bits = s.split(/\s+/);
+      const u = bits[0] || '';
+      const d = bits[1] || '';
+      let score = 1;
+      const w = /^(\d+)w$/i.exec(d);
+      const x = /^([\d.]+)x$/i.exec(d);
+      if (w) score = parseInt(w[1], 10) || 1;
+      else if (x) score = Math.round((parseFloat(x[1]) || 1) * 1000);
+      return { u, score };
+    }).filter(x => x.u);
+    if (!parts.length) return '';
+    parts.sort((a, b) => b.score - a.score);
+    return parts[0].u;
+  };
   const imgs = [...document.querySelectorAll('img')].map(img => {
-    const srcs = (img.getAttribute('srcset') || '').split(',').map(s => s.trim().split(/\s+/)[0]).filter(Boolean);
-    const cur = img.currentSrc || img.getAttribute('src') || srcs[srcs.length - 1] || '';
+    const srcsetBest = bestFromSrcset(img.getAttribute('srcset') || '');
+    let pictureBest = '';
+    let pictureAlt = '';
+    const pic = img.closest('picture');
+    if (pic) {
+      const picImg = pic.querySelector('img');
+      if (picImg && picImg.alt) pictureAlt = picImg.alt || '';
+      for (const source of [...pic.querySelectorAll('source')]) {
+        const b = bestFromSrcset(source.getAttribute('srcset') || '');
+        if (b) { pictureBest = b; break; }
+      }
+    }
+    const cur = img.currentSrc || img.getAttribute('src') || pictureBest || srcsetBest || '';
     const rect = img.getBoundingClientRect();
-    const hint = ((img.className && img.className.baseVal !== undefined ? img.className.baseVal : img.className) || '') + ' ' + (img.id || '') + ' ' + (img.alt || '') + ' ' + cur;
+    const hint = ((img.className && img.className.baseVal !== undefined ? img.className.baseVal : img.className) || '') + ' ' + (img.id || '') + ' ' + (img.alt || pictureAlt || '') + ' ' + cur;
     return {
       src: img.getAttribute('src') ? abs(img.getAttribute('src')) : '',
       currentSrc: cur ? abs(cur) : '',
-      bestSrcset: srcs.length ? abs(srcs[srcs.length - 1]) : '',
-      alt: img.alt || '',
+      bestSrcset: abs(srcsetBest || pictureBest || '' || ''),
+      srcset: abs(srcsetBest || ''),
+      pictureSrcset: abs(pictureBest || ''),
+      alt: img.alt || pictureAlt || '',
       width: parseInt(img.getAttribute('width') || '0', 10) || 0,
       height: parseInt(img.getAttribute('height') || '0', 10) || 0,
       naturalWidth: img.naturalWidth || 0,
@@ -267,7 +296,7 @@ _MEDIA_EXTRACT_JS = r"""() => {
 }"""
 
 
-def render_media(url: str, timeout_ms: int = 25000, wait_ms: int = 1200) -> dict:
+def render_media(url: str, timeout_ms: int = 12000, wait_ms: int = 700) -> dict:
     """Full headless render (images + CSS enabled) for cover/logo extraction.
 
     Returns ``{url, title, html, meta, jsonld, icons, images, backgrounds, videos, error}``.
@@ -299,13 +328,41 @@ def render_media(url: str, timeout_ms: int = 25000, wait_ms: int = 1200) -> dict
     page = None
     try:
         page = context.new_page()
-        page.goto(url, timeout=timeout_ms, wait_until="load")
+        page.goto(url, timeout=timeout_ms, wait_until="domcontentloaded")
         try:
-            page.wait_for_load_state("networkidle", timeout=4500)
+            page.wait_for_load_state("networkidle", timeout=2500)
         except Exception:  # noqa: BLE001
             pass
         if wait_ms:
             page.wait_for_timeout(wait_ms)
+        # Trigger lazy-loaded hero images, wait for in-flight images, then return
+        # to the top before reading the rendered DOM.
+        try:
+            page.evaluate(
+                """async () => {
+                  try {
+                    const h = Math.max(document.body ? document.body.scrollHeight : 0,
+                                        document.documentElement ? document.documentElement.scrollHeight : 0);
+                    window.scrollTo(0, Math.min(Math.max(420, Math.round(h * 0.35)), 1100));
+                    await new Promise(r => setTimeout(r, 300));
+                    const pending = [...document.images].filter(img => !img.complete);
+                    if (pending.length) {
+                      await Promise.race([
+                        Promise.all(pending.map(img => new Promise(res => {
+                          img.addEventListener('load', res, { once: true });
+                          img.addEventListener('error', res, { once: true });
+                          setTimeout(res, 1200);
+                        }))),
+                        new Promise(r => setTimeout(r, 1200)),
+                      ]);
+                    }
+                    window.scrollTo(0, 0);
+                    await new Promise(r => setTimeout(r, 80));
+                  } catch (e) {}
+                }"""
+            )
+        except Exception:  # noqa: BLE001
+            pass
         data = page.evaluate(_MEDIA_EXTRACT_JS) or {}
         out["url"] = str(data.get("url") or page.url or url)
         out["title"] = str(data.get("title") or "")

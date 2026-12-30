@@ -88,21 +88,29 @@ test('constants and option labels match the public discovery configuration', () 
     [
       ['Scholarship', 'Scholarships'],
       ['Fellowship', 'Fellowships'],
-      ['Internship', 'Internships'],
       ['Grant', 'Grants'],
-      ['Awards', 'Awards'],
-      ['Conference', 'Conferences'],
+      ['Internship', 'Internships'],
+      ['Award', 'Award'],
       ['Competition', 'Competitions'],
+      ['Conference', 'Conferences'],
+      ['Workshop', 'Workshops'],
       ['Exchange', 'Exchanges'],
+      ['Volunteer', 'Volunteer'],
     ],
+  )
+  assert.equal(
+    CATEGORY_OPTIONS.every((option) => typeof option.description === 'string' && option.description.length > 20),
+    true,
   )
   assert.deepEqual(QUICK_CATEGORY_IDS, [
     'Scholarship',
     'Fellowship',
     'Internship',
     'Grant',
-    'Awards',
+    'Award',
     'Conference',
+    'Workshop',
+    'Volunteer',
   ])
   assert.deepEqual(FUNDING_OPTIONS.map((o) => o.label), [
     'Fully funded',
@@ -269,13 +277,35 @@ test('effectiveCategory and matchesCategory normalize plurals and handle Exchang
   assert.equal(matchesCategory(tagExchange, 'Exchange'), true)
   assert.equal(effectiveCategory(tagExchange), 'Exchange')
 
-  // Awards category + award/prize mentions (title or tag) both match Awards.
-  assert.equal(effectiveCategory(makeOpp({ category: 'Awards' })), 'Awards')
-  assert.equal(effectiveCategory(makeOpp({ category: 'award' })), 'Awards')
-  assert.equal(matchesCategory(makeOpp({ category: 'Competition', title: 'Commonwealth Youth Awards' }), 'Awards'), true)
-  assert.equal(matchesCategory(makeOpp({ category: 'Grant', tags: ['Awards'] }), 'Awards'), true)
-  assert.equal(matchesCategory(makeOpp({ category: 'Competition', title: 'Essay Contest' }), 'Awards'), false)
-  assert.equal(matchesCategory(makeOpp({ category: 'Scholarship', tags: ['Automatic Award'] }), 'Awards'), false)
+  // Award category + award/prize mentions (title or tag) both match Award.
+  assert.equal(effectiveCategory(makeOpp({ category: 'Award' })), 'Award')
+  assert.equal(effectiveCategory(makeOpp({ category: 'Awards' })), 'Award')
+  assert.equal(effectiveCategory(makeOpp({ category: 'award' })), 'Award')
+  assert.equal(matchesCategory(makeOpp({ category: 'Competition', title: 'Commonwealth Youth Awards' }), 'Award'), true)
+  assert.equal(matchesCategory(makeOpp({ category: 'Grant', tags: ['Awards'] }), 'Award'), true)
+  assert.equal(matchesCategory(makeOpp({ category: 'Competition', title: 'Essay Contest' }), 'Award'), false)
+  assert.equal(matchesCategory(makeOpp({ category: 'Scholarship', tags: ['Automatic Award'] }), 'Award'), false)
+
+  // New Workshop and Volunteer categories normalize from plural/verb variants.
+  assert.equal(effectiveCategory(makeOpp({ category: 'workshops' })), 'Workshop')
+  assert.equal(effectiveCategory(makeOpp({ category: 'volunteering' })), 'Volunteer')
+  assert.equal(matchesCategory(makeOpp({ category: 'Workshop' }), 'Workshop'), true)
+  assert.equal(matchesCategory(makeOpp({ category: 'Volunteer' }), 'Volunteer'), true)
+})
+
+test('parseDiscoveryParams keeps legacy Awards URLs working and accepts new categories', () => {
+  assert.deepEqual(
+    parseDiscoveryParams(new URLSearchParams('category=Awards')).categories,
+    ['Award'],
+  )
+  assert.deepEqual(
+    parseDiscoveryParams(new URLSearchParams('category=Workshop,Volunteer')).categories,
+    ['Workshop', 'Volunteer'],
+  )
+  assert.equal(
+    buildDiscoveryParams(emptyFilters({ categories: ['Award'] })).get('category'),
+    'Award',
+  )
 })
 
 test('matchesAudience covers education levels, youth age, and women', () => {

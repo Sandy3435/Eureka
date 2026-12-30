@@ -1578,16 +1578,18 @@ def test_picture_srcset_inherits_img_alt_text():
     assert cand.alt == "Summer Program 2027 poster"
 
 
-def test_awards_category_allows_trophy_and_medal_photos():
+def test_award_category_allows_trophy_and_medal_photos():
     photo = Image.open(io.BytesIO(make_image(1200, 630, color=(180, 140, 30))))
     verdict = media.classify_photo_content(
         photo,
         url="https://example.org/winner-holding-trophy.jpg",
         alt="Winner holding a golden trophy at an award ceremony",
         title="Commonwealth Youth Awards",
-        category="Awards",
+        category="Award",
         use_ai=False,
     )
     assert verdict["accepted"] is True and verdict["kind"] == "award"
-    qs = media.stock_queries("Awards", "Commonwealth Youth Awards 2027")
+    qs = media.stock_queries("Award", "Commonwealth Youth Awards 2027")
     assert any("troph" in q for q in qs[:5])
+    # Legacy rows saved as "Awards" still resolve to the same imagery.
+    assert media.stock_queries("Awards", "Commonwealth Youth Awards 2027")[:5] == qs[:5]

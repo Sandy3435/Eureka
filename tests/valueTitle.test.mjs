@@ -4,7 +4,9 @@ import {
   extractFundingAmount,
   formatValueLedTitle,
   fundingValueLabel,
+  shortenTitle,
   stripValuePrefix,
+  titleWordCount,
 } from '../src/lib/valueTitle.ts'
 
 test('value-led titles mirror the scraper rules', () => {
@@ -27,6 +29,29 @@ test('value-led titles mirror the scraper rules', () => {
   assert.equal(extractFundingAmount('$10 registration fee'), '')
   assert.equal(extractFundingAmount('a $22 application fee'), '')
   assert.equal(extractFundingAmount('weekly contribution to $350 per week'), '')
+})
+
+test('value-led titles are capped at ten words and drop secondary subtitles', () => {
+  const long = formatValueLedTitle(
+    '310 EUR/month Ghent University Special Research Fund - Doctoral Scholarships for Candidates from the Global South 2027',
+    { award: '310 EUR/month' },
+  )
+  assert.ok(titleWordCount(long) <= 10)
+  assert.ok(long.startsWith('310 EUR/month Ghent University'))
+  assert.ok(long.includes('Scholarships'))
+
+  const out = formatValueLedTitle(
+    'African STARS Fellowship Programme - Advanced and Translational Training (ATT) Fellowship 2027',
+    { fullRide: true },
+  )
+  assert.equal(out, 'Fully Funded African STARS Fellowship Programme')
+  assert.ok(titleWordCount(out) <= 10)
+
+  const truncated = shortenTitle(
+    'Fully Funded Sustainability and Conservation Science Postdoctoral Fellowship at the University of Pennsylvania',
+  )
+  assert.ok(titleWordCount(truncated) <= 10)
+  assert.ok(!/\b(?:and|for|of|the|with|at)$/i.test(truncated))
 })
 
 test('value prefixes are idempotent and partial schemes are not overclaimed', () => {

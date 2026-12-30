@@ -342,6 +342,36 @@ def test_value_led_titles_lead_with_full_funding_or_headline_amount():
     ) == "1,500 USD PIN@20 Essay Competition"
 
 
+def test_titles_are_shortened_to_at_most_ten_words():
+    long_title = (
+        "310 EUR/month Ghent University Special Research Fund - Doctoral Scholarships "
+        "for Candidates from the Global South 2027"
+    )
+    out = quality.format_value_led_title(long_title, {"award": "310 EUR/month"})
+    assert quality.title_word_count(out) <= 10
+    assert out.startswith("310 EUR/month Ghent University")
+    assert "Scholarships" in out
+
+    out2 = quality.format_value_led_title(
+        "African STARS Fellowship Programme - Advanced and Translational Training "
+        "(ATT) Fellowship 2027",
+        {"full_ride": True},
+    )
+    assert out2 == "Fully Funded African STARS Fellowship Programme"
+    assert quality.title_word_count(out2) <= 10
+
+    for title in (
+        "Fully Funded Sustainability and Conservation Science Postdoctoral Fellowship "
+        "at the University of Pennsylvania",
+        "Up to 600 USD Leadership & Advocacy for Women in Africa (LAWA) Fellowship Program 2027/2028",
+        "UN DESA Fellowships Programme for Technical Cooperation Capacity Building and "
+        "Human Resources Development",
+    ):
+        short = quality.shorten_title(title)
+        assert quality.title_word_count(short) <= 10
+        assert short.split()[-1].lower() not in {"and", "for", "of", "the", "with", "at"}
+
+
 def test_value_led_titles_do_not_overclaim_or_duplicate_prefixes():
     # Partial or ambiguous schemes must not be labelled Fully Funded.
     for award in (

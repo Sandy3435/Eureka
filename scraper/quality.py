@@ -56,7 +56,8 @@ _GENERIC_PROGRAM_WORDS = {
     "with", "call", "calls", "applications", "application", "apply", "open", "now",
     "opportunity", "opportunities", "program", "programs", "programme", "programmes",
     "scholarship", "scholarships", "scholar", "scholars", "fellowship", "fellowships",
-    "fellow", "fellows", "award", "awards", "grant", "grants", "funded", "funding",
+    "fellow", "fellows", "award", "awards", "grant", "grants", "workshop", "workshops",
+    "volunteer", "volunteers", "volunteering", "funded", "funding",
     "full", "fully", "partial", "partially", "international", "student", "students",
     "undergraduate", "undergrad", "graduate", "postgraduate", "master", "masters",
     "phd", "doctoral", "doctorate", "study", "studies", "cohort", "cycle", "edition",
@@ -959,13 +960,111 @@ def funding_value_label(opp: dict) -> str:
     return extract_funding_amount(opp.get("award"))
 
 
+MAX_TITLE_WORDS = 10
+_TITLE_WORD_RE = re.compile(
+    r"\d{1,3}(?:,\d{3})+(?:\.\d+)?\+?(?:/\w+)?"
+    r"|\d+(?:\.\d+)?\+?(?:/\w+)?"
+    r"|[^\W\d_]+(?:['’\-/.][^\W\d_]+)*",
+    re.UNICODE,
+)
+_TITLE_DANGLING = {
+    "a", "an", "and", "at", "by", "for", "from", "in", "into", "of", "on", "or",
+    "the", "to", "with", "&", "–", "—", "-",
+}
+
+
+def title_word_count(title: object) -> int:
+    """Count real title words (punctuation separators and slash years count once)."""
+    return len(_TITLE_WORD_RE.findall(_title_text(title)))
+
+
+def shorten_title(title: object, *, max_words: int = MAX_TITLE_WORDS) -> str:
+    """Keep titles scannable: aim for 6-7 words and never exceed 10."""
+    text = _title_text(title)
+    if not text or title_word_count(text) <= max_words:
+        return text
+    # Drop long parenthetical expansions/subtitles first; keep the core name.
+    text = re.sub(r"\s*\([^)]*\)", "", text)
+    text = _title_text(text)
+    if title_word_count(text) <= max_words:
+        return text
+    # A dash/colon subtitle is usually secondary detail (e.g. track names).
+    type_re = re.compile(
+        r"(?i)\b(?:scholarships?|fellowships?|programmes?|programs?|awards?|prizes?|"
+        r"grants?|internships?|competitions?|conferences?|workshops?|exchanges?|"
+        r"volunteers?|challenges?|summits?|forums?|courses?)\b"
+    )
+    parts = re.split(r"\s+[–—-]\s+|\s*:\s+", text, maxsplit=1)
+    if len(parts) == 2 and title_word_count(parts[0]) >= 4:
+        candidate = _title_text(parts[0])
+        if not type_re.search(candidate):
+            tail_words = parts[1].split()
+            extra = " ".join(tail_words[:2])
+            if type_re.search(extra) and title_word_count(f"{candidate} {extra}") <= max_words:
+                candidate = f"{candidate} {extra}"
+        if title_word_count(candidate) <= max_words:
+            return candidate
+    # Prefer a clean earlier boundary over cutting mid-name: trim a trailing
+    # descriptive clause ("at the ...", "for the ...", "& ...") when the core
+    # already names the opportunity type.
+    if " & " in text and title_word_count(text.split(" & ", 1)[0]) >= 4:
+        head = _title_text(text.split(" & ", 1)[0])
+        if title_word_count(head) <= max_words:
+            text = head
+    # Drop a trailing cycle/year first; it is never part of the core name.
+    yearless = re.sub(
+        r"(?:\s+|^)(?:19|20)\d{2}(?:[/–—-](?:19|20)?\d{2,4})?\s*$", "", text
+    ).strip()
+    if yearless:
+        text = yearless
+    # Edition ordinals ("4th", "12th") are optional once the title is long.
+    if title_word_count(text) > max_words:
+        text = _title_text(re.sub(r"\s+\d{1,2}(?:st|nd|rd|th)\b", "", text, count=1))
+    # Prefer a clean earlier boundary when the result is still long: trim
+    # trailing descriptive clauses ("at the ...", "for the ...", "& ...").
+    target_words = 7
+    for _ in range(3):
+        if title_word_count(text) <= target_words:
+            break
+        words_matches = list(_TITLE_WORD_RE.finditer(text))
+        if len(words_matches) <= 4:
+            break
+        cut_at = None
+        for m in reversed(words_matches[3:-1]):
+            if m.group(0).lower() in {"for", "at", "in", "of", "with", "from", "by", "on", "to"}:
+                head = text[:m.start()].strip(" ,;:–—-/|&")
+                tail = text[m.start():]
+                if type_re.search(head) or not type_re.search(tail):
+                    cut_at = head
+                    break
+        if not cut_at or cut_at == text or title_word_count(cut_at) < 3:
+            break
+        text = cut_at
+    # Hard cap at max_words while preserving the leading value + core name.
+    matches = list(_TITLE_WORD_RE.finditer(text))
+    if len(matches) > max_words:
+        end = matches[max_words - 1].end()
+        text = text[:end].rstrip(" ,;:–—-/&|")
+    # Remove dangling trailing connectors left by the cut.
+    while True:
+        words = _TITLE_WORD_RE.findall(text)
+        if not words:
+            break
+        last_match = list(_TITLE_WORD_RE.finditer(text))[-1]
+        if last_match.group(0).lower() not in _TITLE_DANGLING:
+            break
+        text = text[:last_match.start()].rstrip(" ,;:–—-/&|")
+    return text.strip(" ,;:–—-/|")
+
+
 def format_value_led_title(title: object, opp: dict) -> str:
-    """Return a value-led title built from the un-prefixed base title."""
+    """Return a concise value-led title built from the un-prefixed base title."""
     base = strip_value_prefix(title)
     label = funding_value_label(opp)
     if not base:
         return label
-    return f"{label} {base}".strip() if label else base
+    combined = f"{label} {base}".strip() if label else base
+    return shorten_title(combined)
 
 
 def apply_value_led_title(opp: dict) -> dict:

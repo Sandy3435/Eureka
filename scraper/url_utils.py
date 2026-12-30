@@ -96,7 +96,7 @@ _PROGRAM_HINT_RE = re.compile(
     r"(?i)(scholarship|scholar|fellow|stipend|studentship|bursar|grant|award|"
     r"internship|apply|application|opportunit|fund|programme|program|course|"
     r"degree|study|admission|tuition|aid|cohort|vacanc|conference|summit|"
-    r"competition|contest|training|call[-_]for)"
+    r"competition|contest|training|workshop|volunteer|call[-_]for)"
 )
 _FUNDING_HINT_RE = re.compile(
     r"(?i)(scholarship|scholar|fellow|stipend|studentship|bursar|grant|award|"
@@ -105,8 +105,8 @@ _FUNDING_HINT_RE = re.compile(
 _OPPORTUNITY_HINT_RE = re.compile(
     r"(?i)(scholarship|scholar|fellow|stipend|studentship|bursar|grant|award|"
     r"financial-?aid|fund|apply|application|opportunit|internship|conference|"
-    r"summit|competition|contest|cohort|programme|program|training|call[-_]for|"
-    r"vacanc|job)"
+    r"summit|competition|contest|cohort|programme|program|training|workshop|"
+    r"volunteer|call[-_]for|vacanc|job)"
 )
 
 
@@ -291,7 +291,8 @@ def resolve_official_link(post_url: str, links: list[str]) -> str | None:
 # Sitemap / listing scoring helpers -----------------------------------------
 _STRONG_SITEMAP_RE = re.compile(
     r"scholarship|fellowship|studentship|bursar|grant|award|apply|application|"
-    r"opportunit|internship|conference|summit|competition|contest|cohort|vacanc",
+    r"opportunit|internship|conference|summit|competition|contest|cohort|"
+    r"workshop|volunteer|vacanc",
     re.I,
 )
 _FUNDING_SITEMAP_RE = re.compile(
