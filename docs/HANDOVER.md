@@ -596,4 +596,31 @@ python scraper/backfill_media.py --force --ids <id1>,<id2>
 Remaining known gap: **96 logo-card fallbacks** (57 published / 39 drafts) where no
 verified real official photo passed quality/vision checks (many are behind
 application portals or only expose logos/flyers). Next cleanup pass should target
-those 96 with the expanded portal blocklist + _search_official_context.
+those 96 with the expanded portal blocklist + `_search_official_context`.
+
+### Guardrails — do not repeat these mistakes
+
+- Never insert/import opportunities with empty media fields; the UI will show a
+  monogram tile. Run the media resolver or `backfill_media.py` and verify with
+  `repair_media.py --verify` / the DB source counts.
+- Never use static `requests` alone to judge a JS site's media; trigger Playwright
+  on SPA shells or when no valid large photo is found.
+- Never add stock/Pexels/Wikimedia/web-search images as a cover fallback; the
+  approved fallback is `logo_card` with `manual_review:no_verified_photo`.
+- Never let form/application portals (Workday, SharePoint, Qualtrics, JotForm,
+  Submittable, Typeform, Smapply, Oracle Cloud, SuccessFactors, eRecruit, etc.)
+  become the official host; update both host blocklists and resolve the real
+  organiser site from the source link / hints / search.
+- Never import the aggregator's own images; use aggregator pages only to find the
+  official outbound page.
+- Never remove the `pb-8` bottom clearance in `OpportunityImage` fallback cards
+  (category tab overlap).
+- Keep title limits in sync across `quality.py`, `valueTitle.ts`, and the vetting
+  skill/prompt: 6–7 words preferred, hard cap 10.
+- Keep the public homepage order (Hero → Statement band → Live Catalog → How It
+  Works → FAQ), shared navbar item order (Home, Opportunities, How It Works, FAQ),
+  shared navbar scroll treatment/scroll-spy, compact two-sided footer, and the
+  10-category taxonomy (`Award` singular; legacy `Awards` normalises to it).
+- Run `python -m pytest -q` (125), `node --test tests/*.test.mjs` (49), and
+  `npm run build` before pushing; update this handover in the same commit as any
+  pipeline or public-site rule change.

@@ -236,6 +236,14 @@ exists. Auth pages share the same white base.
 **Marketing exception:** the public landing (see above) may use one pastel gradient band,
 a photographic hero and a black footer. Everything inside the signed-in app still follows
 the rules in this table.
+
+**Public-site guardrails:** never fork a second navbar/footer for `/opportunities`; both
+pages use `PublicHeader`/`PublicFooter` with the exact nav order `Home, Opportunities,
+How It Works, FAQ` and shared scroll treatment. Keep homepage order Hero → Statement band
+→ Live Catalog → How It Works → FAQ. Category filters show plain labels only (definitions
+live in data/AI prompts, not filter prose), `Award` is singular with legacy `Awards`
+normalised, and titles never exceed 10 words. Fallback media cards keep bottom clearance
+for the category tab.
 | 44px touch targets | Tiny icon-only controls without labels |
 
 ---

@@ -292,7 +292,7 @@ discovery surface adapted to Eureka's design system, without gating browsing beh
 - **All opportunities:** capped at 200 rows; default order interleaves newest and oldest;
   20 rows per page with numbered/Previous/Next pagination and a sign-in prompt at the end.
 - **Search and filters:** URL-backed keyword search (multi-token AND) plus multi-select
-  Category (7), Funding (fully = `full_ride` or explicit non-negated full-funding wording;
+  Category (originally 7; superseded by D-025 to 10 categories: Award, Workshop and Volunteer added), Funding (fully = `full_ride` or explicit non-negated full-funding wording;
   partial = other support signals; none = no support), Who it's for (high school,
   undergraduate, graduate, early-career, youth 35 & under, women & girls), Deadline windows
   (1 week / 1 month / 3 months / 6 months) and Sort by (default, newest, oldest, closing

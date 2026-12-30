@@ -308,15 +308,22 @@ AUTO_PUBLISH=1
 AUTO_PUBLISH_MIN_MATCH=75
 ALERT_WEBHOOK_URL=
 
-# Media pipeline (optional; defaults work with SUPABASE_* above)
+# Media pipeline (defaults work with SUPABASE_* above; stock/web-search is retired)
 MEDIA_ENABLED=1
 MEDIA_BUCKET=opportunity-media
 MEDIA_TIMEOUT_S=30
+MEDIA_HEADLESS=1                           # allow Playwright SPA/host render fallback
+MEDIA_VISION=1                             # Gemini vision relevance check when GEMINI_API_KEY is set
 # MEDIA_LOCAL_DIR=public/opportunity-media
 # MEDIA_PUBLIC_BASE=/opportunity-media
-# MEDIA_STOCK=1                            # free stock fallback (Wikimedia Commons default)
-# PEXELS_API_KEY=                          # optional; takes priority over Wikimedia Commons
+# MEDIA_VISION_CACHE=scraper/.state/media_vision_cache.json
 ```
+
+Media host discovery also uses `TINYFISH_API_KEY` when available (web search for
+the organiser's real domain, and managed fetch for bot-protected WordPress/WP
+JSON fallbacks). Do not add `MEDIA_STOCK`, Pexels/Wikimedia stock, or
+web-search image providers back into the cover pipeline: the fallback is a
+verified `logo_card`, never stock imagery.
 
 ## Fetch safety
 

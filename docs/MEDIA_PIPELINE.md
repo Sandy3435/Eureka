@@ -138,6 +138,46 @@ python -m pytest -q
 node --test tests/discovery.test.mjs tests/valueTitle.test.mjs tests/opportunityDetail.test.mjs
 ```
 
+## Guardrails — mistakes not to repeat
+
+- **Never rely on static HTML alone for cover extraction.** React/Vite/Next/
+  Webflow pages can return HTTP 200 with an empty shell (`#root`, `#__next`,
+  `#app`, Vite `/assets/index-*.js`). Trigger Playwright whenever static
+  extraction finds no valid large image or the SPA-shell detector fires; scroll
+  once for lazy images and check `img.complete` before reading the DOM.
+- **Never treat a form/application/referral portal as the official domain.**
+  Workday, SharePoint, Qualtrics, JotForm, Submittable, Typeform, Smapply,
+  Oracle Cloud, SuccessFactors, eRecruit, etc. are blocked from official host
+  resolution (`GENERIC_HOSTS` / `_BLOCKED_OFFICIAL_HOSTS`). If a new portal
+  appears, add it to both lists, then resolve the real organiser site from the
+  aggregator source link / organiser hint / web search.
+- **Never use an aggregator article's own image as the opportunity photo.**
+  Aggregator pages are only used to discover the outbound official link and
+  page text; official media comes from the official page, host homepage, or
+  official WordPress media API.
+- **Never reintroduce stock photos, web-search images or blank monogram tiles as
+  the default cover.** When no valid real official photo passes filtering, store
+  `image_source="logo_card"` (verified logo or 2-letter monogram badge on the
+  branded SVG canvas) and record `manual_review:no_verified_photo`.
+- **Never treat a tiny image/logo/flyer as a hero.** Keep the minimum
+  600x315 dimensions, aspect ratio 1.1–2.6, metadata/vision checks and
+  duplicate-host filtering; `picture/srcset` must choose the highest-resolution
+  variant, not the first or last arbitrary string.
+- **Never insert new opportunities with empty media fields.** The scraper runs
+  the media pipeline before insert; if rows ever arrive with `image_status =
+  missing` / empty `image_source`, run `backfill_media.py` immediately and verify
+  counts with `repair_media.py --verify`.
+- **Never remove fallback-card padding.** The bottom-left category tab overlaps
+  organizer text if `OpportunityImage` loses its `pb-8` clearance; browser-check
+  a forced fallback card after touching that component.
+- **Never trust `TINYFISH_API_KEY` as guaranteed.** The media fallbacks degrade to
+  direct HTTP + Playwright without it; keep timeouts bounded and avoid calling
+  managed fetch for every row unless the official host actually fails.
+- **Keep title rules in sync** across `scraper/quality.py`,
+  `src/lib/valueTitle.ts` and `.opencode/skills/scholarship-vetter/SKILL.md`.
+  The target is 6–7 words and the hard cap is 10; run `backfill_titles.py
+  --dry-run` after changing the shortener.
+
 ## 2026-12-30 SPA + full backfill results (proof)
 
 - Root cause: 276 rows had empty image fields (`image_source` empty,
