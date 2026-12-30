@@ -310,3 +310,77 @@ discovery surface adapted to Eureka's design system, without gating browsing beh
 gives admins explicit control over Featured picks without a second database, and keeps
 filtering/sorting/pagination deterministic and unit-tested (`tests/discovery.test.mjs`,
 24 tests).
+
+## D-024 — Shared public navbar, homepage order and compact footer (2026-12-30)
+
+**Decision:** use one `PublicHeader` and one `PublicFooter` across the marketing homepage
+and public discovery pages instead of separate implementations.
+
+- Navbar items are exactly `Home`, `Opportunities`, `How It Works`, `FAQ`.
+- Homepage section order is Hero → statement band → Live Catalog → How It Works → FAQ.
+  The hero and animated statement band content/design stay unchanged.
+- Navbar scroll treatment (flat sticky at top → rounded floating pill with shadow) is
+  shared across the homepage and `/opportunities`; scroll-spy underlines Home at the hero,
+  none at Live Catalog, How It Works/FAQ at those sections, and Opportunities on the
+  dedicated Opportunities page.
+- Homepage section links smooth-scroll in place; cross-page hash links scroll after
+  navigation; route changes reset scroll to top.
+- The footer is compact and two-sided: left = Eureka brand, existing tagline, visible
+  non-routing `WORK WITH US` button; right = contact email, TikTok/Instagram links/icons,
+  copyright, Privacy Policy, Terms of Use. The `WORK WITH US` button intentionally has no
+  route until that feature ships.
+- Live Catalog cards reuse the shared `OpportunityCard` at a larger marquee size to match
+  the dedicated Opportunities page.
+
+**Why:** removes the two divergent navbar experiences, keeps homepage navigation
+predictable, and reduces footer height without deleting existing contact/social/legal info.
+
+## D-025 — Category taxonomy and concise opportunity titles (2026-12-30)
+
+**Decision:**
+- Canonical public categories are: Scholarship, Fellowship, Grant, Internship, **Award**
+  (singular; legacy `Awards` URLs/values normalise to Award), Competition, Conference,
+  Workshop, Exchange, Volunteer.
+- The plain-language category definitions supplied by the owner are maintained in
+  `src/lib/discovery.ts` and the scraper vetting prompt/skill to guide classification of
+  future opportunities. They are not rendered as paragraph text inside the public filter
+  UI.
+- Opportunity titles lead with their funding value label (`Fully Funded` or ISO-currency
+  amount) and are shortened deterministically: target **6–7 words**, hard cap **10
+  words**. The rule lives in `scraper/quality.py`, the frontend mirror
+  `src/lib/valueTitle.ts`, and the AI vetting prompt/skill.
+- Backfilled 52+ existing titles; all 503 rows are ≤10 words.
+
+**Why:** gives users a consistent vocabulary for filtering, guides future scraping
+classification without cluttering the filters, and keeps cards scannable without losing
+the value-first title convention.
+
+## D-026 — Strict media recovery for SPAs + host-domain fallback (2026-12-30)
+
+**Decision:** extend the strict real-source media pipeline rather than reintroducing
+stock/search images or monogram cover cards:
+
+- Static extraction first (`og:image`, Twitter, JSON-LD, content `<img>`, highest-res
+  `<picture>/srcset`, CSS background).
+- Whenever static extraction finds no valid large photo or detects an SPA shell
+  (`#root`, `#__next`, `#app`, `<app-root>`, Vite `/assets/index-*.js`), render with
+  Playwright, scroll once for lazy images, wait for `img.complete`, and extract rendered
+  images/backgrounds/meta.
+- Before falling back, find the organiser's real domain/page via aggregator source links,
+  curated organiser hints, or TinyFish web search; inspect/render host homepage + `/about`;
+  for bot-protected WordPress sites use the official WP featured-media/media-library
+  endpoint and Jetpack CDN mirror. Common application portals (Workday, SharePoint,
+  Qualtrics, JotForm, Submittable, Typeform, Smapply, Oracle Cloud, SuccessFactors, etc.)
+  are never treated as official domains.
+- When no verified real photo exists, use the clean `logo_card` fallback and mark manual
+  review. Remove overlapping category-tab text by reserving bottom padding in fallback
+  cards (`OpportunityImage`).
+
+**Result (2026-12-30):** 276 empty/monogram cards → **0**; DB has **407 real source
+photos** and **96 logo-card fallbacks** (57 published / 39 drafts). The 96 fallbacks are
+intentional placeholders for listings with no verified real official photo; a later pass
+can retry them with the expanded portal blocklist + host search.
+
+**Why:** fixes the root cause (plain HTTP cannot see JS-rendered SPA images) while keeping
+the strict no-wrong-image policy and proving every recovered source in the verification
+table (`docs/MEDIA_PIPELINE.md`).

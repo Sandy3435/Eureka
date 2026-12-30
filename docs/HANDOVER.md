@@ -1,13 +1,32 @@
 # Eureka Scraper — Handover & Operations Guide
 
-**Last updated:** 2026-12-10 (owner actions complete; landing statement band)
-**Repository:** [Sandy3435/Eureka](https://github.com/Sandy3435/Eureka.git) · branch `main` · last reviewed 2026-12-10
+**Last updated:** 2026-12-30 (media pipeline SPA/host fallback backfill + title length + homepage/nav/footer/category updates)
+**Repository:** [Sandy3435/Eureka](https://github.com/Sandy3435/Eureka.git) — branch `main` — last reviewed 2026-12-30 (HEAD `4e53e6e`)
 **Supabase project:** `pvdinipmblqwlihnhlnz`
 **Owner:** Eureka team
 **Status:** production scraper, running twice daily; high-confidence opportunities auto-publish, the rest queue as drafts
 
 > This is a living document. Update it in the same PR as any scraper change
 > (see “Keeping this document current” at the end).
+>
+> **2026-12-30 update:** completed the strict media recovery and public-site
+> polish wave. **276 blank/monogram cards → 0**; the database now has **407
+> real source photos** and **96 logo-card fallbacks** (intentional when no
+> verified real official photo exists; 57 published / 39 drafts). Playwright
+> SPA detection/rendering, lazy-image scrolling, host-homepage + `/about`
+> fallback, aggregator-link discovery, web-search host discovery, and
+> WordPress media/API + Jetpack CDN fallback are live in `scraper/media.py` /
+> `scraper/browser.py`. Opportunity titles now target **6–7 words, hard cap 10
+> words** across scraper, frontend mirror, AI prompt and DB (0 titles over 10).
+> The public site now has a shared homepage/Opportunities navbar with
+> scroll-spy, homepage order **Hero → Statement band → Live Catalog → How It
+> Works → FAQ**, a compact two-sided footer with non-routing `WORK WITH US`,
+> and the canonical category list **Scholarship, Fellowship, Grant, Internship,
+> Award, Competition, Conference, Workshop, Exchange, Volunteer**. Fallback
+> cards reserve bottom padding so the category tab never overlaps organizer
+> text. Full details and verification table are in
+> [`docs/MEDIA_PIPELINE.md`](MEDIA_PIPELINE.md) and the 2026-12-30 section at
+> the end of this document.
 >
 > **2026-12-26 update:** the pipeline now has a durable candidate queue/rejection
 > memory, verbatim evidence gates, explicit deadline/cycle status, programme-series
@@ -44,18 +63,21 @@ invisible on the public site.
 
 | Item | Value |
 |---|---|
-| Opportunities in DB | **75** (40 published, 35 drafts, 28 fully funded) |
-| Duplicate titles / links | **0 / 0** (last verified 2026-12-02) |
-| `dedup_key` backfill | 40/40 then; re-run `backfill_dedup.py` after new imports |
-| `scrape_runs` history | Last: 2026-12-07 18:02 UTC · `timeout` (`time_limit`) · **added 0** · vetted 53 · 874 s |
+| Opportunities in DB | **503** (281 published, 222 drafts) — last checked 2026-12-30 |
+| Cover media | **407 real source photos** (293 `content_img`, 107 `og_image`, 5 `json_ld`, 2 `admin_upload`) + **96 logo-card fallbacks** (57 published / 39 drafts); **0 empty/monogram cards** |
+| Titles | **0 over 10 words**; 6–7 word target enforced by `quality.py` / `valueTitle.ts` / vetting prompt |
+| Duplicate titles / links | Re-run `backfill_dedup.py` after new imports; previous verified 0 / 0 |
+| `dedup_key` backfill | Complete for existing rows; re-run after new imports |
+| `scrape_runs` history | Check latest row in Supabase; split discover/vet/audit workflows run hourly / 3-hourly |
 | Admin sourcing radar | 0 rows (empty) |
-| Courses / services / sprints / live sessions | **0 / 0 / 0 / 0** in the DB; courses and services still show the evergreen starter catalogue |
-| Tests | **20 passing** (`python -m pytest -q`) + frontend build/lint in CI |
-| Code size | `scraper/main.py` ~2,900 lines · `scraper/webfetch.py` ~520 lines |
-| Lists | 164 queries · 14 RSS feeds · 40 watched sources · 6 sitemaps |
-| Schedule | 06:00 and 14:00 UTC, `--limit 25`, 900 s wall-clock cap |
+| Courses / services / sprints / live sessions | **0 / 0 / 0 / 0** in the DB; courses and services still show evergreen starter catalogue |
+| Tests | **125 Python passing** (`python -m pytest -q`) + **49 Node passing** (`node --test tests/*.test.mjs`) + frontend build/lint in CI |
+| Code size | `scraper/media.py` ~5.8k lines; `scraper/main.py` ~3k lines; `scraper/browser.py` ~460 lines |
+| Lists | 164 queries — 14 RSS feeds — 40 watched sources — 6 sitemaps |
+| Schedule | Hourly discover/vet, 3-hourly audit via `.github/workflows/`; manual all-in-one fallback |
 | Publishing | Auto-publish verified open rows at `match >= 75` (fixed future deadline or rolling with verified open quote; weekly recheck for rolling); rest stay drafts (drafts first in Admin) |
-| Quota state | TinyFish resets 00:00 UTC; the 00:50 run consumed part of today's allowance |
+| Media fallbacks left | 96 `logo_card` rows — next targeted pass can retry blocked application-portal hosts with the expanded blocklist; see Backlog |
+| Quota state | TinyFish resets 00:00 UTC; search is also used by media host-discovery fallback; media run 2026-12-30 used 5 concurrent workers (~47 min) |
 
 ---
 
@@ -146,6 +168,14 @@ allowance is spread across runs. `LOCAL_FETCH=0` disables direct fetching.
 | `src/components/LandingTileField.tsx` | Statement-band tile field: sixteen animated SVG illustrations, tile composition, orange ornaments |
 | `src/App.tsx` | Public/auth/app routing split; production configuration screen |
 | `public/landing/` | Landing photography (WebP) and `CREDITS.md` |
+| `scraper/browser.py` | Shared Playwright renderer: text-only context for vetting + images/CSS media context with lazy-image scroll and srcset extraction |
+| `scraper/media.py` | Strict real-source media resolver: SPA detection, Playwright fallback, host-homepage + /about fallback, aggregator-link discovery, web-search host discovery, WordPress media API/Jetpack CDN mirror, logo-card fallback |
+| `scraper/backfill_media.py` | Full/partial media backfill; writes media columns + evidence.detail bridge |
+| `scraper/quality.py` / `backfill_titles.py` | Value-led titles + deterministic 6–7 word target / 10-word hard cap; title backfill |
+| `src/components/PublicHeader.tsx` / `PublicFooter.tsx` | Shared public navbar (Home / Opportunities / How It Works / FAQ; scroll-spy; rounded sticky scroll treatment) and compact two-sided footer |
+| `src/components/OpportunityImage.tsx` | Shared card/detail media with responsive WebP + padded logo/monogram fallback |
+| `src/lib/discovery.ts` / `opportunityDetail.ts` / `valueTitle.ts` | Public category taxonomy (Award, Workshop, Volunteer), card/detail helpers and client title shortener |
+| `docs/MEDIA_PIPELINE.md` | Media pipeline specification, fallback order and 2026-12-30 verification proof |
 | `docs/DESIGN.md` | In-app design system + public landing spec |
 | `docs/DECISIONS.md` | Architecture/product decision log |
 | `tests/` | Offline unit tests (URLs, titles, schema, extraction, sitemaps) |
@@ -270,6 +300,10 @@ complete).
 | 18 | No run lock | Manual + scheduled overlap | **P2** | GitHub concurrency group or a DB advisory lock |
 | 19 | API keys were printed in an earlier session | Key exposure risk | **P0** | **Rotate `GEMINI_API_KEY` and `GROQ_API_KEY`** (still outstanding) |
 | 20 | Sitemap discovery can be noisy | Wasted vet calls | **P2** | Already filtered to recent/funding; tune per-site caps |
+| 22 | Blank monogram / SPA cards | Many React/Vite/Next sites returned empty static shells; rows inserted without media fields showed blue monogram cards | **P0 (fixed 2026-12-30)** | SPA-shell detection + Playwright render with lazy scroll; `backfill_media.py` now resolves; remaining 96 are intentional `logo_card` fallbacks (no verified real photo) |
+| 23 | Title names too long | Cards/titles exceeded 10 words | **P2 (fixed 2026-12-30)** | Deterministic shortener in `quality.py` + `valueTitle.ts` + prompt; DB titles backfilled (0 over 10) |
+| 24 | Application portals mistaken for official domains | Workday/SharePoint/Qualtrics/JotForm rows fell to logo card | **P1 (fixed 2026-12-30)** | Expanded portal blocklist + aggregator source-link discovery + TinyFish search; re-run media backfill for any new portals |
+| 25 | Fallback card category tab overlap | Blue bottom-left tab covered organizer text on fallback cards | **P2 (fixed 2026-12-30)** | `OpportunityImage` fallback card reserves bottom padding; verified 12px gap |
 | 21 | No `updated_at` / change detection | Can’t tell if an opportunity changed | **P2** | Add `last_seen_at`, update on re-vet |
 
 ---
@@ -389,6 +423,7 @@ repository description/homepage were updated. The repository is now
 
 | Date | Change |
 |---|---|
+| 2026-12-30 | Strict media recovery + public-site polish: SPA-shell detection + Playwright lazy-scroll render + highest-res `<picture>/srcset` + rendered CSS backgrounds; official-link discovery from aggregator pages, curated organiser hints + TinyFish web-search host discovery; host homepage + `/about` render fallback; WordPress featured-media/media-library API + Jetpack `i0.wp.com` CDN mirror; expanded blocked application-portal hosts. Full backfill: **276 monogram/missing cards → 0**, DB now **407 real source photos** + **96 logo-card fallbacks** (57 published/39 drafts). Fallback card bottom padding fix (12px clearance). Titles: 6–7 word target / 10-word hard cap across scraper `quality.py`, `src/lib/valueTitle.ts`, AI prompt/skill; backfilled 52+ titles, 0 over 10 remain. Public site: shared navbar (`Home, Opportunities, How It Works, FAQ`) with scroll-spy + rounded scroll state across homepage and Opportunities page; homepage order Hero → Statement band → Live Catalog → How It Works → FAQ; Live Catalog cards reuse shared `OpportunityCard` at larger size; compact two-sided footer (Work With Us placeholder left; contact/socials/legal right); categories now Award (legacy Awards alias), Workshop, Volunteer with definitions used for AI classification (not filter prose). Tests: 125 Python + 49 Node; build passes. |
 | 2026-12-29 | Public discovery upgrade: `/opportunities` rebuilt as a signed-out discovery page (rotating-placeholder search, multi-select Category/Funding/Who it's for/Deadline/Sort filters, removable chips, Featured / Closing soon (≤10 days) / Recently added / All sections, 20-per-page numbered pagination, 200-row All cap with balanced newest/oldest default order, unified filtered results view); `Apply now` and bookmarks open an auth prompt modal; landing Opportunities/Browse all route here. Added `20261229000000_featured_opportunities.sql` (`opportunities.featured`), admin star toggle/form toggle/Featured filter, 10 verified open opportunities marked featured in production, 24 discovery unit tests (`node --test tests/discovery.test.mjs`), and a full restyle to Eureka tokens (Poppins scale, `#f7f8fa` surface, hairline cards/12px radii/no card shadows, single blue accent). |
 | 2026-12-27 | Owner decisions applied: automated review publishes verified open rows at `match >= 75` (fixed future deadline or verified rolling quote; rolling rechecked weekly); `scraper/recheck.py` + daily workflow for expiry/dead links/rolling; new `20261227000000_automation_analytics.sql` (`next_recheck_at`, `analytics_events`); public `/opportunities` + `/opportunities/:id` pages, dynamic `/sitemap.xml` + `robots.txt`; draft-first Admin ordering; analytics instrumentation; RSS entry links used during discovery to avoid extra HTML fetches. |
 | 2026-12-26 | Pipeline v2: durable `scrape_candidates` queue + rejection memory (apply `20261226000000_scraper_pipeline_v2.sql`); verbatim evidence verification and `deadline_status` cycle gate reject multi-cycle clusters/stale rolling rows before insert; `program_key` series dedup; deterministic aggregator/roundup unpacking; expanded aggregator blocklist; source-page support check + redirect/soft-404 `inspect_url`; `backfill_dedup.py` and `audit_catalog.py`; 7 clearly unsafe live rows unpublished (tests now 37). |
@@ -491,3 +526,74 @@ python scraper/main.py --mode all --dry-run --source wp:opportunitydesk --no-sea
 ```
 
 See `scraper/README.md` for all flags, adapter config, env vars and `RUN_STATUS` fields.
+
+---
+
+## 2026-12-30 media + public-site update (handover summary)
+
+### Media pipeline root cause fixed
+
+- 276 rows had empty image fields; the UI rendered the blue monogram fallback. Many
+  official sites (e.g. `aiscafrica.org`) are React/Vite SPAs whose static HTML is an
+  empty shell, so plain HTTP fetches saw no images.
+- `scraper/browser.py` now detects SPA shells, renders with Playwright (headless
+  Chromium), scrolls once for lazy images, waits for `img.complete`, and picks the
+  highest-resolution `<picture>/<source>/srcset` variant plus computed CSS
+  `background-image` URLs and JS-injected meta images.
+- `scraper/media.py` discovers the real organiser page from aggregator source links,
+  curated hints, or TinyFish web search; falls back to host homepage + `/about`
+  rendered pages; uses WordPress featured-media/media-library + Jetpack CDN mirror
+  for bot-protected WP sites; and blocks common application portals (Workday,
+  SharePoint, Qualtrics, JotForm, Smartsheet, SuccessFactors, Oracle Cloud, etc.).
+- Target 6 verification: Africa AiPreneur, AT Spark Africa, UnLtd, UNESCO-UNEVOC,
+  Trust for Sustainable Living and EJS Center/Amujae all now have real stored WebP
+  images (original 1024–2560px → final 1200×675 or native-capped width).
+- Full remaining run (270 rows, 5 workers, ~47 min): **0 failed**, **179 real photos**,
+  **91 logo-card fallbacks**; combined with target 6: **276 monogram → 0**,
+  **185 now real source photos**, **91 logo-card fallbacks**. Whole DB: 407 real
+  photos / 96 logo-card fallbacks / 0 missing image URLs.
+
+### Fallback card UI fix
+
+`src/components/OpportunityImage.tsx` card fallback now has `pb-8 pt-1`; a
+browser-injected image failure on the Opportunities grid measured **12px** between
+the organizer text and the bottom-left category tab (no overlap).
+
+### Titles
+
+`quality.shorten_title` + `src/lib/valueTitle.ts` `shortenTitle` enforce a soft
+6–7 word target and hard 10-word cap on funding-value-led titles (parentheticals,
+dash/colon subtitles, trailing years/ordinals and secondary clauses trimmed at clean
+boundaries; no dangling pre/ conjunctions). Prompt/skill updated; 52 titles
+backfilled; all 503 rows now ≤10 words.
+
+### Public site
+
+- Shared `PublicHeader` on `/` and `/opportunities`: `Home`, `Opportunities`,
+  `How It Works`, `FAQ`; scroll-spy underlines (Home at hero, none at Live Catalog,
+  How It Works/FAQ at their sections, Opportunities on the dedicated page); smooth
+  in-page scroll + cross-page hash scroll; same rounded floating scroll treatment.
+- Homepage order: Hero → statement band → Live Catalog → How It Works → FAQ.
+- Live Catalog uses shared `OpportunityCard` with larger sizes; category tab sits
+  cleanly; footer is a compact left/right layout with brand/tagline/Work With Us on
+  left and contact/social/legal on right.
+- Categories: Scholarship, Fellowship, Grant, Internship, Award, Competition,
+  Conference, Workshop, Exchange, Volunteer; legacy `Awards` URLs/values map to
+  `Award`; definitions guide AI classification, not filter prose.
+
+### Commands / refresh
+
+```bash
+python -m pytest -q                        # 125 passed
+node --test tests/*.test.mjs               # 49 passed
+npm run build && npm run lint
+python scraper/backfill_titles.py --dry-run
+python scraper/backfill_titles.py
+python scraper/backfill_media.py --dry-run --limit 10
+python scraper/backfill_media.py --force --ids <id1>,<id2>
+```
+
+Remaining known gap: **96 logo-card fallbacks** (57 published / 39 drafts) where no
+verified real official photo passed quality/vision checks (many are behind
+application portals or only expose logos/flyers). Next cleanup pass should target
+those 96 with the expanded portal blocklist + _search_official_context.

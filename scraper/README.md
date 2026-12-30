@@ -176,57 +176,81 @@ python scraper/audit_catalog.py      # read-only quality audit of live catalogue
 ## Opportunity pictures (`scraper/media.py`)
 
 Every newly inserted opportunity automatically gets its picture before insert
-(non-fatal, bounded by `MEDIA_TIMEOUT_S`, default 30s). The pipeline is 100%
-free — no paid APIs, no required new keys:
+(non-fatal, bounded by `MEDIA_TIMEOUT_S`, default 30s). The pipeline is strict
+real-source only: no paid APIs, no stock photos and no web-search images.
 
-1. **Official hero** — `og:image` / `twitter:image` / JSON-LD `image` / largest
-   `srcset`/`<picture>`/content `<img>` from the **official** page. Junk
-   (pixels, icons, placeholders, third-party flyer hosts, listing sites),
-   tiny images (<600×315), extreme ratios (outside 1.1–2.6) and site-wide
-   default OG images (deduped per host across unrelated pages) are rejected.
-   Reality-checked dimensions via Pillow; smart-cropped to 16:9 using an
-   edge-energy attention map; stored as 480/800/1200w WebP (never upscaled).
-2. **Official logo card** — SVG first, then apple-touch / manifest / JSON-LD /
-   header logo / icon ≥128px (≥256 preferred), then Google S2 / DuckDuckGo
-   favicon endpoints; sanitized SVG + auto light/dark contrast; composed into a
-   deterministic 1200×675 SVG logo card.
-3. **Free themed stock** — for opportunities with no usable official image,
-   picks a unique HD photo from Pexels when `PEXELS_API_KEY` is set (free key),
-   otherwise from the free Wikimedia Commons API (no key needed). Queries are
-   matched to the category/topic (happy students, meetings, climate, health,
-   tech, women, Africa, conferences…), images are filtered to ≥1200×630
-   landscape photos with allowed free licences (CC0 / PD / CC BY / CC BY-SA;
-   NC/ND rejected), and the credit line (artist + licence) is stored and shown
-   on the picture. Set `MEDIA_STOCK=0` to disable.
-4. **Monogram card** — zero-network deterministic 1200×675 SVG with category
-   icon + 2-letter organiser initials (also inlined as a safe data URL when
-   storage is unavailable, so a card picture always exists).
+1. **Official opportunity page** - static `og:image` / `twitter:image` / JSON-LD
+   `image` / visible hero `<img>` / highest-resolution `<picture>/<source>/srcset`
+   / CSS background banners. Junk (pixels, icons, placeholders, third-party flyer
+   hosts, listing sites), tiny images (<600x315), extreme ratios (outside 1.1-2.6),
+   text-heavy graphics, flyers, announcement cards and duplicate site-wide
+   defaults are rejected. Reality-checked via Pillow and smart-cropped to 16:9;
+   stored as 480/800/1200w WebP (never upscaled).
+2. **Playwright SPA/JS fallback** - whenever static HTML has no valid large image
+   or looks like an SPA shell (`#root`, `#__next`, `#app`, Vite `/assets/index-*.js`),
+   headless Chromium renders the page, waits for network/idle, scrolls once to
+   trigger lazy images, waits for `img.complete`, then extracts rendered
+   `<img>/picture/srcset`, computed CSS `background-image` URLs and JS-injected
+   meta images.
+3. **Host organisation fallback** - if the specific opportunity URL still yields
+   nothing, the resolver finds the real organiser site from aggregator source
+   links, curated organiser hints, or TinyFish web search; then inspects the
+   root homepage and renders homepage + `/about` with Playwright. Blocked
+   WordPress sites fall back to the official WP featured-media/media-library
+   endpoint; downloads use the official Jetpack `i0.wp.com` CDN mirror when the
+   origin drops connections.
+4. **Logo card fallback** - no stock/web-search fallback. Store
+   `image_source: "logo_card"` with the verified host icon/logo (or a clean
+   2-letter monogram badge) on a Eureka-branded 1200x675 SVG canvas and log
+   `manual_review:no_verified_photo`.
+5. **Strict logo extraction** - exact browser-tab/site icon from the host
+   organisation's official domain; never a form portal (Workday, SharePoint,
+   Qualtrics, JotForm, Submittable, Typeform, Smapply, Oracle Cloud, etc.),
+   aggregator, social network, or the wrong logo.
 
-Storage: public Supabase Storage bucket `opportunity-media` (created/ensured
-automatically with the service-role key; free tier) or `MEDIA_LOCAL_DIR` for
-local dev/tests. Pages are fetched with the SSRF guard, robots respect, strict
-timeouts and size caps; SVG logos are sanitized before storage; per-domain logo
-and logo-card caches avoid re-fetching/re-rendering for the same organisation.
+Tier labels persisted in `evidence.detail.mediaTier`: `opportunity_og`,
+`opportunity_hero`, `host_homepage`, `logo_card`.
+
+### 2026-12-30 status
+
+- Empty monogram/missing-image cards: **276 → 0**.
+- DB after full backfill: **503 rows**, **407 real source photos**, **96 logo-card
+  fallbacks** (57 published / 39 drafts), **0 missing image URLs**.
+- Verification targets fixed first: Africa AiPreneur (host homepage), AT Spark
+  Africa (official page), UnLtd (host homepage), UNESCO-UNEVOC (official page),
+  Trust for Sustainable Living (official page), EJS Center/Amujae (WP media API
+  + official CDN fallback).
 
 ```bash
 python scraper/backfill_media.py --dry-run --limit 10             # preview only
-python scraper/backfill_media.py --published-only --concurrency 6 # upgrade legacy/missing published rows
-python scraper/backfill_media.py --concurrency 6                  # include drafts (admin dashboard)
-python scraper/backfill_media.py --upgrade-monograms --concurrency 4  # replace monogram cards with free stock photos
+python scraper/backfill_media.py --concurrency 5                  # backfill missing/legacy rows
 python scraper/backfill_media.py --force --ids id1,id2            # reprocess specific rows
+python scraper/repair_media.py --dry-run-list                     # audit stored media provenance
+python scraper/repair_media.py --verify --report docs/media-verification-2026-12-30.json
 python scraper/verify_media.py tests/media_e2e_urls.txt --upload  # real-URL E2E report
 ```
 
 `backfill_media.py` skips rows with a verified managed picture, admin uploads
 and rows an admin deleted (`image_status='removed'`); legacy hotlinks
 (`official`/`listing`/unverified external URLs) are upgraded by default.
-Writes go to the new media columns when the migration has been applied and
-always mirror into `evidence.detail` (camelCase bridge), so it works before
-`20261230010000_opportunity_media_pipeline.sql` is run.
-
 Apply `supabase/migrations/20261230010000_opportunity_media_pipeline.sql` for
-the dedicated columns + bucket RLS admin upload policies (the pipeline itself
-also creates the public bucket on demand with the service key).
+the dedicated columns + bucket RLS admin upload policies (the pipeline also
+creates the public bucket on demand with the service key).
+
+## Opportunity titles
+
+`quality.format_value_led_title` leads each title with its known funding value
+(`Fully Funded` or an ISO-currency amount such as `Up to 10,000 USD`) and then
+applies a deterministic shortener: **6-7 words preferred, never more than 10
+words**. It drops long parenthetical expansions/subtitles, trailing years/cycle
+ordinals and secondary clauses at clean boundaries, and never leaves dangling
+connectors. The same rule lives in the frontend mirror
+(`src/lib/valueTitle.ts`) and the vetting prompt; apply to existing rows with:
+
+```bash
+python scraper/backfill_titles.py --dry-run
+python scraper/backfill_titles.py
+```
 
 ## Scheduling (`.github/workflows/`)
 

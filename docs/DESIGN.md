@@ -166,7 +166,7 @@ exists. Auth pages share the same white base.
   (`#f8fbff → #e6eeff → #d9e5ff → #eef4ff`) with a white bloom at the top. It carries one
   centred statement in ink, with a hand-drawn blue underline under the closing phrase, a
   three-stroke doodle above the left edge and one tiny sparkle. Six small floating white
-  chips frame the copy — three per side on wide screens — each pairing a flat blue-and-orange
+  chips frame the copy - three per side on wide screens - each pairing a flat blue-and-orange
   line illustration with one plain promise: scholarships, fellowships and internships on
   the left; mentorship, guidance and personalised support on the right. On tablet/mobile
   the chips move into a readable two-column grid below the statement. No other section uses
@@ -174,29 +174,51 @@ exists. Auth pages share the same white base.
 - **Photography:** a four-tile hero collage arranged on the logo's offset-square diagonal,
   with a pixel field of solid and outlined Eureka-blue squares and a slow vertical drift
   on each photo. Photos are licensed and credited in `public/landing/CREDITS.md`.
-- **Section rhythm:** white hero → floating-chip statement band → white “How It Works” →
-  pale-blue catalogue marquee → white FAQ → black footer. The footer is the only dark
-  surface.
-- **Live catalogue:** up to 20 published opportunities run in a continuous horizontal
-  marquee of fixed-height white cards with edge fades; hovering or keyboard focus pauses
-  the track.
-- **How It Works:** five compact side-by-side blue cards, one per step. Each preview shows
-  only an icon badge, the step number and the title. On hover, tap or keyboard focus the
-  card expands horizontally and vertically, turns white with a blue border and dark text,
-  and reveals the description; the remaining cards narrow. Below `md`, the cards stack
-  vertically.
-- **No sign-in link in the header:** the nav offers one action (Get started); sign-in and
-  reset live in the footer and on the auth screens.
+- **Section rhythm:** white hero → floating-chip statement band → pale-blue live catalogue
+  marquee → white How It Works → white FAQ → compact dark footer. The footer is the only
+  dark surface. The hero and statement band content/animation remain unchanged.
+- **Shared navbar:** `PublicHeader` is reused on the landing page and `/opportunities`
+  (and public detail pages). Links are exactly `Home`, `Opportunities`, `How It Works`,
+  `FAQ`. At top it is a flat white sticky bar; after scrolling it becomes the rounded
+  floating pill with shadow and blue active underline. Scroll-spy behaviour on the
+  homepage: hero → Home, Live Catalog → no section underline, How It Works → How It Works,
+  FAQ → FAQ. On the dedicated Opportunities page the Opportunities item is underlined.
+  Home scrolls to the hero top; section links smooth-scroll on the homepage and cross-page
+  hash links scroll after navigation. Mobile has the same items in a dropdown panel.
+- **Live catalogue:** immediately after the statement band, up to 20 published opportunities
+  run in a continuous horizontal marquee of larger cards built with the shared
+  `OpportunityCard` component - the same typography, spacing, media, category tab, save
+  button and deadline hierarchy as the dedicated Opportunities page. Edge fades frame the
+  loop; hover or keyboard focus pauses it; duplicate marquee copy is inert.
+- **How It Works:** after the live catalogue, five compact side-by-side blue cards, one per
+  step. Each preview shows only an icon badge, the step number and the title. On hover, tap
+  or keyboard focus the card expands horizontally and vertically, turns white with a blue
+  border and dark text, and reveals the description; the remaining cards narrow. Below
+  `md`, the cards stack vertically.
+- **Footer:** compact two-sided layout inspired by Leaders of Today, scaled to Eureka's
+  Poppins type and `#14161c` surface. Left: Eureka logo/wordmark, tagline "Guided pathways
+  to winning applications." and a visible `WORK WITH US` pill button (non-routing until the
+  Work With Us flow ships). Right: contact email, TikTok/Instagram links with icons,
+  "© 2026 Eureka. All rights reserved.", Privacy Policy and Terms of Use, right-aligned on
+  desktop and stacked cleanly on mobile.
+- **No sign-in link in the header:** the public nav keeps one action (Get started); sign-in
+  lives in the mobile panel/site routes as before.
 - **Type:** Poppins throughout; display 700 with tight tracking; one gradient phrase in
-  the hero, never more.
+  the hero, never more. Opportunity titles are concise: 6-7 words preferred, never over
+  10 words.
+- **Category taxonomy:** Scholarship, Fellowship, Grant, Internship, Award, Competition,
+  Conference, Workshop, Exchange, Volunteer. "Awards" legacy values/URLs normalise to
+  "Award". Definitions live in `src/lib/discovery.ts` and the scraper vetting prompt to
+  guide future classification; filters show plain labels without description paragraphs.
+- **Fallback media cards:** when a card has no verified source photo it renders the
+  Eureka-branded logo/monogram card. Extra bottom padding keeps the bottom-left category
+  tab clear of organizer text on fallback cards.
 - **Responsive:** desktop composition starts at `xl`; below it the landing uses deliberate
   touch layouts and readable type rather than shrinking everything. The header collapses
   to a 44px menu button and dropdown panel, the hero stacks with the collage below the copy,
   the statement chips become a two-column grid, How It Works cards stack and expand
-  vertically on tap with a chevron affordance, the FAQ becomes a single column, and footer
-  columns stack. Desktop keeps the fluid `clamp()` scaling.
-
----
+  vertically on tap with a chevron affordance, the FAQ becomes a single column, and the
+  footer stacks into left/right groups vertically. Desktop keeps fluid `clamp()` scaling.
 
 ## Do / don’t
 

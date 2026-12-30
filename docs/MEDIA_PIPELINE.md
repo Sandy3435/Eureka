@@ -9,36 +9,53 @@ web-search fallback**. Storage is the free Supabase Storage tier
 ## Strict cover cascade
 
 ```
-1. Official opportunity page (full render, not just static HTML)
-   ├─ og:image / twitter:image / JSON-LD image first
-   ├─ visible hero/banner <img>, <picture>/srcset (highest-res variant),
-   │  <video poster>, and CSS background-image banners above the fold
-   └─ if static HTTP finds zero valid large images (React / Next.js / Webflow /
-      Cloudflare-protected pages), render the page with headless Chromium
-      (Playwright; images + CSS enabled) and extract the rendered DOM media
-2. Host organisation's official homepage (+ up to 2 internal pages such as
-   /about or /programs) when the opportunity page has no valid photo
+1. Official opportunity page — fast static extraction first
+   • og:image / twitter:image / JSON-LD image first
+   • visible hero/banner <img>, <picture>/<source>/srcset (highest-resolution
+     variant), <video poster>, and CSS background-image banners
+   • switch to Playwright (headless Chromium; images + CSS enabled) whenever
+     static HTML has NO valid large photo OR looks like an SPA shell
+     (#root, #__next, #app, <app-root>, Vite /assets/index-*.js)
+   • rendered pass waits for network/DOM, scrolls once to trigger lazy images,
+     waits for images to complete, then extracts <img>/picture/srcset, computed
+     CSS background-image URLs and JS-injected og:image / twitter:image
+2. Host organisation's official domain — before giving up
+   • discover the real official page from an aggregator source_url when the
+     stored application link is a JotForm/Submittable/listing link
+   • use curated organiser→domain hints and TinyFish web search when the
+     organiser/title has no stored official domain
+   • inspect the root homepage, then render homepage + /about with Playwright
+     when no valid static photo exists
+   • for bot-protected WordPress sites, use the official WP featured-media or
+     media-library endpoint; image downloads fall back to the official
+     Jetpack/i0.wp.com CDN mirror of /wp-content/uploads/...
 3. Strict quality filter (reject junk):
    - banners < 600px wide or < 315px tall; extreme aspect ratio outside 1.1–2.6
    - 1x1 tracking pixels, tiny thumbnails, transparent graphics
    - sponsor/partner/funder logos, header/footer/social icons, share cards
-   - flyers/posters/text-heavy graphics, flat illustrations, app-promo cards
+   - flyers/posters/announcement graphics/text-heavy images/flat illustrations
    - stock-photo filenames embedded on pages, duplicate site-wide defaults
    - never upscaled (480/800/1200w WebP variants capped at the source width)
 4. NO rubbish fallback:
-   If steps 1–2 produce zero valid photos from the opportunity page OR the host
-   org's website, do NOT use stock/web search. Store `image_source: "logo_card"`
+   If steps 1–2 produce zero valid photos from the opportunity page OR the
+   host org's website, do NOT use stock/web search. Store image_source="logo_card"
    and render the clean, centred verified host logo (or 2-letter monogram badge)
-   on a subtle Eureka-branded 1200×675 SVG canvas; log `manual_review:no_verified_photo`
+   on a subtle Eureka-branded 1200×675 SVG canvas; log manual_review:no_verified_photo
    so the listing can be reviewed manually.
 ```
 
-Tier labels persisted in `evidence.detail.mediaTier`:
-`opportunity_og` (OG/Twitter/JSON-LD on the official opportunity page),
-`opportunity_hero` (visible img/picture/CSS/rendered hero),
-`host_homepage` (host organisation's website), `logo_card` (fallback canvas).
-`image_source` keeps the existing enum (`og_image`, `json_ld`, `content_img`,
-`logo_card`, plus legacy `stock`/`monogram`/`admin_upload` for older rows).
+Third-party application/event/form portals (Workday, SharePoint, Qualtrics,
+JotForm, Submittable, Typeform, Smapply, Oracle Cloud, SuccessFactors, etc.) are
+never treated as the organiser's official domain. TINYFISH_API_KEY enables the
+search and managed fetch fallbacks; the pipeline still works without it using
+direct HTTP + Playwright.
+
+Tier labels persisted in evidence.detail.mediaTier:
+opportunity_og (OG/Twitter/JSON-LD on the official opportunity page),
+opportunity_hero (visible img/picture/CSS/rendered hero),
+host_homepage (host organisation's website), logo_card (fallback canvas).
+image_source keeps the existing enum (og_image, json_ld, content_img,
+logo_card, plus legacy stock/monogram/admin_upload for older rows).
 
 ## Strict logo extraction (exact browser-tab / site icon)
 
@@ -73,7 +90,8 @@ third-party form/aggregator favicons are never used as the organiser logo.
 | Area | Files |
 |---|---|
 | Core pipeline | `scraper/media.py` (`MediaResolver`, extraction, quality guards, logo card + monogram badge) |
-| Headless render | `scraper/browser.py` (`render_media()` with thread-local Playwright context, images + CSS enabled; `render()` remains the text-only fallback) |
+| Headless render | `scraper/browser.py` (`render_media()` with thread-local Playwright context, images + CSS enabled, lazy-image scroll, highest-res srcset selection; `render()` remains the text-only fallback) |
+| Official-site discovery | `scraper/media.py` (`_discover_official_from_source`, `_search_official_context`, `_wordpress_fallback_page`, `_wordpress_media_assets`, Jetpack CDN mirror in `_cached_image`) |
 | Scraper integration | `scraper/pipeline.py` (`_resolve_media_sync`), `scraper/enrichment.py` (provenance fields), `scraper/main.py` |
 | Cleanup / re-run / proof | `scraper/repair_media.py` (`--dry-run-list`, `--purge --confirm`, `--rerun`, `--verify`) |
 | Legacy helpers | `scraper/backfill_media.py`, `scraper/audit_media_quality.py` (updated to the strict sources; stock is retired) |
@@ -102,13 +120,52 @@ python scraper/repair_media.py --purge --confirm
 # 3. Re-run the strict pipeline on selected real opportunities
 python scraper/repair_media.py --rerun --titles "MIT Climate" --featured --recent 8
 
-# 4. Verify + write Markdown table and self-contained HTML preview
+# 4. Backfill all missing/legacy rows (dry-run first)
+python scraper/backfill_media.py --dry-run --limit 10
+python scraper/backfill_media.py --concurrency 5
+python scraper/backfill_media.py --force --ids id1,id2
+
+# 5. Verify + write Markdown table and self-contained HTML preview
 python scraper/repair_media.py --verify --report docs/media-verification-2026-12-30.json \
   --html docs/media-verification-2026-12-30.html
 
+# 6. Normalize opportunity title length (6–7 words ideal, max 10)
+python scraper/backfill_titles.py --dry-run
+python scraper/backfill_titles.py
+
 # Tests
 python -m pytest -q
+node --test tests/discovery.test.mjs tests/valueTitle.test.mjs tests/opportunityDetail.test.mjs
 ```
+
+## 2026-12-30 SPA + full backfill results (proof)
+
+- Root cause: 276 rows had empty image fields (`image_source` empty,
+  `image_status=missing`) and rendered the blue monogram fallback; many were
+  JS-only React/Vite SPAs whose static shell contains no `<img>` tags.
+- Extractor fixes: SPA-shell detection + Playwright render fallback with lazy
+  scroll; highest-resolution `<picture>/srcset` selection; host-domain discovery
+  from aggregator source pages, organiser hints, and web search; host homepage +
+  `/about` render fallback; WordPress featured-media / media-library and
+  Jetpack CDN fallback; expanded portal blocklist.
+- First 6 verification cards (Africa AiPreneur, AT Spark Africa, UnLtd,
+  UNESCO-UNEVOC, Trust for Sustainable Living, EJS Center/Amujae): 6/6 real
+  source photos, original dims 1024–2560px → stored 1200×675 WebP (or native
+  capped width).
+- Full remaining backfill: **270 processed, 0 failed, 270 updated columns**;
+  selected rows now: **179 real source photos**, **91 logo-card fallbacks**,
+  **0 monogram cards**.
+- Overall DB after run: **503 total rows** → **407 real source photos**
+  (293 `content_img`, 107 `og_image`, 5 `json_ld`, 2 `admin_upload`),
+  **96 logo-card fallbacks** (57 published / 39 drafts), **0 empty images**.
+  The 96 logo-card fallbacks are intentional when no relevant real official
+  photo passes validation (common culprits: Workday/SharePoint/Qualtrics/
+  JotForm/Oracle portals, bot-protected sites, or only logos/flyers exposed).
+- Fallback UI fix: `OpportunityImage` fallback card reserves bottom padding so
+  the bottom-left category tab never overlaps organizer text (browser-measured
+  gap: 12px on a forced fallback card).
+- Title cleanup: `backfill_titles.py` updated 52 titles; all 503 titles are now
+  ≤10 words (0 over limit).
 
 ## 2026-12-30 repair run (proof)
 
