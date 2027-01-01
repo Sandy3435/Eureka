@@ -63,6 +63,26 @@ AGGREGATOR_DOMAINS = (
     # Multi-opportunity youth platforms where the application link lives on the
     # provider's own external URL.
     "yoma.world", "yoma.org",
+    # Live aggregators previously mistaken for official sources.
+    "worldopportunitieshub.com", "worldopportunitieshub.org",
+    "studentcompetitions.com", "scholarsbee.com",
+)
+
+# Third-party hosts/CDNs that must never be stored or rendered as opportunity
+# media (aggregator flyers, social image CDNs, stock/graphic platforms, generic
+# favicon proxies). Checked independently from official-page URL classification.
+MEDIA_BLOCKED_HOSTS = (
+    "public.blob.vercel-storage.com",
+    "blob.vercel-storage.com",
+    "images.weserv.nl",
+    "canva.com", "canva.cn",
+    "fbcdn.net", "fbsbx.com", "cdninstagram.com", "licdn.com", "twimg.com",
+    "pinimg.com", "ytimg.com", "lookaside.fbsbx.com", "scontent.",
+    "google.com", "gstatic.com", "googleusercontent.com",
+    "duckduckgo.com", "icons.duckduckgo.com",
+    "placehold.co", "via.placeholder.com", "placeholder.com", "dummyimage.com",
+    "picsum.photos", "loremflickr.com", "gravatar.com",
+    "job-board.jobjack.co.za",
 )
 
 KNOWN_HUBS = (
@@ -167,6 +187,36 @@ def host_of(url: str) -> str:
     return host[4:] if host.startswith("www.") else host
 
 
+def same_site_host(asset_url: str, page_url: str) -> bool:
+    """True when an asset URL belongs to the same registrable site as a page."""
+    a = host_of(asset_url)
+    b = host_of(page_url)
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    aa = [p for p in a.split(".") if p]
+    bb = [p for p in b.split(".") if p]
+    if len(aa) >= 2 and len(bb) >= 2:
+        # Handle common two-part public suffixes (co.uk, ac.ke, com.au, ...).
+        multi = {
+            "co.uk", "org.uk", "ac.uk", "gov.uk", "com.au", "net.au", "org.au",
+            "edu.au", "co.nz", "ac.nz", "org.nz", "co.jp", "ac.jp", "co.za",
+            "ac.za", "org.za", "com.sg", "edu.sg", "com.hk", "edu.hk",
+            "com.cn", "edu.cn", "com.br", "edu.br", "com.ng", "edu.ng",
+            "co.ke", "ac.ke", "com.gh", "edu.gh", "com.pk", "edu.pk",
+            "com.bd", "edu.bd", "com.ph", "edu.ph", "com.vn", "edu.vn",
+        }
+        sa = ".".join(aa[-2:])
+        sb = ".".join(bb[-2:])
+        if sa in multi and len(aa) >= 3:
+            sa = ".".join(aa[-3:])
+        if sb in multi and len(bb) >= 3:
+            sb = ".".join(bb[-3:])
+        return sa == sb
+    return False
+
+
 def is_aggregator(url: str) -> bool:
     dom = urlparse(url or "").netloc.lower().replace("www.", "").split(":")[0]
     if not dom:
@@ -178,6 +228,87 @@ def is_aggregator(url: str) -> bool:
         if dom == a or dom.endswith("." + a):
             return True
     return False
+
+
+def is_blocked_media_url(url: str) -> bool:
+    """True for aggregator/listing/flyer/generic-host media URLs.
+
+    Such URLs must never be saved into opportunity/logo fields or rendered by
+    the app. Official-page media is always re-hosted or served from the
+    organiser's own verified domain.
+    """
+    raw = str(url or "").strip()
+    if not raw:
+        return False
+    if raw.startswith("/opportunity-media/") or raw.startswith("data:image/"):
+        return False
+    if raw.startswith("/") or not raw.startswith(("http://", "https://")):
+        return False
+    if is_aggregator(raw):
+        return True
+    dom = host_of(raw)
+    if not dom:
+        return True
+    for blocked in MEDIA_BLOCKED_HOSTS:
+        b = blocked.lower().strip(".")
+        if b.endswith("."):
+            if b.rstrip(".") in dom:
+                return True
+        elif dom == b or dom.endswith("." + b) or b in dom:
+            return True
+    return False
+
+
+def normalize_title_for_dedup(t: str) -> str:
+    """Title key for duplicate matching.
+
+    Ignores case, punctuation, extra whitespace, value prefixes, edition/year
+    tokens and cycle labels, so the same opportunity scraped from an aggregator
+    and from the official organiser page collapses to one key.
+    """
+    if not t:
+        return ""
+    import quality
+
+    text = quality.strip_value_prefix(str(t))
+    text = text.lower()
+    text = re.sub(r"\b(?:19|20)\d{2}(?:\s*[/-]\s*(?:19|20)?\d{2,4})?\b", " ", text)
+    text = re.sub(r"\b\d{1,2}(?:st|nd|rd|th)\s+(?:cycle|edition|round|cohort)\b", " ", text)
+    text = re.sub(r"[^a-z0-9]+", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def dedup_title_tokens(t: str) -> set[str]:
+    """Distinctive tokens used to avoid collapsing generic same-named titles.
+
+    Event-type words (scholarship/fellowship/award/programme/competition/etc.)
+    and years are ignored, and common synonym spellings normalize to one token,
+    so differently-worded scrapes of the same opportunity match.
+    """
+    generic = {
+        "the", "and", "for", "of", "in", "at", "a", "an", "to", "on", "with",
+        "fully", "funded", "funding", "full", "partial", "scholarship",
+        "scholarships", "fellowship", "fellowships", "grant", "grants", "award",
+        "awards", "program", "programme", "programs", "programmes", "opportunity",
+        "opportunities", "international", "worldwide", "student", "students",
+        "undergraduate", "graduate", "masters", "master", "phd", "doctoral",
+        "study", "call", "applications", "application", "open", "now", "year",
+        "cycle", "edition", "round", "cohort", "annual", "scholar", "scholars",
+        "prize", "prizes", "competition", "competitions", "challenge",
+        "challenges", "contest", "contests", "summit", "summits", "forum",
+        "forums", "conference", "conferences", "workshop", "workshops",
+        "internship", "internships", "programs", "initiative", "initiatives",
+    }
+    synonyms = {
+        "programme": "program", "programmes": "program", "organizer": "organiser",
+        "organization": "organisation", "center": "centre", "global": "global",
+    }
+    out: set[str] = set()
+    for w in normalize_title_for_dedup(t).split():
+        w = synonyms.get(w, w)
+        if len(w) > 2 and w not in generic:
+            out.add(w)
+    return out
 
 
 def is_known_hub(url: str) -> bool:
@@ -276,6 +407,7 @@ def resolve_official_link(post_url: str, links: list[str]) -> str | None:
         c for c in (links or [])
         if c and str(c).startswith("http") and not is_aggregator(c) and not is_known_hub(c)
         and not any(b in host_of(c) for b in BLOCKED_DOMAINS)
+        and not is_blocked_media_url(c)
     ]
     if not clean:
         return None

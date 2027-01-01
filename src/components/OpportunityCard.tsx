@@ -8,6 +8,7 @@ import {
 } from '../lib/discovery'
 import OpportunityImage from './OpportunityImage'
 import OrganizerLogo from './OrganizerLogo'
+import { prefetchOpportunityDetail } from '../lib/store'
 
 type CardVariant = 'default' | 'featured-large' | 'featured-compact'
 
@@ -101,6 +102,7 @@ export default function OpportunityCard({
     location.pathname === '/opportunities'
       ? { from: `${location.pathname}${location.search}` }
       : undefined
+  const prefetch = () => prefetchOpportunityDetail(opp.id)
 
   if (variant === 'featured-large') {
     return (
@@ -135,6 +137,8 @@ export default function OpportunityCard({
             to={detailPath}
             state={linkState}
             onClick={() => onOpen?.(opp)}
+            onMouseEnter={prefetch}
+            onFocus={prefetch}
             className="mt-2 block rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
           >
             <h3 className="text-balance text-[22px] font-bold leading-[28px] tracking-[-0.02em] text-white sm:text-[24px] sm:leading-[31px]">
@@ -158,6 +162,8 @@ export default function OpportunityCard({
               to={detailPath}
               state={linkState}
               onClick={() => onOpen?.(opp)}
+            onMouseEnter={prefetch}
+            onFocus={prefetch}
               className="inline-flex h-9 items-center gap-1.5 rounded-md bg-white px-3.5 text-[12px] font-semibold text-on-surface transition-colors duration-200 hover:bg-primary-fixed hover:text-primary-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
               View opportunity
@@ -178,6 +184,8 @@ export default function OpportunityCard({
           to={detailPath}
           state={linkState}
           onClick={() => onOpen?.(opp)}
+          onMouseEnter={prefetch}
+          onFocus={prefetch}
           className="absolute inset-0 z-[1] rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container"
           aria-label={`View ${opp.title}`}
         />

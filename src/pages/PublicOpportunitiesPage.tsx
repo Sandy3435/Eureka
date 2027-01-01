@@ -34,7 +34,7 @@ import type {
   FundingId,
   SortId,
 } from '../lib/discovery'
-import { getPublishedOpportunities } from '../lib/store'
+import { getPublishedOpportunities, peekPublishedOpportunities } from '../lib/store'
 import { trackEvent } from '../lib/analytics'
 import { rememberDiscoveryUrl } from '../lib/navigation'
 import { clearPendingSave, queuePendingSave } from '../lib/pendingAction'
@@ -464,8 +464,8 @@ export default function PublicOpportunitiesPage() {
     rememberDiscoveryUrl(`${location.pathname}${location.search}`)
   }, [location.pathname, location.search])
 
-  const [opps, setOpps] = useState<Opportunity[]>([])
-  const [loading, setLoading] = useState(true)
+  const [opps, setOpps] = useState<Opportunity[]>(() => peekPublishedOpportunities() ?? [])
+  const [loading, setLoading] = useState(() => peekPublishedOpportunities() === null)
   const [queryInput, setQueryInput] = useState(filters.q)
   const [panelOpen, setPanelOpen] = useState(false)
   const [sortOpen, setSortOpen] = useState(false)

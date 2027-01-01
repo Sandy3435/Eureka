@@ -390,6 +390,10 @@ def process_row(
         if network_enabled:
             app_url = str(row.get("application_link") or "").strip()
             source_url = str(row.get("source_url") or "").strip()
+            if app_url and url_utils.is_aggregator(app_url):
+                app_url = ""
+            if source_url and url_utils.is_aggregator(source_url):
+                source_url = ""
             if app_url:
                 fetched_official = safe_fetch_page(app_url, ua, timeout)
             if source_url and source_url != app_url:
@@ -420,26 +424,20 @@ def process_row(
                     chosen_image = official_img
                     chosen_alt = fetched_official.get("image_alt") or ""
                     chosen_source = "official"
-            if not chosen_image and source_img:
-                cache = image_cache if image_cache is not None else {}
-                ok = cache.get(source_img)
-                if ok is None:
-                    ok = validate_image_url(source_img, ua, timeout)
-                    cache[source_img] = bool(ok)
-                if ok:
-                    chosen_image = source_img
-                    chosen_alt = fetched_source.get("image_alt") or ""
-                    chosen_source = "listing"
+            # Listing/source page images are never adopted (aggregator flyers
+            # and generic OG cards are not official opportunity media).
+            if chosen_image:
+                chosen_image = enrichment.sanitize_image_url(chosen_image)
+                if not chosen_image:
+                    chosen_alt = ""
+                    chosen_source = ""
         if network_enabled and not logo_locked:
             logo_candidates: list[str] = []
             official_logo = enrichment.sanitize_http_url(fetched_official.get("logo"))
             if official_logo:
                 logo_candidates.append(official_logo)
-            source_logo = enrichment.sanitize_http_url(fetched_source.get("logo"))
-            # Never adopt an aggregator/listing site's own logo as the organiser logo.
-            source_url = str(row.get("source_url") or "").strip()
-            if source_logo and not url_utils.is_aggregator(source_url):
-                logo_candidates.append(source_logo)
+            # Never adopt a listing/aggregator page logo; only official page icons.
+            source_logo = ""
             for candidate in logo_candidates:
                 if not candidate:
                     continue

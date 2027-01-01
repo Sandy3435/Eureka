@@ -61,24 +61,34 @@ API. Add a new platform with a config block — see the disabled template
   fetches entirely (`pages_from_stored`).
 * **Deadline math:** `days_left` is always computed in Python from
   `deadline_date`; the model is told not to output it.
-* **Audit off the hot path:** `AUDIT_MODE=batch` (default) inserts approvals as
-  drafts (`published=false`) and flags `needs_audit` in `scrape_candidates.meta`;
-  the separate `--mode audit` pass runs Groq in batches as the final vet, then
-  publishes unless the row is skeptical or fails a hard safety gate.
-  `AUDIT_MODE=hot` immediately audits only `full_ride` / high-priority rows;
-  `AUDIT_MODE=off` restores direct auto-publish without Groq audit.
-* **Skepticism draft rule (2026-12-29):** the final audit judges five signals:
-  no organizer social media, money requested before basic access/application
-  form, crafty/untrustworthy website, no external coverage on popular
-  aggregators, and no track record. Rows with **3 or more** signals stay drafts;
-  everyone else publishes automatically (low `match` priority, missing
-  eligibility or unverified evidence quotes no longer force a draft by
-  themselves). Hard safety gates still block closed/unknown cycles,
-  aggregator/hub application links, dead links, and unsubstantiated
-  `full_ride=true` claims.
-* **Reconsider existing drafts:** after deploying the policy run
-  `python scraper/main.py --mode audit --reconsider-drafts --limit 500` to
-  re-evaluate previously audit-approved drafts without spending extra LLM calls.
+* **Two-tier auto-publish rule (2026-12-30):** fresh vetting runs website health
+  (retry), homepage/footer/contact social verification and cancellation checks
+  (`site_checks.py`), then `quality.assess_publication_flags`:
+  - **Hard flags (1 holds Draft):** `upfront_payment_required`,
+    `broken_or_missing_website`, `possible_cancellation`.
+  - **Soft flags (3+ hold Draft; 1-2 stored as `soft_flags` metadata only):**
+    `no_track_record`, `no_social_media`, `unaffiliated_org`.
+  - **0 hard + 0-2 soft → auto-publish live**; anything held stores exact
+    `draft_reasons` + one-line explanation in `evidence.review`; past deadline →
+    `expired` (never delete stale drafts).
+  Clean rows publish immediately (batch audit no longer force-drafts them);
+  `AUDIT_MODE=hot/off` remain optional. Eligibility/funding policy exclusions still
+  hold; unverified legacy `full_ride` claims are corrected to `false` on publish.
+  Admin shows trigger badges, explanations, cancellation snippet/source, Publish /
+  Archive and Bulk Publish Selected.
+* **Re-evaluate existing drafts:** dry-run then apply with
+  `python scraper/reevaluate_drafts.py --dry-run` and
+  `python scraper/reevaluate_drafts.py --apply`. Optional active-row cancellation
+  sweep: `python scraper/reevaluate_drafts.py --scope published --cancellation-only --dry-run`.
+  Daily `recheck.py` also checks active rows for cancellations and expiry.
+
+### Accessibility screening, funding adequacy and deep official extraction (2026-12-30)
+
+* **Eligibility/accessibility screening** (`quality.screen_eligibility`): parses eligibility/FAQ/application text (not just the title) for nationality/country/region, education level, age, gender, fields, GPA, current enrolment, professional/research experience, international acceptance, programme/organisation membership and other limits. It distinguishes `suitable` (broad international/African pool), `restricted_acceptable` (specific but acceptable restrictions), `excluded` (exclusively enrolled students/staff/alumni/members of one named institution/organisation, internal university-only competitions, or staff/postdoc-only roles) and `unclear`. Excluded rows are rejected with `INELIGIBLE_RESTRICTED`; unclear eligibility stays a **draft** for review (never auto-published as broadly accessible). University-hosted opportunities open to external applicants remain eligible.
+* **Scholarship funding adequacy** (`quality.assess_funding`): classifies `funding_level` (`full` / `full_tuition` / `most` / `partial` / `none` / `unclear`). For `Scholarship` only, modest partial awards (small tuition discounts/percent waivers, fixed token amounts toward expensive degrees, stipend-only support) are rejected with `INSUFFICIENT_FUNDING`. Full-ride, full-tuition even without flights, full tuition plus extra benefits, and scholarships covering most major expenses remain eligible. Non-Scholarship categories (fellowships, internships, grants, conferences, competitions, exchanges, awards, workshops, volunteer) are not excluded by this funding gate.
+* **Deep official-source pass** (`scraper/deep_extract.py`): after the official application link is confirmed, follows up to `DEEP_EXTRACT_PAGES` (default 4) relevant official sub-pages linked from the opportunity (FAQ, eligibility, how-to-apply/application, dates, benefits/funding, programme/about) with Playwright fallback for thin JS pages. It merges the text with source markers, extracts contact emails from forms/pages, records provenance in `evidence.sources`, re-verifies evidence and screening against all official sources, and runs a focused extraction pass (`DETAIL_SYSTEM_PROMPT`) for About (90–160 words), detailed benefit sentences (max 8), activities distinguishing `Application:` requirements from `After selection:` activities (max 8), all key dates chronologically with `approximate` flags, supplementary notes/contact sentence (max 8) and screening fields. Nothing is invented; failures fall back to the candidate page.
+* **Complete-sentence cleaning** (`enrichment.py`): drops headings/truncated fragments (`Note: upcoming info`, dangling conjunctions, ellipses, colon endings), deduplicates items, preserves approximate key dates, adds the official contact email sentence to Notes, and raises detail limits to about 160 words / 8 benefits / 8 activities / 8 notes / 12 dates.
+* **Existing catalogue audit/reprocess** (`scraper/backfill_quality.py`): audits all existing rows, unpublishes (never deletes) institution-restricted/insufficient-funding rows with reasons saved in `evidence.eligibility_screen` and `evidence.funding_assessment`, and optionally reprocesses shallow existing records through the deep official-source extractor. When AI is enabled it classifies funding/eligibility from the full official text **before** any unpublish decision.
 
 ### Dedup before fetch and before LLM
 
@@ -110,6 +120,12 @@ python scraper/main.py --mode audit --reconsider-drafts --limit 500 --max-second
 # Filter one platform while testing
 python scraper/main.py --mode discover --source yoma --no-search --dry-run
 python scraper/main.py --mode all --source wp:opportunitydesk --no-search --limit 5 --dry-run
+
+# Audit/reprocess the existing catalogue with accessibility/funding gates + deep extraction
+python scraper/backfill_quality.py --dry-run --local-only --published-only
+python scraper/backfill_quality.py --dry-run --limit 5 --details --force-details
+python scraper/backfill_quality.py --apply --published-only --details --concurrency 6
+python scraper/backfill_quality.py --apply --ids <id1>,<id2> --details --force-details
 ```
 
 Useful flags: `--dry-run`, `--source <substring>` (repeatable), `--no-search`,
@@ -282,6 +298,12 @@ GROQ_ITEM_CHARS=2200
 AUDIT_BATCH_SIZE=3
 AUDIT_ITEM_CHARS=2600
 AUDIT_MODE=batch                         # batch | hot | off
+DEEP_EXTRACT_ENABLED=1                   # follow official FAQ/programme/application pages
+DEEP_EXTRACT_PAGES=4                     # max official sub-pages + application link
+DEEP_EXTRACT_AI=1                        # focused LLM extraction from consolidated official text
+DEEP_EXTRACT_TIMEOUT_S=45
+DEEP_PAGE_CHARS=14000
+DEEP_COMBINED_CHARS=36000
 GEMINI_THROTTLE_SECONDS=6
 GROQ_THROTTLE_SECONDS=8
 COOLDOWN_BASE_SECONDS=60
@@ -324,6 +346,16 @@ the organiser's real domain, and managed fetch for bot-protected WordPress/WP
 JSON fallbacks). Do not add `MEDIA_STOCK`, Pexels/Wikimedia stock, or
 web-search image providers back into the cover pipeline: the fallback is a
 verified `logo_card`, never stock imagery.
+
+## Guardrails — do not repeat these mistakes
+
+- Never approve institution-restricted opportunities (exclusively current students/staff/alumni/members of one specific university/college/organisation, internal university competitions). University-hosted opportunities open to external applicants remain eligible — do not confuse hosting with restricting.
+- Never approve modest partial Scholarships (small tuition discounts/percent waivers, fixed token amounts toward expensive degrees, stipend-only) that leave low-income students unable to afford the programme. Full tuition even without flights, full rides and most-major-expense coverage stay eligible. Apply this gate to Scholarships only.
+- Never auto-publish unclear eligibility as broadly accessible — hold as draft with the missing criteria noted; never use vague "students and young professionals can apply" when the organiser states specifics.
+- Never rely on one listing paragraph: follow official programme/FAQ/application pages, consolidate without duplication, keep the official application link and record source provenance; never treat aggregator listings as authoritative or invent benefits/dates/costs/emails.
+- Never display broken fragments ("Note: upcoming info", headings, dangling conjunctions, trailing ellipses). Complete from source or omit.
+- Keep the vetting rules/schema/limits in sync across `quality.py`, `enrichment.py`, `deep_extract.py`, `ai_vetter.py`, `.opencode/skills/scholarship-vetter/SKILL.md`, `src/lib/opportunityDetail.ts` and docs (About 90–160 words, 8-item caps, activities prefixes, approximate key dates, notes contact sentence).
+- Never run bulk `backfill_quality.py --apply` without first previewing (`--dry-run`) and ensuring AI classification runs before unpublish decisions; when AI is disabled, only clear deterministic exclusions are applied. Never delete rows — set `published = false` and keep saved items/sprints/foreign keys intact.
 
 ## Fetch safety
 

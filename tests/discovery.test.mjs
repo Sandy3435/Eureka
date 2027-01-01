@@ -1185,7 +1185,13 @@ test('location, organizer, and category pill labels fall back gracefully', () =>
     'Eureka Org',
   )
   assert.equal(organizerLabel(makeOpp({ organizer: '   ', sourceName: 'Source Site' })), 'Source Site')
-  assert.equal(organizerLabel(makeOpp({})), 'Official provider')
+  assert.equal(organizerLabel(makeOpp({})), 'Organizer not listed')
+  // Placeholder/aggregator names are never shown as a provider.
+  assert.notEqual(organizerLabel(makeOpp({ organizer: 'Official Provider' })), 'Official Provider')
+  assert.equal(
+    organizerLabel(makeOpp({ organizer: 'Official Provider', sourceName: 'worldopportunitieshub.com' })),
+    'Organizer not listed',
+  )
 
   assert.equal(categoryPillLabel(makeOpp({ category: 'scholarships' })), 'Scholarship')
   assert.equal(categoryPillLabel(makeOpp({ category: '  Fellowship ' })), 'Fellowship')

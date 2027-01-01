@@ -198,6 +198,8 @@ type DiscoveryOpportunity = {
   category?: string
   organizer?: string
   sourceName?: string
+  sourceUrl?: string
+  applicationLink?: string
   deadline?: string
   deadlineDate?: string | null
   fullRide?: boolean
@@ -1023,13 +1025,66 @@ export function locationLabel(opp: Opportunity): string {
   return 'Multiple locations'
 }
 
+const GENERIC_PROVIDER_RE =
+  /^(?:(?:the\s+)?official\s+(?:provider|organizer|organiser|organization|organisation|host|source|website|sponsor|body|entity|institution)|(?:provider|organizer|organiser|organization|organisation|host|sponsor|source)|unknown(?:\s+(?:provider|organizer|organiser|organization))?|not\s+(?:stated|specified|provided|available|listed|known)|n\/a|none|tba|tbd|various|other|unlisted|not\s+applicable)$/i
+
+const PROVIDER_LISTING_HOSTS = [
+  'opportunitydesk.org', 'opportunitiesforafricans.com', 'afterschoolafrica.com',
+  'scholars4dev.com', 'globalsouthopportunities.com', 'opportunitiescorners.com',
+  'scholarshiproar.com', 'greatyop.com', 'oyaop.com', 'scholarshipunion.com',
+  'yournextopportunity.org', 'worldopportunitieshub.com', 'worldopportunitieshub.org',
+  'studentcompetitions.com', 'scholarsbee.com', 'scholarshipdesk.com',
+  'opportunityportal.com', 'opportunitiesforyouth.org', 'mindshipglobal.com',
+  'scholarships.co.zw',
+]
+
+const PROVIDER_GENERIC_HOSTS = [
+  'forms.cloud.microsoft', 'forms.office.com', 'docs.google.com', 'forms.gle',
+  'google.com', 'sites.google.com', 'linkedin.com', 'facebook.com',
+  'instagram.com', 'twitter.com', 'x.com', 'youtube.com', 'bit.ly', 'tinyurl.com',
+]
+
+function providerHostOf(value?: string | null): string {
+  const raw = str(value).trim()
+  if (!raw) return ''
+  try {
+    const url = new URL(raw.includes('://') ? raw : `https://${raw}`)
+    return url.hostname.toLowerCase().replace(/^www\./, '')
+  } catch {
+    return ''
+  }
+}
+
+function providerHostMatches(host: string, list: string[]): boolean {
+  return Boolean(host) && list.some((item) => host === item || host.endsWith(`.${item}`))
+}
+
+export function isGenericProviderName(value?: string | null): boolean {
+  const text = str(value).trim()
+  if (!text) return true
+  if (GENERIC_PROVIDER_RE.test(text)) return true
+  return /world\s*opportunit|opportunit(?:y|ies)\s+(?:hub|desk|portal|tracker|radar)|scholars?\s?bee|student\s?competitions/i.test(text)
+}
+
 export function organizerLabel(opp: Opportunity): string {
   const entry = view(opp)
   const organizer = str(entry.organizer).trim()
-  if (organizer) return organizer
+  if (organizer && !isGenericProviderName(organizer)) return organizer
+  // Never show an aggregator/listing host as the provider/organizer.
+  const appHost = providerHostOf(entry.applicationLink)
+  if (
+    appHost &&
+    !providerHostMatches(appHost, PROVIDER_LISTING_HOSTS) &&
+    !providerHostMatches(appHost, PROVIDER_GENERIC_HOSTS)
+  ) {
+    return appHost
+  }
   const sourceName = str(entry.sourceName).trim()
-  if (sourceName) return sourceName
-  return 'Official provider'
+  if (sourceName && !isGenericProviderName(sourceName)) {
+    const sourceHost = providerHostOf(sourceName) || sourceName.toLowerCase()
+    if (!providerHostMatches(sourceHost, PROVIDER_LISTING_HOSTS)) return sourceName
+  }
+  return 'Organizer not listed'
 }
 
 export function categoryPillLabel(opp: Opportunity): string {

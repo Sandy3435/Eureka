@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { getPublishedOpportunities, getOpportunityInfoSessions } from '../lib/store'
+import {
+  getPublishedOpportunities,
+  getOpportunityInfoSessions,
+  peekPublishedOpportunities,
+} from '../lib/store'
 import type { OpportunityInfoSession } from '../lib/store'
 import {
   getPublishedSessions,
@@ -45,7 +49,7 @@ export default function HomePage() {
   const { user, profile } = useAuth()
   const [attending, setAttending] = useState<string[]>([])
   const [sessions, setSessions] = useState<LiveSession[]>([])
-  const [opps, setOpps] = useState<Opportunity[]>([])
+  const [opps, setOpps] = useState<Opportunity[]>(() => peekPublishedOpportunities() ?? [])
   const [joinedSprints, setJoinedSprints] = useState<SprintWithEnrollment[]>([])
   const [linkedSessions, setLinkedSessions] = useState<
     { session: OpportunityInfoSession; opp: Opportunity }[]
@@ -61,15 +65,16 @@ export default function HomePage() {
     const all = await getPublishedOpportunities()
     const saved = all.filter((o) => savedIds.includes(o.id))
     const today = new Date().toISOString().slice(0, 10)
-    const rows: { session: OpportunityInfoSession; opp: Opportunity }[] = []
-    for (const opp of saved) {
-      const rowsForOpp = await getOpportunityInfoSessions(opp.id)
-      for (const s of rowsForOpp) {
-        if (!s.title.trim()) continue
-        if (s.sessionDate && s.sessionDate < today) continue
-        rows.push({ session: s, opp })
-      }
-    }
+    // Fetch linked sessions for all saved opportunities in parallel.
+    const perOpp = await Promise.all(
+      saved.map(async (opp) => {
+        const rowsForOpp = await getOpportunityInfoSessions(opp.id)
+        return rowsForOpp
+          .filter((s) => s.title.trim() && !(s.sessionDate && s.sessionDate < today))
+          .map((s) => ({ session: s, opp }))
+      }),
+    )
+    const rows: { session: OpportunityInfoSession; opp: Opportunity }[] = perOpp.flat()
     rows.sort((a, b) =>
       (a.session.sessionDate || '').localeCompare(b.session.sessionDate || ''),
     )

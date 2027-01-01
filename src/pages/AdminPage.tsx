@@ -8,8 +8,9 @@ import {
   deleteService,
   deleteSourcingItem,
   addSourcingUrls,
+  getAllOpportunitiesForAdmin,
   getCourses,
-  getOpportunities,
+  getOpportunityById,
   getOpportunityInfoSessions,
   getServices,
   getSourcingItems,
@@ -26,7 +27,7 @@ import {
   getInfoSessions,
   getMentorTracks,
   getSprints,
-  refreshPlatformStore,
+  hydratePlatformStore,
   saveInfoSession,
   deleteInfoSession,
   saveSprint,
@@ -50,6 +51,8 @@ import {
   type WinningSample,
 } from '../lib/sprintWorkspace'
 import { safeExternalUrl, safeImageSrc } from '../lib/format'
+import { isGenericProviderName } from '../lib/discovery'
+import { hostOf, isBlockedMediaHost } from '../lib/opportunityDetail'
 import type {
   Course,
   CourseLesson,
@@ -114,26 +117,46 @@ export default function AdminPage() {
   const [sessions, setSessions] = useState<LiveSession[]>([])
   const [bookings, setBookings] = useState<Booking[]>([])
 
+  const isAdmin = Boolean(user && user.role === 'admin')
+
+  const loadSync = () => {
+    setSprints(getSprints())
+    setSessions(getInfoSessions())
+    setBookings(getBookings())
+  }
+
+  /*
+   * Each loader is backed by the shared TTL cache in store/auth, and mutations
+   * invalidate only their own table. Calling reload() after an edit therefore
+   * refetches the changed resource (projected columns) while everything else is
+   * served from cache — no more 12-table forced re-hydration on every click.
+   */
   const reload = () => {
-    const loadSync = () => {
-      setSprints(getSprints())
-      setSessions(getInfoSessions())
-      setBookings(getBookings())
-    }
-    getOpportunities().then(setOpps)
-    getCourses().then(setCourses)
-    getServices().then(setServices)
-    getSourcingItems().then(setSourcing)
-    listUsers().then(setUsers)
+    if (!isAdmin) return
+    void getAllOpportunitiesForAdmin().then(setOpps)
+    void getCourses().then(setCourses)
+    void getServices().then(setServices)
+    void getSourcingItems().then(setSourcing)
+    void listUsers().then(setUsers)
     loadSync()
-    if (user) {
-      refreshPlatformStore(user.id).then(loadSync).catch(loadSync)
-    }
   }
 
   useEffect(() => {
+    if (!isAdmin || !user) return
     reload()
-  }, [])
+    // AuthContext normally hydrates before the dashboard mounts; if this mount
+    // wins the race, refresh the synchronous local reads when it settles.
+    let alive = true
+    hydratePlatformStore(user.id)
+      .then(() => {
+        if (alive) loadSync()
+      })
+      .catch(() => undefined)
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdmin, user?.id])
 
   if (!user || user.role !== 'admin') {
     return (
@@ -295,6 +318,196 @@ function Overview({
 
 /* ----------------------------- Opportunities ----------------------------- */
 
+const REVIEW_FLAG_LABELS: Record<string, string> = {
+  upfront_payment_required: 'Upfront fee',
+  broken_or_missing_website: 'Broken website',
+  possible_cancellation: 'Possible cancellation',
+  no_track_record: 'No track record',
+  no_social_media: 'No social media',
+  unaffiliated_org: 'Unaffiliated org',
+  eligibility_restricted: 'Eligibility restricted',
+  insufficient_funding: 'Partial funding',
+  eligibility_unclear: 'Eligibility unclear',
+  deadline_passed: 'Deadline passed',
+  manual_archive: 'Archived by admin',
+  re_vet_closed: 'Closed / no longer open',
+  audit_hold: 'Audit hold',
+  full_ride_unverified: 'Full-ride claim corrected',
+  missing_provider: 'Missing provider',
+  missing_official_url: 'Missing official URL',
+  missing_deadline: 'Missing/invalid deadline',
+  truncated_description: 'Truncated description',
+  missing_description: 'Missing description',
+  incomplete_description: 'Truncated description',
+}
+
+function reviewFlagLabel(flag: string): string {
+  return REVIEW_FLAG_LABELS[flag] ?? flag.replace(/_/g, ' ')
+}
+
+function opportunityReview(opp: Opportunity) {
+  return opp.review ?? opp.evidence?.review
+}
+
+function opportunityStatus(opp: Opportunity): 'live' | 'draft' | 'expired' | 'archived' {
+  const reviewStatus = opportunityReview(opp)?.status
+  if (!opp.published && (reviewStatus === 'expired' || reviewStatus === 'archived')) {
+    return reviewStatus
+  }
+  if (!opp.published && opp.deadlineDate && /^\d{4}-\d{2}-\d{2}$/.test(opp.deadlineDate)) {
+    const today = new Date().toISOString().slice(0, 10)
+    if (opp.deadlineDate < today) return 'expired'
+  }
+  if (opp.published) return 'live'
+  return 'draft'
+}
+
+function normalizedDupTitle(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/\b(?:19|20)\d{2}(?:\s*[/-]\s*(?:19|20)?\d{2,4})?\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function dupTokens(value: string): Set<string> {
+  const generic = new Set([
+    'the', 'and', 'for', 'of', 'in', 'at', 'to', 'on', 'with', 'fully', 'funded',
+    'funding', 'full', 'scholarship', 'scholarships', 'fellowship', 'fellowships',
+    'grant', 'grants', 'award', 'awards', 'program', 'programme', 'programs',
+    'programmes', 'opportunity', 'opportunities', 'international', 'global',
+    'worldwide', 'student', 'students', 'undergraduate', 'graduate', 'study',
+    'call', 'applications', 'application', 'open', 'now', 'year', 'cycle',
+    'edition', 'round', 'cohort', 'annual',
+  ])
+  return new Set(
+    normalizedDupTitle(value)
+      .split(' ')
+      .filter((token) => token.length > 2 && !generic.has(token)),
+  )
+}
+
+function canonicalLinkKey(value?: string): string {
+  const raw = (value ?? '').trim()
+  if (!raw) return ''
+  try {
+    const url = new URL(raw)
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return ''
+    const host = url.hostname.toLowerCase().replace(/^www\./, '')
+    const path = url.pathname.replace(/\/+$/, '') || '/'
+    return `${host}${path}`.toLowerCase()
+  } catch {
+    return ''
+  }
+}
+
+function possibleDuplicateIds(opps: Opportunity[]): Set<string> {
+  const ids = new Set<string>()
+  const byUrl = new Map<string, string[]>()
+  const tokens = new Map<string, Set<string>>()
+  for (const opp of opps) {
+    const key = canonicalLinkKey(opp.applicationLink)
+    if (key) {
+      const list = byUrl.get(key) ?? []
+      list.push(opp.id)
+      byUrl.set(key, list)
+    }
+    tokens.set(opp.id, dupTokens(opp.title))
+  }
+  for (const list of byUrl.values()) {
+    if (list.length > 1) list.forEach((id) => ids.add(id))
+  }
+  for (let i = 0; i < opps.length; i += 1) {
+    const a = opps[i]
+    const ta = tokens.get(a.id) ?? new Set<string>()
+    if (!ta.size) continue
+    for (let j = i + 1; j < opps.length; j += 1) {
+      if (ids.has(a.id) && ids.has(opps[j].id)) continue
+      const b = opps[j]
+      const tb = tokens.get(b.id) ?? new Set<string>()
+      if (!tb.size) continue
+      let inter = 0
+      ta.forEach((tok) => {
+        if (tb.has(tok)) inter += 1
+      })
+      const overlap = inter / Math.min(ta.size, tb.size)
+      if (inter >= 2 && overlap >= 0.75) {
+        ids.add(a.id)
+        ids.add(b.id)
+      }
+    }
+  }
+  return ids
+}
+
+function hasInvalidProvider(opp: Opportunity): boolean {
+  return isGenericProviderName(opp.organizer)
+}
+
+function hasMissingFlaggedImage(opp: Opportunity): boolean {
+  const src = (opp.imageUrl ?? '').trim()
+  if (!src) return true
+  const status = (opp.imageStatus ?? '').toLowerCase()
+  if (['missing', 'failed', 'removed', 'fallback'].includes(status)) return true
+  const source = (opp.imageSource ?? '').toLowerCase()
+  if (['listing', 'logo_card', 'monogram', 'stock'].includes(source)) return true
+  if (isBlockedMediaHost(hostOf(src))) return true
+  const logo = (opp.organizerLogoUrl ?? '').trim()
+  if (logo && isBlockedMediaHost(hostOf(logo))) return true
+  return false
+}
+
+function hasShortOrTruncatedDescription(opp: Opportunity): boolean {
+  const text = [opp.about, opp.summary].map((v) => (v ?? '').trim()).filter(Boolean)
+  if (!text.length) return true
+  const primary = (opp.about || opp.summary || '').trim()
+  if (primary.length < 90) return true
+  if (/(?:\.\.\.|…)\s*["')\]]?$/.test(primary)) return true
+  if (/[,;:\-–—]$/.test(primary)) return true
+  return /\b(?:and|or|but|with|for|from|to|of|in|on|at|by|the|a|an|as|including|such\s+as)\s*\.?$/i.test(
+    primary,
+  )
+}
+
+function reviewBadges(opp: Opportunity): { label: string; tone: string }[] {
+  const review = opportunityReview(opp)
+  if (!review) return []
+  const badges: { label: string; tone: string }[] = []
+  const seen = new Set<string>()
+  const add = (label: string, tone: string) => {
+    if (!label || seen.has(label)) return
+    seen.add(label)
+    badges.push({ label, tone })
+  }
+  for (const flag of review.hard_flags ?? []) {
+    add(reviewFlagLabel(flag), 'bg-error-container text-on-error-container')
+  }
+  for (const flag of review.policy_flags ?? []) {
+    add(reviewFlagLabel(flag), 'bg-tertiary-container text-on-tertiary-container')
+  }
+  const soft = review.soft_flags ?? []
+  if (soft.length >= 3 && opportunityStatus(opp) !== 'live') {
+    add('3+ soft flags', 'bg-error-container text-on-error-container')
+    for (const flag of soft) add(reviewFlagLabel(flag), 'bg-surface-container-high text-on-surface-variant')
+  } else if (soft.length > 0 && opportunityStatus(opp) === 'live') {
+    for (const flag of soft) add(`soft: ${reviewFlagLabel(flag)}`, 'bg-surface-container-high text-on-surface-variant')
+  } else if (soft.length > 0) {
+    for (const flag of soft) add(reviewFlagLabel(flag), 'bg-surface-container-high text-on-surface-variant')
+  }
+  if (review.draft_reasons?.length && !review.hard_flags?.length && !review.policy_flags?.length && soft.length < 3) {
+    for (const reason of review.draft_reasons) {
+      add(reviewFlagLabel(reason), 'bg-surface-container-high text-on-surface-variant')
+    }
+  }
+  if (opportunityStatus(opp) === 'expired') {
+    add('Expired', 'bg-tertiary-container text-on-tertiary-container')
+  } else if (opportunityStatus(opp) === 'archived') {
+    add('Archived', 'bg-surface-container-high text-on-surface-variant')
+  }
+  return badges
+}
+
 const emptyOpp = (): Opportunity => ({
   id: newContentId('opp'),
   title: '',
@@ -330,7 +543,21 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
   const [flyIn, setFlyIn] = useState(false)
   const [noEssay, setNoEssay] = useState(false)
   const [error, setError] = useState('')
-  const [onlyFeatured, setOnlyFeatured] = useState(false)
+  type OpportunityFilter =
+    | 'all'
+    | 'drafts'
+    | 'published'
+    | 'expired'
+    | 'archived'
+    | 'featured'
+    | 'duplicates'
+    | 'invalid_provider'
+    | 'missing_image'
+    | 'truncated_description'
+  const [oppFilter, setOppFilter] = useState<OpportunityFilter>('all')
+  const [oppSearch, setOppSearch] = useState('')
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [bulkBusy, setBulkBusy] = useState(false)
   const [infoSessions, setInfoSessions] = useState<OpportunityInfoSession[]>([])
   const [originalInfoSessions, setOriginalInfoSessions] = useState<OpportunityInfoSession[]>([])
 
@@ -343,8 +570,17 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
     setOriginalInfoSessions([])
   }
   const openEdit = async (opp: Opportunity) => {
-    setDraft({ ...opp })
-    resetExtras(opp)
+    // The admin list is a light projection; load the full row (evidence,
+    // instructions, required documents, detail content) before editing so a
+    // save never overwrites fields that were not in the list payload.
+    let full = opp
+    try {
+      full = (await getOpportunityById(opp.id)) ?? opp
+    } catch {
+      full = opp
+    }
+    setDraft({ ...full })
+    resetExtras(full)
     setError('')
     const sessions = await getOpportunityInfoSessions(opp.id)
     setInfoSessions(sessions)
@@ -493,14 +729,130 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
     onChange()
   }
 
-  const togglePublished = async (opp: Opportunity) => {
-    const res = await saveOpportunity({ ...opp, published: opp.published === false })
-    if (!res.ok) window.alert(res.error ?? 'Could not update publish state.')
+  const loadFullOpp = async (opp: Opportunity): Promise<Opportunity> => {
+    try {
+      return (await getOpportunityById(opp.id)) ?? opp
+    } catch {
+      return opp
+    }
+  }
+
+  const persistReview = async (
+    opp: Opportunity,
+    published: boolean,
+    patchReview: (prev: NonNullable<Opportunity['review']>) => NonNullable<Opportunity['review']>,
+  ): Promise<boolean> => {
+    const full = await loadFullOpp(opp)
+    const prev = full.review ?? full.evidence?.review ?? {}
+    const review = patchReview(prev)
+    const evidence = { ...(full.evidence ?? {}), review }
+    const res = await saveOpportunity({
+      ...full,
+      published,
+      review,
+      evidence,
+    })
+    if (!res.ok) {
+      window.alert(res.error ?? 'Could not update this opportunity.')
+      return false
+    }
+    return true
+  }
+
+  const publishOpportunity = async (opp: Opportunity) => {
+    const ok = await persistReview(opp, true, (prev) => ({
+      ...prev,
+      status: 'live',
+      hard_flags: [],
+      policy_flags: [],
+      draft_reasons: [],
+      explanations: {},
+      explanation: '',
+      flagged_canceled: false,
+      cancellation: prev.cancellation
+        ? { ...prev.cancellation, detected: false, flagged_canceled: false }
+        : prev.cancellation,
+      manual_override: true,
+      checked_at: new Date().toISOString(),
+    }))
+    if (ok) {
+      setSelectedIds((prev) => {
+        const next = new Set(prev)
+        next.delete(opp.id)
+        return next
+      })
+      onChange()
+    }
+  }
+
+  const archiveOpportunity = async (opp: Opportunity) => {
+    const ok = await persistReview(opp, false, (prev) => ({
+      ...prev,
+      status: 'archived',
+      draft_reasons: ['manual_archive'],
+      explanations: { ...(prev.explanations ?? {}), manual_archive: 'Archived by admin' },
+      explanation: 'Archived by admin',
+      flagged_canceled: false,
+      manual_override: true,
+      checked_at: new Date().toISOString(),
+    }))
+    if (ok) {
+      setSelectedIds((prev) => {
+        const next = new Set(prev)
+        next.delete(opp.id)
+        return next
+      })
+      onChange()
+    }
+  }
+
+  const bulkPublishSelected = async () => {
+    const targets = opps.filter((o) => selectedIds.has(o.id))
+    if (!targets.length) return
+    if (!window.confirm(`Publish ${targets.length} selected opportunity/opportunities to students?`)) return
+    setBulkBusy(true)
+    let count = 0
+    for (const opp of targets) {
+      const ok = await persistReview(opp, true, (prev) => ({
+        ...prev,
+        status: 'live',
+        hard_flags: [],
+        policy_flags: [],
+        draft_reasons: [],
+        explanations: {},
+        explanation: '',
+        flagged_canceled: false,
+        cancellation: prev.cancellation
+          ? { ...prev.cancellation, detected: false, flagged_canceled: false }
+          : prev.cancellation,
+        manual_override: true,
+        checked_at: new Date().toISOString(),
+      }))
+      if (ok) count += 1
+    }
+    setBulkBusy(false)
+    setSelectedIds(new Set())
     onChange()
+    if (count) window.alert(`Published ${count} opportunit${count === 1 ? 'y' : 'ies'}.`)
+  }
+
+  const toggleSelected = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
   }
 
   const toggleFeatured = async (opp: Opportunity) => {
-    const res = await setOpportunityFeatured(opp, !opp.featured)
+    let full = opp
+    try {
+      full = (await getOpportunityById(opp.id)) ?? opp
+    } catch {
+      full = opp
+    }
+    const res = await setOpportunityFeatured({ ...full, featured: opp.featured }, !opp.featured)
     if (!res.ok) {
       window.alert(res.error ?? 'Could not update featured status.')
       return
@@ -511,12 +863,53 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
   // Drafts always stay at the top of the admin list so review never requires
   // sorting. JavaScript's stable sort preserves the existing order within each
   // group.
-  const orderedOpps = [...opps].sort(
-    (a, b) => Number(a.published !== false) - Number(b.published !== false),
-  )
-  const visibleOpps = onlyFeatured ? orderedOpps.filter((o) => o.featured) : orderedOpps
-  const draftCount = opps.filter((o) => o.published === false).length
+  const orderedOpps = [...opps].sort((a, b) => {
+    const aDraft = opportunityStatus(a) === 'draft' ? 0 : 1
+    const bDraft = opportunityStatus(b) === 'draft' ? 0 : 1
+    return aDraft - bDraft
+  })
+  const duplicateIds = useMemo(() => possibleDuplicateIds(opps), [opps])
+  const draftOpps = opps.filter((o) => opportunityStatus(o) === 'draft')
+  const expiredOpps = opps.filter((o) => opportunityStatus(o) === 'expired')
+  const archivedOpps = opps.filter((o) => opportunityStatus(o) === 'archived')
+  const liveOpps = opps.filter((o) => opportunityStatus(o) === 'live')
+  const invalidProviderCount = opps.filter(hasInvalidProvider).length
+  const missingImageCount = opps.filter(hasMissingFlaggedImage).length
+  const truncatedDescriptionCount = opps.filter(hasShortOrTruncatedDescription).length
+  const searchTerm = oppSearch.trim().toLowerCase()
+  const visibleOpps = orderedOpps.filter((o) => {
+    const status = opportunityStatus(o)
+    if (oppFilter === 'drafts' && status !== 'draft') return false
+    if (oppFilter === 'published' && status !== 'live') return false
+    if (oppFilter === 'expired' && status !== 'expired') return false
+    if (oppFilter === 'archived' && status !== 'archived') return false
+    if (oppFilter === 'featured' && !o.featured) return false
+    if (oppFilter === 'duplicates' && !duplicateIds.has(o.id)) return false
+    if (oppFilter === 'invalid_provider' && !hasInvalidProvider(o)) return false
+    if (oppFilter === 'missing_image' && !hasMissingFlaggedImage(o)) return false
+    if (oppFilter === 'truncated_description' && !hasShortOrTruncatedDescription(o)) return false
+    if (searchTerm) {
+      const haystack = [
+        o.title,
+        o.organizer ?? '',
+        o.sourceUrl ?? '',
+        o.sourceName ?? '',
+        o.applicationLink ?? '',
+      ]
+        .join(' ')
+        .toLowerCase()
+      if (!haystack.includes(searchTerm)) return false
+    }
+    return true
+  })
+  const draftCount = draftOpps.length
+  const archivedCount = archivedOpps.length
+  const expiredCount = expiredOpps.length
+  const liveCount = liveOpps.length
   const featuredCount = opps.filter((o) => o.featured).length
+  const duplicateCount = duplicateIds.size
+  const allVisibleSelected =
+    visibleOpps.length > 0 && visibleOpps.every((o) => selectedIds.has(o.id))
 
   return (
     <div className="flex flex-col gap-space-md">
@@ -525,7 +918,12 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
           <SectionHeader icon="explore" title={`Opportunities (${opps.length})`} />
           {draftCount > 0 && (
             <span className="rounded-full bg-tertiary-container px-2 py-0.5 font-label-xs text-[10px] font-bold text-on-tertiary-container">
-              {draftCount} draft{draftCount === 1 ? '' : 's'} first
+              {draftCount} active draft{draftCount === 1 ? '' : 's'}
+            </span>
+          )}
+          {archivedCount > 0 && (
+            <span className="rounded-full bg-surface-container-high px-2 py-0.5 font-label-xs text-[10px] font-bold text-on-surface-variant">
+              {archivedCount} archived/expired
             </span>
           )}
           {featuredCount > 0 && (
@@ -540,28 +938,78 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
         </button>
       </div>
 
+      <div className="relative">
+        <span
+          className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-on-surface-variant/70"
+          aria-hidden="true"
+        >
+          <span className="material-symbols-outlined text-[18px]">search</span>
+        </span>
+        <input
+          type="search"
+          value={oppSearch}
+          onChange={(e) => setOppSearch(e.target.value)}
+          placeholder="Search by title, organization/provider, or source URL"
+          aria-label="Search opportunities by title, organization/provider, or source URL"
+          className="h-10 w-full rounded-md border border-line bg-surface-container-lowest pl-9 pr-3 font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant/60 focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-fixed"
+        />
+      </div>
+
       <div className="flex flex-wrap items-center gap-1.5">
+        {(
+          [
+            ['all', `All (${opps.length})`],
+            ['drafts', `Drafts (${draftCount})`],
+            ['published', `Published (${liveCount})`],
+            ['expired', `Expired (${expiredCount})`],
+            ['archived', `Archived (${archivedCount})`],
+            ['featured', `Featured (${featuredCount})`],
+            ['duplicates', `Possible Duplicates (${duplicateCount})`],
+            ['invalid_provider', `Invalid/Missing Provider (${invalidProviderCount})`],
+            ['missing_image', `Missing/Flagged Image (${missingImageCount})`],
+            ['truncated_description', `Short/Truncated Description (${truncatedDescriptionCount})`],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => setOppFilter(value)}
+            className={`rounded-full px-3 py-1 font-label-xs text-label-xs font-bold transition-colors ${
+              oppFilter === value
+                ? 'bg-primary-container text-on-primary'
+                : 'bg-surface-container text-on-surface-variant hover:text-primary'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+        <span className="mx-1 h-5 w-px bg-line" />
+        <label className="flex items-center gap-1 font-label-xs text-label-xs text-on-surface-variant">
+          <input
+            type="checkbox"
+            checked={allVisibleSelected}
+            onChange={(e) => {
+              setSelectedIds((prev) => {
+                const next = new Set(prev)
+                for (const o of visibleOpps) {
+                  if (e.target.checked) next.add(o.id)
+                  else next.delete(o.id)
+                }
+                return next
+              })
+            }}
+            aria-label="Select all visible opportunities"
+          />
+          Select all
+        </label>
         <button
           type="button"
-          onClick={() => setOnlyFeatured(false)}
-          className={`rounded-full px-3 py-1 font-label-xs text-label-xs font-bold transition-colors ${
-            onlyFeatured
-              ? 'bg-surface-container text-on-surface-variant hover:text-primary'
-              : 'bg-primary-container text-on-primary'
-          }`}
+          disabled={selectedIds.size === 0 || bulkBusy}
+          onClick={bulkPublishSelected}
+          className="flex h-7 items-center gap-1 rounded-lg bg-secondary-container px-2.5 font-label-xs text-label-xs font-bold text-on-secondary-container disabled:cursor-not-allowed disabled:opacity-50"
         >
-          All ({opps.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setOnlyFeatured(true)}
-          className={`rounded-full px-3 py-1 font-label-xs text-label-xs font-bold transition-colors ${
-            onlyFeatured
-              ? 'bg-primary-container text-on-primary'
-              : 'bg-surface-container text-on-surface-variant hover:text-primary'
-          }`}
-        >
-          Featured ({featuredCount})
+          <span className="material-symbols-outlined text-[15px]">publish</span>
+          {bulkBusy ? 'Publishing…' : `Bulk Publish Selected (${selectedIds.size})`}
         </button>
       </div>
 
@@ -687,56 +1135,153 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
       )}
 
       <div className="flex flex-col gap-2">
-        {visibleOpps.map((opp) => (
-          <div key={opp.id} className="flex items-start justify-between gap-2 rounded-lg border border-line bg-surface-container-lowest p-space-md">
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <p className="truncate font-label-md text-label-md font-bold text-on-surface">{opp.title}</p>
-                <span className={`rounded-full px-2 py-0.5 font-label-xs text-[10px] font-bold ${
-                  opp.published === false ? 'bg-surface-container-high text-on-surface-variant' : 'bg-secondary-container text-on-secondary-container'
-                }`}>
-                  {opp.published === false ? 'Draft' : 'Published'}
-                </span>
-                {opp.featured && (
-                  <span className="rounded-full bg-tertiary-container px-2 py-0.5 font-label-xs text-[10px] font-bold text-on-tertiary-container">
-                    Featured
-                  </span>
-                )}
+        {visibleOpps.map((opp) => {
+          const status = opportunityStatus(opp)
+          const review = opportunityReview(opp)
+          const badges = reviewBadges(opp)
+          const cancel = review?.cancellation
+          const cancelSource = cancel?.source_url ? safeExternalUrl(cancel.source_url) : ''
+          const showCancellation = Boolean(
+            cancel?.detected &&
+            ((review?.flagged_canceled ?? false) ||
+              (review?.draft_reasons ?? []).includes('possible_cancellation')),
+          )
+          const statusLabel =
+            status === 'live' ? 'Published' : status === 'draft' ? 'Draft' : status === 'expired' ? 'Expired' : 'Archived'
+          const statusTone =
+            status === 'live'
+              ? 'bg-secondary-container text-on-secondary-container'
+              : status === 'draft'
+                ? 'bg-tertiary-container text-on-tertiary-container'
+                : 'bg-surface-container-high text-on-surface-variant'
+          return (
+            <div key={opp.id} className="flex items-start justify-between gap-2 rounded-lg border border-line bg-surface-container-lowest p-space-md">
+              <div className="flex min-w-0 flex-1 items-start gap-2">
+                <input
+                  type="checkbox"
+                  checked={selectedIds.has(opp.id)}
+                  onChange={() => toggleSelected(opp.id)}
+                  aria-label={`Select ${opp.title}`}
+                  className="mt-0.5"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="truncate font-label-md text-label-md font-bold text-on-surface">{opp.title}</p>
+                    <span className={`rounded-full px-2 py-0.5 font-label-xs text-[10px] font-bold ${statusTone}`}>
+                      {statusLabel}
+                    </span>
+                    {opp.featured && (
+                      <span className="rounded-full bg-secondary-container px-2 py-0.5 font-label-xs text-[10px] font-bold text-on-secondary-container">
+                        Featured
+                      </span>
+                    )}
+                    {badges.map((badge) => (
+                      <span
+                        key={badge.label}
+                        className={`rounded-full px-2 py-0.5 font-label-xs text-[10px] font-bold ${badge.tone}`}
+                      >
+                        {badge.label}
+                      </span>
+                    ))}
+                  </div>
+                  <p className="truncate font-label-xs text-label-xs text-on-surface-variant">
+                    {opp.organizer || 'Provider missing'} • {opp.award || 'Award TBD'} •{' '}
+                    {opp.deadline || 'TBD'} •{' '}
+                    {opp.eligibility?.educationLevels?.join(', ') || 'Level not stated'} •{' '}
+                    {opp.eligibility?.countries?.join(', ') || 'Eligibility not stated'}
+                  </p>
+                  {status !== 'live' && review?.explanation && (
+                    <p className="mt-1 font-body-xs text-body-xs text-on-surface-variant">
+                      {review.explanation}
+                    </p>
+                  )}
+                  {showCancellation && (cancel?.snippet || cancel?.keyword) && (
+                    <p className="mt-1 rounded-md bg-error-container/60 px-2 py-1 font-body-xs text-body-xs text-on-error-container">
+                      “{cancel?.snippet || cancel?.keyword}”
+                      {cancelSource && (
+                        <>
+                          {' '}
+                          —{' '}
+                          <a
+                            href={cancelSource}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="underline break-all"
+                          >
+                            {cancel?.source_url}
+                          </a>
+                        </>
+                      )}
+                    </p>
+                  )}
+                </div>
               </div>
-              <p className="truncate font-label-xs text-label-xs text-on-surface-variant">
-                {opp.award || 'Award TBD'} • {opp.deadline || 'TBD'} •{' '}
-                {opp.eligibility?.educationLevels?.join(', ') || 'Level not stated'} •{' '}
-                {opp.eligibility?.countries?.join(', ') || 'Eligibility not stated'}
-              </p>
+              <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+                {status !== 'live' && (
+                  <button
+                    type="button"
+                    onClick={() => publishOpportunity(opp)}
+                    className="flex h-7 items-center gap-1 rounded-lg bg-primary-container px-2.5 font-label-xs text-label-xs font-bold text-on-primary"
+                  >
+                    <span className="material-symbols-outlined text-[15px]">publish</span>
+                    Publish
+                  </button>
+                )}
+                {status !== 'archived' && (
+                  <button
+                    type="button"
+                    onClick={() => archiveOpportunity(opp)}
+                    className="flex h-7 items-center gap-1 rounded-lg bg-surface-container-high px-2.5 font-label-xs text-label-xs font-bold text-on-surface-variant"
+                  >
+                    <span className="material-symbols-outlined text-[15px]">archive</span>
+                    Archive
+                  </button>
+                )}
+                <IconButton
+                  icon={opp.featured ? 'star' : 'star_border'}
+                  label={opp.featured ? 'Remove from featured' : 'Mark as featured'}
+                  onClick={() => toggleFeatured(opp)}
+                />
+                <IconButton icon="edit" label="Edit" onClick={() => openEdit(opp)} />
+                <IconButton
+                  icon="delete"
+                  label="Delete"
+                  danger
+                  onClick={async () => {
+                    if (!window.confirm(`Delete "${opp.title}"? This cannot be undone.`)) return
+                    const res = await deleteOpportunity(opp.id)
+                    if (!res.ok) window.alert(res.error ?? 'Could not delete this opportunity.')
+                    onChange()
+                  }}
+                />
+              </div>
             </div>
-            <div className="flex shrink-0 items-center gap-1">
-              <IconButton
-                icon={opp.featured ? 'star' : 'star_border'}
-                label={opp.featured ? 'Remove from featured' : 'Mark as featured'}
-                onClick={() => toggleFeatured(opp)}
-              />
-              <IconButton icon="edit" label="Edit" onClick={() => openEdit(opp)} />
-              <IconButton icon={opp.published === false ? 'visibility' : 'visibility_off'} label="Toggle publish" onClick={() => togglePublished(opp)} />
-              <IconButton
-                icon="delete"
-                label="Delete"
-                danger
-                onClick={async () => {
-                  if (!window.confirm(`Delete "${opp.title}"? This cannot be undone.`)) return
-                  const res = await deleteOpportunity(opp.id)
-                  if (!res.ok) window.alert(res.error ?? 'Could not delete this opportunity.')
-                  onChange()
-                }}
-              />
-            </div>
-          </div>
-        ))}
+          )
+        })}
         {visibleOpps.length === 0 && (
           <Empty
             text={
-              onlyFeatured
-                ? 'No featured opportunities yet. Use the star on any opportunity to feature it.'
-                : 'No opportunities yet. Add the first one.'
+              oppSearch.trim()
+                ? 'No opportunities match that search.'
+                : oppFilter === 'featured'
+                  ? 'No featured opportunities yet. Use the star on any opportunity to feature it.'
+                  : oppFilter === 'drafts'
+                    ? 'No active drafts left to review.'
+                    : oppFilter === 'archived'
+                      ? 'No archived opportunities.'
+                      : oppFilter === 'expired'
+                        ? 'No expired opportunities.'
+                        : oppFilter === 'published'
+                          ? 'No published opportunities yet.'
+                          : oppFilter === 'duplicates'
+                            ? 'No possible duplicate opportunities detected.'
+                            : oppFilter === 'invalid_provider'
+                              ? 'No opportunities with missing/invalid providers.'
+                              : oppFilter === 'missing_image'
+                                ? 'No opportunities with missing or flagged images.'
+                                : oppFilter === 'truncated_description'
+                                  ? 'No short or truncated descriptions.'
+                                  : 'No opportunities yet. Add the first one.'
             }
           />
         )}

@@ -252,6 +252,9 @@ def test_rolling_evidence_and_auto_publish_gate():
 
     opp = {
         "match": 80,
+        "title": "Example Fellowship",
+        "organizer": "Example Foundation",
+        "summary": "A rolling fellowship for African students.",
         "full_ride": False,
         "deadline_status": "rolling",
         "deadline_date": None,

@@ -141,6 +141,12 @@ ELIGIBILITY_DEFAULTS = {
     "ageMin": None,
     "ageMax": None,
     "notes": [],
+    # Detailed accessibility screening (camelCase keys match the frontend type).
+    "institutionalRestrictions": [],
+    "internationalAccepted": None,
+    "experienceRequirements": [],
+    "otherLimitations": [],
+    "accessibility": "",
 }
 
 # Domains we never treat as the "official" application host (social, CMS/blogging
@@ -199,6 +205,8 @@ AGGREGATOR_DOMAINS = (
     "scholarshipdesk.com", "opportunityportal.com", "opportunitiesafrica.com",
     "youthop.com", "opportunityspots.com", "opportunitylist.com",
     "menterprise.africa", "opportunities-x.com", "scholarlink.net",
+    "worldopportunitieshub.com", "worldopportunitieshub.org",
+    "studentcompetitions.com", "scholarsbee.com",
 )
 
 # Canonical education levels stored in eligibility.educationLevels.
@@ -1562,6 +1570,14 @@ def _similar_title(a: str, b: str, threshold: float = 0.6) -> bool:
     ta, tb = _title_tokens(a), _title_tokens(b)
     if not ta or not tb:
         return False
+    # Different numeric qualifiers (hours, amounts, cohort numbers) identify
+    # different listings even when the surrounding title is identical.
+    na = set(re.findall(r"\d+", quality.strip_value_prefix(a or "")))
+    nb = set(re.findall(r"\d+", quality.strip_value_prefix(b or "")))
+    na = {n for n in na if not re.fullmatch(r"(?:19|20)\d{2}", n)}
+    nb = {n for n in nb if not re.fullmatch(r"(?:19|20)\d{2}", n)}
+    if na != nb:
+        return False
     inter = len(ta & tb)
     if inter / min(len(ta), len(tb)) >= threshold:
         return True
@@ -1593,18 +1609,69 @@ def _organizer_conflict(row: dict, organizer: str) -> bool:
     return not (rt & nt)
 
 
+def _distinctive_title_overlap(a: str, b: str) -> int:
+    return len(url_utils.dedup_title_tokens(a) & url_utils.dedup_title_tokens(b))
+
+
+def _titles_duplicate(a: str, b: str, *, strict: bool = False) -> bool:
+    """Normalized canonical-title duplicate check.
+
+    Ignores case, punctuation, years/cycles, whitespace/word order and common
+    event-type synonyms. Requires equal distinctive token sets (or a clean
+    subset/superset with strong string similarity) so distinct programmes at
+    different institutions (e.g. "... at UGHE" vs "... at Ashesi") never merge.
+    """
+    ta = url_utils.dedup_title_tokens(a)
+    tb = url_utils.dedup_title_tokens(b)
+    if not ta or not tb:
+        return False
+    # Numeric qualifiers (amounts, hours, cohort numbers, etc.) must match.
+    na = {n for n in re.findall(r"\d+", quality.strip_value_prefix(a or ""))
+          if not re.fullmatch(r"(?:19|20)\d{2}", n)}
+    nb = {n for n in re.findall(r"\d+", quality.strip_value_prefix(b or ""))
+          if not re.fullmatch(r"(?:19|20)\d{2}", n)}
+    if na != nb:
+        return False
+    if ta == tb:
+        return True
+    shared = ta & tb
+    if len(shared) < 2:
+        return False
+    subset = ta <= tb or tb <= ta
+    if not subset:
+        return False
+    if len(shared) >= 3:
+        return True
+    if _rf_fuzz is not None:
+        try:
+            da = url_utils.normalize_title_for_dedup(a)
+            db = url_utils.normalize_title_for_dedup(b)
+            if max(
+                _rf_fuzz.token_sort_ratio(da, db),
+                _rf_fuzz.token_set_ratio(da, db),
+            ) >= (92.0 if strict else 86.0):
+                return True
+        except Exception:  # noqa: BLE001
+            pass
+    return False
+
+
 def _is_duplicate(row: dict, title: str, app_link: str, organizer: str = "") -> bool:
     rl, rt = row.get("application_link") or "", row.get("title") or ""
     nu, nu_row = normalize_url(app_link), normalize_url(rl)
     if nu and nu_row and nu == nu_row:
         return True
-    nt, nt_row = normalize_title(title), normalize_title(rt)
+    nt, nt_row = url_utils.normalize_title_for_dedup(title), url_utils.normalize_title_for_dedup(rt)
+    orig_conflict = _organizer_conflict(row, organizer)
+    ta = url_utils.dedup_title_tokens(title)
+    tb = url_utils.dedup_title_tokens(rt)
+    shared = ta & tb
+    # Exact normalized title (ignoring case/punctuation/years/whitespace).
     if nt and nt_row and nt == nt_row:
-        orig_conflict = _organizer_conflict(row, organizer)
-    else:
-        orig_conflict = False
-    if nt and nt_row and nt == nt_row and not orig_conflict:
-        return True
+        # Generic same-named programmes from different providers stay separate;
+        # distinctive titles survive provider mislabelling by aggregators.
+        if len(shared) >= 2 or not orig_conflict:
+            return True
     # Recurring programme series: same program_key across yearly editions.
     if organizer:
         pk = quality.normalize_program_key(title, organizer)
@@ -1612,20 +1679,17 @@ def _is_duplicate(row: dict, title: str, app_link: str, organizer: str = "") -> 
         if pk and rpk and pk == rpk:
             return True
         if pk and not rpk:
-            # Legacy rows without a stored key: derive from stored organizer/title.
             legacy = quality.normalize_program_key(rt, str(row.get("organizer") or ""))
             if legacy and legacy == pk:
                 return True
-    if orig_conflict:
-        # Different organizers and already not the same program_key: do not use
-        # title similarity for generic same-named programmes.
-        return False
-    # Same official host + near-identical title (catches "ETH Summer Fellowship" vs
-    # "ETH Student Summer Research Fellowship", which are the same programme).
-    if nu and nu_row and _domain(app_link) == _domain(rl) and _similar_title(title, rt):
+    # Canonical/fuzzy title matching ignoring provider labels. Distinctive
+    # titles may ignore provider mismatch; generic single-token titles do not.
+    if _titles_duplicate(title, rt) and (len(shared) >= 2 or not orig_conflict):
         return True
-    # Very-high title overlap even across domains (aggregator post vs official page).
-    if _similar_title(title, rt, threshold=0.8):
+    # Same official host + canonical/fuzzy title duplicate (never merge
+    # separate tracks such as "FASPE" vs "FASPE Journalism").
+    if nu and nu_row and _domain(app_link) == _domain(rl) and _titles_duplicate(title, rt) \
+            and (len(shared) >= 2 or not orig_conflict):
         return True
     return False
 
@@ -1814,9 +1878,20 @@ def sanitize_eligibility(e) -> dict:
             out[key] = _sanitize_gender(val)
         elif key in ("ageMin", "ageMax"):
             out[key] = _sanitize_age(val)
-        elif key == "notes":
+        elif key in ("notes", "institutionalRestrictions", "experienceRequirements", "otherLimitations"):
             items = val if isinstance(val, list) else ([val] if val else [])
-            out[key] = [str(x).strip()[:300] for x in items if str(x or "").strip()][:8]
+            out[key] = [str(x).strip()[:400] for x in items if str(x or "").strip()][:10]
+        elif key == "internationalAccepted":
+            if isinstance(val, bool):
+                out[key] = val
+            elif isinstance(val, str) and val.strip().lower() in ("true", "yes"):
+                out[key] = True
+            elif isinstance(val, str) and val.strip().lower() in ("false", "no"):
+                out[key] = False
+            else:
+                out[key] = None
+        elif key == "accessibility":
+            out[key] = str(val or "").strip()[:40]
         elif isinstance(default, list):
             out[key] = [str(x).strip() for x in val if str(x or "").strip()] if isinstance(val, list) else []
         else:
@@ -1828,9 +1903,9 @@ OPP_COLUMNS = {
     "title", "organizer", "category", "match", "tags", "award", "award_icon", "summary",
     "deadline", "deadline_date", "deadline_status", "cycle_label", "days_left",
     "full_ride", "fly_in", "no_essay", "eligibility", "required_documents",
-    "instructions", "application_link", "published", "dedup_key", "program_key",
-    "evidence", "extraction_confidence", "verified_at", "last_checked_at",
-    "source_url", "source_name", "next_recheck_at",
+    "instructions", "application_link", "published", "status", "draft_reason",
+    "dedup_key", "program_key", "evidence", "extraction_confidence", "verified_at",
+    "last_checked_at", "source_url", "source_name", "next_recheck_at",
     "about", "benefits", "activities", "key_dates", "notes", "contact_email",
     "image_url", "image_alt", "image_source", "image_attribution", "image_status",
     "image_checked_at", "image_hash", "image_width", "image_height", "image_bytes",
@@ -1840,8 +1915,8 @@ OPP_COLUMNS = {
 NEW_DETAIL_COLUMNS = set(enrichment.DETAIL_SNAKE_KEYS)
 OPTIONAL_OPP_COLUMNS = {
     "dedup_key", "organizer", "deadline_status", "cycle_label", "program_key",
-    "evidence", "extraction_confidence", "verified_at", "last_checked_at",
-    "source_url", "source_name", "next_recheck_at",
+    "status", "draft_reason", "evidence", "extraction_confidence", "verified_at",
+    "last_checked_at", "source_url", "source_name", "next_recheck_at",
     "about", "benefits", "activities", "key_dates", "notes", "contact_email",
     "image_url", "image_alt", "image_source", "image_attribution", "image_status",
     "image_checked_at", "image_hash", "image_width", "image_height", "image_bytes",
@@ -1906,9 +1981,15 @@ if BaseModel is not None:
         ageMin: int | None = None
         ageMax: int | None = None
         notes: list[str] = Field(default_factory=list)
+        institutionalRestrictions: list[str] = Field(default_factory=list)
+        internationalAccepted: bool | None = None
+        experienceRequirements: list[str] = Field(default_factory=list)
+        otherLimitations: list[str] = Field(default_factory=list)
+        accessibility: str = ""
 
         @field_validator("majors", "interests", "countries", "nationalities",
-                         "educationLevels", "notes", mode="before")
+                         "educationLevels", "notes", "institutionalRestrictions",
+                         "experienceRequirements", "otherLimitations", mode="before")
         @classmethod
         def _lists(cls, v):
             return _coerce_list(v)
@@ -1948,6 +2029,8 @@ if BaseModel is not None:
         key_dates: list[dict] = Field(default_factory=list)
         notes: list[str] = Field(default_factory=list)
         contact_email: str = ""
+        funding_level: str = ""
+        student_costs: list[str] = Field(default_factory=list)
         image_url: str = ""
         image_alt: str = ""
         image_source: str = ""
@@ -1968,7 +2051,8 @@ if BaseModel is not None:
             return v[:60] or "Scholarship"
 
         @field_validator(
-            "tags", "required_documents", "benefits", "activities", "notes", mode="before"
+            "tags", "required_documents", "benefits", "activities", "notes",
+            "student_costs", mode="before"
         )
         @classmethod
         def _lists(cls, v):
@@ -1987,6 +2071,21 @@ if BaseModel is not None:
         @classmethod
         def _about(cls, v):
             return enrichment.sanitize_about(v)
+
+        @field_validator("summary", mode="before")
+        @classmethod
+        def _summary(cls, v):
+            return enrichment.sanitize_summary(v)
+
+        @field_validator("instructions", mode="before")
+        @classmethod
+        def _instructions(cls, v):
+            return str(v or "").strip()[:12000]
+
+        @field_validator("organizer", mode="before")
+        @classmethod
+        def _organizer(cls, v):
+            return enrichment.sanitize_provider_name(v)
 
         @field_validator("contact_email", mode="before")
         @classmethod
@@ -2020,8 +2119,8 @@ if BaseModel is not None:
             return _parse_deadline(v)
 
         @field_validator(
-            "award", "summary", "instructions", "deadline", "award_icon", "organizer",
-            "cycle_label", "deadline_status", mode="before",
+            "award", "deadline", "award_icon", "cycle_label", "deadline_status",
+            mode="before",
         )
         @classmethod
         def _text(cls, v):
@@ -2070,11 +2169,23 @@ def validate_opportunity(raw: dict) -> tuple[dict | None, str | None]:
         return None, f"schema {loc}: {err.get('msg', 'invalid')}"[:200]
 
     opp = model.model_dump()
+    raw_summary = str(raw.get("summary") or "")
+    raw_about = str(raw.get("about") or "")
+    raw_instructions = str(raw.get("instructions") or "")
     opp["eligibility"] = sanitize_eligibility(opp.get("eligibility"))
-    opp["summary"] = opp["summary"][:1200]
-    opp["instructions"] = opp["instructions"][:12000]
+    opp["summary"] = enrichment.sanitize_summary(opp.get("summary"))
+    opp["instructions"] = str(opp.get("instructions") or "")[:12000]
+    opp["organizer"] = enrichment.sanitize_provider_name(opp.get("organizer"))
     opp["published"] = False
     opp["deadline_status"] = str(opp.get("deadline_status") or "").strip().lower()[:20]
+    ev_meta = dict(opp.get("evidence") or {}) if isinstance(opp.get("evidence"), dict) else {}
+    if (
+        enrichment.is_incomplete_description(raw_summary)
+        or enrichment.is_incomplete_description(raw_about)
+        or re.search(r"(?:\.\.\.|…)\s*$", raw_instructions.strip())
+    ):
+        ev_meta["description_truncated"] = True
+    opp["evidence"] = ev_meta
     opp = quality.apply_value_led_title(opp)
     opp = enrichment.sanitize_detail_fields(opp)
     opp.update(enrichment.derive_detail_fields(opp))
@@ -2170,6 +2281,10 @@ def should_auto_publish(opp: dict) -> bool:
     link = opp.get("application_link") or ""
     if not link or is_aggregator(link) or is_known_hub(link):
         return False
+    if not enrichment.sanitize_provider_name(opp.get("organizer")):
+        return False
+    if enrichment.is_truncated_description(opp):
+        return False
     # Unknown eligibility must not auto-publish: a model must extract what the
     # provider actually says about who can apply and at what study level.
     elig = opp.get("eligibility") or {}
@@ -2181,43 +2296,96 @@ def should_auto_publish(opp: dict) -> bool:
         return False
     if opp.get("full_ride") and not quality.funding_claim_ok(opp):
         return False
+    ev = opp.get("evidence") if isinstance(opp.get("evidence"), dict) else {}
+    screen = ev.get("eligibility_screen") if isinstance(ev.get("eligibility_screen"), dict) else None
+    if screen is None:
+        screen = quality.screen_eligibility(opp)
+    if screen.get("decision") in ("excluded", "unclear"):
+        return False
+    fund = ev.get("funding_assessment") if isinstance(ev.get("funding_assessment"), dict) else None
+    if fund is None:
+        fund = quality.assess_funding(opp)
+    if fund.get("decision") in ("excluded", "unclear"):
+        return False
     return True
 
 
 def should_publish_final(opp: dict, signals: dict | None = None,
-                         audit_verdict: str | None = None) -> bool:
-    """Owner policy (2026-12-29): publish automatically unless skeptical.
+                         audit_verdict: str | None = None,
+                         flags: dict | None = None) -> bool:
+    """Two-tier auto-publish policy (2026-12-30).
 
-    Unlike the old strict `should_auto_publish`, this does NOT require a high
-    priority match, stated eligibility, or four verified evidence quotes. A row
-    is kept as a draft only when it fails a hard safety gate (closed/unknown
-    cycle, aggregator/hub link, unsubstantiated full_ride claim) or when THREE
-    OR MORE of the five skepticism signals fire (see quality.assess_skepticism).
+    Publish immediately when there are **0 hard flags and fewer than 3 soft
+    flags** and the deadline has not passed. Hard flags (1 is enough to hold):
+      * ``upfront_payment_required`` — genuine pay-to-apply trap;
+      * ``broken_or_missing_website`` — dead/suspicious/no official page;
+      * ``possible_cancellation`` — explicit cancellation/postponement signal.
+    Soft flags (hold only when 3+ fire together):
+      ``no_track_record``, ``no_social_media``, ``unaffiliated_org``.
+
+    Existing eligibility/funding exclusions and unsubstantiated full_ride
+    claims remain policy gates (never auto-publish those). ``signals`` accepts
+    either a new policy-flags dict or the legacy skepticism dict for backward
+    compatibility with existing callers/tests.
     """
     if os.getenv("AUTO_PUBLISH", "1").strip() == "0":
         return False
-    today = today_utc()
-    link = str(opp.get("application_link") or "").strip()
-    if not link or not link.startswith("http") or is_aggregator(link) or is_known_hub(link):
+    if not isinstance(flags, dict):
+        legacy = signals if isinstance(signals, dict) else {}
+        if isinstance(legacy.get("hard_flags"), list) or isinstance(legacy.get("soft_flags"), list):
+            flags = legacy
+        else:
+            flags = quality.assess_publication_flags(
+                opp, "", links=[], source="",
+                listing_url=str(opp.get("source_url") or ""),
+                source_url=str(opp.get("source_url") or ""),
+            )
+            if legacy:
+                if legacy.get("money_before_access"):
+                    flags.setdefault("hard_flags", [])
+                    if "upfront_payment_required" not in flags["hard_flags"]:
+                        flags["hard_flags"].append("upfront_payment_required")
+                if legacy.get("crafty_website"):
+                    flags.setdefault("hard_flags", [])
+                    if "broken_or_missing_website" not in flags["hard_flags"]:
+                        flags["hard_flags"].append("broken_or_missing_website")
+                for old_key, new_key in (
+                    ("no_social_media", "no_social_media"),
+                    ("no_track_record", "no_track_record"),
+                ):
+                    if legacy.get(old_key):
+                        flags.setdefault("soft_flags", [])
+                        if new_key not in flags["soft_flags"]:
+                            flags["soft_flags"].append(new_key)
+                flags["status"] = (
+                    "draft" if (
+                        flags.get("hard_flags")
+                        or flags.get("policy_flags")
+                        or len(flags.get("soft_flags") or []) >= quality.SOFT_FLAG_THRESHOLD
+                        or flags.get("expired")
+                    ) else "live"
+                )
+                flags["publish"] = flags["status"] == "live"
+    if flags.get("expired") or flags.get("status") in ("expired", "archived"):
         return False
-    status = str(opp.get("deadline_status") or "").strip().lower()
-    dd = str(opp.get("deadline_date") or "").strip()
-    if dd and dd < today:
+    if flags.get("hard_flags"):
         return False
-    if status == "fixed" and not re.match(r"^\d{4}-\d{2}-\d{2}$", dd):
+    if len(flags.get("soft_flags") or []) >= quality.SOFT_FLAG_THRESHOLD:
         return False
-    if status == "rolling" or not dd:
-        ev = opp.get("evidence") if isinstance(opp.get("evidence"), dict) else {}
-        open_ev = ev.get("open_status") if isinstance(ev.get("open_status"), dict) else {}
-        verified_open = bool(open_ev.get("verified"))
-        if status != "rolling" or not (verified_open or str(audit_verdict or "").upper() == "APPROVED"):
-            return False
-    if signals is None:
-        signals = quality.assess_skepticism(opp, "", source="", listing_url=str(opp.get("source_url") or ""))
-    if len(quality.skepticism_triggered(signals)) >= quality.SKEPTICISM_THRESHOLD:
+    if flags.get("policy_flags"):
         return False
-    # Never publish an unsupported "full ride" claim (hidden-caveat accuracy).
-    if opp.get("full_ride") and not quality.funding_claim_ok(opp):
+    # Eligibility/accessibility screening: institution-restricted and modest
+    # partial scholarships are excluded; unclear eligibility stays a draft.
+    ev = opp.get("evidence") if isinstance(opp.get("evidence"), dict) else {}
+    screen = ev.get("eligibility_screen") if isinstance(ev.get("eligibility_screen"), dict) else None
+    if screen is None:
+        screen = quality.screen_eligibility(opp)
+    if screen.get("decision") in ("excluded", "unclear"):
+        return False
+    fund = ev.get("funding_assessment") if isinstance(ev.get("funding_assessment"), dict) else None
+    if fund is None:
+        fund = quality.assess_funding(opp)
+    if fund.get("decision") in ("excluded", "unclear"):
         return False
     return True
 
@@ -2300,17 +2468,63 @@ def insert_opportunity(supabase, opp: dict, force_draft: bool = False,
         published = bool(publish_decision)
     else:
         published = should_auto_publish(opp)
+    # Final safety gate: never publish without verified provider, official URL,
+    # valid deadline or complete description.
+    review_meta = ((opp.get("evidence") or {}).get("review") or {}) if isinstance(opp.get("evidence"), dict) else {}
+    missing_provider = not enrichment.sanitize_provider_name(opp.get("organizer"))
+    missing_url = (
+        not str(opp.get("application_link") or "").startswith(("http://", "https://"))
+        or is_aggregator(opp.get("application_link") or "")
+        or is_known_hub(opp.get("application_link") or "")
+    )
+    truncated = enrichment.is_truncated_description(opp)
+    dstatus = str(opp.get("deadline_status") or "").strip().lower()
+    dd = str(opp.get("deadline_date") or "").strip()
+    valid_deadline = bool(
+        (dstatus == "fixed" and re.match(r"^\d{4}-\d{2}-\d{2}$", dd) and dd >= today_utc())
+        or dstatus == "rolling"
+    )
+    if published and (missing_provider or missing_url or truncated or not valid_deadline):
+        published = False
+        review_meta = dict(review_meta) if isinstance(review_meta, dict) else {}
+        reasons = list(review_meta.get("draft_reasons") or [])
+        if missing_provider and "missing_provider" not in reasons:
+            reasons.append("missing_provider")
+        if missing_url and "missing_official_url" not in reasons:
+            reasons.append("missing_official_url")
+        if truncated and "truncated_description" not in reasons:
+            reasons.append("truncated_description")
+        if not valid_deadline and "missing_deadline" not in reasons:
+            reasons.append("missing_deadline")
+        review_meta["status"] = "draft"
+        review_meta["draft_reasons"] = reasons
+        review_meta.setdefault("explanation", "; ".join(r.replace("_", " ") for r in reasons)[:500])
+        ev = dict(opp.get("evidence") or {}) if isinstance(opp.get("evidence"), dict) else {}
+        ev["review"] = review_meta
+        opp["evidence"] = ev
     opp["published"] = published
     if published:
+        opp["status"] = "published"
+        opp["draft_reason"] = ""
         opp["verified_at"] = now_iso
+    else:
+        review_status = str(review_meta.get("status") or "").strip().lower() if isinstance(review_meta, dict) else ""
+        opp["status"] = review_status if review_status in ("expired", "archived") else "draft"
+        reasons = list(review_meta.get("draft_reasons") or []) if isinstance(review_meta, dict) else []
+        opp["draft_reason"] = (
+            ",".join(str(r) for r in reasons)[:300]
+            or str(review_meta.get("explanation") or "")[:300]
+            if isinstance(review_meta, dict) else ""
+        )
     recheck_days = 7 if str(opp.get("deadline_status") or "").lower() == "rolling" else 14
     opp["next_recheck_at"] = (now_dt + datetime.timedelta(days=recheck_days)).isoformat()
     row = {k: v for k, v in opp.items() if k in OPP_COLUMNS}
-    # Always keep the camelCase bridge copy in evidence.detail; fallback inserts
-    # rely on it when the new columns are not in the live schema yet.
-    row["evidence"] = enrichment.merge_detail_into_evidence(
-        row.get("evidence"), enrichment.detail_from_fields(row)
-    )
+    # Do not duplicate the detail columns inside evidence.detail on normal
+    # inserts: that bridge roughly doubles the row payload and made legacy
+    # clients exceed their localStorage quota. `prepare_fallback_insert_row`
+    # still writes the bridge when the detail columns are missing from the DB.
+    if isinstance(row.get("evidence"), dict):
+        row["evidence"] = {k: v for k, v in row["evidence"].items() if k != "detail"}
     current = dict(row)
     last_exc: Exception | None = None
     for _attempt in range(5):
@@ -2430,34 +2644,45 @@ def cleanup(supabase) -> None:
         "  If not run yet, add the deadline column in Supabase:\n"
         "    alter table public.opportunities add column if not exists deadline_date text;"
     )
-    # Unpublish anything past its deadline.
+    # Expire anything past its deadline: keep rows for archive/history, set
+    # published=false, and store status="expired" in evidence.review.
     try:
         res = (
             supabase.table("opportunities")
-            .update({"published": False})
+            .select("id,published,deadline_date,evidence")
             .lt("deadline_date", today)
             .execute()
         )
-        n = len(res.data or [])
+        expired_rows = res.data or []
+        n = 0
+        for row in expired_rows:
+            ev = dict(row.get("evidence") or {}) if isinstance(row.get("evidence"), dict) else {}
+            review = quality.expired_review_metadata(row, today)
+            if row.get("published") is False and (ev.get("review") or {}).get("status") == "expired":
+                continue
+            ev["review"] = review
+            patch = {
+                "published": False,
+                "status": "expired",
+                "draft_reason": "deadline_passed",
+                "evidence": ev,
+                "next_recheck_at": None,
+            }
+            try:
+                supabase.table("opportunities").update(patch).eq("id", row["id"]).execute()
+            except Exception:  # noqa: BLE001 - status columns may be pending migration
+                patch.pop("status", None)
+                patch.pop("draft_reason", None)
+                supabase.table("opportunities").update(patch).eq("id", row["id"]).execute()
+            n += 1
         if n:
-            log(f"  unpublished {n} expired opportunity/opportunities")
+            log(f"  marked {n} expired opportunity/opportunities (status=expired)")
     except Exception as exc:  # noqa: BLE001
         log(f"  opportunities expiration error (deadline_date column missing?): {exc}")
 
-    # Delete stale drafts: unpublished AND more than 7 days past the deadline.
-    try:
-        res = (
-            supabase.table("opportunities")
-            .delete()
-            .eq("published", False)
-            .lt("deadline_date", cutoff)
-            .execute()
-        )
-        n = len(res.data or [])
-        if n:
-            log(f"  deleted {n} stale draft(s) (>7 days past deadline)")
-    except Exception as exc:  # noqa: BLE001
-        log(f"  stale draft cleanup error (deadline_date column missing?): {exc}")
+    # Previously stale drafts were deleted; keep them archived/expired instead so
+    # Admin can audit/restore without losing saved items or foreign keys.
+    _ = cutoff
 
 
 # -------------------------------------------------------------------------- main

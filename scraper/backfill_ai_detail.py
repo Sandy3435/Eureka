@@ -45,12 +45,12 @@ Never invent facts. Only include a benefit, activity, date, caveat or email when
 
 For EACH input item return one object with exactly these keys:
 - id: the item's id
-- about: concise description in <=70 words, based only on supplied text; no new facts
-- benefits: array of up to 6 short bullet strings describing what participants receive (tuition/fees, stipend, travel, accommodation, meals, mentorship, training, networking, certificate, access). Do not list vague adjectives. [] if not stated.
-- activities: array of up to 6 short bullet strings describing what participants actually DO (workshops, training, research project, internship placement, develop/present a project, collaborate, attend events, pitch, volunteering, etc.). Do not convert benefits into activities. [] if not stated.
-- key_dates: array of {"label": short label, "date": human-readable date as stated, "iso_date": "YYYY-MM-DD" when unambiguous or ""} containing ONLY verified dates relevant to this opportunity cycle: application open, application deadline, selection announcement, programme start/end, event/competition dates. Sort chronologically. Do not include past dates or dates for other programmes. [] if none.
-- notes: array of up to 5 short strings for important caveats, restrictions, extra requirements, funding conditions, self-funded costs or things applicants should verify. [] if none.
-- contact_email: official contact email explicitly stated, else ""
+- about: informative 90-160 word description (what it is, who organises it, purpose, what participation involves) based only on supplied text; complete sentences, no new facts.
+- benefits: array of up to 8 detailed complete sentences describing what participants receive (tuition/fees, accommodation, travel/flights, meals, stipend, insurance, mentorship, training, networking, certificate, access). Never vague labels like "Full funding". [] if not stated.
+- activities: array of up to 8 complete sentences distinguishing "Application: ..." requirements from "After selection: ..." activities (workshops, training, research, placement, project, events, volunteering). Use application requirements when after-selection activities are not stated. Do not convert benefits into activities. [] only if neither stated.
+- key_dates: array of {"label": short label, "date": human-readable date as stated, "iso_date": "YYYY-MM-DD" or "", "approximate": true/false} containing ALL verified dates relevant to this cycle: application open, deadline, info sessions, interviews/assessments, shortlisting, results, programme start/end, event dates, submission milestones. Sort chronologically. Mark approximate dates. Do not include past dates or other programmes. [] if none.
+- notes: array of up to 8 complete sentences of useful supplementary info: contact email sentence, application form instructions, extra requirements, funding conditions/student costs, attendance/location requirements, FAQ clarifications. [] if none.
+- contact_email: official contact email explicitly stated on page/application form, else ""
 
 Return a JSON array only, no markdown fences, no commentary."""
 
@@ -73,21 +73,21 @@ def _clean_ai_item(item: dict) -> dict:
         out["about"] = about
     benefits = enrichment.sanitize_detail_fields({"benefits": item.get("benefits")})["benefits"]
     if benefits:
-        out["benefits"] = benefits[:6]
+        out["benefits"] = benefits[: enrichment.MAX_BENEFITS]
     activities = enrichment.sanitize_detail_fields({"activities": item.get("activities")})[
         "activities"
     ]
     if activities:
-        out["activities"] = activities[:6]
+        out["activities"] = activities[: enrichment.MAX_ACTIVITIES]
     key_dates = enrichment.sanitize_detail_fields({"key_dates": item.get("key_dates")})[
         "key_dates"
     ]
     if key_dates:
-        out["key_dates"] = key_dates
+        out["key_dates"] = key_dates[: enrichment.MAX_KEY_DATES]
     notes = enrichment.sanitize_detail_fields({"notes": item.get("notes")})["notes"]
     notes = [n for n in notes if not _NOISE_NOTE_RE.search(n)]
     if notes:
-        out["notes"] = notes[:5]
+        out["notes"] = notes[: enrichment.MAX_NOTES]
     email = enrichment.sanitize_email(item.get("contact_email"))
     if email:
         out["contact_email"] = email
@@ -118,7 +118,7 @@ def _merge_ai_fields(existing: dict, ai: dict, *, force: bool = False) -> dict:
             if key not in seen:
                 seen.add(key)
                 combined.append(note)
-        merged["notes"] = combined[:6]
+        merged["notes"] = combined[: enrichment.MAX_NOTES]
 
     dates = list(merged.get("key_dates") or [])
     seen_dates = {
@@ -143,22 +143,26 @@ def _merge_ai_fields(existing: dict, ai: dict, *, force: bool = False) -> dict:
             seen_dates.add(key)
             dates.append(item)
     if dates:
-        merged["key_dates"] = enrichment.sanitize_key_dates(dates)[:8]
+        merged["key_dates"] = enrichment.sanitize_key_dates(dates)[: enrichment.MAX_KEY_DATES]
     return merged
 
 
 def _fetch_texts(row: dict, concurrency_unused: int = 1) -> str:
+    import url_utils
+
     app_url = str(row.get("application_link") or "").strip()
     source_url = str(row.get("source_url") or "").strip()
+    if app_url and url_utils.is_aggregator(app_url):
+        app_url = ""
+    if source_url and url_utils.is_aggregator(source_url):
+        source_url = ""
     texts: list[str] = []
     if app_url:
         fetched = bd.safe_fetch_page(app_url)
         if fetched.get("text"):
             texts.append(str(fetched["text"]))
-    if source_url and source_url != app_url:
-        fetched = bd.safe_fetch_page(source_url)
-        if fetched.get("text"):
-            texts.append(str(fetched["text"]))
+    # Aggregator/listing text is discarded; only the official application page
+    # is authoritative for details.
     return "\n\n".join(texts)
 
 

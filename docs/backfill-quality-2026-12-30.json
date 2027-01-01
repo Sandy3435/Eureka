@@ -1,0 +1,443 @@
+{
+  "generated": "2026-12-30",
+  "audited_published_rows": 281,
+  "total_rows": 521,
+  "published_after": 458,
+  "drafts_after": 63,
+  "unpublished_violations": 44,
+  "restored_after_review": 20,
+  "restored_id_prefixes": [
+    "a04795b7",
+    "36573bb2",
+    "421d89f8",
+    "99b4ca45",
+    "6b142477",
+    "b45a2b9a",
+    "0d28d81a",
+    "41b3c2c3",
+    "8389bb20",
+    "9004f63c",
+    "c3b7a34c",
+    "3feaf39b",
+    "458f1719",
+    "ea43739a",
+    "2a997b4d",
+    "4acd991b",
+    "78fc6e8f",
+    "028638f7",
+    "9825e64d",
+    "beb1995e"
+  ],
+  "detail_coverage_published": {
+    "about": 408,
+    "benefits": 406,
+    "activities": 407,
+    "key_dates": 388,
+    "notes": 405
+  },
+  "screened_published": 458,
+  "sources_published": 315,
+  "violations": [
+    {
+      "id": "38521f3a-cc13-49f4-bd9b-c6a7331e7550",
+      "title": "Macquarie University EPIISOD Macquarie Park Accommodation Scholarship",
+      "category": "Scholarship",
+      "eligibility_decision": "suitable",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "modest partial scholarship leaves most educational/programme costs to the student"
+    },
+    {
+      "id": "9e43a528-239c-43f7-a608-11e4bbeb4088",
+      "title": "7,500 GBP Vice-Chancellor's Future Leaders Award (Postgraduate)",
+      "category": "Scholarship",
+      "eligibility_decision": "excluded",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "exclusively restricted to applicants from a specific institution/organisation: University of Surrey"
+    },
+    {
+      "id": "08462adf-d2e5-47eb-b283-630bb3e8aa75",
+      "title": "Tuition Fee Scholarship at Mid Sweden University",
+      "category": "Scholarship",
+      "eligibility_decision": "restricted_acceptable",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "modest partial scholarship leaves most educational/programme costs to the student"
+    },
+    {
+      "id": "20f11930-a7c8-4e6a-891c-1cb8322647d2",
+      "title": "Up to 600 USD Academic Conference Fund (ACF)",
+      "category": "Grant",
+      "eligibility_decision": "excluded",
+      "funding_decision": "acceptable",
+      "funding_level": "partial",
+      "reason": "exclusively restricted to applicants from a specific institution/organisation: Grand Valley State University"
+    },
+    {
+      "id": "6d5d4ba3-a9f5-4161-a95d-075df78e9307",
+      "title": "3,000 GBP Birmingham Masters Scholarship",
+      "category": "Scholarship",
+      "eligibility_decision": "restricted_acceptable",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "modest partial scholarship leaves most educational/programme costs to the student"
+    },
+    {
+      "id": "5962669b-6c9a-42fa-8916-a6cff2f02e34",
+      "title": "10,000 USD/year Nuclear Engineering Undergraduate Award 2026/2027",
+      "category": "Scholarship",
+      "eligibility_decision": "suitable",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "modest partial scholarship leaves most educational/programme costs to the student"
+    },
+    {
+      "id": "61845d26-de73-4d0b-bd47-e82ab4cddc68",
+      "title": "10,000 GBP GREAT Scholarships 2027 at Cranfield University",
+      "category": "Scholarship",
+      "eligibility_decision": "restricted_acceptable",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "modest partial scholarship leaves most educational/programme costs to the student"
+    },
+    {
+      "id": "12bb2bf7-c3c7-4ad1-80c0-9add610d14c4",
+      "title": "Provost’s Assistantship and Dean’s Scholarship",
+      "category": "Scholarship",
+      "eligibility_decision": "suitable",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "modest partial scholarship leaves most educational/programme costs to the student"
+    },
+    {
+      "id": "85bd72a4-e66b-44bf-9646-28466b2f280d",
+      "title": "500–10,000 USD Lee Global Education Awards",
+      "category": "Awards",
+      "eligibility_decision": "excluded",
+      "funding_decision": "acceptable",
+      "funding_level": "partial",
+      "reason": "exclusively restricted to applicants from a specific institution/organisation: University of Alberta"
+    },
+    {
+      "id": "672abee7-cf27-41aa-8437-f8dde8bd072d",
+      "title": "Massey University Masters Research Scholarship 2027",
+      "category": "Scholarship",
+      "eligibility_decision": "excluded",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "exclusively restricted to applicants from a specific institution/organisation: Massey University"
+    },
+    {
+      "id": "32824cfe-cf54-4bc5-ab28-e7abe009bd1e",
+      "title": "Up to 40,000 USD Iowa State University International Merit Scholarships",
+      "category": "Scholarship",
+      "eligibility_decision": "excluded",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "exclusively restricted to applicants from a specific institution/organisation: Iowa State University"
+    },
+    {
+      "id": "4721348b-f36e-4861-8bbb-e6f8b169753c",
+      "title": "Global Futures Explore Programme",
+      "category": "Internship",
+      "eligibility_decision": "excluded",
+      "funding_decision": "acceptable",
+      "funding_level": "most",
+      "reason": "exclusively restricted to applicants from a specific institution/organisation: University of Leeds; University of Leeds. Applicants must meet one"
+    },
+    {
+      "id": "891c869f-aa2c-447b-8e0b-770e4e4bc95c",
+      "title": "ECU Creative Excellence Scholarship",
+      "category": "Scholarship",
+      "eligibility_decision": "suitable",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "modest partial scholarship leaves most educational/programme costs to the student"
+    },
+    {
+      "id": "4d02130a-1b21-49e8-8760-9ffc7612c15e",
+      "title": "HarvardX Free Online Courses",
+      "category": "Scholarship",
+      "eligibility_decision": "suitable",
+      "funding_decision": "excluded",
+      "funding_level": "none",
+      "reason": "scholarship provides no meaningful financial coverage"
+    },
+    {
+      "id": "6eeda416-ad73-45fe-a84f-d94e208371af",
+      "title": "15,000 GBP Exeter Excellence Scholarships 2027/28 - Undergraduate (Round 1)",
+      "category": "Scholarship",
+      "eligibility_decision": "unclear",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "modest partial scholarship leaves most educational/programme costs to the student"
+    },
+    {
+      "id": "795b5943-62f5-48be-808d-41733f176784",
+      "title": "Up to 15,000 GBP School of Management Taught Postgraduate Scholarships",
+      "category": "Scholarship",
+      "eligibility_decision": "suitable",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "modest partial scholarship leaves most educational/programme costs to the student"
+    },
+    {
+      "id": "4e9c84e8-80f6-4a67-9458-dced5893a6f1",
+      "title": "4,000–9,000 GBP International Postgraduate Merit Scholarship",
+      "category": "Scholarship",
+      "eligibility_decision": "suitable",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "modest partial scholarship leaves most educational/programme costs to the student"
+    },
+    {
+      "id": "d7d58e58-efe0-48f9-9968-981fe03faa5b",
+      "title": "15,000 GBP Royal Society Africa Prize 2027",
+      "category": "Awards",
+      "eligibility_decision": "excluded",
+      "funding_decision": "acceptable",
+      "funding_level": "partial",
+      "reason": "not open to students or early-career applicants"
+    },
+    {
+      "id": "0f154c08-1068-4f50-b22c-38fef61b3e1d",
+      "title": "Innovation for Impact Competition 2027",
+      "category": "Competition",
+      "eligibility_decision": "excluded",
+      "funding_decision": "acceptable",
+      "funding_level": "partial",
+      "reason": "exclusively restricted to applicants from a specific institution/organisation: McGill University"
+    },
+    {
+      "id": "a4feca39-030f-4759-aa25-94caf3694ff3",
+      "title": "Up to 500 USD Office for Undergraduate Research Travel Funding",
+      "category": "Grant",
+      "eligibility_decision": "excluded",
+      "funding_decision": "acceptable",
+      "funding_level": "partial",
+      "reason": "exclusively restricted to applicants from a specific institution/organisation: University of North Carolina at Chapel Hill; good academic standing at the University"
+    },
+    {
+      "id": "a22025a2-bdd1-44eb-9012-eb3b7c1833f3",
+      "title": "Harvard Summer School High School Programs",
+      "category": "Conference",
+      "eligibility_decision": "excluded",
+      "funding_decision": "acceptable",
+      "funding_level": "partial",
+      "reason": "exclusively restricted to applicants from a specific institution/organisation: degree-seeking Harvard College"
+    },
+    {
+      "id": "6362b0d3-7ac4-4caf-8b65-790a14a12e7d",
+      "title": "Master's Future Leader Scholarship",
+      "category": "Scholarship",
+      "eligibility_decision": "suitable",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "modest partial scholarship leaves most educational/programme costs to the student"
+    },
+    {
+      "id": "1f8db5d2-6e6b-4a93-8a30-7d286c2c5efd",
+      "title": "7,000 GBP University of Sheffield International Postgraduate Scholarship 2027",
+      "category": "Scholarship",
+      "eligibility_decision": "restricted_acceptable",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "modest partial scholarship leaves most educational/programme costs to the student"
+    },
+    {
+      "id": "26e10a31-8f7f-4ec0-b502-5d56a7ba4458",
+      "title": "Harvard Pre-College Program",
+      "category": "Conference",
+      "eligibility_decision": "excluded",
+      "funding_decision": "acceptable",
+      "funding_level": "partial",
+      "reason": "exclusively restricted to applicants from a specific institution/organisation: degree-seeking Harvard College"
+    },
+    {
+      "id": "03f70760-b015-4c48-84a0-59f191ef960a",
+      "title": "TU Berlin President's Scholarship",
+      "category": "Scholarship",
+      "eligibility_decision": "restricted_acceptable",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "modest partial scholarship leaves most educational/programme costs to the student"
+    },
+    {
+      "id": "c0837ae7-5071-4ee7-a1b6-db531e6aac84",
+      "title": "4,670 GBP Faculty of Engineering International Scholarship (Undergraduate)",
+      "category": "Scholarship",
+      "eligibility_decision": "excluded",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "exclusively restricted to applicants from a specific institution/organisation: University of Strathclyde"
+    },
+    {
+      "id": "5670340c-7acd-46ae-9bba-6e14c1c606fc",
+      "title": "Up to 3,000 USD WMI Scholars Program",
+      "category": "Scholarship",
+      "eligibility_decision": "restricted_acceptable",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "modest partial scholarship leaves most educational/programme costs to the student"
+    },
+    {
+      "id": "638b6a79-92bc-4c08-b912-9055596782f7",
+      "title": "8,000 GBP University of Dundee Global Excellence Scholarship",
+      "category": "Scholarship",
+      "eligibility_decision": "suitable",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "modest partial scholarship leaves most educational/programme costs to the student"
+    },
+    {
+      "id": "cdcaaab7-0ac0-4a34-a648-92df34219522",
+      "title": "Bachelor in Business Administration (BSc) Scholarships & Admissions",
+      "category": "Scholarship",
+      "eligibility_decision": "suitable",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "modest partial scholarship leaves most educational/programme costs to the student"
+    },
+    {
+      "id": "6c1b03bd-9e02-4ce8-beda-d2c1ba345642",
+      "title": "CampusArt Network Online Applications for Art and Architecture Studies",
+      "category": "Scholarship",
+      "eligibility_decision": "suitable",
+      "funding_decision": "excluded",
+      "funding_level": "none",
+      "reason": "scholarship provides no meaningful financial coverage"
+    },
+    {
+      "id": "9c9e6bcd-a890-4086-b19b-2b69bf509450",
+      "title": "Professional Provident Society (PPS) Pioneer Scholarship",
+      "category": "Scholarship",
+      "eligibility_decision": "restricted_acceptable",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "modest partial scholarship leaves most educational/programme costs to the student"
+    },
+    {
+      "id": "3ec65076-8773-466c-a92b-e39baf45f3e4",
+      "title": "5,000 GBP International Excellence Award (Postgraduate)",
+      "category": "Scholarship",
+      "eligibility_decision": "suitable",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "modest partial scholarship leaves most educational/programme costs to the student"
+    },
+    {
+      "id": "1b246bea-39f1-4012-9c0b-098f2c5e6f33",
+      "title": "8,000 GBP Physics Masters Scholarships for International Students",
+      "category": "Scholarship",
+      "eligibility_decision": "suitable",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "modest partial scholarship leaves most educational/programme costs to the student"
+    },
+    {
+      "id": "549de824-56bc-48f7-ac0f-8e01e186f7cf",
+      "title": "10,000 GBP GREAT Scholarships 2027 at Cardiff University",
+      "category": "Scholarship",
+      "eligibility_decision": "restricted_acceptable",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "modest partial scholarship leaves most educational/programme costs to the student"
+    },
+    {
+      "id": "643ce787-3994-4ec4-b551-6476a71aeb1b",
+      "title": "Up to 350,000 NGN/year Femi Bewaji Undergraduate Scholarship",
+      "category": "Scholarship",
+      "eligibility_decision": "restricted_acceptable",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "modest partial scholarship leaves most educational/programme costs to the student"
+    },
+    {
+      "id": "634607a2-62e2-4fdb-a17e-1d9a65b3851a",
+      "title": "6,500 GBP University of Bristol Think Big Scholarship",
+      "category": "Scholarship",
+      "eligibility_decision": "excluded",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "exclusively restricted to applicants from a specific institution/organisation: University of Bristol"
+    },
+    {
+      "id": "8dae214d-d37b-44b3-83bf-ec9e938836bf",
+      "title": "5,000–14,178 CAD/year Carleton University Prestige Scholarships",
+      "category": "Scholarship",
+      "eligibility_decision": "suitable",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "modest partial scholarship leaves most educational/programme costs to the student"
+    },
+    {
+      "id": "c5e6e17c-8f29-4d7a-9e08-a395259b65b3",
+      "title": "1,500 EUR Maynooth University Taught Master's Scholarships",
+      "category": "Scholarship",
+      "eligibility_decision": "unclear",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "modest partial scholarship leaves most educational/programme costs to the student"
+    },
+    {
+      "id": "4de98362-f0b9-4fb8-9823-96454ad877fd",
+      "title": "Université Paris-Saclay Master's Scholarships",
+      "category": "Scholarship",
+      "eligibility_decision": "suitable",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "modest partial scholarship leaves most educational/programme costs to the student"
+    },
+    {
+      "id": "79cfc423-89c5-46f0-bca6-3365e277859d",
+      "title": "20,780 GBP/year Leeds Doctoral Scholarships",
+      "category": "Scholarship",
+      "eligibility_decision": "excluded",
+      "funding_decision": "acceptable",
+      "funding_level": "full",
+      "reason": "exclusively restricted to applicants from a specific institution/organisation: University of Leeds"
+    },
+    {
+      "id": "049187a7-b85c-44ef-8c2f-084987698757",
+      "title": "Research Excellence Program for Asia (RExPA)",
+      "category": "Internship",
+      "eligibility_decision": "excluded",
+      "funding_decision": "acceptable",
+      "funding_level": "unclear",
+      "reason": "exclusively restricted to applicants from a specific institution/organisation: Tel Aviv University partner institutions in China, India, Republic of Korea, and Singapore"
+    },
+    {
+      "id": "49ca32ad-4c9f-4d03-a310-5b0e01d4c0e3",
+      "title": "International Business Internship Program in London",
+      "category": "Internship",
+      "eligibility_decision": "excluded",
+      "funding_decision": "acceptable",
+      "funding_level": "partial",
+      "reason": "exclusively restricted to applicants from a specific institution/organisation: UNC Kenan-Flagler Business School"
+    },
+    {
+      "id": "1583be1d-61f8-4acc-ad0e-d55b7f3b7c45",
+      "title": "5,000 USD Business Research - Chicago",
+      "category": "Internship",
+      "eligibility_decision": "excluded",
+      "funding_decision": "acceptable",
+      "funding_level": "partial",
+      "reason": "exclusively restricted to applicants from a specific institution/organisation: University of Chicago"
+    },
+    {
+      "id": "b782bc21-5dc2-4b0c-92ea-011dc14b3c9f",
+      "title": "Up to 5,000 USD Bert C. Bach Fine",
+      "category": "Scholarship",
+      "eligibility_decision": "suitable",
+      "funding_decision": "excluded",
+      "funding_level": "partial",
+      "reason": "modest partial scholarship leaves most educational/programme costs to the student"
+    }
+  ],
+  "notes": [
+    "Unpublished rows were set published=false (never deleted); saved items/sprints/foreign keys remain intact.",
+    "20 university scholarships/full-funding awards over-flagged on the first automated pass were restored after validating admission-vs-institution wording and funding coverage against official text.",
+    "All audited rows store evidence.eligibility_screen, evidence.funding_assessment and official-source provenance."
+  ]
+}

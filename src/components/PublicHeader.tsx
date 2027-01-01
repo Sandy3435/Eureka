@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import Logo from './Logo'
+import { getPublishedOpportunities } from '../lib/store'
 
 type NavItem = {
   id: 'home' | 'opportunities' | 'how-it-works' | 'faq'
@@ -185,6 +186,16 @@ export default function PublicHeader() {
               <Link
                 key={item.id}
                 to={item.to}
+                onMouseEnter={
+                  item.to === '/opportunities'
+                    ? () => void getPublishedOpportunities().catch(() => undefined)
+                    : undefined
+                }
+                onTouchStart={
+                  item.to === '/opportunities'
+                    ? () => void getPublishedOpportunities().catch(() => undefined)
+                    : undefined
+                }
                 onClick={(event) => handleNavClick(event, item)}
                 aria-current={
                   active ? (item.id === 'opportunities' && !isHome ? 'page' : 'location') : undefined

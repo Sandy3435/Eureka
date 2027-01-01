@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { getPublishedOpportunities } from '../lib/store'
+import { getPublishedOpportunities, peekPublishedOpportunities } from '../lib/store'
 import { evaluateMatch, profileNeedsOnboarding } from '../lib/matching'
 import { shortDeadline } from '../lib/format'
 import { trackEvent } from '../lib/analytics'
@@ -43,6 +43,8 @@ function searchableText(opp: Opportunity): string {
 }
 
 const FILTER_IDS: FilterId[] = ['all', 'foryou', 'closing', 'saved']
+/** Render cards in chunks so large result sets do not mount hundreds at once. */
+const PAGE_SIZE = 40
 
 export default function OpportunitiesPage() {
   const { user, profile } = useAuth()
@@ -70,9 +72,10 @@ export default function OpportunitiesPage() {
   }
   const updateQuery = (value: string) => updateParams({ q: value })
   const setFilter = (value: FilterId) => updateParams({ filter: value })
-  const [opps, setOpps] = useState<Opportunity[]>([])
-  const [loading, setLoading] = useState(true)
+  const [opps, setOpps] = useState<Opportunity[]>(() => peekPublishedOpportunities() ?? [])
+  const [loading, setLoading] = useState(() => peekPublishedOpportunities() === null)
   const [savedIds, setSavedIds] = useState<string[]>([])
+  const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE)
 
   useEffect(() => {
     rememberDiscoveryUrl(`${location.pathname}${location.search}`)
@@ -143,6 +146,13 @@ export default function OpportunitiesPage() {
         return b.result.score - a.result.score
       })
   }, [filter, query, scored, savedIds])
+
+  useEffect(() => {
+    setVisibleLimit(PAGE_SIZE)
+  }, [query, filter])
+
+  const shown = useMemo(() => visible.slice(0, visibleLimit), [visible, visibleLimit])
+  const remaining = visible.length - shown.length
 
   const toggleBookmark = (id: string) => {
     if (!user) return
@@ -236,6 +246,9 @@ export default function OpportunitiesPage() {
         <p className="text-[12px] text-on-surface-variant">
           <span className="font-medium text-on-surface tabular-nums">{visible.length}</span>{' '}
           {visible.length === 1 ? 'opportunity' : 'opportunities'}
+          {remaining > 0 && (
+            <span className="text-on-surface-variant/80"> · showing {shown.length}</span>
+          )}
         </p>
         <span className="text-[11px] text-on-surface-variant/80">Eligible first · then closing soon</span>
       </div>
@@ -262,8 +275,9 @@ export default function OpportunitiesPage() {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {visible.map(({ opp, result }) => {
+        <>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {shown.map(({ opp, result }) => {
             const saved = savedIds.includes(opp.id)
             const meta = opp.eligibility?.educationLevels?.join(' / ') ?? ''
             return (
@@ -348,8 +362,26 @@ export default function OpportunitiesPage() {
                 </div>
               </article>
             )
-          })}
-        </div>
+            })}
+          </div>
+          {remaining > 0 && (
+            <div className="flex flex-col items-center gap-1.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setVisibleLimit((limit) => limit + PAGE_SIZE)}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-md border border-line bg-surface-container-lowest px-4 text-[12px] font-semibold text-on-surface transition-colors hover:border-outline-variant hover:bg-surface-container-low focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container"
+              >
+                Show more opportunities
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                  expand_more
+                </span>
+              </button>
+              <p className="text-[11px] text-on-surface-variant">
+                Showing {shown.length} of {visible.length}
+              </p>
+            </div>
+          )}
+        </>
       )}
 
       <p className="text-center text-[12px] text-on-surface-variant">

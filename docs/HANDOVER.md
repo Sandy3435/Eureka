@@ -1,6 +1,6 @@
 # Eureka Scraper — Handover & Operations Guide
 
-**Last updated:** 2026-12-30 (media pipeline SPA/host fallback backfill + title length + homepage/nav/footer/category updates)
+**Last updated:** 2026-12-30 (accessibility/funding screening + deep official-source extraction + complete detail content + performance caching/projections + existing-catalogue audit)
 **Repository:** [Sandy3435/Eureka](https://github.com/Sandy3435/Eureka.git) — branch `main` — last reviewed 2026-12-30 (HEAD `4e53e6e`)
 **Supabase project:** `pvdinipmblqwlihnhlnz`
 **Owner:** Eureka team
@@ -9,7 +9,33 @@
 > This is a living document. Update it in the same PR as any scraper change
 > (see “Keeping this document current” at the end).
 >
-> **2026-12-30 update:** completed the strict media recovery and public-site
+> **2026-12-30 draft auto-publish update (latest):** replaced the strict draft gate with the
+> two-tier hard/soft flag rule (`quality.assess_publication_flags`): hard flags
+> (`upfront_payment_required`, `broken_or_missing_website`, `possible_cancellation`) hold a row
+> alone; soft flags (`no_track_record`, `no_social_media`, `unaffiliated_org`) hold only at 3+;
+> clean rows auto-publish and 1-2 soft flags are stored as metadata. Added retried website /
+> homepage+footer+contact social / cancellation-snippet checks (`scraper/site_checks.py`),
+> draft/active re-evaluation (`scraper/reevaluate_drafts.py`), expired status instead of deleting
+> drafts, and Admin trigger badges + one-line explanations + Publish/Archive + Bulk Publish
+> Selected. Backlog result: **247 published / 274 drafts → 471 published / 50 drafts
+> (0 expired)**; remaining drafts are 16 hard-flag holds + 34 eligibility/funding policy
+> exclusions. Full report: [`DRAFT_REVIEW_2026-12-30.md`](DRAFT_REVIEW_2026-12-30.md).
+>
+> **2026-12-30 quality/performance update:** added institution/accessibility
+> screening (`quality.screen_eligibility`), scholarship funding-adequacy screening
+> (`quality.assess_funding`), deep official-source extraction over FAQ/programme/
+> application pages (`scraper/deep_extract.py`), complete-sentence/long-form detail
+> rules (`enrichment.py`: About 90–160 words, 8-item caps, application + after-selection
+> activities, all key dates with approximate flags, contact/FAQ notes), existing-catalogue
+> audit/reprocess (`scraper/backfill_quality.py`, reversible unpublish), and frontend/API
+> performance fixes (light projected cached queries, single-row detail fetch, homepage
+> `.limit(20)` preview, admin full-row-before-edit, coalesced auth, non-blocking trimmed
+> localStorage snapshot, additive indexes migration `20261230020000`). Full report and
+> verification matrix: [`docs/QUALITY_AND_PERFORMANCE_2026-12-30.md`](QUALITY_AND_PERFORMANCE_2026-12-30.md).
+> Vetting rules/guardrails updated in `.opencode/skills/scholarship-vetter/SKILL.md`.
+> Tests: 153 Python + 50 Node; build/lint pass.
+>
+> **2026-12-30 media update:** completed the strict media recovery and public-site
 > polish wave. **276 blank/monogram cards → 0**; the database now has **407
 > real source photos** and **96 logo-card fallbacks** (intentional when no
 > verified real official photo exists; 57 published / 39 drafts). Playwright
@@ -44,12 +70,28 @@ African and international students, vets them with an LLM, validates the data,
 deduplicates, and inserts them into Supabase. A priority score (`match`, 35–99)
 ranks fully-funded Global/African opportunities highest.
 
-**Publishing policy (updated 2026-12-27):** review is **automated, not a human bottleneck**. Rows are auto-published when they are open to African/global applicants (`match >= AUTO_PUBLISH_MIN_MATCH`, default **75**), have stated countries and study levels, a live official application link, and either:
-- a **fixed future deadline** with verified verbatim quotes for deadline, eligibility, funding and application; or
-- a **rolling** cycle with a verified verbatim quote that applications are currently open (rechecked weekly by `recheck.py`).
-
-A `full_ride` claim must also be substantiated by evidence covering tuition/fees + travel + accommodation + living costs. Everything else is saved as a draft.
-`AUTO_PUBLISH=0` disables autopublish; `AUTO_PUBLISH_MIN_MATCH` tunes the priority floor. Drafts are always sorted to the top of Admin → Opportunities for optional spot-checks. `AUTO_PUBLISH`/`AUTO_PUBLISH_MIN_MATCH` are read from the environment by `main.py`.
+**Publishing policy (updated 2026-12-30):** review is **automated, not a human bottleneck**.
+A row auto-publishes immediately when it has **0 hard flags and fewer than 3 soft flags**, the
+deadline has not passed, and no eligibility/funding policy exclusion applies.
+- **Hard flags (1 is enough to hold Draft):** `upfront_payment_required` (genuine pay-to-apply
+  trap; standard university admission/tuition, refundable/optional deposits and post-selection
+  registration fees excluded), `broken_or_missing_website` (404/410, unreachable after retry,
+  parked/scammy/shortener/no official page), `possible_cancellation` (explicit
+  canceled/cancelled/postponed/suspended / "no longer accepting applications" on the official page
+  or accessible linked social/announcement snippet).
+- **Soft flags (hold only when 3+ fire together):** `no_track_record` (never triggers for
+  established universities, governments, UN/EU bodies or known foundations),
+  `no_social_media` (only after homepage/footer/contact verification succeeds — failed scrapes do
+  not count), `unaffiliated_org`.
+- 1-2 soft flags are stored in `evidence.review.soft_flags` as metadata and do **not** hold a row.
+- Anything held stores exact `draft_reasons` + a one-line explanation in `evidence.review`;
+  passed deadlines set `status = expired` (never delete stale drafts). A credible cancellation
+  signal moves an active row to Draft with `flagged_canceled=true`, matched snippet and source URL.
+- Eligibility/funding exclusions and unclear screening remain policy gates; unverified legacy
+  `full_ride` claims are corrected to `false` on publish instead of blocking.
+- `AUTO_PUBLISH=0` disables autopublish. The daily `recheck.py` checks active rows for cancellations
+  and expiry. Admin shows trigger badges, explanations, cancellation snippet/source, Publish /
+  Archive actions and Bulk Publish Selected.
 
 **Why the public site can look empty even when the scraper ran:** public pages only
 read `published = true` rows (`getPublishedOpportunities`). Drafts are visible only
@@ -63,7 +105,7 @@ invisible on the public site.
 
 | Item | Value |
 |---|---|
-| Opportunities in DB | **503** (281 published, 222 drafts) — last checked 2026-12-30 |
+| Opportunities in DB | **521** (471 published, 50 drafts, 0 expired/archived) — after 2026-12-30 two-tier draft re-evaluation (224 drafts auto-published; 50 remain: 13 upfront-payment traps + 3 dead websites + 34 eligibility/funding policy exclusions) |
 | Cover media | **407 real source photos** (293 `content_img`, 107 `og_image`, 5 `json_ld`, 2 `admin_upload`) + **96 logo-card fallbacks** (57 published / 39 drafts); **0 empty/monogram cards** |
 | Titles | **0 over 10 words**; 6–7 word target enforced by `quality.py` / `valueTitle.ts` / vetting prompt |
 | Duplicate titles / links | Re-run `backfill_dedup.py` after new imports; previous verified 0 / 0 |
@@ -71,11 +113,11 @@ invisible on the public site.
 | `scrape_runs` history | Check latest row in Supabase; split discover/vet/audit workflows run hourly / 3-hourly |
 | Admin sourcing radar | 0 rows (empty) |
 | Courses / services / sprints / live sessions | **0 / 0 / 0 / 0** in the DB; courses and services still show evergreen starter catalogue |
-| Tests | **125 Python passing** (`python -m pytest -q`) + **49 Node passing** (`node --test tests/*.test.mjs`) + frontend build/lint in CI |
+| Tests | **162 Python passing** (`python -m pytest -q`) + **50 Node passing** (`node --test tests/*.test.mjs`) + frontend build/lint in CI |
 | Code size | `scraper/media.py` ~5.8k lines; `scraper/main.py` ~3k lines; `scraper/browser.py` ~460 lines |
 | Lists | 164 queries — 14 RSS feeds — 40 watched sources — 6 sitemaps |
 | Schedule | Hourly discover/vet, 3-hourly audit via `.github/workflows/`; manual all-in-one fallback |
-| Publishing | Auto-publish verified open rows at `match >= 75` (fixed future deadline or rolling with verified open quote; weekly recheck for rolling); rest stay drafts (drafts first in Admin) |
+| Publishing | Two-tier auto-publish: 0 hard flags + <3 soft flags = live; 1 hard or 3+ soft or policy exclusion = draft with `evidence.review` reasons; past deadline = expired; daily recheck checks cancellations |
 | Media fallbacks left | 96 `logo_card` rows — next targeted pass can retry blocked application-portal hosts with the expanded blocklist; see Backlog |
 | Quota state | TinyFish resets 00:00 UTC; search is also used by media host-discovery fallback; media run 2026-12-30 used 5 concurrent workers (~47 min) |
 
@@ -114,7 +156,7 @@ invisible on the public site.
 ```
 
 ### Processing order
-1. Start-of-run cleanup (expired sessions, expired opportunities, stale drafts).
+1. Start-of-run cleanup (expired sessions; past-deadline opportunities marked `expired`, never deleted).
 2. `sources.txt` URLs are queued **before** search/feeds.
 3. The **admin sourcing radar runs before any vetting**.
 4. Vet queue is ordered **official (sources.txt) first**.
@@ -151,7 +193,9 @@ allowance is spread across runs. `LOCAL_FETCH=0` disables direct fetching.
 | Path | Responsibility |
 |---|---|
 | `scraper/main.py` | Discovery, fetch waterfall, AI vetting, validation, dedup, insert, cleanup, run report |
-| `scraper/quality.py` | Pure gates: evidence quotes, cycle/deadline status, ambiguous multi-cycle rejection, funding coverage, programme-series keys, candidate cooldowns |
+| `scraper/quality.py` | Pure gates: evidence quotes, cycle/deadline status, ambiguous multi-cycle rejection, funding coverage, eligibility/accessibility screening (`screen_eligibility`), scholarship funding adequacy (`assess_funding`), programme-series keys, candidate cooldowns |
+| `scraper/deep_extract.py` | Deep official-source pass: selects/fetches FAQ/eligibility/apply/programme pages with provenance, merges text, extracts form/page emails, focused LLM detail+screening extraction, complete-sentence cleaning hooks |
+| `scraper/backfill_quality.py` | Existing-catalogue audit/reprocess: reversible unpublish of violating rows, deep AI detail backfill, screening evidence; `--dry-run`, `--local-only`, `--published-only`, `--details`, `--force-details` |
 | `scraper/webfetch.py` | Local fetch, robots.txt, politeness, trafilatura/BS4 extraction, PDF, Jina Reader, link check/soft-404 inspection |
 | `scraper/queries.txt` | Search queries (rotated) |
 | `scraper/feeds.txt` | Working RSS feeds (dead ones removed 2026-12-01) |
@@ -200,6 +244,14 @@ LOCAL_FETCH=1
 AUTO_PUBLISH=1                 # 0 = every scrape goes to the draft queue
 AUTO_PUBLISH_MIN_MATCH=75      # minimum priority for auto-publish (verified open fixed/rolling rows)
 ALERT_WEBHOOK_URL=            # Slack/Discord webhook for empty/timeout/error runs
+
+# Deep official-source extraction (FAQ/programme/application pages)
+DEEP_EXTRACT_ENABLED=1
+DEEP_EXTRACT_PAGES=4           # max official sub-pages + official application link
+DEEP_EXTRACT_AI=1
+DEEP_EXTRACT_TIMEOUT_S=45
+DEEP_PAGE_CHARS=14000
+DEEP_COMBINED_CHARS=36000
 ```
 
 Local commands:
@@ -305,6 +357,11 @@ complete).
 | 24 | Application portals mistaken for official domains | Workday/SharePoint/Qualtrics/JotForm rows fell to logo card | **P1 (fixed 2026-12-30)** | Expanded portal blocklist + aggregator source-link discovery + TinyFish search; re-run media backfill for any new portals |
 | 25 | Fallback card category tab overlap | Blue bottom-left tab covered organizer text on fallback cards | **P2 (fixed 2026-12-30)** | `OpportunityImage` fallback card reserves bottom padding; verified 12px gap |
 | 21 | No `updated_at` / change detection | Can’t tell if an opportunity changed | **P2** | Add `last_seen_at`, update on re-vet |
+| 26 | No accessibility/funding screening | Institution-only competitions/scholarships, senior/staff-only roles and modest partial scholarships were published | **P0 (fixed 2026-12-30)** | `quality.screen_eligibility` + `quality.assess_funding` in `audit_opportunity`, pipeline + `should_publish_final`; unclear holds as draft; `backfill_quality.py` audited existing rows |
+| 27 | Shallow single-page extraction | Only candidate page fetched; About ≤70 words; short benefit labels; no FAQ/application-form info; key dates only deadline; fragments leaked | **P0 (fixed 2026-12-30)** | `deep_extract.py` follows official FAQ/programme/apply pages (up to 4), provenance + email extraction, deep LLM detail pass; enrichment limits 160 words / 8 items / fragment filter / approximate dates / contact note; backfilled existing published rows |
+| 28 | `select('*')` all rows on every navigation | ~3.2 MB/503 rows, ~4.7 s per page; detail page downloaded whole table | **P0 (fixed 2026-12-30)** | Light 35-column list projection + published-only DB filter + 60s cache/inflight dedupe; `getOpportunityById` single row (0.3s, 7.9 KB); homepage `.limit(20)` preview; admin full row before edit/toggle; deferred trimmed localStorage snapshot |
+| 29 | Admin/auth eager redundant queries | Admin refetched all tables + 12-table hydration after every edit; auth read profile twice and fired duplicate refreshes | **P1 (fixed 2026-12-30)** | Projected cached admin list + per-resource invalidation; coalesced AuthContext refresh + single profile read; platform hydration TTL/columns; listUsers projection/cache |
+| 30 | Backfill/toggling from projected rows could wipe full fields | Saving a projected opportunity would overwrite `evidence`/`instructions`/`required_documents` | **P0 (fixed 2026-12-30)** | Admin edit/publish/featured always loads full row via `getOpportunityById` before save; projections exclude heavy fields only from list surfaces |
 
 ---
 
@@ -423,6 +480,7 @@ repository description/homepage were updated. The repository is now
 
 | Date | Change |
 |---|---|
+| 2026-12-30 | Quality/accessibility + deep extraction + performance: `screen_eligibility` (exclude institution-only/membership-only/staff-only; keep externally accessible university-hosted; unclear→draft), `assess_funding` (Scholarship full/full_tuition/most eligible; modest partial excluded; non-Scholarship unaffected), deep official FAQ/programme/application extraction (`deep_extract.py`), detail standards (About 90–160 words, 8 detailed benefits, Application/After-selection activities, all key dates chronological with approximate flags, notes + contact email sentence, fragment cleanup), `backfill_quality.py` audit/reprocess (reversible unpublish, AI-before-unpublish), frontend light projection/cache/single-row detail/preview/admin/auth performance, detail layout polish, additive index migration `20261230020000`, SKILL.md/prompt/docs guardrails. See [`QUALITY_AND_PERFORMANCE_2026-12-30.md`](QUALITY_AND_PERFORMANCE_2026-12-30.md). |
 | 2026-12-30 | Strict media recovery + public-site polish: SPA-shell detection + Playwright lazy-scroll render + highest-res `<picture>/srcset` + rendered CSS backgrounds; official-link discovery from aggregator pages, curated organiser hints + TinyFish web-search host discovery; host homepage + `/about` render fallback; WordPress featured-media/media-library API + Jetpack `i0.wp.com` CDN mirror; expanded blocked application-portal hosts. Full backfill: **276 monogram/missing cards → 0**, DB now **407 real source photos** + **96 logo-card fallbacks** (57 published/39 drafts). Fallback card bottom padding fix (12px clearance). Titles: 6–7 word target / 10-word hard cap across scraper `quality.py`, `src/lib/valueTitle.ts`, AI prompt/skill; backfilled 52+ titles, 0 over 10 remain. Public site: shared navbar (`Home, Opportunities, How It Works, FAQ`) with scroll-spy + rounded scroll state across homepage and Opportunities page; homepage order Hero → Statement band → Live Catalog → How It Works → FAQ; Live Catalog cards reuse shared `OpportunityCard` at larger size; compact two-sided footer (Work With Us placeholder left; contact/socials/legal right); categories now Award (legacy Awards alias), Workshop, Volunteer with definitions used for AI classification (not filter prose). Tests: 125 Python + 49 Node; build passes. |
 | 2026-12-29 | Public discovery upgrade: `/opportunities` rebuilt as a signed-out discovery page (rotating-placeholder search, multi-select Category/Funding/Who it's for/Deadline/Sort filters, removable chips, Featured / Closing soon (≤10 days) / Recently added / All sections, 20-per-page numbered pagination, 200-row All cap with balanced newest/oldest default order, unified filtered results view); `Apply now` and bookmarks open an auth prompt modal; landing Opportunities/Browse all route here. Added `20261229000000_featured_opportunities.sql` (`opportunities.featured`), admin star toggle/form toggle/Featured filter, 10 verified open opportunities marked featured in production, 24 discovery unit tests (`node --test tests/discovery.test.mjs`), and a full restyle to Eureka tokens (Poppins scale, `#f7f8fa` surface, hairline cards/12px radii/no card shadows, single blue accent). |
 | 2026-12-27 | Owner decisions applied: automated review publishes verified open rows at `match >= 75` (fixed future deadline or verified rolling quote; rolling rechecked weekly); `scraper/recheck.py` + daily workflow for expiry/dead links/rolling; new `20261227000000_automation_analytics.sql` (`next_recheck_at`, `analytics_events`); public `/opportunities` + `/opportunities/:id` pages, dynamic `/sitemap.xml` + `robots.txt`; draft-first Admin ordering; analytics instrumentation; RSS entry links used during discovery to avoid extra HTML fetches. |
@@ -585,7 +643,7 @@ backfilled; all 503 rows now ≤10 words.
 
 ```bash
 python -m pytest -q                        # 125 passed
-node --test tests/*.test.mjs               # 49 passed
+node --test tests/*.test.mjs               # 50 passed
 npm run build && npm run lint
 python scraper/backfill_titles.py --dry-run
 python scraper/backfill_titles.py
@@ -621,6 +679,48 @@ those 96 with the expanded portal blocklist + `_search_official_context`.
   Works → FAQ), shared navbar item order (Home, Opportunities, How It Works, FAQ),
   shared navbar scroll treatment/scroll-spy, compact two-sided footer, and the
   10-category taxonomy (`Award` singular; legacy `Awards` normalises to it).
-- Run `python -m pytest -q` (125), `node --test tests/*.test.mjs` (49), and
+- Run `python -m pytest -q` (153), `node --test tests/*.test.mjs` (50), and
   `npm run build` before pushing; update this handover in the same commit as any
   pipeline or public-site rule change.
+
+### Quality/accessibility/performance guardrails (2026-12-30)
+
+- **Never publish institution-restricted opportunities** (exclusively current students/staff/
+  alumni/members of one named university/college/organisation, internal university competitions,
+  partner-institution-only programmes). University-hosted opportunities open to external
+  applicants remain eligible — don't confuse hosting with restricting: requiring admission/holding
+  an offer/being placed on that university's programme is a normal admission requirement, NOT an
+  institution restriction. Ignore sub-benefit restrictions (e.g. financial aid limited to US
+  citizens). Inspect the eligibility/FAQ/application text, not the title alone — the first
+  backfill pass over-excluded 20 such university scholarships and had to restore them.
+- **Never misclassify funding**: full PhD studentships/scholarships with international-student caps
+  are full funding; "partial or full"/"up to 100%"/"50% or 100%" offers include a full option;
+  generic "partially funded" wording with full tuition and self-funded flights stays eligible.
+  Fixed-amount fee waivers/discounts (e.g. £7,500 waiver, 10–15% reduction) are modest partial
+  awards and excluded for Scholarships. Validate against the official wording before unpublishing.
+- **Never publish modest partial Scholarships** (small tuition discounts/percent waivers, fixed
+  token amounts toward expensive degrees, stipend-only) that leave low-income students unable to
+  afford the programme. Full tuition (even if flights are self-funded), full rides and
+  most-major-expense scholarships stay eligible. Apply this gate to Scholarships only — not
+  fellowships, internships, grants, conferences, competitions, exchanges, awards, workshops or
+  volunteering.
+- **Never treat unclear eligibility as broadly accessible**: keep it as a draft and record the
+  missing criteria in `evidence.eligibility_screen` / `eligibility.notes`.
+- **Never rely on one listing paragraph**: follow official FAQ/programme/application pages
+  (`DEEP_EXTRACT_PAGES`, default 4), consolidate with source provenance (`evidence.sources`),
+  preserve the official application link and never invent benefits/dates/costs/emails.
+- **Never display broken fragments** ("Note: upcoming info", headings, ellipses, dangling words)
+  or short benefit labels. Keep limit/schema/prompt/skill/frontend/docs in sync: About 90–160
+  words, 8 benefits/activities/notes, `Application:`/`After selection:` activity prefixes,
+  approximate key-date flag, contact-email sentence in Notes.
+- **Never use `select('*')` for catalogue lists** or load the whole table to open one
+  opportunity. Use the light projected cached queries, `getOpportunityById`, published filter at
+  DB level, homepage `.limit(20)` preview, and coalesced auth/hydration. Never save an admin
+  edit/publish/featured toggle from a projected list row — load the full row first.
+- **Never bulk-delete violating existing rows**: `backfill_quality.py --apply` sets
+  `published=false` with reasons in evidence so saved opportunities/sprints/foreign keys survive.
+  Preview with `--dry-run` first; keep AI classification before unpublish when AI is enabled.
+- Apply `supabase/migrations/20261230020000_performance_and_accessibility.sql` in Supabase SQL
+  editor (additive indexes; REST service key cannot run DDL).
+- Full investigation, verification matrix, results and remaining weaknesses:
+  [`docs/QUALITY_AND_PERFORMANCE_2026-12-30.md`](QUALITY_AND_PERFORMANCE_2026-12-30.md).

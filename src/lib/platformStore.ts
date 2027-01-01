@@ -243,7 +243,20 @@ function replyRow(r: PostReply): Row {
 }
 
 // ---------- hydration ----------
+const HYDRATION_MIN_INTERVAL = 30_000
+const SESSION_COLUMNS = 'id,title,host,description,date,time,meeting_link,opportunity_id,audience,published,data'
+const SPRINT_COLUMNS =
+  'id,title,description,duration,dates,spots,capacity,objectives,milestones,mentor_ids,mentor_names,live_session_ids,opportunity_ids,published,data'
+const POST_COLUMNS =
+  'id,title,body,excerpt,tags,author_id,author_name,author_role,badge,votes,replies,pinned,created_at,data'
+const REPLY_COLUMNS = 'id,post_id,author_id,author_name,author_role,body,votes,created_at'
+const BOOKING_COLUMNS =
+  'id,service_id,service_title,student_id,student_name,mentor_id,mentor_name,date,time,notes,status,created_at'
+const NOTIFICATION_COLUMNS = 'id,user_id,type,title,body,link,read,created_at'
+
+export const PLATFORM_HYDRATED_EVENT = 'eureka:platform-hydrated'
 let hydratedFor: string | null = null
+let hydratedAt = 0
 let inflight: Promise<void> | null = null
 
 function rows(
@@ -259,25 +272,43 @@ function rows(
 
 export async function hydratePlatformStore(userId: string, force = false): Promise<void> {
   if (!isSupabaseConfigured) return
-  if (!force && hydratedFor === userId) return
+  const sameUser = hydratedFor === userId
+  const age = Date.now() - hydratedAt
+  // Normal hydration happens once per signed-in user; explicit refreshes
+  // (focus/interval/visibility) are rate-limited so bursts of auth/focus events
+  // do not re-download all twelve tables back-to-back.
+  if (!force && sameUser) return
+  if (force && sameUser && age < HYDRATION_MIN_INTERVAL) return
   if (inflight) return inflight
 
   inflight = (async () => {
     try {
       const [sessions, sprints, enroll, enrollCounts, posts, replies, rsvps, tracks, bookings, notifs, saved, progress] =
         await Promise.all([
-          supabase.from('live_sessions').select('*'),
-          supabase.from('sprints').select('*'),
-          supabase.from('sprint_enrollments').select('*'),
+          supabase.from('live_sessions').select(SESSION_COLUMNS),
+          supabase.from('sprints').select(SPRINT_COLUMNS),
+          supabase.from('sprint_enrollments').select('sprint_id,user_id,status'),
           supabase.rpc('sprint_enrollment_counts'),
-          supabase.from('posts').select('*').order('created_at', { ascending: false }),
-          supabase.from('post_replies').select('*').order('created_at', { ascending: true }),
-          supabase.from('session_rsvps').select('*'),
-          supabase.from('mentor_tracks').select('*'),
-          supabase.from('service_bookings').select('*').order('created_at', { ascending: false }),
-          supabase.from('notifications').select('*').order('created_at', { ascending: false }),
-          supabase.from('saved_opportunities').select('*'),
-          supabase.from('lesson_progress').select('*'),
+          supabase
+            .from('posts')
+            .select(POST_COLUMNS)
+            .order('created_at', { ascending: false }),
+          supabase
+            .from('post_replies')
+            .select(REPLY_COLUMNS)
+            .order('created_at', { ascending: true }),
+          supabase.from('session_rsvps').select('user_id,session_id'),
+          supabase.from('mentor_tracks').select('user_id,tracks'),
+          supabase
+            .from('service_bookings')
+            .select(BOOKING_COLUMNS)
+            .order('created_at', { ascending: false }),
+          supabase
+            .from('notifications')
+            .select(NOTIFICATION_COLUMNS)
+            .order('created_at', { ascending: false }),
+          supabase.from('saved_opportunities').select('user_id,opportunity_id'),
+          supabase.from('lesson_progress').select('user_id,lesson_id'),
         ])
 
       const sessionRows = rows(sessions, 'live_sessions')
@@ -391,6 +422,12 @@ export async function hydratePlatformStore(userId: string, force = false): Promi
       }
 
       hydratedFor = userId
+      hydratedAt = Date.now()
+      if (!sameUser && typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent(PLATFORM_HYDRATED_EVENT, { detail: { userId } }),
+        )
+      }
     } catch (err) {
       warnOnce('hydrate', String(err))
     } finally {
@@ -409,6 +446,7 @@ export async function refreshPlatformStore(userId: string): Promise<void> {
 /** Called on logout so the next sign-in refreshes from the server again. */
 export function resetPlatformHydration(): void {
   hydratedFor = null
+  hydratedAt = 0
   inflight = null
 }
 

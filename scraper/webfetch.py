@@ -307,9 +307,12 @@ def _walk_jsonld(node):
 
 
 def _collect_page_assets(tree, base_url: str) -> dict:
-    """Collect og/twitter/meta/JSON-LD/icon/logo image assets from a lxml tree."""
-    out = {"image": "", "image_alt": "", "logo": ""}
-    image_candidates: list[tuple[int, str, str]] = []  # (priority, url, alt key)
+    """Collect verified page icons/site metadata; never generic OG/sidebar images."""
+    out = {"image": "", "image_alt": "", "logo": "", "site_name": ""}
+    # Generic og:image / twitter:image / meta:image share cards are intentionally
+    # not extracted: they are often site-wide defaults or another article's
+    # flyer, never a verified official opportunity image.
+    image_candidates: list[tuple[int, str, str]] = []
     logo_candidates: list[tuple[int, str]] = []
     try:
         metas = tree.xpath("//meta[@content]")
@@ -324,20 +327,11 @@ def _collect_page_assets(tree, base_url: str) -> dict:
             continue
         if not key or not content:
             continue
-        if key in ("og:image:alt", "twitter:image:alt"):
+        if key in ("og:site_name", "application-name"):
+            out["site_name"] = re.sub(r"\s+", " ", content).strip()[:200]
+        elif key in ("og:image:alt", "twitter:image:alt"):
             alts[key] = content.strip()
-        elif key in ("og:image", "og:image:url", "og:image:secure_url"):
-            url = _asset_url(content, base_url)
-            if url:
-                image_candidates.append((1, url, "og"))
-        elif key in ("twitter:image", "twitter:image:src"):
-            url = _asset_url(content, base_url)
-            if url:
-                image_candidates.append((2, url, "twitter"))
-        elif key == "image":
-            url = _asset_url(content, base_url)
-            if url:
-                image_candidates.append((4, url, ""))
+        # og:image / twitter:image deliberately ignored (generic share cards).
 
     # Link tags: image_src + icons (prefer larger apple-touch-icon).
     try:
@@ -354,10 +348,7 @@ def _collect_page_assets(tree, base_url: str) -> dict:
         if not rel or not href:
             continue
         rel_tokens = rel.split()
-        if "image_src" in rel or "image_src" in rel.replace("-", "_"):
-            url = _asset_url(href, base_url)
-            if url:
-                image_candidates.append((3, url, ""))
+        # link rel=image_src is another generic share image; ignored.
         is_apple = "apple-touch-icon" in rel or "apple-touch-icon-precomposed" in rel
         is_icon = is_apple or "icon" in rel_tokens or "shortcut" in rel_tokens
         if is_icon:
@@ -409,8 +400,8 @@ def _collect_page_assets(tree, base_url: str) -> dict:
                         jsonld_image.append(url)
     for url in jsonld_logo[:1]:
         logo_candidates.append((8, url))
-    for url in jsonld_image:
-        image_candidates.append((4, url, ""))
+    # JSON-LD images are often generic article/organisation share images too;
+    # do not treat them as verified opportunity media.
 
     # Simple <img> logo heuristic (class/id/alt/src containing "logo"/"brand").
     try:
@@ -454,8 +445,8 @@ def _collect_page_assets(tree, base_url: str) -> dict:
 
 
 def extract_page_assets(html_or_tree, base_url: str) -> dict:
-    """Return `{image, image_alt, logo}` from raw HTML or an lxml tree."""
-    out = {"image": "", "image_alt": "", "logo": ""}
+    """Return `{image, image_alt, logo, site_name}` from raw HTML or an lxml tree."""
+    out = {"image": "", "image_alt": "", "logo": "", "site_name": ""}
     if lxml_html is None:
         return out
     try:
@@ -476,7 +467,7 @@ def extract_from_html(body: bytes, base_url: str) -> dict:
 
     Uses trafilatura for high-quality boilerplate removal when available, falling
     back to a lxml readability-style extraction."""
-    out = {"title": "", "text": "", "links": [], "image": "", "image_alt": "", "logo": ""}
+    out = {"title": "", "text": "", "links": [], "image": "", "image_alt": "", "logo": "", "site_name": ""}
     if lxml_html is None:
         return out
     try:
@@ -803,7 +794,8 @@ def inspect_url(url: str, ua: str = DEFAULT_UA, timeout: tuple[float, float] = (
     """
     out = {
         "ok": False, "final_url": url, "status": None, "title": "",
-        "image": "", "image_alt": "", "logo": "", "soft_404": False, "error": None,
+        "image": "", "image_alt": "", "logo": "", "site_name": "",
+        "soft_404": False, "error": None,
     }
     if not is_safe_public_url(url):
         out["error"] = "unsafe URL"
@@ -839,6 +831,7 @@ def inspect_url(url: str, ua: str = DEFAULT_UA, timeout: tuple[float, float] = (
         out["image"] = extracted.get("image") or ""
         out["image_alt"] = extracted.get("image_alt") or ""
         out["logo"] = extracted.get("logo") or ""
+        out["site_name"] = extracted.get("site_name") or ""
         text = (extracted.get("text") or "")[:8000].lower()
         title_low = out["title"].lower()
         not_found = any(m in title_low or m in text[:2500] for m in _SOFT_404_MARKERS)

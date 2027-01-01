@@ -384,3 +384,132 @@ can retry them with the expanded portal blocklist + host search.
 **Why:** fixes the root cause (plain HTTP cannot see JS-rendered SPA images) while keeping
 the strict no-wrong-image policy and proving every recovered source in the verification
 table (`docs/MEDIA_PIPELINE.md`).
+
+## D-027 — Eligibility/accessibility and scholarship funding adequacy gates (2026-12-30)
+
+**Decision:** every scraped opportunity is screened against Eureka's target audience (students and
+young professionals, ideally 13–30, across countries/institutions/socioeconomic backgrounds)
+using the official eligibility/FAQ/application text — not just title/short listing text.
+
+- **Exclude institution-restricted opportunities**: exclusively enrolled students/staff/alumni/
+  members of one named institution or organisation, or internal university-only competitions.
+  University-hosted opportunities open to external applicants from multiple universities/countries
+  remain eligible; "students at any accredited university" is not restricted.
+- **Exclude Scholarships with inadequate financial coverage**: modest partial awards (small
+  tuition discounts/percent waivers, fixed token amounts toward expensive degrees, stipend-only)
+  that leave low-income students responsible for most real programme costs. Keep full-ride,
+  full-tuition (even if flights/visa are self-funded), full tuition plus accommodation/stipend/
+  insurance/travel, and most-major-expense scholarships. No arbitrary funding threshold — judge
+  actual coverage relative to what the student must pay. This gate applies to `Scholarship` only;
+  fellowships, internships, grants, conferences, competitions, exchanges, awards, workshops and
+  volunteer roles are evaluated on accessibility/relevance/value instead.
+- **Unclear eligibility holds as draft**: decision values are `suitable`, `restricted_acceptable`,
+  `excluded`, `unclear`; excluded rows reject (`INELIGIBLE_RESTRICTED`/`INSUFFICIENT_FUNDING`) and
+  unclear rows never auto-publish as broadly accessible.
+- Extract detailed eligibility criteria (nationality/residence/region, age, education level,
+  field/GPA, current enrolment, professional/research experience, international acceptance,
+  membership/programme requirements, other limits) into `eligibility.notes` plus structured
+  `institutionalRestrictions`, `internationalAccepted`, `experienceRequirements`; persist the
+  screening result in `evidence.eligibility_screen` and `evidence.funding_assessment`.
+
+**Why:** the catalogue had university-only competitions/scholarships, small partial tuition
+discounts (e.g. 10% reductions, £7,500 waivers) and staff/research-only roles presented as
+accessible opportunities, plus many published rows with no detail content.
+
+## D-028 — Deep official-source extraction and complete-sentence detail content (2026-12-30)
+
+**Decision:** after the official application link is verified, follow up to four relevant official
+pages linked from the opportunity (FAQ, eligibility, how-to-apply/application form, dates,
+benefits/funding, programme/about), consolidate them with source provenance, and run a focused
+extraction pass. Detail standards:
+
+- About: informative 90–160 words (organiser, purpose, what participation involves) — no filler.
+- What You Get: up to 8 detailed explanatory sentences explaining concrete benefits (tuition,
+  accommodation, flights/travel, meals, stipend, insurance, mentorship, training, networking,
+  certificates, access) — not short labels; never invented.
+- What You'll Do: up to 8 complete sentences covering application requirements (`Application: `
+  prefix) and after-selection activities (`After selection: ` prefix); fall back to application
+  requirements when programme activities are absent so the section is not blank.
+- Key Dates: all verified dates from official sources chronological (opening, deadline, info
+  sessions, interviews/assessments, shortlisting, results, programme start/end, event dates,
+  submission milestones) with `approximate` flag for tentative/expected/mid-month dates.
+- Who Can Apply: detailed eligibility requirements including new structured screening fields.
+- Notes: up to 8 complete sentences of useful supplementary info — contact email sentence (also
+  extracted from application forms), application form instructions, extra requirements, funding
+  conditions/what participant must cover, attendance/location requirements, FAQ clarifications.
+- Clean every displayed item: remove headings/truncated fragments ("Note: upcoming info",
+  dangling words, ellipses), deduplicate, keep complete grammatical sentences; omit unrecoverable
+  fragments rather than showing broken text.
+- Implemented in `scraper/deep_extract.py`, `scraper/enrichment.py`, `scraper/ai_vetter.py`,
+  `scraper/pipeline.py`, skill `.opencode/skills/scholarship-vetter/SKILL.md`, frontend
+  `src/lib/opportunityDetail.ts` + `OpportunityDetailView.tsx`, and `scraper/backfill_quality.py`.
+
+**Why:** About was capped at 70 words (only 8/281 published rows had it), benefits were short
+fragments, activities ignored application requirements, key dates showed only the deadline, notes
+lacked contact/form info and fragments leaked into the UI.
+
+## D-029 — Performance: light projected queries, caching, single-row detail and index-backed lists (2026-12-30)
+
+**Decision:** stop loading `select('*')` for every opportunity on every page navigation.
+
+- `store.ts`: shared in-memory query cache + short TTL (published 60s, admin 30s, detail 60s) with
+  in-flight dedupe; invalidation on mutations; light list projection (only card/filter/matching
+  columns, no evidence/instructions/detail bodies); published filter at DB level; detail page uses
+  `getOpportunityById` (one row, full columns) + independent similar-list/info-session loads;
+  marketing homepage preview uses `getCataloguePreview(20)` with `.limit(20)`; admin list uses
+  cached projected query and loads the full row via `getOpportunityById` before editing or
+  toggling publish/featured so full fields/evidence are never overwritten; deferred trimmed
+  localStorage snapshot; opportunities page renders 40 at a time with Show more.
+- Auth/platform: one coalesced AuthContext refresh, single profile read via
+  `getCurrentUserWithProfile`, ignore duplicate INITIAL_SESSION/TOKEN_REFRESHED events, explicit
+  column lists and 30s throttle/TTL for `hydratePlatformStore`, `listUsers` explicit columns + cache.
+- DB: `supabase/migrations/20261230020000_performance_and_accessibility.sql` adds additive partial
+  indexes for published/created, published/deadline, featured/deadline, category, admin order,
+  next_recheck, saved_opportunities(user_id), analytics_events(created_at).
+- Backfill/scraping remains in separate offline scripts/GitHub workflows, never in user requests;
+  backfill runs with bounded concurrency and no runtime effect once complete.
+
+**Why:** live measurement showed the old public load downloaded ~3.2 MB / 503 rows (all drafts +
+evidence + instructions) taking ~4.7 s per navigation; opening one opportunity fetched the whole
+table; admin reload fetched all tables eagerly and rehydrated 12 tables after every edit; auth
+fetched the profile twice per event.
+
+## D-030 — Existing catalogue audit/reprocess is reversible and preservation-safe (2026-12-30)
+
+**Decision:** `scraper/backfill_quality.py` audits all existing rows and reprocesses shallow ones
+with official-source deep extraction. Excluded/violating rows are unpublished (`published=false`)
+with reasons stored in evidence — never deleted — so saved opportunities, sprints, analytics and
+foreign keys keep working. AI classification runs before any unpublish decision when enabled so
+heuristic false positives (e.g. a large $100k award) are corrected from the full official page.
+Unclear existing rows are flagged in evidence for admin review rather than bulk-deleted.
+
+## D-031 — Two-tier auto-publish flags, cancellation checks and draft visibility (2026-12-30)
+
+**Decision:** replace the old strict draft gate with explicit hard/soft flags stored in
+`evidence.review` (no schema migration needed):
+
+- **Hard flags (1 holds Draft):** `upfront_payment_required` (genuine pay-to-apply traps only;
+  excludes standard university admission/tuition fees, refundable/optional deposits and
+  post-selection registration fees), `broken_or_missing_website` (404/410, unreachable after
+  retry, parked/suspicious/shortener/no official page), `possible_cancellation` (explicit
+  canceled/cancelled/postponed/suspended or "no longer accepting applications" on the official
+  page or an accessible linked announcement/social snippet).
+- **Soft flags (hold only at 3+):** `no_track_record` (established universities, governments,
+  UN/EU bodies and known foundations never trigger it), `no_social_media` (only after verified
+  homepage/footer/contact check; failed scrapes do not count), `unaffiliated_org`.
+- **0 hard + 0-2 soft → live** (1-2 soft stored as `soft_flags` metadata); held rows store exact
+  `draft_reasons` + one-line explanation; past deadlines set `status=expired`; retained
+  eligibility/funding exclusions remain policy gates; unsupported legacy `full_ride=true` is
+  corrected to `false` on publish.
+- `site_checks.py` implements retried website health, social verification and cancellation
+  snippets; ingestion pipeline, `should_publish_final`, daily recheck and
+  `reevaluate_drafts.py` share the exact same rules. Recheck flags active-row cancellations as
+  Draft/`flagged_canceled` with snippet + source URL.
+- Admin Drafts view shows trigger badges, one-line explanation, cancellation snippet/source,
+  one-click Publish/Archive and Bulk Publish Selected.
+
+**Why:** 274 drafts were stuck (only 16 hard-flag holds + 34 deliberate policy exclusions were
+justified); 224 clean rows were auto-published after dry-run, leaving 50 drafts. Old
+`no_social_media`/`no_track_record` heuristics false-positived on JS/failed scrapes and
+established institutions, and a social-only cancellation could slip past website-only checks.
+See [`DRAFT_REVIEW_2026-12-30.md`](DRAFT_REVIEW_2026-12-30.md).

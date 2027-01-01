@@ -118,12 +118,20 @@ def test_skepticism_aggregator_coverage_is_not_no_external_coverage():
 def test_final_publish_policy_publishes_non_skeptical_even_with_low_priority():
     opp = {
         "title": "Local Grant",
+        "category": "Grant",
+        "organizer": "Official Grant Foundation",
+        "summary": "A local grant for community projects.",
         "application_link": "https://official.org/apply",
         "deadline_status": "fixed",
         "deadline_date": "2099-01-01",
         "match": 40,
-        "eligibility": {},
-        "evidence": {},
+        "eligibility": {"countries": ["Global"], "educationLevels": ["Early Career"]},
+        "evidence": {
+            "eligibility_screen": {
+                "decision": "suitable", "institutional_restrictions": [], "reason": "open",
+            },
+            "funding_assessment": {"decision": "acceptable", "level": "unclear", "reason": "grant"},
+        },
     }
     signals = {
         "no_social_media": False,
@@ -133,6 +141,20 @@ def test_final_publish_policy_publishes_non_skeptical_even_with_low_priority():
         "no_track_record": False,
     }
     assert main.should_publish_final(opp, signals) is True
+    # Eligibility/funding exclusions and unclear eligibility never publish.
+    excluded_elig = {
+        **opp,
+        "evidence": {
+            **opp["evidence"],
+            "eligibility_screen": {
+                "decision": "excluded", "institutional_restrictions": ["Harvard University"],
+                "reason": "institution restricted",
+            },
+        },
+    }
+    assert main.should_publish_final(excluded_elig, signals) is False
+    unclear = {**opp, "eligibility": {}, "evidence": {}}
+    assert main.should_publish_final(unclear, signals) is False
     skeptical = {**signals, "no_social_media": True, "no_track_record": True, "crafty_website": True}
     assert main.should_publish_final(opp, skeptical) is False
     assert main.should_publish_final({**opp, "deadline_date": "2020-01-01"}, signals) is False

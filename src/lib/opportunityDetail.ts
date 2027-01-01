@@ -43,13 +43,35 @@ export function wordCount(value: string): number {
   return text ? text.split(' ').length : 0
 }
 
-/** Trim text to a maximum word count without cutting a word in half. */
+/** Trim text to a maximum word count, keeping complete sentences (no "..." cut). */
 export function limitWords(value: string, maxWords = 70): string {
   const text = cleanText(value)
   if (!text) return ''
   const words = text.split(' ')
   if (words.length <= maxWords) return text
-  return `${words.slice(0, maxWords).join(' ').replace(/[\s,;:.-]+$/, '')}…`
+  let clipped = words.slice(0, maxWords).join(' ').replace(/[\s,;:.-]+$/, '')
+  const boundary = Math.max(
+    clipped.lastIndexOf('. '),
+    clipped.lastIndexOf('! '),
+    clipped.lastIndexOf('? '),
+  )
+  if (boundary >= Math.min(40, Math.floor(clipped.length / 2))) {
+    clipped = clipped.slice(0, boundary + 1)
+  } else {
+    clipped = clipped
+      .replace(/\s+\b(?:and|or|but|with|for|from|to|of|in|on|at|by|the|a|an|as)\b\s*$/i, '')
+      .replace(/[\s,;:.-]+$/, '')
+    if (clipped && !/[.!?]["')\]]?$/.test(clipped)) clipped += '.'
+  }
+  return clipped
+}
+
+function isIncompleteEnding(value: string): boolean {
+  const text = cleanText(value)
+  if (!text) return true
+  if (/(?:\.\.\.|…)\s*["')\]]?$/.test(text)) return true
+  if (/[,;:\-–—]$/.test(text)) return true
+  return /\b(?:and|or|but|with|for|from|to|of|in|on|at|by|the|a|an|as|including|such\s+as)\s*\.?$/i.test(text)
 }
 
 function formatIsoDate(iso: string): string {
@@ -60,13 +82,33 @@ function formatIsoDate(iso: string): string {
   return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`
 }
 
+const MONTH_INDEX: Record<string, number> = {
+  jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4,
+  may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8,
+  sep: 9, sept: 9, september: 9, oct: 10, october: 10,
+  nov: 11, november: 11, dec: 12, december: 12,
+}
+
 function parseDateValue(value: string): number | null {
-  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim())
+  const raw = value.trim()
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw)
   if (iso) {
     const utc = Date.UTC(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]))
     return Number.isNaN(utc) ? null : utc
   }
-  const parsed = Date.parse(value)
+  // Approximate month/year dates ("mid-March 2027", "early 2027"): use the
+  // month start as a sort key only — the displayed text stays unchanged.
+  const monthYear =
+    /\b([A-Za-z]{3,9})\.?\s*,?\s*(20\d{2})\b/.exec(raw) ??
+    /\b(20\d{2})\s+([A-Za-z]{3,9})\b/.exec(raw)
+  if (monthYear) {
+    const monthToken =
+      /^\d{4}$/.test(monthYear[1]) ? monthYear[2] : monthYear[1]
+    const yearToken = /^\d{4}$/.test(monthYear[1]) ? monthYear[1] : monthYear[2]
+    const month = MONTH_INDEX[monthToken.toLowerCase()]
+    if (month) return Date.UTC(Number(yearToken), month - 1, 1)
+  }
+  const parsed = Date.parse(raw)
   return Number.isNaN(parsed) ? null : parsed
 }
 
@@ -76,8 +118,10 @@ function parseDateValue(value: string): number | null {
 
 /**
  * The stored summary is capped at 300 chars by the scraper, which can leave a
- * dangling half-sentence. Prefer the explicit `about` field, otherwise trim a
- * truncated summary back to its last complete sentence, then enforce <=70 words.
+ * dangling half-sentence. Prefer the explicit `about` field (which carries the
+ * full informative description), otherwise trim a truncated summary back to its
+ * last complete sentence, then keep up to 160 words so the About section can
+ * present the real description without awkward mid-paragraph cuts.
  */
 export function aboutText(opp: Opportunity): string {
   const explicit = cleanText(opp.about)
@@ -85,16 +129,24 @@ export function aboutText(opp: Opportunity): string {
   if (!raw) return ''
 
   let text = raw
-  if (!explicit && text.length >= 290 && !/[.!?]["')\]]?$/.test(text)) {
-    const lastStop = Math.max(text.lastIndexOf('. '), text.lastIndexOf('! '), text.lastIndexOf('? '))
+  if (isIncompleteEnding(text) || (text.length >= 290 && !/[.!?]["')\]]?$/.test(text))) {
+    const lastStop = Math.max(
+      text.lastIndexOf('. '),
+      text.lastIndexOf('! '),
+      text.lastIndexOf('? '),
+      /[.!?]["')\]]?$/.test(text) ? text.length - 1 : -1,
+    )
     if (lastStop > 60) {
       text = text.slice(0, lastStop + 1).trim()
     } else {
-      // No complete sentence survived the truncation: drop the partial last word.
-      text = text.replace(/\s+\S*$/, '').replace(/[,;:.\-\s]+$/, '')
+      // No complete sentence survived the truncation: drop the partial tail.
+      text = text
+        .replace(/\s+\S*$/, '')
+        .replace(/[,;:.\-\s]+$/, '')
+        .replace(/\s+\b(?:and|or|but|with|for|from|to|of|in|on|at|by|the|a|an|as)\b\s*$/i, '')
     }
   }
-  return limitWords(text, 70)
+  return limitWords(text, 160)
 }
 
 /* -------------------------------------------------------------------------- */
@@ -217,11 +269,17 @@ function splitBenefitClauses(raw: string): string[] {
   return output
 }
 
+const MAX_DETAIL_ITEMS = 8
+const MAX_DETAIL_WORDS = 70
+
 export function benefitItems(opp: Opportunity): string[] {
+  // Explicit extracted benefits are already full sentences; keep them intact and
+  // allow a fuller list (up to 8 items / ~70 words each) rather than cutting
+  // informative explanations down to fragments.
   const explicit = nonEmptyStrings(opp.benefits)
-    .filter((item) => item.split(' ').length <= 28)
+    .filter((item) => item.split(' ').length <= MAX_DETAIL_WORDS)
     .map((item) => capitaliseFirst(item))
-  if (explicit.length > 0) return explicit.slice(0, 6)
+  if (explicit.length > 0) return explicit.slice(0, MAX_DETAIL_ITEMS)
 
   const candidates: string[] = []
   if (cleanText(opp.award)) {
@@ -243,10 +301,10 @@ export function benefitItems(opp: Opportunity): string[] {
   for (const item of candidates) {
     const cleaned = cleanText(item).replace(/^[•\-–]\s*/, '')
     const key = cleaned.toLowerCase()
-    if (!cleaned || cleaned.split(' ').length > 24 || seen.has(key)) continue
+    if (!cleaned || cleaned.split(' ').length > MAX_DETAIL_WORDS || seen.has(key)) continue
     seen.add(key)
     result.push(cleaned)
-    if (result.length >= 6) break
+    if (result.length >= MAX_DETAIL_ITEMS) break
   }
   return result
 }
@@ -256,11 +314,19 @@ export function benefitItems(opp: Opportunity): string[] {
 /* -------------------------------------------------------------------------- */
 
 export function activityItems(opp: Opportunity): string[] {
-  return nonEmptyStrings(opp.activities)
-    .filter((item) => item.split(' ').length <= 28)
-    .filter((item) => !/^(?:video|research|online|application|final)\s+interview$/i.test(item.trim()))
-    .map((item) => capitaliseFirst(item))
-    .slice(0, 6)
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const raw of nonEmptyStrings(opp.activities)) {
+    if (raw.split(' ').length > MAX_DETAIL_WORDS) continue
+    if (/^(?:video|research|online|application|final)\s+interview$/i.test(raw.trim())) continue
+    const item = capitaliseFirst(raw)
+    const key = item.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(item)
+    if (out.length >= MAX_DETAIL_ITEMS) break
+  }
+  return out
 }
 
 /* -------------------------------------------------------------------------- */
@@ -286,7 +352,13 @@ function normalizeKeyDate(raw: unknown): OpportunityKeyDate | null {
   } else if (!isoDate && /^\d{4}-\d{2}-\d{2}$/.test(isoCandidate)) {
     isoDate = isoCandidate
   }
-  return { label, date: date || formatIsoDate(isoDate), ...(isoDate ? { isoDate } : {}) }
+  const approximate = item.approximate === true || item.approximate === 'true'
+  return {
+    label,
+    date: date || formatIsoDate(isoDate),
+    ...(isoDate ? { isoDate } : {}),
+    ...(approximate ? { approximate: true } : {}),
+  }
 }
 
 export function keyDateItems(opp: Opportunity, now: Date = new Date()): OpportunityKeyDate[] {
@@ -310,6 +382,19 @@ export function keyDateItems(opp: Opportunity, now: Date = new Date()): Opportun
       items.push({ label: 'Application deadline', date: formatIsoDate(iso), isoDate: iso })
     } else if (cleanText(opp.deadline) && !/rolling/i.test(opp.deadline)) {
       items.push({ label: 'Application deadline', date: cleanText(opp.deadline) })
+    } else {
+      // The deadline is always shown even when the only explicit deadline date
+      // has already passed and the record has no separate deadline field.
+      const pastDeadlines = explicit
+        .filter((item) => /deadline|closing|applications?\s+due/i.test(item.label))
+        .map((item, index) => ({
+          item,
+          index,
+          ms: item.isoDate ? parseDateValue(item.isoDate) : parseDateValue(item.date),
+        }))
+        .sort((a, b) => (a.ms ?? 0) - (b.ms ?? 0) || a.index - b.index)
+      const latest = pastDeadlines[pastDeadlines.length - 1]?.item
+      if (latest) items.push(latest)
     }
   }
 
@@ -367,13 +452,20 @@ function placePhrase(list: string[]): string {
   return `Open to applicants from ${list.join(', ')}`
 }
 
+const VAGUE_BULLET_RE =
+  /^(?:varies|various|see (?:the )?(?:official )?(?:website|page|call)|n\/?a|none|not specified|not stated|multiple|unknown|tbd|to be confirmed)\.?$/i
+
 export function eligibilityBullets(opp: Opportunity): string[] {
   const e = opp.eligibility ?? {}
   const bullets: string[] = []
   const push = (value: string) => {
     const text = cleanText(value)
-    if (text && !bullets.some((b) => b.toLowerCase() === text.toLowerCase())) bullets.push(text)
+    if (!text || VAGUE_BULLET_RE.test(text)) return
+    if (!bullets.some((b) => b.toLowerCase() === text.toLowerCase())) bullets.push(text)
   }
+
+  const summary = cleanText(e.eligibilitySummary)
+  if (summary) push(capitaliseFirst(summary))
 
   const age = ageBullet(opp)
   if (age) push(age)
@@ -402,6 +494,27 @@ export function eligibilityBullets(opp: Opportunity): string[] {
 
   const interests = normalizeList(e.interests ?? [])
   if (interests.length) push(`Relevant interests: ${interests.join(', ')}`)
+
+  if (typeof e.internationalAccepted === 'boolean') {
+    push(
+      e.internationalAccepted
+        ? 'Open to international applicants'
+        : 'Not open to international applicants',
+    )
+  }
+
+  const restrictions = normalizeList(e.institutionalRestrictions ?? [])
+  if (restrictions.length) push(`Institutional restrictions: ${restrictions.join(', ')}`)
+
+  const experience = cleanText(e.experienceRequired)
+  if (experience) {
+    // Full sentences read naturally on their own; short phrases get a label.
+    push(
+      /[.!?]$/.test(experience) || experience.split(' ').length >= 5
+        ? capitaliseFirst(experience)
+        : `Experience required: ${experience}`,
+    )
+  }
 
   for (const note of normalizeList(e.notes ?? [])) push(note)
 
@@ -465,17 +578,30 @@ export function hiddenCaveats(opp: Opportunity): string[] {
     const bullet = line.replace(/^(?:[-*•]|\d+[.)])\s*/, '').trim()
     if (bullet && bullet.length > 2) out.push(bullet)
   }
-  return Array.from(new Set(out)).slice(0, 6)
+  return Array.from(new Set(out)).slice(0, MAX_DETAIL_ITEMS)
 }
 
 const NOISE_NOTE_RE =
   /\b(?:javascript\s+must\s+be\s+enabled|enable\s+(?:javascript|cookies?)|browser\s+(?:is\s+)?(?:not\s+supported|required)|none\s+(?:identified|stated|reported)|no\s+(?:specific\s+)?(?:caveats?|notes?|restrictions?)\s+(?:identified|found|stated|reported))\b/i
 
+const INCOMPLETE_ENDING_RE =
+  /\b(?:and|or|for|to|of|with|the|a|an|in|on|at|by|from|as|is|are|be|will|can|may|should|must|upcoming\s+info|upcoming|info|such\s+as|including|including\s+the|etc)$/i
+
+/** Reject scraped fragments that were cut off mid-sentence or end on a dangling word. */
+function isCompleteNote(text: string): boolean {
+  const value = cleanText(text)
+  if (value.split(' ').length < 2 && !/[.!?]$/.test(value)) return false
+  if (/(?:\.\.\.|…)\s*["')\]]?$/.test(value)) return false
+  if (/[:;,\-–—([{]$/.test(value)) return false
+  if (INCOMPLETE_ENDING_RE.test(value)) return false
+  return true
+}
+
 function cleanNoteList(values: string[]): string[] {
   const out: { text: string; key: string }[] = []
   for (const raw of values) {
     const text = capitaliseFirst(cleanText(raw))
-    if (!text || NOISE_NOTE_RE.test(text)) continue
+    if (!text || NOISE_NOTE_RE.test(text) || !isCompleteNote(text)) continue
     const key = text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
     if (!key) continue
     const existingIndex = out.findIndex(
@@ -496,9 +622,20 @@ function cleanNoteList(values: string[]): string[] {
   return out.map((item) => item.text)
 }
 
+const ANY_EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i
+
+/** Add a display-only contact note when no other note already names an email. */
+function withContactNote(items: string[], opp: Opportunity): string[] {
+  const email = contactEmail(opp)
+  if (!email) return items.slice(0, MAX_DETAIL_ITEMS)
+  if (items.some((item) => ANY_EMAIL_RE.test(item))) return items.slice(0, MAX_DETAIL_ITEMS)
+  const note = `For questions about the application process, contact ${email}.`
+  return [...items.slice(0, MAX_DETAIL_ITEMS - 1), note]
+}
+
 export function notesItems(opp: Opportunity): string[] {
   const explicit = cleanNoteList(nonEmptyStrings(opp.notes))
-  if (explicit.length > 0) return explicit.slice(0, 6)
+  if (explicit.length > 0) return withContactNote(explicit, opp)
   const notes = hiddenCaveats(opp)
   if (opp.noEssay && !notes.some((note) => /no essay/i.test(note))) {
     notes.push('No essay is required for this application.')
@@ -506,7 +643,8 @@ export function notesItems(opp: Opportunity): string[] {
   const e = opp.eligibility
   // Avoid repeating notes that already appear verbatim under Who can apply.
   const eligNotes = new Set(nonEmptyStrings(e?.notes).map((n) => n.toLowerCase()))
-  return cleanNoteList(notes.filter((note) => !eligNotes.has(note.toLowerCase()))).slice(0, 6)
+  const cleaned = cleanNoteList(notes.filter((note) => !eligNotes.has(note.toLowerCase())))
+  return withContactNote(cleaned, opp)
 }
 
 export function applicationSteps(opp: Opportunity): string[] {
@@ -658,6 +796,41 @@ const LISTING_HOSTS = [
   'oyaop.com',
   'scholarshipunion.com',
   'yournextopportunity.org',
+  'worldopportunitieshub.com',
+  'worldopportunitieshub.org',
+  'studentcompetitions.com',
+  'scholarsbee.com',
+  'scholarshipdesk.com',
+  'opportunityportal.com',
+  'opportunitiesforyouth.org',
+  'mindshipglobal.com',
+  'scholarships.co.zw',
+]
+
+const BLOCKED_MEDIA_HOSTS = [
+  ...LISTING_HOSTS,
+  'public.blob.vercel-storage.com',
+  'blob.vercel-storage.com',
+  'images.weserv.nl',
+  'canva.com',
+  'canva.cn',
+  'fbcdn.net',
+  'cdninstagram.com',
+  'licdn.com',
+  'twimg.com',
+  'pinimg.com',
+  'ytimg.com',
+  'google.com',
+  'gstatic.com',
+  'googleusercontent.com',
+  'duckduckgo.com',
+  'icons.duckduckgo.com',
+  'placehold.co',
+  'via.placeholder.com',
+  'dummyimage.com',
+  'picsum.photos',
+  'loremflickr.com',
+  'gravatar.com',
 ]
 
 const GENERIC_HOSTS = [
@@ -691,6 +864,21 @@ export function isListingHost(host: string): boolean {
   return LISTING_HOSTS.some((item) => host === item || host.endsWith(`.${item}`))
 }
 
+export function isBlockedMediaHost(host: string): boolean {
+  const clean = cleanText(host).toLowerCase().replace(/^www\./, '')
+  if (!clean) return false
+  return BLOCKED_MEDIA_HOSTS.some(
+    (item) => clean === item || clean.endsWith(`.${item}`) || clean.includes(item),
+  )
+}
+
+export function isBlockedMediaUrl(value?: string | null): boolean {
+  const raw = cleanText(value)
+  if (!raw || raw.startsWith('data:image/') || raw.startsWith('/opportunity-media/')) return false
+  const host = hostOf(raw)
+  return Boolean(host) && isBlockedMediaHost(host)
+}
+
 export function isGenericHost(host: string): boolean {
   return GENERIC_HOSTS.some((item) => host === item || host.endsWith(`.${item}`))
 }
@@ -721,7 +909,9 @@ function loadableImageUrl(value?: string | null): string {
     return raw.length <= 600_000 ? raw : ''
   }
   if (/^\/opportunity-media\/[^\s]+$/i.test(raw) && !raw.includes('..')) return raw
-  return httpUrl(raw)
+  const http = httpUrl(raw)
+  if (!http || isBlockedMediaUrl(http)) return ''
+  return http
 }
 
 export interface HeroImage {
@@ -735,6 +925,7 @@ export interface HeroImage {
 }
 
 export function heroImage(opp: Opportunity): HeroImage | null {
+  if (cleanText(opp.imageSource).toLowerCase() === 'listing') return null
   let src = loadableImageUrl(opp.imageUrl)
   if (!src) return null
   // Avoid mixed-content blocking when the app is served over HTTPS.
@@ -788,26 +979,27 @@ export function organizerLogo(opp: Opportunity): string | null {
       explicit.startsWith('/opportunity-media/') ||
       explicit.includes('/storage/v1/object/public/opportunity-media/') ||
       /^data:image\//i.test(explicit)
-    if (managedAsset) return explicit
+    if (managedAsset) {
+      // Stored copies are still checked against blocked provenance URLs below;
+      // only admin uploads/data URLs or bucket objects are accepted here.
+      return explicit
+    }
     const logoHost = hostOf(explicit)
     const sourceHost = hostOf(opp.sourceUrl)
     const appHost = hostOf(opp.applicationLink)
-    // Never show a listing site's or form host's own logo as the organiser's logo.
+    // Never show a listing site's, blocked host's, or form host's own logo.
     const fromListingSite =
-      isListingHost(logoHost) ||
-      isGenericHost(logoHost) ||
-      (Boolean(sourceHost) &&
-        isListingHost(sourceHost) &&
-        !sameSiteHost(logoHost, appHost))
+      Boolean(logoHost) && (
+        isListingHost(logoHost) ||
+        isBlockedMediaHost(logoHost) ||
+        isGenericHost(logoHost) ||
+        (Boolean(sourceHost) &&
+          isListingHost(sourceHost) &&
+          !sameSiteHost(logoHost, appHost))
+      )
     if (!fromListingSite) return explicit
   }
-  // Only fall back to a site favicon when we are confident the link is the
-  // organiser's own domain (not a listing site or a generic form host).
-  const candidateHosts = [hostOf(opp.applicationLink), hostOf(opp.sourceUrl)]
-  for (const host of candidateHosts) {
-    if (!host || isListingHost(host) || isGenericHost(host)) continue
-    return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=256`
-  }
+  // No verified official logo -> the UI shows clean organiser initials.
   return null
 }
 

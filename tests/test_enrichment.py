@@ -8,13 +8,16 @@ import webfetch
 
 
 # --------------------------------------------------------------- sanitize detail
-def test_sanitize_about_trims_to_70_words_cleanly():
-    long_text = " ".join(f"word{i}" for i in range(90)) + " and"
+def test_sanitize_about_trims_to_160_words_cleanly():
+    long_text = " ".join(f"word{i}" for i in range(190)) + " and"
     out = enrichment.sanitize_about(long_text)
     words = out.split()
-    assert len(words) <= 70
+    assert len(words) <= 160
     assert not out.endswith(" and")
     assert out.endswith(".")
+    # Informative descriptions up to 160 words are preserved rather than cut at 70.
+    informative = " ".join(["Sentence about the programme."] * 20)
+    assert len(enrichment.sanitize_about(informative).split()) > 70
 
 
 def test_derive_about_cleans_truncated_summary_mid_word():
@@ -24,7 +27,7 @@ def test_derive_about_cleans_truncated_summary_mid_word():
     )
     out = enrichment.derive_detail_fields({"summary": summary})
     assert out["about"]
-    assert len(out["about"].split()) <= 70
+    assert len(out["about"].split()) <= 160
     assert "scholarshi" not in out["about"]
     assert out["about"].endswith((".", "!", "?"))
 
@@ -48,11 +51,11 @@ def test_sanitize_detail_fields_normalizes_lists_urls_email_and_dates():
         "image_source": "weird",
     })
     assert clean["about"] == "Short description."
-    assert len(clean["benefits"]) == 6
+    assert len(clean["benefits"]) == 8
     assert clean["activities"] == ["Mentoring", "Workshops"]
     assert [d["label"] for d in clean["key_dates"]] == ["Start", "Deadline", "Announcement"]
     assert clean["key_dates"][0]["iso_date"] == "2027-01-01"
-    assert len(clean["notes"]) == 6
+    assert len(clean["notes"]) == 7
     assert clean["contact_email"] == ""
     assert clean["image_url"] == ""
     assert clean["organizer_logo_url"] == ""
@@ -81,7 +84,7 @@ def test_derive_benefits_only_from_explicit_award_or_verified_evidence():
 
     prize = {"award": "$100,000+ in prize money, mentoring, and resources"}
     assert enrichment.derive_detail_fields(prize)["benefits"] == [
-        "$100,000+ in prize money", "mentoring", "resources",
+        "$100,000+ in prize money.", "mentoring", "resources",
     ]
 
     unverified = {
@@ -198,7 +201,7 @@ def test_apply_detail_enrichment_prefers_official_media():
         "title": "Test Fellowship",
         "summary": "A test fellowship summary.",
         "application_link": "https://official.org/apply",
-        "source_url": "https://aggregator.example/post",
+        "source_url": "https://www.opportunitydesk.org/2027/01/01/post/",
         "evidence": {"deadline": {"quote": "q", "verified": True}},
     }
     out = enrichment.apply_detail_enrichment(
@@ -217,20 +220,20 @@ def test_apply_detail_enrichment_prefers_official_media():
     assert out["image_url"] == "https://official.org/hero.jpg"
     assert out["image_alt"] == "Official hero"
     assert out["image_source"] == "official"
-    assert out["organizer_logo_url"] == "https://aggregator.example/logo.png"
+    assert out["organizer_logo_url"] == ""
     assert out["evidence"]["detail"]["imageUrl"] == "https://official.org/hero.jpg"
 
     listing_only = enrichment.apply_detail_enrichment(
-        opp,
+        {**opp, "source_url": "https://www.opportunitydesk.org/2027/01/01/test/"},
         source_assets={
-            "image": "https://aggregator.example/listing.jpg",
+            "image": "https://www.opportunitydesk.org/listing.jpg",
             "image_alt": "Listing image",
-            "logo": "https://aggregator.example/logo.png",
+            "logo": "https://www.opportunitydesk.org/logo.png",
         },
         official_assets={"image": "", "image_alt": "", "logo": ""},
     )
-    assert listing_only["image_url"] == "https://aggregator.example/listing.jpg"
-    assert listing_only["image_source"] == "listing"
+    assert listing_only["image_url"] == ""
+    assert listing_only["organizer_logo_url"] == ""
 
     # A known listing site's logo must not become the organizer logo.
     listed = enrichment.apply_detail_enrichment(
@@ -273,8 +276,9 @@ def test_extract_from_html_collects_image_alt_and_logo_assets():
     """
     out = webfetch.extract_from_html(html, "https://example.org/scholarship")
     assert out["title"] == "Example Scholarship"
-    assert out["image"] == "https://example.org/images/hero.jpg"
-    assert out["image_alt"] == "Students on campus"
+    # Generic og:image share cards are never adopted as opportunity media.
+    assert out["image"] == ""
+    assert out["image_alt"] == ""
     assert out["logo"] == "https://cdn.example.org/org-logo.png"
     assert "https://example.org/apply" in out["links"]
     # Existing keys remain present.
@@ -298,7 +302,7 @@ def test_extract_page_assets_handles_jsonld_lists_and_icons_fallback():
     </head><body><img class="site-logo" src="/img/brand.png" alt="Logo"></body></html>
     """
     out = webfetch.extract_page_assets(html, "https://example.org/page")
-    assert out["image"] == "https://cdn.example.org/a.jpg"
+    assert out["image"] == ""
     assert out["logo"] == "https://example.org/touch-large.png"
 
 

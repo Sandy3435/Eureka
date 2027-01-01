@@ -27,10 +27,20 @@ export default function OrganizerLogo({ opp, size = 'md', className = '' }: Orga
   const name = organizerName(opp)
   const src = organizerLogo(opp)
   const [failed, setFailed] = useState(false)
+  const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
     setFailed(false)
+    setLoaded(false)
   }, [src])
+
+  useEffect(() => {
+    // Never let a slow/blocked external logo delay the page: fall back to
+    // clean initials after a short timeout and cancel the request.
+    if (!src || loaded || failed) return
+    const timer = window.setTimeout(() => setFailed(true), 2000)
+    return () => window.clearTimeout(timer)
+  }, [src, loaded, failed])
 
   if (src && !failed) {
     return (
@@ -50,6 +60,8 @@ export default function OrganizerLogo({ opp, size = 'md', className = '' }: Orga
             // clean initials fallback instead (stored official logos are >=128px).
             if (!isVector && img.naturalWidth > 0 && img.naturalWidth < 48) {
               setFailed(true)
+            } else {
+              setLoaded(true)
             }
           }}
           onError={() => setFailed(true)}

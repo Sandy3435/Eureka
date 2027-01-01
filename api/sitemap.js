@@ -14,8 +14,12 @@ export default async function handler(_req, res) {
   let rows = []
   if (supabaseUrl && key) {
     try {
+      const today = new Date().toISOString().slice(0, 10)
+      const orFilter = encodeURIComponent(
+        `(deadline_date.gte.${today},and(deadline_date.is.null,deadline_status.eq.rolling))`,
+      )
       const r = await fetch(
-        `${supabaseUrl}/rest/v1/opportunities?select=id,created_at&published=eq.true&order=created_at.desc&limit=2000`,
+        `${supabaseUrl}/rest/v1/opportunities?select=id,created_at&published=eq.true&or=${orFilter}&order=created_at.desc&limit=2000`,
         { headers: { apikey: key, Authorization: `Bearer ${key}` } },
       )
       if (r.ok) rows = await r.json()

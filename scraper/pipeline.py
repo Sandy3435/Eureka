@@ -42,7 +42,9 @@ import url_utils  # noqa: E402
 import content  # noqa: E402
 import webfetch  # noqa: E402
 import enrichment  # noqa: E402
+import deep_extract  # noqa: E402
 import media as media_pipeline  # noqa: E402
+import site_checks  # noqa: E402
 import browser  # noqa: E402
 from ai_vetter import Vetter, VetterUnavailable  # noqa: E402
 from http_client import AsyncFetcher  # noqa: E402
@@ -75,6 +77,12 @@ SOURCE_CONCURRENCY = int(os.getenv("DOMAIN_CONCURRENCY", "3"))
 DOMAIN_MIN_DELAY = float(os.getenv("DOMAIN_MIN_DELAY", "0.35"))
 MEDIA_ENABLED = os.getenv("MEDIA_ENABLED", "1").strip().lower() not in ("0", "false", "no", "off")
 MEDIA_TIMEOUT_S = float(os.getenv("MEDIA_TIMEOUT_S", "60"))
+DEEP_EXTRACT_ENABLED = os.getenv("DEEP_EXTRACT_ENABLED", "1").strip().lower() not in ("0", "false", "no", "off")
+DEEP_EXTRACT_PAGES = int(os.getenv("DEEP_EXTRACT_PAGES", "4"))
+DEEP_EXTRACT_AI = os.getenv("DEEP_EXTRACT_AI", "1").strip().lower() not in ("0", "false", "no", "off")
+DEEP_EXTRACT_TIMEOUT_S = float(os.getenv("DEEP_EXTRACT_TIMEOUT_S", "45"))
+SITE_CHECK_ENABLED = os.getenv("SITE_CHECK_ENABLED", "1").strip().lower() not in ("0", "false", "no", "off")
+SITE_CHECK_TIMEOUT_S = float(os.getenv("SITE_CHECK_TIMEOUT_S", "35"))
 
 _MEDIA_RESOLVER = None
 _MEDIA_RESOLVER_LOCK = threading.Lock()
@@ -129,7 +137,7 @@ class DedupIndex:
         title = str(row.get("title") or "")
         organizer = str(row.get("organizer") or "")
         if title:
-            nt = url_utils.normalize_title(title)
+            nt = url_utils.normalize_title_for_dedup(title)
             self._title_norms.append(nt)
             self.titles.append((nt, title, organizer, str(row.get("id") or ""), url))
             pk = str(row.get("program_key") or "").strip() or quality.normalize_program_key(title, organizer)
@@ -147,42 +155,15 @@ class DedupIndex:
             pk = quality.normalize_program_key(title, organizer)
             if pk and pk in self.program_keys:
                 return {"reason": "program_key", "id": None}
-            nt = url_utils.normalize_title(title)
+            nt = url_utils.normalize_title_for_dedup(title)
             if nt:
                 for norm, t, org, rid, rurl in self.titles:
-                    if norm == nt and not core._organizer_conflict({"organizer": org}, organizer):
+                    shared = url_utils.dedup_title_tokens(title) & url_utils.dedup_title_tokens(t)
+                    conflict = core._organizer_conflict({"organizer": org}, organizer)
+                    if norm == nt and (len(shared) >= 2 or not conflict):
                         return {"reason": "title_exact", "id": rid or None}
-                sim_threshold = 0.85 if strict else 0.8
-                fuzz_cutoff = 96.0 if strict else 93.0
-                if _rf_process is not None and self._title_norms:
-                    try:
-                        short = _rf_process.extract(
-                            nt, self._title_norms, scorer=_rf_fuzz.token_set_ratio,
-                            limit=4, score_cutoff=88.0 if strict else 85.0,
-                        )
-                    except Exception:  # noqa: BLE001
-                        short = []
-                    for _choice, _score, idx in short:
-                        if not isinstance(idx, int) or idx >= len(self.titles):
-                            continue
-                        norm, t, org, rid, _rurl = self.titles[idx]
-                        if core._organizer_conflict({"organizer": org}, organizer):
-                            continue
-                        if not core._similar_title(title, t, threshold=sim_threshold):
-                            continue
-                        try:
-                            if max(_rf_fuzz.token_sort_ratio(nt, norm),
-                                   _rf_fuzz.token_set_ratio(nt, norm)) < fuzz_cutoff:
-                                continue
-                        except Exception:  # noqa: BLE001
-                            pass
+                    if core._titles_duplicate(title, t, strict=strict) and (len(shared) >= 2 or not conflict):
                         return {"reason": "title_fuzzy", "id": rid or None}
-                else:
-                    for _norm, t, org, rid, _rurl in self.titles:
-                        if core._organizer_conflict({"organizer": org}, organizer):
-                            continue
-                        if core._similar_title(title, t, threshold=sim_threshold):
-                            return {"reason": "title_fuzzy", "id": rid or None}
         return None
 
 
@@ -581,6 +562,7 @@ async def fetch_candidate_page(fetcher: AsyncFetcher, cand: dict) -> dict:
     if stored and len(stored) >= 250 and meta.get("content_complete"):
         return {
             "url": url, "title": title, "text": stored, "links": meta_links,
+            "site_name": meta.get("site_name") or "",
             "image": "", "image_alt": "", "logo": "",
             "from_stored": True, "error": None,
         }
@@ -592,6 +574,7 @@ async def fetch_candidate_page(fetcher: AsyncFetcher, cand: dict) -> dict:
                 "text": content.clean_page_text(r.get("text") or ""),
                 "links": list(dict.fromkeys((r.get("links") or []) + meta_links)),
                 "link_pairs": r.get("link_pairs") or [],
+                "site_name": r.get("site_name") or "",
                 "image": r.get("image") or "", "image_alt": r.get("image_alt") or "",
                 "logo": r.get("logo") or "",
                 "from_stored": False, "error": None,
@@ -614,6 +597,7 @@ async def fetch_candidate_page(fetcher: AsyncFetcher, cand: dict) -> dict:
                 page = {
                     "url": final_url, "title": extracted.get("title") or title,
                     "text": text, "links": links, "link_pairs": link_pairs,
+                    "site_name": extracted.get("site_name") or "",
                     "image": extracted.get("image") or "",
                     "image_alt": extracted.get("image_alt") or "",
                     "logo": extracted.get("logo") or "",
@@ -633,6 +617,7 @@ async def fetch_candidate_page(fetcher: AsyncFetcher, cand: dict) -> dict:
                 "title": fallback.get("title") or title,
                 "text": text,
                 "links": list(dict.fromkeys((fallback.get("links") or []) + meta_links)),
+                "site_name": fallback.get("site_name") or "",
                 "image": fallback.get("image") or "",
                 "image_alt": fallback.get("image_alt") or "",
                 "logo": fallback.get("logo") or "",
@@ -641,12 +626,14 @@ async def fetch_candidate_page(fetcher: AsyncFetcher, cand: dict) -> dict:
     if page is None and stored and len(stored) >= 120:
         page = {
             "url": url, "title": title, "text": stored, "links": meta_links,
+            "site_name": meta.get("site_name") or "",
             "image": "", "image_alt": "", "logo": "",
             "from_stored": True, "error": None,
         }
     if page is None:
         return {
             "url": url, "title": title, "text": "", "links": meta_links,
+            "site_name": meta.get("site_name") or "",
             "image": "", "image_alt": "", "logo": "",
             "from_stored": False,
             "error": str(r.get("error") or ("thin content" if r.get("status") else "fetch failed"))[:200],
@@ -729,7 +716,14 @@ async def run_vetting(
             if url_utils.normalize_url(u) in db_index.urls:
                 stats["deduped"] += 1
                 continue
-            if not url_utils.is_discoverable_url(u) and not url_utils.is_program_url(u):
+            if kind != "official_link" and (
+                not url_utils.is_discoverable_url(u) and not url_utils.is_program_url(u)
+            ):
+                continue
+            if kind == "official_link" and (
+                url_utils.is_aggregator(u) or url_utils.is_known_hub(u)
+                or not url_utils.host_of(u)
+            ):
                 continue
             row = {
                 "url": u, "source": parent.get("source") or "hub",
@@ -836,6 +830,11 @@ async def run_vetting(
         audit_result = quality.audit_opportunity(opp, page_text)
         opp = audit_result["opp"]
         gate = audit_result["gate"]
+        # Eligibility/funding exclusions are re-checked after following the
+        # organiser's official pages/app form; do not reject on a short listing
+        # snippet before that deeper verification has run.
+        if DEEP_EXTRACT_ENABLED and gate["reject_stage"] in ("INELIGIBLE_RESTRICTED", "INSUFFICIENT_FUNDING"):
+            gate = {**gate, "reject_stage": None, "reject_reason": None}
         if gate["reject_stage"]:
             stats["rejected"] += 1
             _record_stage(stats, gate["reject_stage"])
@@ -934,6 +933,118 @@ async def run_vetting(
             if url_utils.host_of(final_url) == url_utils.host_of(app_link) \
                     or core.application_link_supported(source_url, final_url, page_links):
                 opp["application_link"] = final_url
+        # Deep official-source pass: follow the organiser's FAQ / eligibility /
+        # programme pages and the official application form, consolidate them,
+        # then run a focused extraction for complete detail content. Bounded and
+        # non-fatal: failures keep the candidate page as the source of truth.
+        combined_text = page_text
+        deep_sources: list[dict] = []
+        deep_emails: list[str] = []
+        if DEEP_EXTRACT_ENABLED:
+            try:
+                deep_ctx = await asyncio.wait_for(
+                    deep_extract.collect_official_context(
+                        fetcher,
+                        base_url=str(page.get("url") or url),
+                        base_text=page_text,
+                        links=page_links,
+                        link_pairs=page.get("link_pairs") or [],
+                        app_url=str(opp.get("application_link") or app_link),
+                        max_pages=DEEP_EXTRACT_PAGES,
+                    ),
+                    timeout=max(10.0, DEEP_EXTRACT_TIMEOUT_S),
+                )
+                deep_sources = deep_ctx.get("sources") or []
+                deep_emails = deep_ctx.get("emails") or []
+                combined_text = deep_ctx.get("combined_text") or page_text
+                if deep_sources:
+                    core.log(
+                        f"  [deep] consolidated {len(deep_sources)} official page(s): "
+                        + ", ".join(deep_extract._host(s.get("url", "")) for s in deep_sources[:4])
+                    )
+            except asyncio.TimeoutError:
+                core.log("  [deep] official-page pass timed out; using listing page only")
+            except Exception as exc:  # noqa: BLE001
+                core.log(f"  [deep] official-page pass failed: {str(exc)[:100]}")
+
+        if DEEP_EXTRACT_AI and combined_text and (deep_sources or deep_emails):
+            try:
+                ai_detail = await asyncio.wait_for(
+                    asyncio.to_thread(
+                        deep_extract.extract_with_ai, vetter, opp, combined_text, deep_sources
+                    ),
+                    timeout=max(15.0, DEEP_EXTRACT_TIMEOUT_S),
+                )
+                if ai_detail:
+                    opp = deep_extract.merge_ai_detail(opp, ai_detail, sources=deep_sources)
+                    core.log(
+                        "  [deep] detail extracted: about=%d words benefits=%d activities=%d dates=%d notes=%d"
+                        % (
+                            len(str(opp.get("about") or "").split()),
+                            len(opp.get("benefits") or []),
+                            len(opp.get("activities") or []),
+                            len(opp.get("key_dates") or []),
+                            len(opp.get("notes") or []),
+                        )
+                    )
+            except Exception as exc:  # noqa: BLE001
+                core.log(f"  [deep] AI detail extraction skipped: {str(exc)[:100]}")
+        if deep_emails and not opp.get("contact_email"):
+            opp["contact_email"] = deep_emails[0]
+        # Provider must be a real organisation from the verified official page,
+        # never "Official Provider"/a listing-site name. If absent, derive it
+        # from official site metadata/page title/text; otherwise the row is
+        # held as draft (missing_provider) by the quality gate.
+        if not enrichment.sanitize_provider_name(opp.get("organizer")):
+            derived_provider = enrichment.extract_provider_name(
+                site_name=str(page.get("site_name") or ""),
+                page_title=str(page.get("title") or ""),
+                page_text=combined_text or page_text,
+                official_url=str(opp.get("application_link") or app_link),
+                opportunity_title=str(opp.get("title") or ""),
+            )
+            if derived_provider:
+                opp["organizer"] = derived_provider
+        if deep_sources:
+            ev_map = dict(opp.get("evidence") or {}) if isinstance(opp.get("evidence"), dict) else {}
+            ev_map["sources"] = [
+                {"url": s.get("url", ""), "title": s.get("title", "")} for s in deep_sources
+            ]
+            opp["evidence"] = ev_map
+        if DEEP_EXTRACT_ENABLED and combined_text:
+            # Re-verify evidence and eligibility/funding screening against ALL
+            # official sources, not just the initial listing page.
+            if not enrichment.sanitize_provider_name(opp.get("organizer")):
+                derived_provider = enrichment.extract_provider_name(
+                    site_name=str(page.get("site_name") or ""),
+                    page_title=str(page.get("title") or ""),
+                    page_text=combined_text,
+                    official_url=str(opp.get("application_link") or app_link),
+                    opportunity_title=str(opp.get("title") or ""),
+                )
+                if derived_provider:
+                    opp["organizer"] = derived_provider
+            audit_result = quality.audit_opportunity(opp, combined_text)
+            opp = audit_result["opp"]
+            gate = audit_result["gate"]
+            if gate["reject_stage"]:
+                stats["rejected"] += 1
+                _record_stage(stats, gate["reject_stage"])
+                metric["rejected"] = int(metric.get("rejected") or 0) + 1
+                rejected_log.append({
+                    "url": url, "stage": gate["reject_stage"], "reason": gate["reject_reason"],
+                })
+                core.log(f"  -> deep-screen rejected: {gate['reject_reason']}")
+                await _mark(
+                    cand, "rejected", stage=gate["reject_stage"],
+                    kind=gate["reject_stage"], reason=gate["reject_reason"],
+                    title=opp.get("title"), meta=_merge_candidate_meta(cand, {}),
+                )
+                return
+            if gate.get("needs_review"):
+                core.log("  -> held for review: " + "; ".join(gate.get("notes") or [])[:180])
+            if deep_sources:
+                page_text = combined_text
         # Final dedup safety net on vetted title / link / organizer.
         organizer = opp.get("organizer") or ""
         app_link = opp.get("application_link") or url
@@ -955,20 +1066,71 @@ async def run_vetting(
                         meta=_merge_candidate_meta(cand, {}))
             return
         listing_url = str((cand.get("meta") or {}).get("listing_url") or "")
-        signals = quality.assess_skepticism(
-            opp, page_text, links=page_links,
-            source=str(cand.get("source") or ""), listing_url=listing_url,
+        # Same two-tier rule as the backlog/Admin review: website health,
+        # verified social footprint, cancellation snippets and soft flags.
+        site_info: dict = {}
+        if SITE_CHECK_ENABLED:
+            try:
+                site_info = await asyncio.wait_for(
+                    asyncio.to_thread(
+                        site_checks.analyze_site,
+                        opp,
+                        source_url=source_url,
+                        extra_links=list(dict.fromkeys(page_links + [listing_url])),
+                        fetched_text=page_text,
+                        check_social=True,
+                        check_cancellation=True,
+                        max_social_checks=3,
+                        max_announcement_checks=2,
+                        timeout=(5, 8),
+                    ),
+                    timeout=max(8.0, SITE_CHECK_TIMEOUT_S),
+                )
+            except Exception as exc:  # noqa: BLE001
+                core.log(f"  [site] check failed/non-fatal: {str(exc)[:100]}")
+                site_info = {}
+        policy_flags = quality.assess_publication_flags(
+            opp,
+            page_text,
+            links=page_links,
+            source=str(cand.get("source") or ""),
+            listing_url=listing_url,
             source_url=source_url,
+            site_check=site_info,
+            homepage_text=site_info.get("homepage_text") or "",
+            contact_text=site_info.get("contact_text") or "",
+            combined_text=site_info.get("combined_text") or page_text,
+            social_check=site_info.get("social") or {},
+            cancellation_hits=site_info.get("cancellation_hits") or [],
         )
-        would_publish = bool(core.should_publish_final(opp, signals))
+        # If the old full_ride flag cannot be substantiated by the page,
+        # correct it instead of blocking an otherwise clean opportunity.
+        if "full_ride_unverified" in (policy_flags.get("warnings") or []):
+            opp["full_ride"] = False
+            opp["title"] = quality.format_value_led_title(
+                str(opp.get("title") or ""), {**opp, "full_ride": False}
+            )
+            policy_flags = quality.assess_publication_flags(
+                opp,
+                page_text,
+                links=page_links,
+                source=str(cand.get("source") or ""),
+                listing_url=listing_url,
+                source_url=source_url,
+                site_check=site_info,
+                homepage_text=site_info.get("homepage_text") or "",
+                contact_text=site_info.get("contact_text") or "",
+                combined_text=site_info.get("combined_text") or page_text,
+                social_check=site_info.get("social") or {},
+                cancellation_hits=site_info.get("cancellation_hits") or [],
+            )
+        would_publish = bool(core.should_publish_final(opp, flags=policy_flags))
         needs_audit = False
         force_draft = False
         audited_now = False
         audit_verdict = None
-        if AUDIT_MODE == "batch":
-            force_draft = True
-            needs_audit = True
-        elif AUDIT_MODE == "hot":
+        draft_reason_override = ""
+        if AUDIT_MODE == "hot":
             priority = core.compute_priority(opp)
             if would_publish and (opp.get("full_ride") or priority >= 85):
                 try:
@@ -976,35 +1138,59 @@ async def run_vetting(
                         vetter.audit_one, source_url, page_text, opp, page_links
                     ), max(10.0, deadline - time.monotonic()))
                 except Exception as exc:  # noqa: BLE001
-                    core.log(f"  -> hot audit unavailable ({str(exc)[:60]}); deferring to batch")
+                    core.log(f"  -> hot audit unavailable ({str(exc)[:60]}); deterministic rule applies")
                     audit = None
                 if audit and audit.get("verdict") == "REJECTED":
-                    stats["rejected"] += 1
-                    _record_stage(stats, "AUDIT")
-                    metric["rejected"] = int(metric.get("rejected") or 0) + 1
-                    await _mark(cand, "rejected", stage="AUDIT", kind="AUDIT",
-                                reason=audit.get("reason") or "second audit rejected",
-                                title=opp.get("title"), meta=_merge_candidate_meta(cand, {}))
-                    return
-                if audit and audit.get("verdict") == "APPROVED":
+                    # Hot audit is optional; only hold with its reason for review.
+                    audited_now = True
+                    audit_verdict = "REJECTED"
+                    force_draft = True
+                    draft_reason_override = str(audit.get("reason") or "second audit rejected")[:300]
+                elif audit and audit.get("verdict") == "APPROVED":
                     audited_now = True
                     audit_verdict = "APPROVED"
                     if isinstance(audit.get("corrections"), dict):
                         opp = _apply_corrections(opp, audit["corrections"], page_text)
-                    signals = quality.assess_skepticism(
-                        opp, page_text, links=page_links,
-                        source=str(cand.get("source") or ""), listing_url=listing_url,
-                        source_url=source_url, llm_signals=audit.get("skepticism"),
+                    policy_flags = quality.assess_publication_flags(
+                        opp,
+                        page_text,
+                        links=page_links,
+                        source=str(cand.get("source") or ""),
+                        listing_url=listing_url,
+                        source_url=source_url,
+                        site_check=site_info,
+                        homepage_text=site_info.get("homepage_text") or "",
+                        contact_text=site_info.get("contact_text") or "",
+                        combined_text=site_info.get("combined_text") or page_text,
+                        social_check=site_info.get("social") or {},
+                        cancellation_hits=site_info.get("cancellation_hits") or [],
+                        llm_signals=audit.get("skepticism"),
                     )
-                    would_publish = bool(core.should_publish_final(opp, signals, audit_verdict="APPROVED"))
-                    if not would_publish:
-                        force_draft = True
-                else:
-                    force_draft = True
-                    needs_audit = True
-            else:
-                force_draft = True
-                needs_audit = True
+                    would_publish = bool(
+                        core.should_publish_final(opp, flags=policy_flags, audit_verdict="APPROVED")
+                    )
+        # Build the Admin-visible review metadata before insert (stored in
+        # evidence.review; no schema migration needed).
+        review_status = "draft" if force_draft else str(policy_flags.get("status") or "draft")
+        review = quality.build_review_metadata(
+            policy_flags,
+            status=review_status,
+            reason_override=draft_reason_override or None,
+        )
+        if draft_reason_override and not review.get("draft_reasons"):
+            review["draft_reasons"] = ["audit_hold"]
+        opp_evidence = dict(opp.get("evidence") or {}) if isinstance(opp.get("evidence"), dict) else {}
+        opp_evidence["review"] = review
+        opp["evidence"] = opp_evidence
+        signals = {
+            "hard_flags": policy_flags.get("hard_flags") or [],
+            "soft_flags": policy_flags.get("soft_flags") or [],
+            "policy_flags": policy_flags.get("policy_flags") or [],
+            "draft_reasons": review.get("draft_reasons") or [],
+            "cancellation": policy_flags.get("cancellation") or {},
+            "website": policy_flags.get("website") or {},
+            "social": policy_flags.get("social") or {},
+        }
         # Attach structured detail content + official/source media before insert
         # (also in dry-run so the enriched record is visible in simulation).
         # When the media pipeline owns pictures, do not let the legacy single-tag
@@ -1107,22 +1293,21 @@ async def run_vetting(
             stats["published"] += 1
         else:
             stats["drafts"] += 1
-        triggered = quality.skepticism_triggered(signals)
-        if force_draft and needs_audit:
-            draft_reason = "awaiting_final_audit"
-        elif not would_publish and triggered:
-            draft_reason = "skepticism:" + ",".join(triggered)
-        elif not would_publish:
-            draft_reason = "final_publish_gate"
-        else:
-            draft_reason = ""
+        draft_reasons = list(review.get("draft_reasons") or [])
+        soft_flags = list(review.get("soft_flags") or [])
+        hard_flags = list(review.get("hard_flags") or [])
+        draft_reason = ",".join(draft_reasons) if not published_now else ""
         meta = _merge_candidate_meta(cand, {
             "needs_audit": bool(needs_audit),
             "audited": bool(audited_now or not needs_audit),
-            "would_publish": bool(would_publish),
+            "would_publish": bool(published_now),
+            "soft_flags": soft_flags,
+            "hard_flags": hard_flags,
+            "draft_reasons": draft_reasons,
+            "review": review,
             "skepticism": signals,
-            "skepticism_score": len(triggered),
-            "skeptical_signals": triggered,
+            "skepticism_score": len(soft_flags) + len(hard_flags),
+            "skeptical_signals": hard_flags + soft_flags,
             "audit_verdict": audit_verdict or (cand.get("meta") or {}).get("audit_verdict"),
             "draft_reason": draft_reason,
             "approved_at": _utcnow().isoformat(),
@@ -1130,7 +1315,7 @@ async def run_vetting(
         await _mark(cand, "approved", title=opp.get("title"), opportunity_id=opp_id, meta=meta)
         row_for_index = {
             "id": opp_id or f"dry-run-{stats['approved']}",
-            "title": opp.get("title"), "organizer": organizer,
+            "title": opp.get("title"), "organizer": opp.get("organizer") or organizer,
             "application_link": opp.get("application_link") or url,
             "program_key": opp.get("program_key") or "",
             "deadline_date": opp.get("deadline_date"), "published": published_now,
@@ -1197,6 +1382,43 @@ async def run_vetting(
             final_url = str(page.get("url") or url)
             title = str(page.get("title") or cand.get("title") or "")
             text = str(page.get("text") or "")
+            # Aggregators are discovery-only: never use their body text,
+            # images, flyers or logos. Resolve outbound official links/posts.
+            if url_utils.is_aggregator(url) or url_utils.is_aggregator(final_url):
+                path_low = urlparse(url).path.lower()
+                is_listing = bool(re.search(
+                    r"/(category|tag|page|archive)/|/category/?$|/feed/?$", path_low
+                ))
+                unpacked = 0
+                if is_listing:
+                    unpacked = await _unpack_hub(cand, page)
+                    reason = f"aggregator listing unpacked into {unpacked} post link(s)"
+                else:
+                    all_links = list(dict.fromkeys(
+                        list(page.get("links") or [])
+                        + [p for p, _ in (page.get("link_pairs") or []) if p]
+                    ))
+                    official = url_utils.resolve_official_link(url, all_links)
+                    if official:
+                        unpacked = await _queue_unpacked([official], cand, "official_link")
+                    reason = (
+                        f"aggregator post re-queued official source ({official[:100]})"
+                        if official and unpacked else
+                        "aggregator post had no usable official outbound URL"
+                    )
+                metric["rejected"] = int(metric.get("rejected") or 0) + 1
+                stats["rejected"] += 1
+                _record_stage(stats, "AGGREGATOR")
+                await _mark(
+                    cand, "rejected", stage="AGGREGATOR", kind="DIRECTORY_HUB",
+                    reason=reason[:400], title=title,
+                    meta=_merge_candidate_meta(cand, {"aggregator_links_unpacked": unpacked}),
+                )
+                core.log(
+                    f"  -> AGGREGATOR {url_utils.host_of(url)}: discarded listing content; "
+                    + (f"queued {unpacked} official/link candidate(s)" if unpacked else "no official link found")
+                )
+                continue
             # Dedup after fetch, before any LLM call.
             nfinal = url_utils.normalize_url(final_url)
             ncur = url_utils.normalize_url(url)
@@ -1432,6 +1654,8 @@ async def run_audit(
         }
         return {
             "published": True,
+            "status": "published",
+            "draft_reason": "",
             "title": quality.format_value_led_title(
                 opp_old.get("title") or opp_new.get("title") or "", title_state
             ),
@@ -1460,32 +1684,73 @@ async def run_audit(
         now = _utcnow()
         meta = dict(rec.get("meta") or {})
         listing_url = str((rec.get("meta") or {}).get("listing_url") or "")
-        signals = quality.assess_skepticism(
+        source_url = str(opp_new.get("source_url") or opp.get("source_url") or "")
+        try:
+            site_info = site_checks.analyze_site(
+                opp_new,
+                source_url=source_url,
+                extra_links=links,
+                fetched_text=text,
+                stored_text=text,
+                check_social=True,
+                check_cancellation=True,
+                max_social_checks=3,
+                max_announcement_checks=2,
+                timeout=(5, 8),
+            )
+        except Exception:  # noqa: BLE001
+            site_info = {}
+        flags = quality.assess_publication_flags(
             opp_new, text, links=links, source=str(rec.get("source") or ""),
-            listing_url=listing_url, source_url=str(opp_new.get("source_url") or opp.get("source_url") or ""),
+            listing_url=listing_url, source_url=source_url, site_check=site_info,
+            homepage_text=site_info.get("homepage_text") or "",
+            contact_text=site_info.get("contact_text") or "",
+            combined_text=site_info.get("combined_text") or text,
+            social_check=site_info.get("social") or {},
+            cancellation_hits=site_info.get("cancellation_hits") or [],
             llm_signals=llm_signals,
         )
-        triggered = quality.skepticism_triggered(signals)
+        if "full_ride_unverified" in (flags.get("warnings") or []):
+            opp_new["full_ride"] = False
+            opp_new["title"] = quality.format_value_led_title(
+                str(opp_new.get("title") or ""), {**opp_new, "full_ride": False}
+            )
+            flags = quality.assess_publication_flags(
+                opp_new, text, links=links, source=str(rec.get("source") or ""),
+                listing_url=listing_url, source_url=source_url, site_check=site_info,
+                homepage_text=site_info.get("homepage_text") or "",
+                contact_text=site_info.get("contact_text") or "",
+                combined_text=site_info.get("combined_text") or text,
+                social_check=site_info.get("social") or {},
+                cancellation_hits=site_info.get("cancellation_hits") or [],
+            )
         opp_new["match"] = core.compute_priority(opp_new)
         can_publish = bool(
-            allow_publish and core.should_publish_final(opp_new, signals, audit_verdict=audit_verdict)
+            allow_publish and core.should_publish_final(opp_new, flags=flags, audit_verdict=audit_verdict)
         )
-        draft_reason = ""
-        if not can_publish:
-            if len(triggered) >= quality.SKEPTICISM_THRESHOLD:
-                draft_reason = "skepticism:" + ",".join(triggered)
-            else:
-                draft_reason = "final_publish_gate"
+        review = quality.build_review_metadata(
+            flags, status="live" if can_publish else "draft"
+        )
+        opp_new["evidence"] = {
+            **(opp_new.get("evidence") or {}),
+            "review": review,
+        }
+        draft_reason = ",".join(review.get("draft_reasons") or []) if not can_publish else ""
         meta.update({
             "needs_audit": False,
             "audited": True,
             "audit_verdict": audit_verdict,
             "audit_reason": str(audit_reason or "")[:300],
             "audited_at": now.isoformat(),
-            "skepticism": signals,
+            "hard_flags": review.get("hard_flags") or [],
+            "soft_flags": review.get("soft_flags") or [],
+            "policy_flags": review.get("policy_flags") or [],
+            "draft_reasons": review.get("draft_reasons") or [],
+            "review": review,
+            "skepticism": flags,
             "llm_skepticism": llm_signals if isinstance(llm_signals, (dict, list)) else {},
-            "skepticism_score": len(triggered),
-            "skeptical_signals": triggered,
+            "skepticism_score": len(review.get("hard_flags") or []) + len(review.get("soft_flags") or []),
+            "skeptical_signals": (review.get("hard_flags") or []) + (review.get("soft_flags") or []),
             "draft_reason": draft_reason,
         })
         if can_publish:
@@ -1499,6 +1764,27 @@ async def run_audit(
             core.log(f"Audit: APPROVED + published {str(opp_new.get('title'))[:70]}")
         else:
             stats["drafts"] = int(stats.get("drafts") or 0) + 1
+            if not args.dry_run:
+                try:
+                    draft_patch = {
+                        "published": False,
+                        "status": "draft",
+                        "draft_reason": draft_reason[:300],
+                        "evidence": opp_new.get("evidence") or {},
+                        "last_checked_at": now.isoformat(),
+                    }
+                    try:
+                        supabase.table("opportunities").update(draft_patch).eq(
+                            "id", str(rec.get("opportunity_id"))
+                        ).execute()
+                    except Exception:  # status/draft_reason columns may be pending migration
+                        draft_patch.pop("status", None)
+                        draft_patch.pop("draft_reason", None)
+                        supabase.table("opportunities").update(draft_patch).eq(
+                            "id", str(rec.get("opportunity_id"))
+                        ).execute()
+                except Exception as exc:  # noqa: BLE001
+                    core.log(f"Audit: draft update failed: {str(exc)[:80]}")
             core.log(
                 f"Audit: kept draft ({draft_reason}) {str(opp_new.get('title'))[:70]}"
             )
@@ -1582,33 +1868,18 @@ async def run_audit(
                 verdict = str(result.get("verdict") or "").upper()
                 meta = dict(rec.get("meta") or {})
                 if verdict == "REJECTED":
-                    stats["rejected"] += 1
-                    _record_stage(stats, "AUDIT")
-                    core.log(f"Audit: REJECTED {str(opp.get('title'))[:70]} :: {str(result.get('reason'))[:80]}")
-                    if not args.dry_run:
-                        try:
-                            supabase.table("opportunities").update({
-                                "published": False,
-                                "last_checked_at": now.isoformat(),
-                            }).eq("id", aid).execute()
-                        except Exception as exc:  # noqa: BLE001
-                            core.log(f"Audit: update failed: {str(exc)[:80]}")
-                    meta.update({
-                        "needs_audit": False, "audited": True, "audit_verdict": "REJECTED",
-                        "audit_reason": str(result.get("reason") or "")[:300],
-                        "llm_skepticism": result.get("skepticism") or {},
-                        "audited_at": now.isoformat(),
-                    })
-                    store.patch_meta(rec.get("url") or "", rec.get("source") or "", meta)
-                    continue
+                    # The LLM audit is advisory under the two-tier policy; only
+                    # deterministic hard flags / 3+ soft flags / expiry hold a
+                    # row. Keep its reason in metadata for spot-checking.
+                    core.log(f"Audit: note REJECTED verdict ({str(result.get('reason'))[:80]}); applying two-tier rule")
                 opp_new = dict(opp)
-                if isinstance(result.get("corrections"), dict) and result["corrections"]:
+                if verdict != "REJECTED" and isinstance(result.get("corrections"), dict) and result["corrections"]:
                     opp_new = _apply_corrections(opp_new, result["corrections"], text)
                 # Persist LLM skepticism in meta too (used when reconsidering).
                 llm_sig = result.get("skepticism") if isinstance(result.get("skepticism"), (dict, list)) else {}
                 _apply_decision(
                     rec, opp, opp_new, text, links,
-                    audit_verdict="APPROVED",
+                    audit_verdict="APPROVED" if verdict != "REJECTED" else "REJECTED",
                     llm_signals=llm_sig,
                     audit_reason=str(result.get("reason") or ""),
                 )

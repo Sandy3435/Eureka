@@ -44,13 +44,26 @@ export default function OpportunityImage({
 }: OpportunityImageProps) {
   const image = heroImage(opp)
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null)
   const src = image?.src ?? ''
   const failed = Boolean(src) && failedSrc === src
 
   useEffect(() => {
     // A new image source gets a fresh chance to load.
     setFailedSrc(null)
+    setLoadedSrc(null)
   }, [src])
+
+  useEffect(() => {
+    // Fail fast instead of letting a slow/blocked remote host hang the card or
+    // page load event; the branded Eureka fallback replaces the <img>.
+    if (!src || loadedSrc === src || failedSrc === src) return
+    const timer = window.setTimeout(
+      () => setFailedSrc(src),
+      priority ? 2500 : 4500,
+    )
+    return () => window.clearTimeout(timer)
+  }, [src, priority, loadedSrc, failedSrc])
 
   const organizer = organizerName(opp)
   const category = categoryKey(opp)
@@ -73,6 +86,7 @@ export default function OpportunityImage({
           fetchPriority={priority ? 'high' : 'auto'}
           referrerPolicy="no-referrer"
           draggable={false}
+          onLoad={() => setLoadedSrc(src)}
           onError={() => setFailedSrc(src)}
           className={`block h-full w-full object-cover ${imageClassName}`}
         />

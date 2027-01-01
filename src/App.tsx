@@ -6,7 +6,7 @@ import Sidebar from './components/Sidebar'
 import ProtectedRoute from './components/ProtectedRoute'
 import PendingSaveRecovery from './components/PendingSaveRecovery'
 import { isProductionMisconfigured } from './lib/supabase'
-import { refreshPlatformStore } from './lib/platformStore'
+import { PLATFORM_HYDRATED_EVENT, refreshPlatformStore } from './lib/platformStore'
 import { postAuthPath } from './lib/navigation'
 
 // Route-level code splitting keeps the first paint small and lets the admin /
@@ -136,7 +136,16 @@ function PostAuthRedirect({ mode }: { mode: 'login' | 'signup' }) {
 
 function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [platformVersion, setPlatformVersion] = useState(0)
   const { user } = useAuth()
+
+  // Platform tables hydrate in the background after auth; remount the current
+  // route once so pages reading the synchronous local cache show fresh rows.
+  useEffect(() => {
+    const onHydrated = () => setPlatformVersion((version) => version + 1)
+    window.addEventListener(PLATFORM_HYDRATED_EVENT, onHydrated)
+    return () => window.removeEventListener(PLATFORM_HYDRATED_EVENT, onHydrated)
+  }, [])
 
   // Keep cross-user state fresh (bookings, notifications, sprint decisions,
   // roster counts) without requiring a full reload.
@@ -166,7 +175,7 @@ function AppShell() {
       <main className={`px-4 pb-12 md:px-8 ${user ? 'pt-[70px] md:pt-10' : 'pt-8'}`}>
         <div className="mx-auto w-full max-w-[430px] md:max-w-[1120px]">
           <Suspense fallback={<LoadingScreen />}>
-            <Routes>
+            <Routes key={platformVersion}>
               <Route path="/login" element={<PostAuthRedirect mode="login" />} />
               <Route path="/signup" element={<PostAuthRedirect mode="signup" />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />

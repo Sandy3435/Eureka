@@ -32,6 +32,7 @@ load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".env
 
 import main  # noqa: E402
 import quality  # noqa: E402
+import site_checks  # noqa: E402
 import webfetch  # noqa: E402
 
 
@@ -46,18 +47,62 @@ def _update(supabase, row_id: str, patch: dict) -> None:
         main.log(f"  update failed for {row_id}: {str(exc)[:100]}")
 
 
-def _unpublish(supabase, row: dict, reason: str) -> None:
+def _unpublish(supabase, row: dict, reason: str, *,
+               status: str = "draft",
+               review: dict | None = None) -> None:
     now = datetime.datetime.now(datetime.timezone.utc)
-    _update(
-        supabase,
-        row["id"],
-        {
-            "published": False,
-            "last_checked_at": now.isoformat(),
-            "next_recheck_at": None,
-        },
+    ev = dict(row.get("evidence") or {}) if isinstance(row.get("evidence"), dict) else {}
+    if review is not None:
+        ev["review"] = review
+    patch: dict = {
+        "published": False,
+        "status": status,
+        "draft_reason": (review or {}).get("draft_reasons", [reason])[0]
+        if isinstance((review or {}).get("draft_reasons"), list) and (review or {}).get("draft_reasons")
+        else reason[:120],
+        "last_checked_at": now.isoformat(),
+        "next_recheck_at": None,
+    }
+    if review is not None:
+        patch["evidence"] = ev
+    try:
+        supabase.table("opportunities").update(patch).eq("id", row["id"]).execute()
+    except Exception:
+        # Status/draft_reason columns are added by migration; fall back cleanly.
+        patch.pop("status", None)
+        patch.pop("draft_reason", None)
+        _update(supabase, row["id"], patch)
+    main.log(
+        f"  MOVED TO {status.upper()} {row['id']} :: {str(row.get('title'))[:70]} :: {reason}"
     )
-    main.log(f"  UNPUBLISHED {row['id']} :: {str(row.get('title'))[:70]} :: {reason}")
+
+
+def _draft_review(row: dict, reason_key: str, explanation: str, *,
+                  cancellation_hit: dict | None = None) -> dict:
+    ev = row.get("evidence") if isinstance(row.get("evidence"), dict) else {}
+    prev = ev.get("review") if isinstance(ev.get("review"), dict) else {}
+    if cancellation_hit is not None:
+        return quality.cancellation_only_review(
+            prev, cancellation_hit, str(cancellation_hit.get("source_url") or row.get("application_link") or "")
+        )
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+    hard = list(prev.get("hard_flags") or [])
+    if reason_key in quality.HARD_FLAGS and reason_key not in hard:
+        hard.append(reason_key)
+    return {
+        **prev,
+        "status": "draft",
+        "hard_flags": hard,
+        "soft_flags": list(prev.get("soft_flags") or []),
+        "policy_flags": list(prev.get("policy_flags") or []),
+        "draft_reasons": [reason_key],
+        "explanations": {**(prev.get("explanations") or {}), reason_key: explanation[:300]},
+        "explanation": explanation[:500],
+        "flagged_canceled": bool(cancellation_hit),
+        "cancellation": prev.get("cancellation") or {"detected": False, "hits": []},
+        "checked_at": now,
+        "manual_override": bool(prev.get("manual_override")),
+    }
 
 
 def recheck_row(supabase, vetter, row: dict, today: str, now: datetime.datetime,
@@ -65,33 +110,98 @@ def recheck_row(supabase, vetter, row: dict, today: str, now: datetime.datetime,
     """Process one due row. Returns a short outcome label for reporting."""
     status = str(row.get("deadline_status") or "").strip().lower()
     dd = str(row.get("deadline_date") or "").strip()
-    if status == "fixed" and dd and dd < today:
+    if (status == "fixed" or dd) and dd and dd < today:
         if not dry_run:
-            _unpublish(supabase, row, f"fixed deadline {dd} has passed")
+            _unpublish(
+                supabase, row, f"deadline {dd} has passed",
+                status="expired", review=quality.expired_review_metadata(row, today),
+            )
         return "expired"
 
     app_link = str(row.get("application_link") or "").strip()
     if not app_link:
         if not dry_run:
-            _unpublish(supabase, row, "application link missing")
+            _unpublish(
+                supabase, row, "application link missing", status="draft",
+                review=_draft_review(
+                    row, "broken_or_missing_website",
+                    "No official application page is linked.",
+                ),
+            )
         return "no_link"
+
+    # Lightweight cancellation check on the official page + linked official
+    # social/announcement snippets (public pages only, no login).
+    try:
+        site_info = site_checks.analyze_site(
+            row,
+            source_url=str(row.get("source_url") or ""),
+            extra_links=[],
+            check_social=False,
+            check_cancellation=True,
+            max_social_checks=4,
+            max_announcement_checks=3,
+            timeout=(5, 8),
+        )
+        cancel_hits = list(site_info.get("cancellation_hits") or [])
+    except Exception as exc:  # noqa: BLE001
+        main.log(f"  cancellation check failed/non-fatal: {str(exc)[:100]}")
+        cancel_hits = []
+    if cancel_hits:
+        hit = cancel_hits[0]
+        if not dry_run:
+            _unpublish(
+                supabase, row,
+                f"cancellation signal on {hit.get('source_url')}: {str(hit.get('snippet'))[:120]}",
+                status="draft", review=_draft_review(row, "possible_cancellation", "", cancellation_hit=hit),
+            )
+        return "flagged_canceled"
 
     inspection = webfetch.inspect_url(app_link, main.UA)
     if not inspection.get("ok"):
         if not dry_run:
-            _unpublish(supabase, row, f"application link failed: {inspection.get('error')}")
+            _unpublish(
+                supabase, row, f"application link failed: {inspection.get('error')}",
+                status="draft",
+                review=_draft_review(
+                    row, "broken_or_missing_website",
+                    f"Official application page failed link check: {inspection.get('error')}",
+                ),
+            )
         return "dead_link"
     final_url = str(inspection.get("final_url") or app_link)
     if main.is_aggregator(final_url) or main.is_known_hub(final_url):
         if not dry_run:
-            _unpublish(supabase, row, "application link redirects to an aggregator/hub")
+            _unpublish(
+                supabase, row, "application link redirects to an aggregator/hub",
+                status="draft",
+                review=_draft_review(
+                    row, "broken_or_missing_website",
+                    "Application link redirects to an aggregator/hub rather than an official page.",
+                ),
+            )
         return "aggregator_redirect"
 
     next_days = recheck_interval_days(status)
     patch: dict = {
         "last_checked_at": now.isoformat(),
         "next_recheck_at": (now + datetime.timedelta(days=next_days)).isoformat(),
+        "status": "published",
+        "draft_reason": "",
     }
+    # Store a live review state once cancellation has been cleared/checked.
+    ev = dict(row.get("evidence") or {}) if isinstance(row.get("evidence"), dict) else {}
+    prev_review = ev.get("review") if isinstance(ev.get("review"), dict) else {}
+    if not prev_review or prev_review.get("status") != "live":
+        patch["evidence"] = {
+            **ev,
+            "review": {
+                **prev_review,
+                "status": "live",
+                "flagged_canceled": False,
+                "checked_at": now.isoformat(timespec="seconds"),
+            },
+        }
     if final_url and final_url != app_link and not (
         main.is_aggregator(final_url) or main.is_known_hub(final_url)
     ):
@@ -139,7 +249,14 @@ def recheck_row(supabase, vetter, row: dict, today: str, now: datetime.datetime,
             return "vet_no_result"
         if result.get("status") != "APPROVED":
             if not dry_run:
-                _unpublish(supabase, row, f"re-vet no longer approved: {str(result.get('reason'))[:100]}")
+                _unpublish(
+                    supabase, row, f"re-vet no longer approved: {str(result.get('reason'))[:100]}",
+                    status="draft",
+                    review=_draft_review(
+                        row, "re_vet_closed",
+                        f"Re-verification found the opportunity no longer open: {str(result.get('reason'))[:220]}",
+                    ),
+                )
             return "vet_closed"
         opp, err = main.validate_opportunity(result.get("opportunity") or {})
         if err or not opp:
@@ -154,18 +271,39 @@ def recheck_row(supabase, vetter, row: dict, today: str, now: datetime.datetime,
         audit = audit_result
         if audit["gate"]["reject_stage"]:
             if not dry_run:
-                _unpublish(supabase, row, f"re-vet cycle gate: {audit['gate']['reject_reason']}")
+                _unpublish(
+                    supabase, row, f"re-vet cycle gate: {audit['gate']['reject_reason']}",
+                    status="draft",
+                    review=_draft_review(
+                        row, "re_vet_closed",
+                        f"Re-verification cycle gate: {audit['gate']['reject_reason']}",
+                    ),
+                )
             return "vet_cycle_rejected"
         if not audit["gate"]["auto_publish_ok"] or not audit["gate"]["evidence_ok"]:
             if not dry_run:
-                _unpublish(supabase, row, "re-vet found insufficient verified evidence for publication")
+                _unpublish(
+                    supabase, row, "re-vet found insufficient verified evidence for publication",
+                    status="draft",
+                    review=_draft_review(
+                        row, "re_vet_closed",
+                        "Re-verification found insufficient verified evidence for publication.",
+                    ),
+                )
             return "vet_evidence_lost"
         new_status = opp.get("deadline_status") or "unknown"
+        new_ev = dict(opp.get("evidence") or {})
+        new_ev["review"] = {
+            **prev_review,
+            "status": "live",
+            "flagged_canceled": False,
+            "checked_at": now.isoformat(timespec="seconds"),
+        }
         patch.update({
             "deadline_status": new_status,
             "deadline_date": opp.get("deadline_date"),
             "deadline": opp.get("deadline") or row.get("deadline") or "",
-            "evidence": opp.get("evidence") or {},
+            "evidence": new_ev,
             "verified_at": now.isoformat(),
             "program_key": opp.get("program_key") or row.get("program_key") or "",
             "next_recheck_at": (
@@ -174,7 +312,12 @@ def recheck_row(supabase, vetter, row: dict, today: str, now: datetime.datetime,
         })
 
     if not dry_run:
-        _update(supabase, row["id"], patch)
+        try:
+            supabase.table("opportunities").update(patch).eq("id", row["id"]).execute()
+        except Exception:
+            patch.pop("status", None)
+            patch.pop("draft_reason", None)
+            _update(supabase, row["id"], patch)
     return "refreshed"
 
 

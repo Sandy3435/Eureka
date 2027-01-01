@@ -77,6 +77,19 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
+const ACTIVITY_PREFIX_RE =
+  /^(Application|After selection|Before arrival|After arrival|During the programme|Programme|Selection|Interview|Online|In person):\s+(.+)$/i
+
+function ActivityItemText({ text }: { text: string }) {
+  const match = ACTIVITY_PREFIX_RE.exec(text)
+  if (!match) return <span className="text-pretty">{text}</span>
+  return (
+    <span className="text-pretty">
+      <span className="font-semibold text-on-surface">{match[1]}:</span> {match[2]}
+    </span>
+  )
+}
+
 function SectionHeading({
   icon,
   children,
@@ -350,6 +363,22 @@ export default function OpportunityDetailView({
 
   const mentorshipNext = `/sprints?opportunity=${encodeURIComponent(opp.id)}`
 
+  const glanceItems: { label: string; value: string; title?: string; urgent?: boolean }[] = [
+    { label: 'Organizer', value: organizer },
+    { label: 'Type', value: opportunityTypeLabel(opp) },
+    {
+      label: 'Location',
+      value: locationIndicator(opp),
+      title: locationText(opp),
+    },
+    {
+      label: 'Deadline',
+      value: deadline.detail ? `${deadline.value} · ${deadline.detail}` : deadline.value,
+      urgent: deadline.urgent,
+    },
+    { label: 'Funding', value: funding },
+  ]
+
   return (
     <div className="w-full pb-8 text-on-surface">
       {/* Hero + indicators */}
@@ -508,23 +537,53 @@ export default function OpportunityDetailView({
           <SectionHeading icon="auto_stories" id="about-heading">
             About this opportunity
           </SectionHeading>
-          {about ? (
-            <p className="mt-4 max-w-[68ch] text-pretty text-[15px] leading-7 text-on-surface sm:text-[16px]">
-              {about}
-            </p>
-          ) : (
-            <p className="mt-4 max-w-[68ch] text-[13px] leading-6 text-on-surface-variant">
-              The organiser has not provided a description for this opportunity yet. Check the
-              official page for the full details.
-            </p>
-          )}
+          <div className="mt-4 grid gap-5 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start lg:gap-8">
+            {about ? (
+              <p className="w-full text-pretty text-[15px] leading-7 text-on-surface sm:text-[16px]">
+                {about}
+              </p>
+            ) : (
+              <p className="w-full text-pretty text-[13px] leading-6 text-on-surface-variant">
+                The organiser has not provided a description for this opportunity yet. Check the
+                official page for the full details.
+              </p>
+            )}
+            <aside
+              aria-label="At a glance"
+              className="rounded-xl border border-line bg-surface-container-low p-4"
+            >
+              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-on-surface-variant">
+                At a glance
+              </p>
+              <dl className="mt-3 flex flex-col gap-2.5 text-[13px] leading-5">
+                {glanceItems
+                  .filter((item) => item.value)
+                  .map((item) => (
+                    <div
+                      key={item.label}
+                      className="flex items-start justify-between gap-3 border-b border-line/70 pb-2.5 last:border-b-0 last:pb-0"
+                      title={item.title}
+                    >
+                      <dt className="shrink-0 text-on-surface-variant">{item.label}</dt>
+                      <dd
+                        className={`min-w-0 break-words text-right font-medium ${
+                          item.urgent ? 'text-tertiary' : 'text-on-surface'
+                        }`}
+                      >
+                        {item.value}
+                      </dd>
+                    </div>
+                  ))}
+              </dl>
+            </aside>
+          </div>
         </section>
 
         {/* What you get / What you'll do */}
         <div className="grid gap-4 lg:grid-cols-2">
           <section
             aria-labelledby="benefits-heading"
-            className="rounded-2xl border border-line bg-surface-container-lowest p-5 sm:p-6"
+            className="flex h-full flex-col rounded-2xl border border-line bg-surface-container-lowest p-5 sm:p-6"
           >
             <SectionHeading icon="redeem" id="benefits-heading">
               What you get
@@ -556,7 +615,7 @@ export default function OpportunityDetailView({
 
           <section
             aria-labelledby="activities-heading"
-            className="rounded-2xl border border-line bg-surface-container-lowest p-5 sm:p-6"
+            className="flex h-full flex-col rounded-2xl border border-line bg-surface-container-lowest p-5 sm:p-6"
           >
             <SectionHeading icon="route" id="activities-heading">
               What you&rsquo;ll do
@@ -574,7 +633,7 @@ export default function OpportunityDetailView({
                     >
                       subdirectory_arrow_right
                     </span>
-                    <span className="text-pretty">{item}</span>
+                    <ActivityItemText text={item} />
                   </li>
                 ))}
               </ul>
@@ -603,8 +662,13 @@ export default function OpportunityDetailView({
                   key={`${item.label}-${item.date}-${index}`}
                   className="rounded-xl border border-line bg-surface-container-lowest p-4"
                 >
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-on-surface-variant">
-                    {item.label}
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-on-surface-variant">
+                    <span>{item.label}</span>
+                    {item.approximate && (
+                      <span className="rounded-full bg-tertiary-container px-2 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-on-tertiary-container">
+                        Approx.
+                      </span>
+                    )}
                   </p>
                   <p className="mt-1 text-[15px] font-bold leading-6 tracking-[-0.01em] text-on-surface tabular-nums">
                     {item.date}

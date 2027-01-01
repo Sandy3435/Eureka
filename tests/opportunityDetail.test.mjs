@@ -45,7 +45,8 @@ test('limitWords never splits a word and respects the cap', () => {
   const text = Array.from({ length: 90 }, (_, i) => `word${i}`).join(' ')
   const trimmed = limitWords(text, 70)
   assert.equal(wordCount(trimmed), 70)
-  assert.ok(trimmed.endsWith('word69…'))
+  assert.ok(trimmed.endsWith('word69.'))
+  assert.ok(!trimmed.includes('…'))
 })
 
 test('explicit about and benefits win over derived values', () => {
@@ -206,9 +207,60 @@ test('fundingLabel and benefitHeadline reflect verified value without exaggerati
   )
 })
 
-test('organizerLogo only falls back to a favicon for an official organiser domain', () => {
+test('detail helpers preserve long informative content, approximate dates and complete notes', () => {
+  const longAbout = Array.from({ length: 17 }, (_, i) =>
+    `This programme sentence number ${i + 1} explains the opportunity purpose and participation.`,
+  ).join(' ')
+  assert.ok(wordCount(aboutText(opp({ about: longAbout }))) > 70)
+
+  const detailed = opp({
+    benefits: [
+      'Selected participants receive full tuition, on-campus accommodation, round-trip economy airfare and a monthly living stipend.',
+      'Fellows also receive health insurance and access to a global professional network of alumni and mentors.',
+    ],
+  })
+  assert.equal(benefitItems(detailed).length, 2)
+  assert.ok(benefitItems(detailed)[0].includes('round-trip economy airfare'))
+
+  const all = opp({
+    notes: [
+      'For questions about the application process, contact the organising team at info@example.org.',
+      'Note: upcoming info',
+      'Applications close at 23:59 UTC on 1 February 2027.',
+      'Funding details:',
+      'Selected fellows must cover their own visa fees.',
+    ],
+    contactEmail: 'info@example.org',
+  })
+  assert.deepEqual(notesItems(all), [
+    'For questions about the application process, contact the organising team at info@example.org.',
+    'Applications close at 23:59 UTC on 1 February 2027.',
+    'Selected fellows must cover their own visa fees.',
+  ])
+
+  const NOW = new Date('2026-12-29T12:00:00Z')
+  const dates = keyDateItems(
+    opp({
+      deadline: '1 February 2027',
+      deadlineDate: '2027-02-01',
+      keyDates: [
+        { label: 'Results announced', date: 'mid-March 2027', approximate: true },
+        { label: 'Programme start', date: '27 April 2027', isoDate: '2027-04-27' },
+        { label: 'Application deadline', date: '1 February 2027', isoDate: '2027-02-01' },
+      ],
+    }),
+    NOW,
+  )
+  assert.deepEqual(
+    dates.map((d) => d.label),
+    ['Application deadline', 'Results announced', 'Programme start'],
+  )
+  assert.equal(dates[1].approximate, true)
+})
+
+test('organizerLogo never uses third-party favicon proxies or listing-site logos', () => {
   const official = opp({ applicationLink: 'https://www.example-university.edu/scholarship' })
-  assert.match(organizerLogo(official) ?? '', /google\.com\/s2\/favicons\?domain=example-university\.edu/)
+  assert.equal(organizerLogo(official), null)
   const viaListing = opp({
     applicationLink: '',
     sourceUrl: 'https://www.opportunitydesk.org/2027/01/01/scholarship/',
@@ -220,15 +272,23 @@ test('organizerLogo only falls back to a favicon for an official organiser domai
     organizerLogo(opp({ organizerLogoUrl: 'https://cdn.example.org/logo.png' })),
     'https://cdn.example.org/logo.png',
   )
-  // Listing-site logos are rejected in favour of the official domain favicon.
-  assert.match(
+  // Listing-site and blocked aggregator logos are rejected (initials fallback).
+  assert.equal(
     organizerLogo(
       opp({
         applicationLink: 'https://www.uke.ac.uk/scholarship',
         sourceUrl: 'https://www.opportunitydesk.org/2027/01/01/scholarship/',
         organizerLogoUrl: 'https://opportunitydesk.org/wp-content/uploads/logo.png',
       }),
-    ) ?? '',
-    /domain=uke\.ac\.uk/,
+    ),
+    null,
+  )
+  assert.equal(
+    organizerLogo(
+      opp({
+        organizerLogoUrl: 'https://worldopportunitieshub.com/logo.png',
+      }),
+    ),
+    null,
   )
 })

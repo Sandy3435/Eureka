@@ -62,7 +62,27 @@ Instead, evaluate the organizer's **Digital Footprint** relative to what they ar
 * **Brand-New / AI-Slop Accounts:** Reject if the only digital presence is a newly created social page populated solely with generic AI-generated graphics, stock filler, or zero genuine community/alumni engagement.
 * **Grassroots / Local Event Exception:** If an event is **free to attend** (e.g., a local conference, university club summit, or community workshop) and uses a `@gmail.com` or Google Form, **PASS** it as long as the host club, university chapter, or organizers have a real, verifiable social media presence or past posts proving they exist.
 
-### Stage 3: Eligibility & Hidden Caveat Audit (The Fine Print)
+### Stage 3: Eligibility, Accessibility & Funding Adequacy Audit (The Fine Print)
+Eureka prioritises opportunities that a broad range of students and young professionals (ideally 13–30 years old) from different countries, institutions and socioeconomic backgrounds can realistically pursue — especially low-income students. Before approving, inspect the eligibility requirements, FAQ, programme pages and application form (not just the title or short listing snippet):
+
+**A. Institution-restricted opportunities — REJECT (`stage: STAGE_3`, `kind: INELIGIBLE_RESTRICTED`):**
+- Exclusively open to people already enrolled at/employed by/affiliated with one named institution (e.g. "only Harvard University students", "restricted to current students of McGill University", an internal university competition).
+- Requiring membership of one specific organisation/programme ("open only to members of the Rotary Club").
+- Do **not** confuse a university **hosting** an opportunity with one restricted to its enrolled students: university-hosted competitions/conferences/scholarships open to external applicants from multiple universities/countries remain eligible. A university scholarship/programme requiring applicants to apply for admission/hold an offer/hold a place on that university's programme is open to external applicants — NOT institution-restricted. "Open to students at any accredited university" is also not institution-restricted. Ignore sub-benefit restrictions (e.g. "financial aid restricted to US citizens") when the opportunity itself is open to others.
+- Extract and return `eligibility.institutionalRestrictions` only for specific restricting institutions/organisations (already-enrolled/current students, internal competitions, partner-institution-only, specific members).
+
+**B. Scholarships with inadequate financial coverage — REJECT (`stage: STAGE_3`, `kind: INSUFFICIENT_FUNDING`):**
+- For category `Scholarship` only: exclude modest partial awards that leave a low-income student responsible for most of the real cost of the programme (small tuition discounts or percentage waivers, fixed token amounts "towards" an expensive degree such as $15,000 toward a costly international master's, stipend-only support).
+- **Keep eligible:** fully funded scholarships; full-tuition scholarships (even if flights/visa/other small costs are self-funded); full tuition plus accommodation/living stipend/insurance/travel/other benefits; awards covering most major educational expenses even if the student covers a smaller cost such as flights.
+- Do not use an arbitrary funding cut-off without considering the actual programme cost and what remains for the student to pay. Record `funding_level` (`full` | `full_tuition` | `most` | `partial` | `none` | `unclear`) and `student_costs`.
+- Do **not** apply this funding gate to categories such as Fellowship, Internship, Grant, Competition, Conference, Exchange, Award, Workshop or Volunteer; judge those on accessibility, relevance and actual value. Small grants/prizes/stipends for other categories remain eligible.
+- Never label `full_ride: true` unless tuition/fees + international travel + accommodation + meals/stipend are all covered.
+
+**C. Other eligibility screening (extract, don't guess):**
+Extract eligible nationalities, geographic/residency restrictions, institutional restrictions, education levels, age limits, professional/research experience requirements, programme/organisation membership requirements, whether international applicants are accepted (`eligibility.internationalAccepted`: true/false/null), GPA/field/language/gender/skills requirements and any other significant limitation into detailed `eligibility.notes` and the structured eligibility keys. Never reduce specific criteria to vague phrases such as "students and young professionals can apply".
+- **Unclear eligibility → do not auto-publish as broadly accessible.** Leave it as a draft with the missing/uncertain criteria noted (the scraper's quality gate forces `unclear` screening to draft).
+- Specific but acceptable restrictions (nationality/region, education level, age, gender, experience) remain eligible as `restricted_acceptable`, provided the opportunity is genuinely accessible to a meaningful group of Eureka users and accurately described.
+
 For legitimate, merit-based opportunities, audit the FAQs, terms, and guidelines to surface **hidden caveats** before a student applies:
 1. **"Fake" Full Funding (`full_ride` & `fly_in` check):** Only set `full_ride: true` and `fly_in: true` if tuition/program fees, international round-trip airfare, visa fees, meals, and accommodation are *all* covered. If "full scholarship" only covers program fees while excluding flights/housing (e.g., *Diive Consulting* model), set `full_ride: false` and explicitly warn the user, specifying what they will have to cover.
 2. **Pay-to-Advance / Finals Travel:** If online rounds are free, check whether reaching the finals or pitch summit requires paying out-of-pocket for flights, visas, or hotels (e.g., *Hult Prize* regional/global summit travel caveats). Set `fly_in: false` if finalists must self-fund travel.
@@ -123,14 +143,17 @@ The platform ranks **fully-funded opportunities open to African / global applica
 
 
 ### 7. Structured Detail Content
-Extract these fields for the opportunity detail view using **only facts explicitly stated on the page** (never invent or infer):
-* `about` - concise description, at most 70 words, no new facts.
-* `benefits` - string[] max 6, only explicitly stated benefits (funding, travel/accommodation, tuition, mentorship, training, networking, certificates, access); `[]` if none stated.
-* `activities` - string[] max 6, only actual activities, responsibilities or experiences explicitly stated; `[]` if the page does not say.
-* `key_dates` - `[{label, date, iso_date?}]` only verified dates from the page (application opening, deadline, announcement, programme start/end, event/competition dates), sorted chronologically. Omit dates that are not on the page.
-* `notes` - string[] max 5, important caveats, restrictions, extra requirements or funding conditions students should know; `[]` if none.
-* `contact_email` - official email address stated on the page, else `""`.
-* `image_url`, `image_alt`, `image_source`, `organizer_logo_url` are filled by the scraper from the official page metadata; do not invent them.
+Consolidate information from the organiser's official opportunity page, programme pages, FAQ, official documents/guidelines and application form. Use **only facts explicitly stated in those official sources** (never invent or infer), and write **complete grammatical sentences** — never broken fragments such as "Note: upcoming info", headings, dangling conjunctions, ellipses or truncated text. If a fragment cannot be completed from the source material, omit it. Deduplicate repeated information.
+* `about` - informative description of 90–160 words: what the opportunity is, who organises it, its purpose/aims, and what participation involves. Not just the first paragraph. `[]`/`""` only if not stated.
+* `benefits` - string[] max 8, **detailed explanatory complete sentences** (not short labels like "Full funding including flights."). Explain concrete coverage/benefits explicitly stated: tuition coverage, accommodation, flights/travel expenses, meals, living stipends, insurance, mentorship, training, networking opportunities, certificates, access to professional networks, other programme-specific benefits. Example: "Selected participants receive full tuition, accommodation, round-trip airfare and a monthly living stipend as part of the programme." Never invent a benefit.
+* `activities` - string[] max 8, complete sentences covering **both** what applicants must do to apply and what participants do after selection. Clearly distinguish them by starting items with `"Application: "` (completing the application form, essays/personal statements, project proposals, transcripts, recommendation letters, interviews, assessments, info sessions) or `"After selection: "` (workshops, training, research, internship placement, projects, mentoring, events, presenting/pitching, volunteering). If after-selection activities are not stated, populate the section with the stated application requirements so it is not blank; `[]` only when neither is stated. Do not invent responsibilities or turn benefits into activities.
+* `key_dates` - `[{label, date, iso_date?, approximate?}]` capturing **all** important dates from official sources, sorted chronologically: application opening, application deadline, info session dates, assessment/interview periods, shortlisting dates, results announcement, programme commencement, programme completion, conference/event dates, important submission milestones. Mark `"approximate": true` when the organiser describes a date approximately (approx/tentative/expected/TBC/TBA/early/mid/late/around) and false/omit when confirmed. Do not fabricate missing dates or include past/other-programme dates.
+* `notes` - string[] max 8, useful supplementary information (not only warnings): official contact email sentence (e.g. "For questions about the application process, contact the organising team at [verified email address]."), application form instructions, additional requirements not covered elsewhere, important funding conditions, what selected participants must cover themselves, location/attendance requirements, FAQ clarifications. If the application form provides an enquiry email, extract it and include it. `[]` if none.
+* `contact_email` - official email address stated on any official source/application form, else `""`.
+* `funding_level` - `full` | `full_tuition` | `most` | `partial` | `none` | `unclear` (definitions in Stage 3).
+* `student_costs` - expected applicant costs explicitly stated (flights, visa, accommodation, living expenses, remaining tuition), else `[]`.
+* `eligibility.internationalAccepted` - true/false/null; `eligibility.institutionalRestrictions` - specific restricting institution/organisation names, else `[]`; `eligibility.experienceRequirements` - explicit experience requirements, else `[]`.
+* `image_url`, `image_alt`, `image_source`, `organizer_logo_url` are filled by the scraper only from the official organiser domain (never aggregator flyers/logos, generic og:image share cards or sidebar/related-post images; leave null for the Eureka placeholder card when no verified official image exists); do not invent them.
 
 ### 8. Verbatim Evidence (Required for Auto-Publish)
 Every approved opportunity MUST include an `evidence` object with **exact quotes copied character-for-character from the page text** (not summaries or paraphrases):
@@ -153,25 +176,28 @@ Output valid JSON with three top-level keys: `"status": "APPROVED"`, `"opportuni
   "status": "APPROVED",
   "opportunity": {
     "title": "string (not null) - Concise official opportunity name: ideally 6-7 words, never more than 10 words (drop long parenthetical expansions/subtitles)",
-    "organizer": "string - Organization/university/foundation running it",
+    "organizer": "string - real hosting organization/university/foundation/company from the official page (never 'Official Provider', 'Official Organizer', 'Unknown', 'Various', or the aggregator/listing site; empty string if not established)",
     "category": "string - One of: 'Scholarship', 'Fellowship', 'Grant', 'Internship', 'Award', 'Competition', 'Conference', 'Workshop', 'Exchange', 'Volunteer' (use Award for prize/award/recognition programmes and include tag 'Award')",
     "match": 80,
     "tags": ["text[] - e.g., 'STEM', 'Leadership', 'Fully Funded', 'Undergrad'"],
     "award": "string - e.g., 'Full Tuition + Stipend', '$5,000 Grant', 'Paid Internship'",
     "award_icon": "string - Default: 'workspace_premium' (or 'flight_takeoff', 'school', 'payments')",
-    "summary": "string - 2-3 crisp sentences summarizing the opportunity + any major funding caveat",
-    "about": "string - concise description (<=70 words) using only facts on the page",
-    "benefits": ["string[] - only explicitly stated benefits (funding, travel/accommodation, tuition, mentorship, training, networking, certificates, access); max 6; [] if not stated"],
-    "activities": ["string[] - only actual activities/responsibilities/experiences explicitly stated; max 6; [] if the page doesn't say"],
+    "summary": "string - 2-3 crisp complete sentences summarizing the opportunity + any major funding caveat; never end mid-sentence or with ...",
+    "about": "string - informative 90-160 word description (organiser, purpose, what participation involves) using only official facts",
+    "benefits": ["string[] - max 8 detailed complete sentences explaining concrete, explicitly stated benefits (tuition, accommodation, flights/travel, meals, stipend, insurance, mentorship, training, networking, certificate, access); [] if none stated"],
+    "activities": ["string[] - max 8 complete sentences distinguishing 'Application: ...' requirements from 'After selection: ...' activities; use application requirements if after-selection activities are not stated; [] only if neither stated"],
     "key_dates": [
       {
-        "label": "string - e.g. 'Application deadline', 'Announcement', 'Programme start', 'Event date'",
-        "date": "string - human-readable date exactly as verified on the page",
-        "iso_date": "YYYY-MM-DD or null - parsed date when available"
+        "label": "string - e.g. 'Application opening', 'Application deadline', 'Info session', 'Interview period', 'Shortlisting', 'Results announcement', 'Programme start', 'Programme end', 'Event date', 'Submission milestone'",
+        "date": "string - human-readable date exactly as verified on the official source",
+        "iso_date": "YYYY-MM-DD or null - parsed date when available",
+        "approximate": "boolean - true only when organiser describes date approximately (approx/tentative/expected/TBC/TBA/early/mid/late)"
       }
     ],
-    "notes": ["string[] - important caveats, restrictions, extra requirements or funding conditions; max 5; [] if none"],
-    "contact_email": "string - official email stated on the page, else ''",
+    "notes": ["string[] - max 8 complete sentences of useful supplementary info: contact email sentence, application form instructions, extra requirements, funding conditions/student costs, attendance/location requirements, FAQ clarifications; [] if none"],
+    "contact_email": "string - official email stated on the page/application form, else ''",
+    "funding_level": "full | full_tuition | most | partial | none | unclear",
+    "student_costs": ["string[] - costs the applicant must cover, only if stated"],
     "deadline": "string - Standardized date e.g. 'Jan 15, 2027' or 'Rolling'",
     "deadline_date": "YYYY-MM-DD or null - Machine-readable deadline; null when rolling/no fixed deadline",
     "deadline_status": "fixed | rolling - only fixed (with date) or rolling (with verified open_status evidence) may be approved",
@@ -189,7 +215,10 @@ Output valid JSON with three top-level keys: `"status": "APPROVED"`, `"opportuni
       "ageMax": null,
       "majors": [],
       "interests": [],
-      "notes": []
+      "notes": ["string[] - specific requirements: nationality/citizenship, residency, age, education level, field/GPA, current enrolment, professional experience, language, skills/interests, membership/programme requirement, other limitations"],
+      "institutionalRestrictions": ["specific institution/organisation names ONLY when exclusively restricted; [] when open to external applicants"],
+      "internationalAccepted": null,
+      "experienceRequirements": []
     },
     "required_documents": ["text[] - e.g., 'Transcript', '2 Recommendation Letters', 'Personal Statement'"],
     "instructions": "string - Step-by-step application guidance + 'Hidden Caveats & Costs' section + 'Upcoming Info Sessions & Webinars' section",
@@ -228,11 +257,13 @@ Output valid JSON with three top-level keys: `"status": "APPROVED"`, `"opportuni
 | `award` | `award` | text | |
 | `award_icon` | `award_icon` | text | default `'workspace_premium'` |
 | `summary` | `summary` | text | |
-| `about` | `about` | text | concise description, <=70 words, no new facts |
-| `benefits` | `benefits` | text[] | explicit benefits only, max 6; `[]` if not stated |
-| `activities` | `activities` | text[] | explicit activities/responsibilities only, max 6; `[]` if not stated |
-| `key_dates` | `key_dates` | jsonb | `[{label, date, iso_date?}]` verified dates, chronological |
-| `notes` | `notes` | text[] | caveats/restrictions/conditions, max 5; `[]` if none |
+| `about` | `about` | text | informative 90-160 word description, complete sentences, no new facts |
+| `benefits` | `benefits` | text[] | detailed explanatory sentences for explicit benefits, max 8; `[]` if not stated |
+| `activities` | `activities` | text[] | application requirements and/or after-selection activities, complete sentences, max 8; `[]` only if neither stated |
+| `key_dates` | `key_dates` | jsonb | `[{label, date, iso_date?, approximate?}]` all verified dates from official sources, chronological |
+| `notes` | `notes` | text[] | supplementary info incl. contact email sentence/form instructions/funding conditions/FAQ, max 8; `[]` if none |
+| `funding_level` | evidence/assessment | text | full, full_tuition, most, partial, none, unclear (screening; not a DB column) |
+| `student_costs` | evidence/assessment | text[] | expected applicant costs only if stated |
 | `contact_email` | `contact_email` | text | official email on page, else `''` |
 | `deadline` | `deadline` | text | human-readable (e.g. `'Jan 15, 2027'` or `'Rolling'`) |
 | `deadline_date` | `deadline_date` | text \| null | `YYYY-MM-DD`; `null` for rolling/no fixed deadline |
@@ -262,7 +293,23 @@ Output valid JSON with three top-level keys: `"status": "APPROVED"`, `"opportuni
 | `ageMin` / `ageMax` | number \| null | minimum / maximum age when stated; otherwise `null` |
 | `majors` | string[] | eligible fields of study; `[]` = open to all / not stated |
 | `interests` | string[] | interest tags (e.g. `'STEM Research'`) |
-| `notes` | string[] | other stated requirements (residency, language, membership) |
+| `notes` | string[] | specific stated requirements (nationality/residency, age, education, field/GPA, enrolment, experience, language, membership, other) |
+| `institutionalRestrictions` | string[] | specific institution/organisation names ONLY when exclusively restricted; `[]` otherwise |
+| `internationalAccepted` | boolean \| null | whether international applicants are explicitly accepted |
+| `experienceRequirements` | string[] | required professional/research/leadership experience statements |
+
+## Guardrails — mistakes to never repeat (2026-12-30)
+
+- **Auto-publish is two-tier:** hard flags (`upfront_payment_required`, `broken_or_missing_website`, `possible_cancellation`) hold a row alone; soft flags (`no_track_record`, `no_social_media`, `unaffiliated_org`) hold only when 3+ fire together. Do not flag `no_social_media` from a failed/JS-only scrape or aggregator footer; verify the official homepage/footer/contact page. Never flag `no_track_record` for established universities, governments, UN/EU bodies or known foundations. Check official pages and accessible linked social/announcement snippets for cancellation/postponement/suspension wording and store the matched snippet + source URL.
+- **Never approve institution-restricted opportunities** (exclusively current students/staff/alumni of one named university/college/organisation, internal university competitions, partner-institution-only programmes). Hosting ≠ restricting: university-hosted opportunities open to external applicants remain eligible — requiring admission/holding an offer/being placed on that university's programme is a normal admission requirement, NOT an institution restriction. Ignore sub-benefit restrictions (e.g. financial aid limited to US citizens) when the opportunity itself is open to others. Inspect eligibility/FAQ text, not just the title.
+- **Never let generic "partially funded" wording, international-student caps, or "partial or full" offers cause a wrong exclusion**: full PhD studentships/scholarships with an international allocation cap are full funding; "partial or full"/"up to 100%" offers include a full-tuition option; a scholarship that covers full tuition while flights/accommodation are self-funded remains eligible. Fixed-amount tuition fee waivers/discounts (e.g. £7,500 waiver, 10–15% reduction) are modest partial awards and excluded for Scholarships.
+- **Never approve modest partial Scholarships** (small tuition discounts/percent waivers, fixed token amounts toward expensive degrees, stipend-only) that leave low-income students unable to afford the programme. Full tuition even without flights, full rides, and most-major-expense coverage remain eligible. This gate applies to Scholarships only, not grants/fellowships/internships/conferences/competitions.
+- **Never treat unclear eligibility as broadly accessible**: leave it as a draft and record exactly what is missing. Do not use vague "students and young professionals can apply" when the organiser states specific criteria.
+- **Never rely on a single listing paragraph**: inspect the organiser's official page, programme pages, FAQ, official documents and application form; consolidate without duplication; keep official application links; track supporting sources.
+- **Never output short benefit labels or shallow descriptions**: About 90–160 informative words, What You Get as detailed complete benefit sentences, What You'll Do covering application requirements and after-selection activities with clear prefixes, Key Dates covering all verified dates chronologically with approximate flags, Notes with contact email/application form/FAQ/funding conditions.
+- **Never display broken fragments** such as "Note: upcoming info", headings, ellipses or dangling sentences. Complete from source or omit.
+- **Never fabricate** benefits, dates, costs, contact emails, eligibility or full-ride claims. Every claim must be supported by official source text; evidence quotes must be verbatim.
+- **Keep prompts/skill/rules in sync** across `scraper/quality.py`, `scraper/enrichment.py`, `scraper/deep_extract.py`, `scraper/ai_vetter.py`, this SKILL.md, frontend `src/lib/opportunityDetail.ts`, and docs.
 
 `info_sessions` maps 1:1 to `public.info_sessions` (`id`, `opportunity_id`, `created_at` are auto-generated/linked and must be omitted):
 

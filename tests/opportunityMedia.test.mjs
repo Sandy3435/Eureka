@@ -94,5 +94,9 @@ test('organizerLogo accepts admin-uploaded or local logo assets and keeps listin
       organizerLogoUrl: 'https://opportunitydesk.org/wp-content/uploads/logo.png',
     }),
   )
-  assert.match(fromListing ?? '', /domain=uke\.ac\.uk/)
+  assert.equal(fromListing, null)
+  assert.equal(
+    organizerLogo(opp({ organizerLogoUrl: 'https://worldopportunitieshub.com/logo.png' })),
+    null,
+  )
 })

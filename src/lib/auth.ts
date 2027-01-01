@@ -129,17 +129,39 @@ function uid(): string {
 
 // ---------- Public API ----------
 
+const USERS_CACHE_TTL = 30_000
+let usersCache: { data: AuthUser[]; at: number } | null = null
+let usersInflight: Promise<AuthUser[]> | null = null
+
+function invalidateUsersCache(): void {
+  usersCache = null
+}
+
 export async function listUsers(): Promise<AuthUser[]> {
   if (isSupabaseConfigured) {
-    const { data } = await supabase.from('profiles').select('*')
-    if (!data) return []
-    return data.map((r: Record<string, unknown>) => ({
-      id: r.id as string,
-      email: (r.email as string) ?? '',
-      name: (r.name as string) ?? '',
-      role: (r.role as UserRole) ?? 'student',
-      createdAt: (r.created_at as string) ?? '',
-    }))
+    if (usersCache && Date.now() - usersCache.at < USERS_CACHE_TTL) return usersCache.data
+    if (usersInflight) return usersInflight
+    usersInflight = (async () => {
+      try {
+        // Only the columns the admin list needs — never profile bios/activities.
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('id,email,name,role,created_at')
+        if (error || !data) return usersCache?.data ?? []
+        const rows = data.map((r: Record<string, unknown>) => ({
+          id: r.id as string,
+          email: (r.email as string) ?? '',
+          name: (r.name as string) ?? '',
+          role: (r.role as UserRole) ?? 'student',
+          createdAt: (r.created_at as string) ?? '',
+        }))
+        usersCache = { data: rows, at: Date.now() }
+        return rows
+      } finally {
+        usersInflight = null
+      }
+    })()
+    return usersInflight
   }
   return readJson<(AuthUser & { _password?: string })[]>(USERS_KEY, []).map((u) => {
     const { _password, ...rest } = u
@@ -149,14 +171,17 @@ export async function listUsers(): Promise<AuthUser[]> {
 
 export async function getCurrentUser(): Promise<AuthUser | null> {
   if (isSupabaseConfigured) {
-    const { data } = await supabase.auth.getUser()
-    if (!data.user) return null
-    const base = toAuthUser(data.user)
+    // getSession() reads the persisted session locally; auth.getUser() adds a
+    // network round trip on every page bootstrap.
+    const { data } = await supabase.auth.getSession()
+    const sessionUser = data.session?.user
+    if (!sessionUser) return null
+    const base = toAuthUser(sessionUser)
     const { data: prof } = await supabase
       .from('profiles')
       .select('role, name')
-      .eq('id', data.user.id)
-      .single()
+      .eq('id', sessionUser.id)
+      .maybeSingle()
     if (prof) {
       base.role = (prof.role as UserRole) ?? base.role
       if (prof.name) base.name = prof.name
@@ -193,6 +218,32 @@ function toAuthUser(u: User): AuthUser {
   }
 }
 
+function mapProfileRow(data: Record<string, unknown>, userId: string): Profile {
+  const id = (data.id as string) ?? userId
+  const ext = readJson<Record<string, ProfileExtras>>(PROFILE_EXT_KEY, {})[id]
+  return {
+    userId: id,
+    firstName: (data.first_name as string) ?? '',
+    lastName: (data.last_name as string) ?? '',
+    bio: (data.bio as string) ?? '',
+    gpa: (data.gpa as number | null) ?? null,
+    intendedMajor: (data.intended_major as string) ?? '',
+    graduationYear: (data.graduation_year as number | null) ?? null,
+    interests: (data.interests as string[]) ?? [],
+    location: (data.location as string) ?? '',
+    avatarUrl: (data.avatar_url as string | null) ?? null,
+    schools: (data.schools as Profile['schools']) ?? ext?.schools ?? [],
+    activities: (data.activities as Profile['activities']) ?? ext?.activities ?? [],
+    countryOfOrigin: (data.country_of_origin as string) ?? ext?.countryOfOrigin ?? '',
+    countryOfResidence: (data.country_of_residence as string) ?? ext?.countryOfResidence ?? '',
+    nationality: (data.nationality as string) ?? ext?.nationality ?? '',
+    // No silent "High school" assumption: empty means the student has not told us yet.
+    educationLevel: (data.education_level as string) ?? ext?.educationLevel ?? '',
+    birthYear: (data.birth_year as number | null) ?? ext?.birthYear ?? null,
+    gender: (data.gender as string) ?? ext?.gender ?? '',
+  }
+}
+
 export async function getProfile(userId: string): Promise<Profile | null> {
   if (isSupabaseConfigured) {
     const { data, error } = await supabase
@@ -201,31 +252,43 @@ export async function getProfile(userId: string): Promise<Profile | null> {
       .eq('id', userId)
       .single()
     if (error || !data) return null
-    const ext = readJson<Record<string, ProfileExtras>>(PROFILE_EXT_KEY, {})[userId]
-    return {
-      userId: data.id,
-      firstName: data.first_name ?? '',
-      lastName: data.last_name ?? '',
-      bio: data.bio ?? '',
-      gpa: data.gpa ?? null,
-      intendedMajor: data.intended_major ?? '',
-      graduationYear: data.graduation_year ?? null,
-      interests: data.interests ?? [],
-      location: data.location ?? '',
-      avatarUrl: data.avatar_url ?? null,
-      schools: data.schools ?? ext?.schools ?? [],
-      activities: data.activities ?? ext?.activities ?? [],
-      countryOfOrigin: data.country_of_origin ?? ext?.countryOfOrigin ?? '',
-      countryOfResidence: data.country_of_residence ?? ext?.countryOfResidence ?? '',
-      nationality: data.nationality ?? ext?.nationality ?? '',
-      // No silent "High school" assumption: empty means the student has not told us yet.
-      educationLevel: data.education_level ?? ext?.educationLevel ?? '',
-      birthYear: data.birth_year ?? ext?.birthYear ?? null,
-      gender: data.gender ?? ext?.gender ?? '',
-    }
+    return mapProfileRow(data as Record<string, unknown>, userId)
   }
   const profiles = readJson<Profile[]>(PROFILES_KEY, [])
   return profiles.find((p) => p.userId === userId) ?? null
+}
+
+export interface CurrentUserWithProfile {
+  user: AuthUser
+  profile: Profile | null
+}
+
+/**
+ * Resolve the auth user and their profile in one round trip (auth.getUser +
+ * one profiles select) instead of fetching the profile row twice per refresh.
+ */
+export async function getCurrentUserWithProfile(): Promise<CurrentUserWithProfile | null> {
+  if (isSupabaseConfigured) {
+    // Local session read first: signed-out visitors make zero auth network calls
+    // and signed-in users skip the extra /auth/v1/user round trip.
+    const { data } = await supabase.auth.getSession()
+    const sessionUser = data.session?.user
+    if (!sessionUser) return null
+    const user = toAuthUser(sessionUser)
+    const { data: prof } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', sessionUser.id)
+      .maybeSingle()
+    if (!prof) return { user, profile: null }
+    const row = prof as Record<string, unknown>
+    user.role = (row.role as UserRole) ?? user.role
+    if (typeof row.name === 'string' && row.name) user.name = row.name
+    return { user, profile: mapProfileRow(row, sessionUser.id) }
+  }
+  const user = await getCurrentUser()
+  if (!user) return null
+  return { user, profile: await getProfile(user.id) }
 }
 
 export async function saveProfile(
@@ -387,6 +450,7 @@ export async function signup(input: {
         user.role = redeemed.role ?? user.role
       }
     }
+    invalidateUsersCache()
     return {
       ok: true,
       user,
@@ -483,6 +547,7 @@ export async function updatePassword(
 }
 
 export async function logout(): Promise<void> {
+  invalidateUsersCache()
   if (isSupabaseConfigured) {
     await supabase.auth.signOut()
     return
@@ -537,6 +602,7 @@ export async function updateUserRole(userId: string, role: UserRole): Promise<{ 
       if (payload?.ok === false) {
         return { ok: false, error: payload.error ?? 'Role update rejected.' }
       }
+      invalidateUsersCache()
       return { ok: true }
     }
     // Backwards compatibility for databases that have not run the hardening
@@ -546,6 +612,7 @@ export async function updateUserRole(userId: string, role: UserRole): Promise<{ 
       .update({ role })
       .eq('id', userId)
     if (directError) return { ok: false, error: directError.message }
+    invalidateUsersCache()
     return { ok: true }
   }
   const users = readJson<(AuthUser & { _password?: string })[]>(USERS_KEY, [])
@@ -554,6 +621,7 @@ export async function updateUserRole(userId: string, role: UserRole): Promise<{ 
     users[idx].role = role
     writeJson(USERS_KEY, users)
   }
+  invalidateUsersCache()
   return { ok: true }
 }
 

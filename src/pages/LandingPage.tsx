@@ -5,7 +5,7 @@ import OpportunityCard from '../components/OpportunityCard'
 import PublicFooter from '../components/PublicFooter'
 import PublicHeader from '../components/PublicHeader'
 import { StatementChipGrid, TileField } from '../components/LandingTileField'
-import { getPublishedOpportunities } from '../lib/store'
+import { getCataloguePreview, getPublishedOpportunities, peekPublishedOpportunities } from '../lib/store'
 import { clearPendingSave, queuePendingSave } from '../lib/pendingAction'
 import type { Opportunity } from '../data/mockData'
 
@@ -490,7 +490,7 @@ function OpportunitySkeleton() {
 }
 
 function ClosingSoon() {
-  const [opps, setOpps] = useState<Opportunity[] | null>(null)
+  const [opps, setOpps] = useState<Opportunity[] | null>(() => peekPublishedOpportunities())
   const [authPrompt, setAuthPrompt] = useState<Opportunity | null>(null)
 
   const openSavePrompt = (opp: Opportunity) => {
@@ -500,7 +500,7 @@ function ClosingSoon() {
 
   useEffect(() => {
     let alive = true
-    getPublishedOpportunities()
+    getCataloguePreview(20)
       .then((list) => {
         if (alive) setOpps(list)
       })
@@ -704,6 +704,24 @@ export default function LandingPage() {
     })
     return () => window.cancelAnimationFrame(frame)
   }, [location.hash, location.key])
+
+  /* Warm the full directory in the background after the hero/marquee settle so
+     clicking "Find your opportunity" opens instantly from the query cache. */
+  useEffect(() => {
+    const prefetch = () => {
+      void getPublishedOpportunities().catch(() => undefined)
+    }
+    const idle = window as unknown as {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
+      cancelIdleCallback?: (id: number) => void
+    }
+    if (typeof idle.requestIdleCallback === 'function') {
+      const id = idle.requestIdleCallback(prefetch, { timeout: 2500 })
+      return () => idle.cancelIdleCallback?.(id)
+    }
+    const id = window.setTimeout(prefetch, 1500)
+    return () => window.clearTimeout(id)
+  }, [])
 
   return (
     <div className="min-h-dvh overflow-x-clip bg-white text-[#14161c] antialiased">

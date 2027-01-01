@@ -505,6 +505,8 @@ export interface OpportunityKeyDate {
   date: string
   /** ISO YYYY-MM-DD when the source gives a machine-readable date. */
   isoDate?: string
+  /** True when the source only gives an approximate month/period for this date. */
+  approximate?: boolean
 }
 
 /** Legacy/read-through detail payload stored in evidence.detail before the new columns exist. */
@@ -546,6 +548,28 @@ export interface OpportunityDetailBridge {
   logoSource?: string
 }
 
+export interface OpportunityReview {
+  status?: 'live' | 'draft' | 'expired' | 'archived' | string
+  hard_flags?: string[]
+  soft_flags?: string[]
+  policy_flags?: string[]
+  warnings?: string[]
+  draft_reasons?: string[]
+  explanations?: Record<string, string>
+  explanation?: string
+  flagged_canceled?: boolean
+  cancellation?: {
+    detected?: boolean
+    keyword?: string
+    snippet?: string
+    source_url?: string
+    hits?: { keyword?: string; snippet?: string; source_url?: string; source?: string }[]
+    flagged_canceled?: boolean
+  }
+  checked_at?: string
+  manual_override?: boolean
+}
+
 export interface Opportunity {
   id: string
   title: string
@@ -578,9 +602,12 @@ export interface Opportunity {
   featured?: boolean
   /** ISO timestamp of when the record was added (maps from DB created_at). */
   createdAt?: string
+  /** Two-tier vetting / review metadata (evidence.review). */
+  review?: OpportunityReview
   /** Scraper evidence quotes (maps from DB evidence jsonb). */
   evidence?: Record<string, { quote?: string; verified?: boolean } | string | undefined> & {
     detail?: OpportunityDetailBridge
+    review?: OpportunityReview
   }
   eligibility?: {
     countries?: string[]
@@ -592,6 +619,16 @@ export interface Opportunity {
     majors?: string[]
     interests?: string[]
     notes?: string[]
+    /** Institutions or institution types that are excluded / restricted. */
+    institutionalRestrictions?: string[]
+    /** Whether international applicants are accepted; null/undefined when unstated. */
+    internationalAccepted?: boolean | null
+    /** Free-text experience requirement (e.g. "Prior research experience preferred"). */
+    experienceRequired?: string
+    /** Short human-readable eligibility summary extracted from the official call. */
+    eligibilitySummary?: string
+    /** Screening decision: suitable / restricted_acceptable / excluded / unclear. */
+    accessibility?: string
   }
   /* Opportunity detail redesign fields (extracted by the scraper / backfill). */
   about?: string

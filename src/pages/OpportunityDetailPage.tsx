@@ -1,33 +1,76 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import OpportunityDetailView from '../components/OpportunityDetailView'
-import { getOpportunityInfoSessions, getPublishedOpportunities } from '../lib/store'
+import {
+  getOpportunityById,
+  getOpportunityInfoSessions,
+  getPublishedOpportunities,
+  peekOpportunityById,
+  peekPublishedOpportunities,
+} from '../lib/store'
 import type { OpportunityInfoSession } from '../lib/store'
+import { isExpired } from '../lib/format'
 import type { Opportunity } from '../data/mockData'
 import { trackEvent } from '../lib/analytics'
 
+function isOpenOpportunity(opp: Opportunity | null): opp is Opportunity {
+  return Boolean(opp && opp.published !== false && !isExpired(opp.deadlineDate))
+}
+
 export default function OpportunityDetailPage() {
   const { oppId } = useParams()
-  const [opps, setOpps] = useState<Opportunity[]>([])
-  const [loading, setLoading] = useState(true)
+  const [opp, setOpp] = useState<Opportunity | null>(() => {
+    if (!oppId) return null
+    const cached = peekOpportunityById(oppId)
+    return isOpenOpportunity(cached) ? cached : null
+  })
+  const [loading, setLoading] = useState(() => !opp)
+  const [opps, setOpps] = useState<Opportunity[]>(() => peekPublishedOpportunities() ?? [])
   const [sessions, setSessions] = useState<OpportunityInfoSession[]>([])
 
+  /* The single opportunity row renders as soon as it arrives; the similar pool
+     and linked info sessions load independently in parallel. */
   useEffect(() => {
     let alive = true
-    getPublishedOpportunities()
-      .then((rows) => {
-        if (alive) setOpps(rows)
+    if (!oppId) {
+      setOpp(null)
+      setLoading(false)
+      return
+    }
+
+    const cached = peekOpportunityById(oppId)
+    if (isOpenOpportunity(cached)) {
+      setOpp(cached)
+      setLoading(false)
+    } else {
+      setOpp(null)
+      setLoading(true)
+    }
+
+    getOpportunityById(oppId)
+      .then((row) => {
+        if (!alive) return
+        setOpp(isOpenOpportunity(row) ? row : null)
       })
       .catch(() => {
-        if (alive) setOpps([])
+        if (alive) setOpp(null)
       })
       .finally(() => {
-        if (alive) setLoading(false)
+        if (!alive) return
+        setLoading(false)
+        getPublishedOpportunities()
+          .then((rows) => {
+            if (alive) setOpps(rows)
+          })
+          .catch(() => {
+            if (alive) setOpps([])
+          })
       })
+
     return () => {
       alive = false
     }
-  }, [])
+  }, [oppId])
 
   useEffect(() => {
     if (!oppId) {
@@ -47,8 +90,6 @@ export default function OpportunityDetailPage() {
     }
   }, [oppId])
 
-  const opp = useMemo(() => opps.find((o) => o.id === oppId), [opps, oppId])
-
   useEffect(() => {
     if (!opp) return
     document.title = `${opp.title} — Eureka`
@@ -60,7 +101,10 @@ export default function OpportunityDetailPage() {
     })
   }, [opp])
 
-  if (loading) {
+  const shownOpp = opp && opp.id === oppId ? opp : null
+  const switching = Boolean(opp && opp.id !== oppId)
+
+  if (loading || switching) {
     return (
       <div className="flex h-52 items-center justify-center">
         <span
@@ -73,7 +117,7 @@ export default function OpportunityDetailPage() {
     )
   }
 
-  if (!opp) {
+  if (!shownOpp) {
     return (
       <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-center">
         <span
@@ -92,7 +136,7 @@ export default function OpportunityDetailPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1120px] pb-5">
-      <OpportunityDetailView opp={opp} allOpps={opps} infoSessions={sessions} source="app" />
+      <OpportunityDetailView opp={shownOpp} allOpps={opps} infoSessions={sessions} source="app" />
     </div>
   )
 }

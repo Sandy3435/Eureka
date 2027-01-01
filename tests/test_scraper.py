@@ -120,6 +120,9 @@ def test_auto_publish_policy(monkeypatch):
     monkeypatch.setenv("AUTO_PUBLISH_MIN_MATCH", "75")
     base = {
         "match": 99,
+        "title": "Example Global Scholarship",
+        "organizer": "Example University",
+        "category": "Scholarship",
         "full_ride": True,
         "deadline_status": "fixed",
         "deadline_date": "2099-01-01",

@@ -43,9 +43,15 @@ from urllib.parse import urlparse
 
 import url_utils
 
-MAX_ABOUT_WORDS = 70
-MAX_LIST_ITEMS = 6
-MAX_ITEM_CHARS = 300
+# Long-form, informative descriptions are expected (about 90-160 words) so
+# "About this opportunity" is genuinely useful instead of a one-line teaser.
+MAX_ABOUT_WORDS = 160
+MAX_LIST_ITEMS = 8
+MAX_BENEFITS = 8
+MAX_ACTIVITIES = 8
+MAX_NOTES = 8
+MAX_KEY_DATES = 12
+MAX_ITEM_CHARS = 360
 MAX_DATE_LABEL_CHARS = 160
 MAX_DATE_CHARS = 120
 MAX_EMAIL_CHARS = 254
@@ -236,7 +242,11 @@ def sanitize_http_url(value) -> str:
 
 
 def sanitize_image_url(value) -> str:
-    """Allow http(s), compressed admin-upload data URLs and local media paths."""
+    """Allow http(s), compressed admin-upload data URLs and local media paths.
+
+    Aggregator/listing/flyer/generic-media hosts are always rejected, even if a
+    legacy row or model output tries to save one.
+    """
     if value is None:
         return ""
     raw = re.sub(r"\s+", "", str(value))
@@ -262,7 +272,192 @@ def sanitize_image_url(value) -> str:
         return raw[:MAX_IMAGE_URL_CHARS]
     if raw.startswith("/opportunity-media/") and ".." not in raw:
         return raw[:500]
-    return sanitize_http_url(raw)
+    cleaned = sanitize_http_url(raw)
+    if not cleaned:
+        return ""
+    if url_utils.is_blocked_media_url(cleaned):
+        return ""
+    return cleaned
+
+
+# ------------------------------------------------------- provider / description
+_GENERIC_PROVIDER_RE = re.compile(
+    r"^(?:"
+    r"(?:the\s+)?official\s+(?:provider|organizer|organiser|organisation|organization|host|source|website|sponsor|body|entity|institution)"
+    r"|(?:provider|organizer|organiser|organisation|organization|host|sponsor|source|opportunity\s+provider|opportunity\s+organizer|organiser)"
+    r"|unknown(?:\s+(?:provider|organizer|organiser|organization))?"
+    r"|not\s+(?:stated|specified|provided|available|listed|known)"
+    r"|n/?a|none|tba|tbd|various|other|unlisted|not\s+applicable"
+    r")$",
+    re.I,
+)
+_PROVIDER_FROM_TEXT_RE = re.compile(
+    r"(?:organized|organised|hosted|offered|administered|provided|presented|run|led|awarded|funded)\s+by\s+"
+    r"([A-Z][A-Za-z0-9&.,'’()\-]*(?:\s+(?:of|for|and|&|the|[A-Z][A-Za-z0-9&.,'’()\-]*)){0,12})",
+)
+_ORG_HINT_RE = re.compile(
+    r"\b(?:university|college|school|institute|institution|foundation|trust|fund|"
+    r"council|society|association|organization|organisation|agency|ministry|"
+    r"department|office|academy|centre|center|commission|authority|board|"
+    r"network|alliance|federation|union|group|company|corp|corporation|inc\.?|ltd\.?)\b",
+    re.I,
+)
+
+
+def is_generic_provider_name(value) -> bool:
+    text = re.sub(r"\s+", " ", str(value or "")).strip(" -–—:;|,")
+    if not text:
+        return True
+    low = text.casefold()
+    if re.search(r"world\s*opportunit|opportunit(?:y|ies)\s+(?:hub|desk|portal|tracker|radar)|scholars?\s?bee|student\s?competitions", low):
+        return True
+    if _GENERIC_PROVIDER_RE.match(text):
+        return True
+    if re.fullmatch(r"[\W_]+", text):
+        return True
+    return False
+
+
+def sanitize_provider_name(value, max_len: int = 160) -> str:
+    text = re.sub(r"\s+", " ", str(value or "")).strip(" -–—:;|,")
+    if not text or is_generic_provider_name(text):
+        return ""
+    text = text[:max_len].strip(" -–—:;|,")
+    return text
+
+
+def extract_provider_name(
+    *,
+    site_name: str = "",
+    page_title: str = "",
+    page_text: str = "",
+    official_url: str = "",
+    opportunity_title: str = "",
+) -> str:
+    """Best-effort real organiser name from the verified official page only."""
+    candidate = sanitize_provider_name(site_name)
+    if candidate:
+        return candidate
+    title = re.sub(r"\s+", " ", str(page_title or "")).strip()
+    op_title = re.sub(r"\s+", " ", str(opportunity_title or "")).strip().casefold()
+    if title:
+        parts = [p.strip(" -–—:;|,") for p in re.split(r"\s*[|–—]\s*|\s+-\s+|\s*:\s*", title) if p.strip()]
+        for part in [parts[-1], *parts, parts[0]] if parts else []:
+            if not part or is_generic_provider_name(part):
+                continue
+            if op_title and part.casefold() == op_title:
+                continue
+            if _ORG_HINT_RE.search(part) or (len(part.split()) <= 10 and part == part.title()):
+                cleaned = sanitize_provider_name(part)
+                if cleaned and len(cleaned.split()) <= 12:
+                    return cleaned
+    for match in _PROVIDER_FROM_TEXT_RE.finditer(str(page_text or "")[:40_000]):
+        cand = sanitize_provider_name(match.group(1))
+        if cand and len(cand.split()) <= 12:
+            return cand
+    return ""
+
+
+# ------------------------------------------------------- description completeness
+_TRUNCATED_END_RE = re.compile(
+    r"(?:\.\.\.|…|[,;:\-–—])\s*$|"
+    r"\b(?:and|or|but|with|without|for|from|to|of|in|on|at|by|the|a|an|as|"
+    r"including|such\s+as|etc|plus|including\s+the)\s*\.?\s*$",
+    re.I,
+)
+
+
+def is_incomplete_description(value) -> bool:
+    """True when a description looks cut off mid-sentence/mid-clause."""
+    text = re.sub(r"\s+", " ", str(value or "")).strip()
+    if not text:
+        return False
+    if re.search(r"(?:\.\.\.|…)\s*[\"')]*\s*$", text):
+        return True
+    if text.endswith((",", ";", ":", "–", "—", "-")):
+        return True
+    words = text.split()
+    if not words:
+        return True
+    last = words[-1].strip(".,;:!?\"')]}").lower()
+    if last in (
+        "and", "or", "but", "with", "without", "for", "from", "to", "of",
+        "in", "on", "at", "by", "the", "a", "an", "as", "including",
+        "such", "plus",
+    ):
+        return True
+    # A trailing sentence that starts with a conjunction/comma splice fragment
+    # and has no terminal punctuation for a short/medium snippet is suspicious.
+    if len(text) >= 80 and not re.search(r"[.!?][\"')\]]?$", text):
+        return bool(_TRUNCATED_END_RE.search(text))
+    return False
+
+
+def _last_sentence_boundary(text: str, start: int = 0) -> int:
+    best = -1
+    for i, ch in enumerate(text):
+        if i < start:
+            continue
+        if ch in ".!?":
+            # Ignore common abbreviations/decimals like "e.g." / "3.5".
+            prev = text[i - 1] if i > 0 else ""
+            nxt = text[i + 1] if i + 1 < len(text) else ""
+            if ch == "." and (prev.isdigit() and nxt.isdigit()):
+                continue
+            best = i
+    return best
+
+
+def complete_sentence_text(value, *, max_chars: int = 900, max_words: int | None = None) -> str:
+    """Return whole sentences only, cutting at a sentence boundary when needed."""
+    text = re.sub(r"\s+", " ", str(value or "")).strip()
+    if not text:
+        return ""
+    text = re.sub(r"(?:\.\.\.|…)+\s*$", "", text).rstrip()
+    if is_incomplete_description(text):
+        # Keep the complete-sentence prefix; never preserve a dangling tail.
+        cut = _last_sentence_boundary(text)
+        if cut >= 0:
+            text = text[: cut + 1].strip()
+        else:
+            text = _strip_dangling_end(text).rstrip(" ,;:-–—")
+    over_len = len(text) > max_chars
+    words = text.split()
+    over_words = max_words is not None and len(words) > max_words
+    if over_len or over_words:
+        limit = len(text) if not over_len else max_chars
+        if over_words:
+            # Approximate character cap nearest the word boundary.
+            limit = min(limit, len(" ".join(words[:max_words])))
+        cut = _last_sentence_boundary(text[:limit + 1])
+        if cut >= 0:
+            text = text[: cut + 1].strip()
+        else:
+            text = " ".join(text[:limit].split()[:-1]).rstrip(" ,;:-–—")
+            text = _strip_dangling_end(text)
+    if text and not re.search(r"[.!?][\"')\]]?$", text):
+        text = _strip_dangling_end(text).rstrip(" ,;:-–—")
+        if text:
+            text += "."
+    return text[:2000]
+
+
+def sanitize_summary(value) -> str:
+    """Clean opportunity summary: complete sentences, no mid-sentence cuts."""
+    return complete_sentence_text(value, max_chars=900)
+
+
+def is_truncated_description(opp: dict) -> bool:
+    if not isinstance(opp, dict):
+        return False
+    ev = opp.get("evidence") if isinstance(opp.get("evidence"), dict) else {}
+    if ev.get("description_truncated"):
+        return True
+    for key in ("about", "summary"):
+        val = str(opp.get(key) or "").strip()
+        if val and is_incomplete_description(val):
+            return True
+    return False
 
 
 def _sanitize_int(value, max_value: int = 100_000) -> int | None:
@@ -291,25 +486,87 @@ def sanitize_image_variants(value) -> dict:
     return out
 
 
+_FRAGMENT_END_WORDS = _DANGLING_WORDS | {
+    "is", "are", "was", "were", "will", "be", "been", "has", "have", "had",
+    "that", "which", "who", "as", "than", "but", "if", "when", "while",
+}
+_FRAGMENT_NOTE_RE = re.compile(
+    r"^\s*(?:note|notes?|upcoming|info|information|details?|more\s+info(?:rmation)?|"
+    r"stay\s+tuned|coming\s+soon|tba|tbd|see\s+below|see\s+above|click\s+here|"
+    r"learn\s+more)\b",
+    re.I,
+)
+
+
+def _strip_dangling_end(text: str) -> str:
+    words = text.split()
+    while words and words[-1].strip(".,;:!?\"')]}").lower() in _FRAGMENT_END_WORDS:
+        words.pop()
+    return " ".join(words).rstrip(" ,;:-–—")
+
+
+def is_incomplete_fragment(value: object) -> bool:
+    """True for headings, truncated phrases and sentence fragments that must
+    never be displayed as standalone opportunity information.
+
+    Short noun phrases such as "Tuition" are valid benefit labels and are kept;
+    the filter targets obviously broken text like "Note: upcoming info...",
+    "Deadline details:", "and accommodation" or trailing ellipses.
+    """
+    text = re.sub(r"\s+", " ", str(value or "")).strip()
+    if len(text) < 2:
+        return True
+    if text.endswith(("...", "\u2026")) or text.endswith((":", "\u2013", "\u2014")):
+        return True
+    words = text.split()
+    last = words[-1].strip(".,;:!?\"')]}").lower()
+    if last in _FRAGMENT_END_WORDS:
+        return True
+    if _FRAGMENT_NOTE_RE.match(text):
+        # "Note: Contact us..." is fine if it is a full sentence; "Note:
+        # upcoming info" or "Upcoming info sessions" without a verb/date is not.
+        body = re.sub(r"^\s*(?:note|notes?|info|information|details?)\s*[:\-–—]\s*", "", text, flags=re.I).strip()
+        if not body or body.endswith(("...", "\u2026", ":")):
+            return True
+        if len(body.split()) < 4 and not re.search(r"\d", body):
+            return True
+        if not re.search(r"[.!?]$", body) and len(body.split()) <= 3:
+            return True
+    # A single dangling lowercase connective or two-word broken phrase.
+    if len(words) == 1 and last in _DANGLING_WORDS:
+        return True
+    if len(words) <= 2 and re.match(r"^(?:and|or|the|of|for|to|in|on|at|with|by|from)\b", text, re.I):
+        return True
+    return False
+
+
+def _complete_sentence(value, max_len: int = MAX_ITEM_CHARS) -> str:
+    text = _text(value, max_len)
+    text = _BULLET_PREFIX_RE.sub("", text).strip()
+    if not text or is_incomplete_fragment(text):
+        return ""
+    # Repair obvious truncation artefacts at the end of a longer sentence.
+    words = text.split()
+    if len(words) > 3:
+        trimmed = _strip_dangling_end(text)
+        if trimmed:
+            text = trimmed
+    if text.endswith((",", ";", ":")):
+        text = text.rstrip(" ,;:-–—")
+    if len(text.split()) >= 4 and not re.search(r"[.!?]$", text):
+        text = text.rstrip(" ,;:-–—") + "."
+    return text
+
+
 def sanitize_about(value) -> str:
-    """Trim an about string to <=70 words at a word boundary, ending cleanly."""
+    """Clean an about string: <=160 words, complete sentences, no fragments."""
     text = re.sub(r"\s+", " ", str(value or "")).strip()
     if not text:
         return ""
-    words = text.split()
-    truncated = False
-    if len(words) > MAX_ABOUT_WORDS:
-        words = words[:MAX_ABOUT_WORDS]
-        truncated = True
-    if truncated:
-        while words and words[-1].strip(".,;:!?\"')]}").lower() in _DANGLING_WORDS:
-            words.pop()
-        text = " ".join(words).rstrip(" ,;:-–—")
-        if not text:
-            return ""
-        if not re.search(r"[.!?…]$", text):
-            text += "."
-    return text
+    # Drop a leading heading-like fragment such as "Note: upcoming info".
+    if is_incomplete_fragment(text) and len(text.split()) <= 8:
+        return ""
+    return complete_sentence_text(text, max_chars=2000, max_words=MAX_ABOUT_WORDS)
 
 
 def parse_iso_date(value) -> str | None:
@@ -357,12 +614,11 @@ def _clean_list(value, max_items: int = MAX_LIST_ITEMS, max_len: int = MAX_ITEM_
     for item in raw_items:
         if isinstance(item, dict):
             item = item.get("text") or item.get("label") or item.get("value") or ""
-        text = _text(item, max_len)
-        text = _BULLET_PREFIX_RE.sub("", text).strip()
+        text = _complete_sentence(item, max_len)
         if not text:
             continue
-        key = text.casefold()
-        if key in seen:
+        key = re.sub(r"[^a-z0-9]+", " ", text.casefold()).strip()
+        if not key or key in seen:
             continue
         seen.add(key)
         out.append(text)
@@ -393,15 +649,63 @@ def sanitize_key_dates(value) -> list[dict]:
             continue
         raw_iso = item.get("iso_date") or item.get("isoDate")
         iso = parse_iso_date(raw_iso) or parse_iso_date(date)
+        if is_incomplete_fragment(label):
+            continue
+        approx_raw = None
+        for key in ("approximate", "approx", "estimated", "tentative"):
+            if key in item:
+                approx_raw = item.get(key)
+                break
+        if approx_raw is None and "confirmed" in item:
+            conf = item.get("confirmed")
+            if isinstance(conf, bool):
+                approx_raw = not conf
+            elif isinstance(conf, str):
+                approx_raw = conf.strip().lower() in ("false", "no", "0", "unconfirmed")
+        date_status = str(item.get("date_status") or item.get("status") or "").strip().lower()
+        if date_status in ("approximate", "approx", "estimated", "tentative", "unconfirmed"):
+            approx_raw = True
+        approximate = bool(approx_raw) if not isinstance(approx_raw, str) else approx_raw.strip().lower() in ("true", "yes", "1", "approximate", "tentative")
+        if re.search(r"\b(?:approx(?:imate(?:ly)?)?\.?|tentative(?:ly)?|expected|estimated|tbc|tba|around|early|late|mid[- ]?)\b", date, re.I):
+            approximate = True
         entry: dict = {"label": label, "date": date}
         if iso:
             entry["iso_date"] = iso
+        if approximate:
+            entry["approximate"] = True
         # Keep the original index for a stable sort of unparseable dates.
-        out.append({**entry, "_idx": idx})
-    out.sort(key=lambda d: (0, d["iso_date"]) if d.get("iso_date") else (1, f"{d['_idx']:08d}"))
+        out.append({**entry, "_idx": idx, "_sort": iso or _approx_month_sort(date)})
+    out.sort(key=lambda d: (0, d["_sort"]) if d.get("_sort") else (1, f"{d['_idx']:08d}"))
     for entry in out:
         entry.pop("_idx", None)
+        entry.pop("_sort", None)
     return out
+
+
+_MONTH_NAMES = {
+    "jan": 1, "january": 1, "feb": 2, "february": 2, "mar": 3, "march": 3,
+    "apr": 4, "april": 4, "may": 5, "jun": 6, "june": 6, "jul": 7, "july": 7,
+    "aug": 8, "august": 8, "sep": 9, "sept": 9, "september": 9, "oct": 10,
+    "october": 10, "nov": 11, "november": 11, "dec": 12, "december": 12,
+}
+
+
+def _approx_month_sort(date: str) -> str:
+    """Sort key for approximate month-only dates (e.g. 'mid-March 2027')."""
+    m = re.search(r"\b([A-Za-z]{3,9})\.?\s*,?\s*(20\d{2})\b", str(date or ""))
+    if not m:
+        m2 = re.search(r"\b(20\d{2})\s+([A-Za-z]{3,9})\b", str(date or ""))
+        if m2:
+            month = _MONTH_NAMES.get(m2.group(2).lower())
+            year = int(m2.group(1))
+        else:
+            return ""
+    else:
+        month = _MONTH_NAMES.get(m.group(1).lower())
+        year = int(m.group(2))
+    if not month:
+        return ""
+    return f"{year:04d}-{month:02d}-01"
 
 
 def _first_value(opp: dict, snake: str, camel: str):
@@ -418,10 +722,10 @@ def sanitize_detail_fields(opp: dict) -> dict:
     """Return a copy of `opp` with normalized detail fields (snake_case)."""
     out = dict(opp) if isinstance(opp, dict) else {}
     about = sanitize_about(_first_value(out, "about", "about"))
-    benefits = _clean_list(_first_value(out, "benefits", "benefits"))
-    activities = _clean_list(_first_value(out, "activities", "activities"))
-    key_dates = sanitize_key_dates(_first_value(out, "key_dates", "keyDates"))
-    notes = _clean_list(_first_value(out, "notes", "notes"))
+    benefits = _clean_list(_first_value(out, "benefits", "benefits"), max_items=MAX_BENEFITS)
+    activities = _clean_list(_first_value(out, "activities", "activities"), max_items=MAX_ACTIVITIES)
+    key_dates = sanitize_key_dates(_first_value(out, "key_dates", "keyDates"))[:MAX_KEY_DATES]
+    notes = _clean_list(_first_value(out, "notes", "notes"), max_items=MAX_NOTES)
     contact_email = sanitize_email(_first_value(out, "contact_email", "contactEmail"))
     image_url = sanitize_image_url(_first_value(out, "image_url", "imageUrl"))
     image_alt = _text(_first_value(out, "image_alt", "imageAlt"), MAX_IMAGE_ALT_CHARS)
@@ -535,6 +839,8 @@ def detail_from_fields(opp) -> dict:
         entry = {"label": d.get("label", ""), "date": d.get("date", "")}
         if d.get("iso_date"):
             entry["isoDate"] = d["iso_date"]
+        if d.get("approximate"):
+            entry["approximate"] = True
         dates.append(entry)
     return {
         "about": clean["about"],
@@ -678,7 +984,7 @@ def derive_benefits(opp: dict) -> list[str]:
         # to the longer funding evidence quote when the award yielded nothing.
         if out:
             break
-    return out
+    return _clean_list(out, max_items=MAX_BENEFITS)
 
 
 def extract_caveat_notes(instructions) -> list[str]:
@@ -703,12 +1009,11 @@ def extract_caveat_notes(instructions) -> list[str]:
             _NEXT_SECTION_RE.match(line) or re.match(r"^#{1,6}\s+\S", line)
         ):
             break
-        cleaned = _BULLET_PREFIX_RE.sub("", line).strip()
-        cleaned = _text(cleaned, MAX_ITEM_CHARS)
+        cleaned = _complete_sentence(line, MAX_ITEM_CHARS)
         if not cleaned:
             continue
         notes.append(cleaned)
-        if len(notes) >= MAX_LIST_ITEMS:
+        if len(notes) >= MAX_NOTES:
             break
     return notes
 
@@ -719,8 +1024,14 @@ def extract_first_email(*texts) -> str:
             continue
         for match in _EMAIL_FIND_RE.finditer(str(txt)):
             email = sanitize_email(match.group(1))
-            if email and not email.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp")):
-                return email
+            if not email:
+                continue
+            local = email.lower().split("@", 1)[0]
+            if email.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp")) or local.endswith(
+                (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp")
+            ):
+                continue
+            return email
     return ""
 
 
@@ -808,6 +1119,13 @@ def derive_detail_fields(opp: dict, page_text: str = "") -> dict:
     contact_email = existing["contact_email"] or extract_first_email(
         src.get("instructions"), page_text_val
     )
+    # Notes should surface official contact details (including addresses found
+    # on application forms/FAQs) as a complete sentence, not hide them.
+    if contact_email and not any(contact_email.lower() in n.lower() for n in notes):
+        notes = _clean_list(
+            list(notes) + [f"For questions about the application process, contact the organising team at {contact_email}."],
+            max_items=MAX_NOTES,
+        )
 
     image_url = existing["image_url"]
     image_alt = existing["image_alt"]
@@ -873,7 +1191,12 @@ def apply_detail_enrichment(
     image_url = existing["image_url"]
     image_alt = existing["image_alt"]
     image_source = existing["image_source"]
-    if official["image"]:
+    source_url = str(base.get("source_url") or base.get("sourceUrl") or "")
+    app_url = str(base.get("application_link") or "")
+    source_is_listing = bool(source_url and url_utils.is_aggregator(source_url))
+    # Only verified official assets are accepted. Aggregator/listing page
+    # images and logos are discarded at intake, never downgraded to "listing".
+    if official["image"] and url_utils.same_site_host(official["image"], app_url):
         image_url = official["image"]
         image_alt = official["image_alt"] or (image_alt if image_url == existing["image_url"] else "")
         if image_url != existing["image_url"]:
@@ -884,11 +1207,11 @@ def apply_detail_enrichment(
             existing["image_bytes"] = None
             existing["image_format"] = ""
             existing["image_hash"] = ""
-    elif source["image"]:
+    elif source["image"] and not source_is_listing and url_utils.same_site_host(source["image"], source_url):
         image_url = source["image"]
         image_alt = source["image_alt"] or (image_alt if image_url == existing["image_url"] else "")
         if image_url != existing["image_url"]:
-            image_source = "listing"
+            image_source = "official"
             existing["image_variants"] = {}
             existing["image_width"] = None
             existing["image_height"] = None
@@ -897,12 +1220,26 @@ def apply_detail_enrichment(
             existing["image_hash"] = ""
     elif image_url and not image_source:
         image_source = infer_image_source(base, image_url)
+    if image_url and (url_utils.is_blocked_media_url(image_url) or image_source == "listing"):
+        image_url = ""
+        image_alt = ""
+        image_source = ""
+        existing["image_variants"] = {}
+        existing["image_width"] = None
+        existing["image_height"] = None
+        existing["image_bytes"] = None
+        existing["image_format"] = ""
+        existing["image_hash"] = ""
 
     # Never adopt a listing/aggregator site's own logo as the organiser logo.
-    source_url = str(base.get("source_url") or base.get("sourceUrl") or "")
-    source_logo = "" if (source_url and url_utils.is_aggregator(source_url)) else source["logo"]
-    organizer_logo_url = official["logo"] or source_logo or existing["organizer_logo_url"]
-    if organizer_logo_url and url_utils.is_aggregator(organizer_logo_url):
+    source_logo = "" if source_is_listing else source["logo"]
+    official_logo = official["logo"] if url_utils.same_site_host(official["logo"], app_url) else ""
+    organizer_logo_url = official_logo or source_logo or existing["organizer_logo_url"]
+    if organizer_logo_url and (
+        url_utils.is_blocked_media_url(organizer_logo_url)
+        or url_utils.is_aggregator(organizer_logo_url)
+        or image_source == "listing"
+    ):
         organizer_logo_url = ""
 
     base.update({
