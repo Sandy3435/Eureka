@@ -542,9 +542,18 @@ function ClosingSoon() {
     scrollPosRef.current = el.scrollLeft
     lastWrittenScrollRef.current = el.scrollLeft
 
+    const stopDrag = () => {
+      if (draggingRef.current) {
+        draggingRef.current = false
+        pauseUntilRef.current = performance.now() + 900
+      }
+    }
+    window.addEventListener('pointerup', stopDrag)
+    window.addEventListener('pointercancel', stopDrag)
+
     let rafId = 0
     let last = performance.now()
-    const pxPerSec = 55
+    const pxPerSec = 90
 
     const tick = (now: number) => {
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000))
@@ -553,13 +562,9 @@ function ClosingSoon() {
       // If the browser's actual scrollLeft diverged from what we last wrote,
       // the user scrolled or flung it: sync immediately and wait before resuming.
       if (Math.abs(actual - lastWrittenScrollRef.current) > 2) {
-        const wrapped = wrapScrollPos(el, actual)
-        if (wrapped !== actual) {
-          el.scrollLeft = wrapped
-        }
-        scrollPosRef.current = el.scrollLeft
-        lastWrittenScrollRef.current = el.scrollLeft
-        pauseUntilRef.current = now + 1200
+        scrollPosRef.current = actual
+        lastWrittenScrollRef.current = actual
+        pauseUntilRef.current = now + 900
         rafId = window.requestAnimationFrame(tick)
         return
       }
@@ -575,14 +580,18 @@ function ClosingSoon() {
       rafId = window.requestAnimationFrame(tick)
     }
     rafId = window.requestAnimationFrame(tick)
-    return () => window.cancelAnimationFrame(rafId)
+    return () => {
+      window.cancelAnimationFrame(rafId)
+      window.removeEventListener('pointerup', stopDrag)
+      window.removeEventListener('pointercancel', stopDrag)
+    }
   }, [marqueeOpps.length])
 
   const scrollByCard = (direction: -1 | 1) => {
     const el = scrollRef.current
     if (!el) return
-    pauseUntilRef.current = performance.now() + 1800
-    const amount = Math.max(300, Math.round(el.clientWidth * 0.7))
+    pauseUntilRef.current = performance.now() + 1400
+    const amount = Math.max(320, Math.round(el.clientWidth * 0.65))
     el.scrollBy({ left: direction * amount, behavior: 'smooth' })
   }
 
@@ -650,20 +659,17 @@ function ClosingSoon() {
           </button>
           <div
             ref={scrollRef}
+            onDragStart={(e) => e.preventDefault()}
             onScroll={(e) => {
               const el = e.currentTarget
               if (Math.abs(el.scrollLeft - lastWrittenScrollRef.current) <= 2) return
-              const wrapped = wrapScrollPos(el, el.scrollLeft)
-              if (wrapped !== el.scrollLeft) {
-                el.scrollLeft = wrapped
-              }
               scrollPosRef.current = el.scrollLeft
               lastWrittenScrollRef.current = el.scrollLeft
-              pauseUntilRef.current = performance.now() + 1200
+              pauseUntilRef.current = performance.now() + 900
             }}
             onWheel={(e) => {
               if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
-                pauseUntilRef.current = performance.now() + 1200
+                pauseUntilRef.current = performance.now() + 900
               }
             }}
             onTouchStart={() => {
@@ -671,10 +677,10 @@ function ClosingSoon() {
             }}
             onTouchEnd={() => {
               draggingRef.current = false
-              pauseUntilRef.current = performance.now() + 1200
+              pauseUntilRef.current = performance.now() + 900
             }}
             onPointerDown={(e) => {
-              if (e.pointerType !== 'mouse') return
+              if (e.pointerType !== 'mouse' || e.button !== 0) return
               draggingRef.current = true
               dragStartRef.current = {
                 x: e.clientX,
@@ -683,21 +689,39 @@ function ClosingSoon() {
               }
             }}
             onPointerMove={(e) => {
-              if (!draggingRef.current) return
+              if (!draggingRef.current || e.pointerType !== 'mouse') return
               const dx = e.clientX - dragStartRef.current.x
-              if (Math.abs(dx) > 4) dragStartRef.current.moved = true
+              if (!dragStartRef.current.moved && Math.abs(dx) > 6) {
+                dragStartRef.current.moved = true
+                try {
+                  e.currentTarget.setPointerCapture(e.pointerId)
+                } catch {
+                  // Ignore if pointer capture is unavailable.
+                }
+              }
+              if (!dragStartRef.current.moved) return
               const next = wrapScrollPos(e.currentTarget, dragStartRef.current.scrollLeft - dx)
               e.currentTarget.scrollLeft = next
               scrollPosRef.current = e.currentTarget.scrollLeft
               lastWrittenScrollRef.current = e.currentTarget.scrollLeft
             }}
-            onPointerUp={() => {
+            onPointerUp={(e) => {
               draggingRef.current = false
-              pauseUntilRef.current = performance.now() + 1200
+              try {
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                  e.currentTarget.releasePointerCapture(e.pointerId)
+                }
+              } catch {
+                // Ignore.
+              }
+              pauseUntilRef.current = performance.now() + 900
             }}
             onPointerCancel={() => {
               draggingRef.current = false
-              pauseUntilRef.current = performance.now() + 1200
+              pauseUntilRef.current = performance.now() + 900
+            }}
+            onLostPointerCapture={() => {
+              draggingRef.current = false
             }}
             onClickCapture={(e) => {
               if (dragStartRef.current.moved) {
@@ -706,7 +730,7 @@ function ClosingSoon() {
                 dragStartRef.current.moved = false
               }
             }}
-            className="no-scrollbar flex w-full cursor-grab gap-0 overflow-x-auto pb-2 active:cursor-grabbing"
+            className="no-scrollbar flex w-full cursor-grab select-none gap-0 overflow-x-auto pb-2 active:cursor-grabbing"
           >
             {[0, 1].map((copy) => (
               <div
