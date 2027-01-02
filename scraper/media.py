@@ -4792,56 +4792,70 @@ class MediaResolver:
                 except Exception as exc:  # noqa: BLE001
                     notes.append(f"site_hero_finalize_failed:{str(exc)[:120]}")
 
-            # ---- Tier 3: Official Pexels API fallback (only when PEXELS_API_KEY
-            # is configured — never scrapes HTML, never removes watermarks, unique
-            # per opportunity via _reserve_stock, stores attribution).
+            # ---- Tier 3: Official free stock API fallback (Pexels -> Unsplash ->
+            # Pixabay -> optional Wikimedia Commons when ENABLE_COMMONS_FALLBACK=1).
+            # Never scrapes HTML, never removes watermarks, unique per opportunity
+            # via _reserve_stock, and stores attribution cleanly.
+            stock: dict | None = None
+            stock_ctx = {
+                "organizer": organizer,
+                "category": category,
+                "summary": str(row.get("summary") or "")[:300],
+            }
             pexels_key = os.getenv("PEXELS_API_KEY", "").strip()
-            if pexels_key:
+            unsplash_key = os.getenv("UNSPLASH_ACCESS_KEY", "").strip()
+            pixabay_key = os.getenv("PIXABAY_API_KEY", "").strip()
+            use_commons = os.getenv("ENABLE_COMMONS_FALLBACK", "0").strip().lower() in ("1", "true", "yes", "on")
+
+            for label, fn in (
+                ("pexels", (lambda: _fetch_pexels_stock(category, title, pexels_key, timeout=(6, 12), context=stock_ctx)) if pexels_key else None),
+                ("unsplash", (lambda: _fetch_unsplash_stock(category, title, unsplash_key, timeout=(6, 12), context=stock_ctx)) if unsplash_key else None),
+                ("pixabay", (lambda: _fetch_pixabay_stock(category, title, pixabay_key, timeout=(6, 12), context=stock_ctx)) if pixabay_key else None),
+                ("wikimedia_commons", (lambda: fetch_commons_stock_image(category, title, timeout=(6, 12), context=stock_ctx)) if use_commons else None),
+            ):
+                if fn is None or stock is not None:
+                    continue
                 try:
-                    stock = _fetch_pexels_stock(
-                        category,
-                        title,
-                        pexels_key,
-                        timeout=(6, 12),
-                        context={
-                            "organizer": organizer,
-                            "category": category,
-                            "summary": str(row.get("summary") or "")[:300],
-                        },
-                    )
+                    cand_stock = fn()
                 except Exception as exc:  # noqa: BLE001
-                    stock = None
-                    notes.append(f"pexels_error:{str(exc)[:100]}")
-                if stock and stock.get("img") is not None:
-                    stock_cand = HeroCandidate(
-                        url=str(stock.get("url") or ""),
-                        source="pexels",
-                        origin="pexels:api",
-                        alt=str(stock.get("alt") or title or ""),
-                        priority=10,
+                    notes.append(f"{label}_error:{str(exc)[:100]}")
+                    continue
+                if cand_stock and cand_stock.get("img") is not None:
+                    stock = cand_stock
+                    stock.setdefault("provider", label)
+                    break
+
+            if stock and stock.get("img") is not None:
+                provider = str(stock.get("provider") or "stock")
+                stock_cand = HeroCandidate(
+                    url=str(stock.get("url") or ""),
+                    source=provider,
+                    origin=f"{provider}:api",
+                    alt=str(stock.get("alt") or title or ""),
+                    priority=10,
+                )
+                stock_hero = {
+                    "cand": stock_cand,
+                    "fetched": {"data": stock["data"]},
+                    "img": stock["img"],
+                    "hash": _sha256_hex(stock["data"]),
+                    "width": stock["img"].width,
+                    "height": stock["img"].height,
+                    "score": 10.0,
+                    "content_kind": stock.get("content_kind") or "photo",
+                    "tier": f"{provider}_stock",
+                }
+                try:
+                    fields, report = self._finalize_hero(
+                        stock_hero, row, title=title, organizer=organizer,
+                        official_host=official_host, report=report,
+                        notes=notes, rejected=rejected,
                     )
-                    stock_hero = {
-                        "cand": stock_cand,
-                        "fetched": {"data": stock["data"]},
-                        "img": stock["img"],
-                        "hash": _sha256_hex(stock["data"]),
-                        "width": stock["img"].width,
-                        "height": stock["img"].height,
-                        "score": 10.0,
-                        "content_kind": stock.get("content_kind") or "photo",
-                        "tier": "pexels_stock",
-                    }
-                    try:
-                        fields, report = self._finalize_hero(
-                            stock_hero, row, title=title, organizer=organizer,
-                            official_host=official_host, report=report,
-                            notes=notes, rejected=rejected,
-                        )
-                        fields["image_attribution"] = str(stock.get("attribution") or "")
-                        fields, report = self._attach_logo(fields, report, logo_fields)
-                        return MediaResolution(fields, report)
-                    except Exception as exc:  # noqa: BLE001
-                        notes.append(f"pexels_finalize_failed:{str(exc)[:120]}")
+                    fields["image_attribution"] = str(stock.get("attribution") or "")
+                    fields, report = self._attach_logo(fields, report, logo_fields)
+                    return MediaResolution(fields, report)
+                except Exception as exc:  # noqa: BLE001
+                    notes.append(f"{provider}_finalize_failed:{str(exc)[:120]}")
 
             # ---- Tier 4: Clean Eureka logo card when no official or Pexels photo
             # is available (e.g. PEXELS_API_KEY not configured yet).
