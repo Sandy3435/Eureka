@@ -5,6 +5,7 @@ import OpportunityCard from '../components/OpportunityCard'
 import PublicFooter from '../components/PublicFooter'
 import PublicHeader from '../components/PublicHeader'
 import { StatementChipGrid, TileField } from '../components/LandingTileField'
+import HeroOpportunityStack from '../components/HeroOpportunityStack'
 import { getCataloguePreview, getPublishedOpportunities, peekPublishedOpportunities } from '../lib/store'
 import { clearPendingSave, queuePendingSave } from '../lib/pendingAction'
 import type { Opportunity } from '../data/mockData'
@@ -118,131 +119,12 @@ function HandUnderline({ className = '' }: { className?: string }) {
 /* Hero                                                                */
 /* ------------------------------------------------------------------ */
 
-const heroPhotos = [
-  {
-    src: '/landing/students-collaborating.webp',
-    className: 'left-[1%] top-[1%] h-[26%] w-[40%]',
-    focus: 'object-center',
-    z: 10,
-    delay: -0.4,
-    duration: 7.5,
-  },
-  {
-    src: '/landing/stage-speaker.webp',
-    className: 'left-[6%] top-[29%] h-[46%] w-[55%]',
-    focus: 'object-[55%_42%]',
-    z: 30,
-    delay: -2.3,
-    duration: 8.5,
-  },
-  {
-    src: '/landing/student-portrait.webp',
-    className: 'left-[68%] top-[3%] h-[25%] w-[25%]',
-    focus: 'object-center',
-    z: 40,
-    delay: -3.8,
-    duration: 6.8,
-  },
-  {
-    src: '/landing/competition-winners.webp',
-    className: 'left-[63%] top-[51%] h-[29%] w-[35%]',
-    focus: 'object-[50%_40%]',
-    z: 20,
-    delay: -1.4,
-    duration: 8,
-  },
-]
-
-type HeroPixel = {
-  left: number
-  top: number
-  size: number
-  kind: 'solid' | 'outline'
-  z: number
-}
-
-const heroPixels: HeroPixel[] = [
-  // The Eureka mark, rebuilt at the centre: a solid blue tile and an
-  // outlined tile set into its corner.
-  { left: 50, top: 14, size: 8, kind: 'solid', z: 24 },
-  { left: 54, top: 18, size: 8, kind: 'outline', z: 25 },
-
-  // Trail rising toward the portrait.
-  { left: 60, top: 7, size: 4, kind: 'solid', z: 35 },
-  { left: 54, top: 2.5, size: 5, kind: 'outline', z: 35 },
-  { left: 63, top: 31, size: 3, kind: 'outline', z: 35 },
-
-  // Pixels between the portrait and the classroom tile.
-  { left: 73, top: 35, size: 6, kind: 'outline', z: 35 },
-  { left: 83, top: 42, size: 2.5, kind: 'solid', z: 35 },
-  { left: 88, top: 32, size: 2, kind: 'solid', z: 35 },
-
-  // Left margin.
-  { left: 2, top: 48, size: 3, kind: 'outline', z: 35 },
-
-  // Trail falling below the large tile.
-  { left: 14, top: 84, size: 5, kind: 'outline', z: 35 },
-  { left: 8, top: 90, size: 3, kind: 'solid', z: 35 },
-  { left: 30, top: 88, size: 2.5, kind: 'solid', z: 35 },
-
-  // Bottom right.
-  { left: 71, top: 91, size: 2.5, kind: 'solid', z: 35 },
-  { left: 82, top: 86, size: 4, kind: 'outline', z: 35 },
-]
-
-const pixelStyles: Record<HeroPixel['kind'], string> = {
-  solid: 'bg-[#0061EF]',
-  outline: 'border-[1.5px] border-[#0061EF]',
-}
-
-function HeroCollage() {
-  return (
-    <div className="relative mx-auto aspect-square w-full max-w-[400px] xl:ml-auto xl:max-w-[520px]">
-      {heroPhotos.map((photo) => (
-        <figure
-          key={photo.src}
-          className={`hero-float absolute overflow-hidden rounded-[4px] shadow-[0_28px_60px_-32px_rgba(20,22,28,0.45)] ring-1 ring-black/[0.04] ${photo.className}`}
-          style={{
-            zIndex: photo.z,
-            animationDelay: `${photo.delay}s`,
-            animationDuration: `${photo.duration}s`,
-          }}
-        >
-          <img
-            src={photo.src}
-            alt=""
-            className={`h-full w-full object-cover ${photo.focus}`}
-          />
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-tr from-[#1b2a78]/18 via-[#0061EF]/6 to-[#5FA8FF]/10 mix-blend-multiply"
-          />
-        </figure>
-      ))}
-
-      {heroPixels.map((pixel, index) => (
-        <span
-          key={index}
-          aria-hidden="true"
-          className={`absolute aspect-square rounded-[1px] ${pixelStyles[pixel.kind]}`}
-          style={{
-            left: `${pixel.left}%`,
-            top: `${pixel.top}%`,
-            width: `${pixel.size}%`,
-            zIndex: pixel.z,
-          }}
-        />
-      ))}
-    </div>
-  )
-}
-
 function Hero() {
   return (
     <section id="home" className="relative overflow-hidden">
-      <div className="relative mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-10 px-5 pb-14 pt-10 xl:grid-cols-[1.26fr_0.74fr] xl:gap-[clamp(8px,3.89vw,56px)] xl:px-[clamp(12px,2.78vw,40px)] xl:pb-[clamp(28px,7.78vw,112px)] xl:pt-[clamp(20px,5.55vw,80px)]">
+      <div className="relative mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-12 px-5 pb-16 pt-10 xl:grid-cols-[1.18fr_0.82fr] xl:gap-[clamp(16px,3.6vw,52px)] xl:px-[clamp(12px,2.78vw,40px)] xl:pb-[clamp(36px,7.78vw,112px)] xl:pt-[clamp(24px,5.55vw,80px)]">
         <div className="min-w-0">
-          <h1 className="text-[clamp(30px,8.6vw,44px)] font-bold leading-[1.06] tracking-[-0.04em] text-[#14161c] text-balance xl:text-[clamp(18px,5.55vw,80px)]">
+          <h1 className="text-[clamp(30px,8.6vw,44px)] font-bold leading-[1.06] tracking-[-0.04em] text-[#14161c] text-balance xl:text-[clamp(18px,5.2vw,74px)]">
             The clearest path to{' '}
             <span className="inline-block bg-gradient-to-r from-[#0061EF] via-[#2F80FF] to-[#5FA8FF] bg-clip-text pb-1 text-transparent xl:whitespace-nowrap">
               global opportunities.
@@ -275,7 +157,7 @@ function Hero() {
           </div>
         </div>
 
-        <HeroCollage />
+        <HeroOpportunityStack />
       </div>
     </section>
   )

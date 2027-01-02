@@ -469,6 +469,90 @@
   mask-image: linear-gradient(140deg, #000 0%, rgba(0, 0, 0, 0.55) 60%, transparent 100%);
 }
 
+/* Landing hero: interactive fanned opportunity card stack. */
+.hero-stack-card {
+  will-change: transform, opacity;
+  transition:
+    transform 620ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 450ms ease,
+    box-shadow 450ms ease;
+}
+
+.hero-stack-slot-0 {
+  z-index: 30;
+  opacity: 1;
+  transform: translate3d(0, 26px, 0) rotate(0deg) scale(1);
+}
+
+.hero-stack-slot-1 {
+  z-index: 20;
+  opacity: 1;
+  transform: translate3d(26px, -46px, 0) rotate(7deg) scale(0.91);
+}
+
+.hero-stack-slot-2 {
+  z-index: 10;
+  opacity: 0.96;
+  transform: translate3d(-24px, -52px, 0) rotate(-7.5deg) scale(0.89);
+}
+
+@media (min-width: 640px) {
+  .hero-stack-slot-1 {
+    transform: translate3d(52px, -68px, 0) rotate(8deg) scale(0.92);
+  }
+
+  .hero-stack-slot-2 {
+    transform: translate3d(-46px, -74px, 0) rotate(-8.5deg) scale(0.9);
+  }
+
+  .hero-stack-deck:hover .hero-stack-slot-1 {
+    transform: translate3d(66px, -78px, 0) rotate(9.5deg) scale(0.93);
+  }
+
+  .hero-stack-deck:hover .hero-stack-slot-2 {
+    transform: translate3d(-60px, -84px, 0) rotate(-10deg) scale(0.91);
+  }
+}
+
+@keyframes hero-pill-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes hero-bell-ring {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(-14deg);
+  }
+  40% {
+    transform: rotate(12deg);
+  }
+  60% {
+    transform: rotate(-7deg);
+  }
+  80% {
+    transform: rotate(4deg);
+  }
+}
+
+.hero-pill-enter {
+  animation: hero-pill-enter 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.hero-bell-ring {
+  animation: hero-bell-ring 700ms ease-out 180ms 1 both;
+  transform-origin: top center;
+}
+
 /* Auth split panel: crisp architectural slant on desktop only. */
 @media (min-width: 1024px) {
   .auth-diagonal-panel {
@@ -493,7 +577,13 @@
 
 @media (prefers-reduced-motion: reduce) {
   .eureka-placeholder-in,
-  .auth-mark-settle {
+  .auth-mark-settle,
+  .hero-pill-enter,
+  .hero-bell-ring {
     animation: none;
+  }
+
+  .hero-stack-card {
+    transition: none;
   }
 }
