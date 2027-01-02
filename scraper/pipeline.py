@@ -80,6 +80,7 @@ DOMAIN_MIN_DELAY = float(os.getenv("DOMAIN_MIN_DELAY", "0.35"))
 MEDIA_ENABLED = os.getenv("MEDIA_ENABLED", "1").strip().lower() not in ("0", "false", "no", "off")
 MEDIA_ON_INGEST = os.getenv("MEDIA_ON_INGEST", "1").strip().lower() not in ("0", "false", "no", "off")
 MEDIA_TIMEOUT_S = float(os.getenv("MEDIA_TIMEOUT_S", "60"))
+DROP_FAILED_DRAFTS = os.getenv("DROP_FAILED_DRAFTS", "0").strip().lower() in ("1", "true", "yes", "on")
 TRIAGE_ENABLED = os.getenv("TRIAGE_ENABLED", "1").strip().lower() not in ("0", "false", "no", "off")
 DEEP_EXTRACT_ENABLED = os.getenv("DEEP_EXTRACT_ENABLED", "1").strip().lower() not in ("0", "false", "no", "off")
 DEEP_EXTRACT_PAGES = int(os.getenv("DEEP_EXTRACT_PAGES", "4"))
@@ -1282,6 +1283,23 @@ async def run_vetting(
                     "image_variants": {}, "organizer_logo_url": "", "logo_source": "",
                 })
                 core.log(f"  [media] skipped: {str(exc)[:100]} (UI fallback applies)")
+        # When DROP_FAILED_DRAFTS=1 (self-sustaining mode), do not insert
+        # opportunities that failed publication gates into Supabase as drafts.
+        if DROP_FAILED_DRAFTS and (force_draft or not would_publish):
+            drop_reasons = list(review.get("draft_reasons") or [])
+            if draft_reason_override and draft_reason_override not in drop_reasons:
+                drop_reasons.append(draft_reason_override)
+            drop_reason = ", ".join(str(r) for r in drop_reasons)[:300] or "failed publication gates"
+            stats["rejected"] += 1
+            metric["rejected"] = int(metric.get("rejected") or 0) + 1
+            _record_stage(stats, "POLICY_HOLD")
+            rejected_log.append({"url": url, "stage": "POLICY_HOLD", "reason": drop_reason[:200]})
+            core.log(f"  -> dropped (no draft queue: {drop_reason[:120]}) {str(opp.get('title'))[:70]}")
+            await _mark(
+                cand, "rejected", stage="POLICY_HOLD", reason=drop_reason[:400],
+                title=opp.get("title"), meta=_merge_candidate_meta(cand, {}),
+            )
+            return
         # Insert (or simulate in dry-run).
         opp_id = None
         if args.dry_run:
@@ -1876,31 +1894,68 @@ async def run_audit(
                     core.log(f"Audit: publish update failed: {str(exc)[:80]}")
             core.log(f"Audit: APPROVED + published {str(opp_new.get('title'))[:70]}")
         else:
-            stats["drafts"] = int(stats.get("drafts") or 0) + 1
-            if not args.dry_run:
-                try:
-                    draft_patch = {
-                        "published": False,
-                        "status": "draft",
-                        "draft_reason": draft_reason[:300],
-                        "evidence": opp_new.get("evidence") or {},
-                        "last_checked_at": now.isoformat(),
-                    }
+            if DROP_FAILED_DRAFTS:
+                stats["rejected"] = int(stats.get("rejected") or 0) + 1
+                archived_review = {
+                    **(opp_new.get("evidence") or {}).get("review", {}),
+                    "status": "archived",
+                    "draft_reasons": list(review.get("draft_reasons") or ["failed_publish_gate"]),
+                    "explanation": f"Auto-archived: failed publish gate ({draft_reason or 'policy'})"[:500],
+                }
+                opp_new["evidence"] = {
+                    **(opp_new.get("evidence") or {}),
+                    "review": archived_review,
+                }
+                if not args.dry_run:
                     try:
-                        supabase.table("opportunities").update(draft_patch).eq(
-                            "id", str(rec.get("opportunity_id"))
-                        ).execute()
-                    except Exception:  # status/draft_reason columns may be pending migration
-                        draft_patch.pop("status", None)
-                        draft_patch.pop("draft_reason", None)
-                        supabase.table("opportunities").update(draft_patch).eq(
-                            "id", str(rec.get("opportunity_id"))
-                        ).execute()
-                except Exception as exc:  # noqa: BLE001
-                    core.log(f"Audit: draft update failed: {str(exc)[:80]}")
-            core.log(
-                f"Audit: kept draft ({draft_reason}) {str(opp_new.get('title'))[:70]}"
-            )
+                        archive_patch = {
+                            "published": False,
+                            "status": "archived",
+                            "draft_reason": draft_reason[:300],
+                            "evidence": opp_new.get("evidence") or {},
+                            "last_checked_at": now.isoformat(),
+                        }
+                        try:
+                            supabase.table("opportunities").update(archive_patch).eq(
+                                "id", str(rec.get("opportunity_id"))
+                            ).execute()
+                        except Exception:  # status/draft_reason columns may be pending migration
+                            archive_patch.pop("status", None)
+                            archive_patch.pop("draft_reason", None)
+                            supabase.table("opportunities").update(archive_patch).eq(
+                                "id", str(rec.get("opportunity_id"))
+                            ).execute()
+                    except Exception as exc:  # noqa: BLE001
+                        core.log(f"Audit: archive update failed: {str(exc)[:80]}")
+                core.log(
+                    f"Audit: archived ({draft_reason}) {str(opp_new.get('title'))[:70]}"
+                )
+            else:
+                stats["drafts"] = int(stats.get("drafts") or 0) + 1
+                if not args.dry_run:
+                    try:
+                        draft_patch = {
+                            "published": False,
+                            "status": "draft",
+                            "draft_reason": draft_reason[:300],
+                            "evidence": opp_new.get("evidence") or {},
+                            "last_checked_at": now.isoformat(),
+                        }
+                        try:
+                            supabase.table("opportunities").update(draft_patch).eq(
+                                "id", str(rec.get("opportunity_id"))
+                            ).execute()
+                        except Exception:  # status/draft_reason columns may be pending migration
+                            draft_patch.pop("status", None)
+                            draft_patch.pop("draft_reason", None)
+                            supabase.table("opportunities").update(draft_patch).eq(
+                                "id", str(rec.get("opportunity_id"))
+                            ).execute()
+                    except Exception as exc:  # noqa: BLE001
+                        core.log(f"Audit: draft update failed: {str(exc)[:80]}")
+                core.log(
+                    f"Audit: kept draft ({draft_reason}) {str(opp_new.get('title'))[:70]}"
+                )
         store.patch_meta(rec.get("url") or "", rec.get("source") or "", meta)
 
     audited = 0

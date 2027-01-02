@@ -47,6 +47,7 @@ jobs:
           VET_BATCH_ITEM_CHARS: "7500"
           ENRICH_CONCURRENCY: "4"
           MEDIA_ON_INGEST: "0"
+          DROP_FAILED_DRAFTS: "1"
           GEMINI_THROTTLE_SECONDS: "3"
           GROQ_THROTTLE_SECONDS: "4"
           HEALTHCHECK_PING_URL: ${{ secrets.HEALTHCHECK_PING_URL }}

@@ -1,0 +1,91 @@
+name: Cleanup Existing Catalog
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Cleanup action to run"
+        required: true
+        type: choice
+        default: audit
+        options:
+          - audit
+          - quality_audit
+          - quality_details
+          - media
+      limit:
+        description: "Row limit (used by quality_details and media)"
+        required: false
+        default: "120"
+      dry_run:
+        description: "Preview only (do not modify database)"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cleanup-catalog
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          pip install -r scraper/requirements.txt
+          if [ "${{ github.event.inputs.mode }}" = "media" ]; then
+            python -m playwright install --with-deps chromium
+          fi
+
+      - name: Run catalog cleanup
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          TINYFISH_API_KEY: ${{ secrets.TINYFISH_API_KEY }}
+          CONTEXT_API_KEY: ${{ secrets.CONTEXT_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -o pipefail
+          MODE="${{ github.event.inputs.mode }}"
+          LIMIT="${{ github.event.inputs.limit || '120' }}"
+          DRY="${{ github.event.inputs.dry_run }}"
+          if [ "$MODE" = "audit" ]; then
+            python scraper/audit_catalog.py 2>&1 | tee cleanup.log
+          elif [ "$MODE" = "quality_audit" ]; then
+            FLAG="--dry-run"
+            if [ "$DRY" = "false" ]; then FLAG="--apply"; fi
+            python scraper/backfill_quality.py "$FLAG" --published-only --audit-only 2>&1 | tee cleanup.log
+          elif [ "$MODE" = "quality_details" ]; then
+            FLAG="--dry-run"
+            if [ "$DRY" = "false" ]; then FLAG="--apply"; fi
+            python scraper/backfill_quality.py "$FLAG" --published-only --details --limit "$LIMIT" 2>&1 | tee cleanup.log
+          elif [ "$MODE" = "media" ]; then
+            FLAG=""
+            if [ "$DRY" = "true" ]; then FLAG="--dry-run"; fi
+            python scraper/backfill_media.py $FLAG --concurrency 5 --limit "$LIMIT" 2>&1 | tee cleanup.log
+          fi
+
+      - name: Publish cleanup summary
+        if: always()
+        run: |
+          {
+            echo "## Eureka catalog cleanup (${{ github.event.inputs.mode }}, dry_run=${{ github.event.inputs.dry_run }})"
+            echo ''
+            echo '```'
+            tail -n 120 cleanup.log || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
