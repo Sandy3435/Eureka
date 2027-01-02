@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import AuthPromptModal from '../components/AuthPromptModal'
 import OpportunityCard from '../components/OpportunityCard'
@@ -512,6 +512,14 @@ function ClosingSoon() {
     }
   }, [])
 
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const scrollByCard = (direction: -1 | 1) => {
+    const el = scrollRef.current
+    if (!el) return
+    const amount = Math.max(300, Math.round(el.clientWidth * 0.8))
+    el.scrollBy({ left: direction * amount, behavior: 'smooth' })
+  }
+
   const marqueeOpps = useMemo(() => {
     return (opps ?? [])
       .slice()
@@ -549,31 +557,37 @@ function ClosingSoon() {
           <OpportunitySkeleton />
         </div>
       ) : marqueeOpps.length > 0 ? (
-        <div className="catalogue-marquee relative mt-8 overflow-hidden pb-16 xl:mt-[clamp(16px,2.8vw,40px)] xl:pb-[clamp(40px,7.5vw,112px)]">
+        <div className="group/scroll relative mt-8 pb-16 xl:mt-[clamp(16px,2.8vw,40px)] xl:pb-[clamp(40px,7.5vw,112px)]">
+          <button
+            type="button"
+            onClick={() => scrollByCard(-1)}
+            aria-label="Scroll opportunities left"
+            className="absolute left-3 top-[42%] z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-surface-container-lowest/95 text-primary shadow-md backdrop-blur-sm transition-opacity hover:bg-surface-container-lowest md:flex md:opacity-0 md:group-hover/scroll:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container"
+          >
+            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+              chevron_left
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollByCard(1)}
+            aria-label="Scroll opportunities right"
+            className="absolute right-3 top-[42%] z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-surface-container-lowest/95 text-primary shadow-md backdrop-blur-sm transition-opacity hover:bg-surface-container-lowest md:flex md:opacity-0 md:group-hover/scroll:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container"
+          >
+            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+              chevron_right
+            </span>
+          </button>
           <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r from-[#f6f8ff] to-transparent xl:w-[clamp(28px,5vw,72px)]"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-[#f6f8ff] to-transparent xl:w-[clamp(28px,5vw,72px)]"
-          />
-          <div className="catalogue-marquee-track flex w-max">
-            {[0, 1].map((copy) => (
+            ref={scrollRef}
+            className="no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth px-5 pb-2 xl:gap-6 xl:px-[max(32px,calc((100vw-1200px)/2+32px))]"
+          >
+            {marqueeOpps.map((opp) => (
               <div
-                key={copy}
-                aria-hidden={copy === 1 || undefined}
-                className="flex shrink-0 gap-4 pr-4 xl:gap-6 xl:pr-6"
+                key={opp.id}
+                className="w-[300px] shrink-0 snap-start sm:w-[340px] xl:w-[380px]"
               >
-                {marqueeOpps.map((opp) => (
-                  <div
-                    key={`${copy}-${opp.id}`}
-                    inert={copy === 1 ? true : undefined}
-                    className="w-[300px] shrink-0 sm:w-[340px] xl:w-[380px]"
-                  >
-                    <OpportunityCard opp={opp} onSave={openSavePrompt} />
-                  </div>
-                ))}
+                <OpportunityCard opp={opp} onSave={openSavePrompt} />
               </div>
             ))}
           </div>

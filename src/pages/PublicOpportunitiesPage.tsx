@@ -836,7 +836,7 @@ export default function PublicOpportunitiesPage() {
 
   const showChips = chips.length > 0
 
-  const quickCategories = QUICK_CATEGORY_IDS.map((id) => ({
+  const quickCategories = QUICK_CATEGORY_IDS.slice(0, 4).map((id) => ({
     id,
     label: labelFor(CATEGORY_OPTIONS, id),
   }))
@@ -969,8 +969,8 @@ export default function PublicOpportunitiesPage() {
               )}
             </div>
 
-            {/* Categories + quick filters + sort */}
-            <div className="relative z-20 mt-4 flex flex-wrap items-center justify-center gap-1.5">
+            {/* Categories + quick filters + sort (single straight line) */}
+            <div className="relative z-20 mt-4 flex flex-nowrap items-center justify-center gap-1.5">
               <button
                 ref={categoriesBtnRef}
                 type="button"
@@ -980,7 +980,7 @@ export default function PublicOpportunitiesPage() {
                 }}
                 aria-expanded={panelOpen}
                 aria-controls="discovery-filters"
-                className={`order-1 inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container ${
+                className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 text-[12px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container ${
                   panelOpen || activeFacetCount > 0
                     ? 'border-primary-container/40 bg-primary-fixed text-primary-container'
                     : 'border-line bg-surface-container-lowest text-on-surface hover:bg-surface-container-low'
@@ -1000,7 +1000,7 @@ export default function PublicOpportunitiesPage() {
                 </span>
               </button>
 
-              <div className="no-scrollbar order-3 flex w-full items-center justify-start gap-1 overflow-x-auto sm:order-2 sm:w-auto sm:flex-wrap sm:justify-center sm:overflow-visible">
+              <div className="no-scrollbar flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto">
                 {quickCategories.map((option) => {
                   const active = filters.categories.includes(option.id)
                   return (
@@ -1009,7 +1009,7 @@ export default function PublicOpportunitiesPage() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => toggleQuickCategory(option.id)}
-                      className={`inline-flex h-8 shrink-0 items-center rounded-md px-2.5 text-[12px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container ${
+                      className={`inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-md px-2.5 text-[12px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container ${
                         active
                           ? 'bg-primary-fixed text-primary-container'
                           : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
@@ -1021,7 +1021,7 @@ export default function PublicOpportunitiesPage() {
                 })}
               </div>
 
-              <div ref={sortWrapRef} className="relative order-2 sm:order-3">
+              <div ref={sortWrapRef} className="relative shrink-0">
                 <button
                   type="button"
                   onClick={() => {
