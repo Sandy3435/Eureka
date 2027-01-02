@@ -873,19 +873,12 @@ export default function OpportunityDetailView({
           className="rounded-xl bg-primary-container px-5 py-5 text-white sm:px-7 sm:py-5"
         >
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-            <div className="min-w-0">
-              <h2
-                id="mentorship-heading"
-                className="text-balance text-[16px] font-bold leading-snug tracking-[-0.02em] text-white sm:text-[18px]"
-              >
-                Learn how to develop a competitive application for this opportunity with Eureka sprints.
-              </h2>
-              {deadline.value && (
-                <p className="mt-1 text-[12px] font-medium text-white/80">
-                  {deadline.detail ? `${deadline.value} · ${deadline.detail}` : deadline.value}
-                </p>
-              )}
-            </div>
+            <h2
+              id="mentorship-heading"
+              className="text-balance text-[17px] font-bold leading-snug tracking-[-0.02em] text-white sm:text-[19px]"
+            >
+              Build a winning application with Eureka Sprints.
+            </h2>
             <Link
               to={user ? mentorshipNext : withNext('/signup', mentorshipNext)}
               onClick={() =>
@@ -898,7 +891,7 @@ export default function OpportunityDetailView({
               }
               className="inline-flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-white px-5 text-[13px] font-semibold text-primary-container transition-colors hover:bg-primary-fixed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
-              Register for free
+              Join a Sprint
               <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
                 arrow_forward
               </span>
