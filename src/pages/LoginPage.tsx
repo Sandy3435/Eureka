@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import Logo from '../components/Logo'
+import AuthSplitLayout from '../components/AuthSplitLayout'
 import { postAuthPath, withNext } from '../lib/navigation'
+
+const fieldClass =
+  'h-11 w-full rounded-lg border border-outline-variant bg-white px-3.5 text-[14px] text-on-surface transition-[border-color,box-shadow] placeholder:text-on-surface-variant/55 focus:border-primary-container focus:outline-none focus:ring-4 focus:ring-primary-container/12'
 
 export default function LoginPage() {
   const { user, login, requestPasswordReset } = useAuth()
@@ -11,6 +14,7 @@ export default function LoginPage() {
   const next = postAuthPath('login', searchParams.get('next'))
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -47,22 +51,29 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-5rem)] w-full max-w-[360px] flex-col justify-center pb-16">
-      <div className="mb-8">
-        <Link to="/" aria-label="Eureka home" className="w-fit">
-          <Logo size="md" withWordmark />
-        </Link>
-        <h1 className="mt-7 text-[28px] font-bold tracking-[-0.03em] text-on-surface">
+    <AuthSplitLayout
+      statementTitle={
+        <>
+          Right call.
+          <br />
+          Right guidance.
+        </>
+      }
+      statementBody="Track vetted scholarships, fellowships, and grants — and join focused Eureka Sprints when you are ready to submit."
+      footerNote="Admin or mentor? Use your access code during sign-up or from your profile."
+    >
+      <div>
+        <h1 className="text-[30px] font-semibold leading-[1.15] tracking-[-0.03em] text-on-surface">
           Welcome back
         </h1>
-        <p className="mt-1 text-[13px] leading-6 text-on-surface-variant">
+        <p className="mt-2 text-[14px] leading-6 text-on-surface-variant">
           Sign in to continue your applications.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-5">
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="email" className="text-[12px] font-medium text-on-surface">
+          <label htmlFor="email" className="text-[13px] font-medium text-on-surface">
             Email
           </label>
           <input
@@ -73,44 +84,62 @@ export default function LoginPage() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
-            className="h-10 w-full rounded-md border border-line bg-white px-3 text-[13px] text-on-surface transition-colors placeholder:text-on-surface-variant/50 focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-fixed"
+            className={fieldClass}
           />
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="password" className="text-[12px] font-medium text-on-surface">
-            Password
-          </label>
-          <input
-            id="password"
-            type="password"
-            required
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="••••••••"
-            className="h-10 w-full rounded-md border border-line bg-white px-3 text-[13px] text-on-surface transition-colors placeholder:text-on-surface-variant/50 focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-fixed"
-          />
-        </div>
-
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={handleForgot}
-            disabled={resetBusy}
-            className="-mt-1 text-[12px] font-medium text-primary-container transition-colors hover:text-primary disabled:opacity-60"
-          >
-            {resetBusy ? 'Sending…' : 'Forgot password?'}
-          </button>
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor="password" className="text-[13px] font-medium text-on-surface">
+              Password
+            </label>
+            <button
+              type="button"
+              onClick={handleForgot}
+              disabled={resetBusy}
+              className="rounded-sm text-[12px] font-medium text-primary-container transition-colors hover:text-[#004EC4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-container focus-visible:ring-offset-2 disabled:opacity-60"
+            >
+              {resetBusy ? 'Sending…' : 'Forgot password?'}
+            </button>
+          </div>
+          <div className="relative">
+            <input
+              id="password"
+              type={showPassword ? 'text' : 'password'}
+              required
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter your password"
+              className={`${fieldClass} pr-11`}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              aria-pressed={showPassword}
+              className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-on-surface-variant transition-colors hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-container"
+            >
+              <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
+                {showPassword ? 'visibility_off' : 'visibility'}
+              </span>
+            </button>
+          </div>
         </div>
 
         {error && (
-          <p className="rounded-md border border-error/15 bg-error-container px-3 py-2 text-[12px] text-on-error-container">
+          <p
+            role="alert"
+            className="rounded-lg border border-error/15 bg-error-container px-3.5 py-2.5 text-[13px] leading-5 text-on-error-container"
+          >
             {error}
           </p>
         )}
         {notice && (
-          <p className="rounded-md border border-secondary/20 bg-secondary-container px-3 py-2 text-[12px] text-on-secondary-container">
+          <p
+            role="status"
+            className="rounded-lg border border-secondary/20 bg-secondary-container px-3.5 py-2.5 text-[13px] leading-5 text-on-secondary-container"
+          >
             {notice}
           </p>
         )}
@@ -118,26 +147,21 @@ export default function LoginPage() {
         <button
           type="submit"
           disabled={submitting}
-          className="mt-1 flex h-10 w-full items-center justify-center rounded-md bg-primary-container text-[13px] font-medium text-white transition-opacity hover:opacity-95 disabled:opacity-60"
+          className="mt-1 flex h-11 w-full items-center justify-center rounded-lg bg-primary-container text-[14px] font-medium text-white transition-[background-color,transform] hover:bg-[#0052CC] active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-container focus-visible:ring-offset-2 disabled:opacity-60"
         >
           {submitting ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
 
-      <p className="mt-5 text-[12px] text-on-surface-variant">
+      <p className="mt-6 text-[13px] text-on-surface-variant">
         New here?{' '}
         <Link
           to={withNext('/signup', next !== '/' ? next : undefined)}
-          className="font-medium text-primary-container hover:text-primary"
+          className="rounded-sm font-medium text-primary-container hover:text-[#004EC4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-container focus-visible:ring-offset-2"
         >
           Create an account
         </Link>
       </p>
-
-      <p className="mt-10 text-[11px] leading-5 text-on-surface-variant/80">
-        Admin and mentor roles need an access code. You can enter it during sign-up or later
-        from your profile.
-      </p>
-    </div>
+    </AuthSplitLayout>
   )
 }
