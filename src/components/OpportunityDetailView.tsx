@@ -423,17 +423,6 @@ export default function OpportunityDetailView({
                 <p className="truncate text-[13px] font-semibold leading-5 text-on-surface">
                   {organizer}
                 </p>
-                <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-4 text-on-surface-variant">
-                  <span>{opportunityTypeLabel(opp)}</span>
-                  {opp.verifiedAt && (
-                    <span className="inline-flex items-center gap-1 text-secondary">
-                      <span className="material-symbols-outlined text-[13px]" aria-hidden="true">
-                        verified
-                      </span>
-                      Checked against official page
-                    </span>
-                  )}
-                </p>
               </div>
             </div>
 

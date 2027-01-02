@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   aboutText,
+  activityItems,
   ageRangeText,
   applicationSteps,
   benefitHeadline,
@@ -211,7 +212,25 @@ test('detail helpers preserve long informative content, approximate dates and co
   const longAbout = Array.from({ length: 17 }, (_, i) =>
     `This programme sentence number ${i + 1} explains the opportunity purpose and participation.`,
   ).join(' ')
-  assert.ok(wordCount(aboutText(opp({ about: longAbout }))) > 70)
+  const trimmedAbout = aboutText(opp({ about: longAbout }))
+  assert.ok(wordCount(trimmedAbout) <= 70)
+  assert.ok(trimmedAbout.endsWith('.'))
+
+  assert.deepEqual(
+    activityItems(
+      opp({
+        activities: [
+          'Application: Applicants must complete the official application form by the specified deadline.',
+          'After selection: Members provide practical advice to the Secretary-General.',
+          'After selection: Members collaborate with other young leaders.',
+        ],
+      }),
+    ),
+    [
+      'Members provide practical advice to the Secretary-General.',
+      'Members collaborate with other young leaders.',
+    ],
+  )
 
   const detailed = opp({
     benefits: [
