@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import EurekaMark from './EurekaMark'
 import type { Opportunity } from '../data/mockData'
 import {
+  type CategoryId,
   categoryPillLabel,
   daysLeft,
   effectiveCategory,
@@ -10,7 +11,11 @@ import {
   locationLabel,
 } from '../lib/discovery'
 import { fundingLabel } from '../lib/opportunityDetail'
-import { getCataloguePreview, peekPublishedOpportunities } from '../lib/store'
+import {
+  getCataloguePreview,
+  getPublishedOpportunities,
+  peekPublishedOpportunities,
+} from '../lib/store'
 import { withNext } from '../lib/navigation'
 
 type HeroOpportunity = {
@@ -96,51 +101,131 @@ function toHeroCard(opp: Opportunity, now: Date): HeroOpportunity {
   }
 }
 
+const PREFERRED_CATEGORIES: CategoryId[] = ['Award', 'Internship', 'Fellowship']
+const TARGET_DAY_HORIZONS = [0, 3, 8] as const
+
+const DAY_PERMUTATIONS: number[][] = [
+  [0, 1, 2],
+  [0, 2, 1],
+  [1, 0, 2],
+  [1, 2, 0],
+  [2, 0, 1],
+  [2, 1, 0],
+]
+
+function candidateCost(opp: Opportunity, targetDays: number, now: Date): number {
+  const remaining = daysLeft(opp.deadlineDate, now)
+  if (remaining === null || remaining < 0) return 1000
+  const dist = Math.abs(remaining - targetDays)
+  const titlePenalty = opp.title.length <= 64 ? 0 : 0.4
+  return dist + titlePenalty
+}
+
+function bestMatchForTarget(
+  pool: Opportunity[],
+  targetDays: number,
+  now: Date,
+  excludedIds: Set<string>,
+  usedDays: Set<number>,
+): Opportunity | null {
+  let best: Opportunity | null = null
+  let bestScore = Number.POSITIVE_INFINITY
+  for (const opp of pool) {
+    if (excludedIds.has(opp.id)) continue
+    const remaining = daysLeft(opp.deadlineDate, now)
+    const duplicateDayPenalty = remaining !== null && usedDays.has(remaining) ? 25 : 0
+    const score = candidateCost(opp, targetDays, now) + duplicateDayPenalty
+    if (score < bestScore) {
+      bestScore = score
+      best = opp
+    }
+  }
+  return best
+}
+
 /**
- * Pick up to 3 open, non-expired opportunities for the hero stack, prioritizing
- * upcoming real deadlines and distinct categories so the deck feels fresh.
+ * Pick 3 live, non-expired opportunities prioritizing Award, Internship, and
+ * Fellowship across varied real deadline horizons (~today, ~3 days, ~8 days).
+ * When an opportunity expires, the next best live match automatically replaces it.
  */
 function pickHeroOpportunities(list: Opportunity[], now: Date): HeroOpportunity[] {
   const open = getOpenOpportunities(list, now)
   if (open.length === 0) return []
 
-  const scored = [...open].sort((a, b) => {
+  const byCategory = PREFERRED_CATEGORIES.map((category) =>
+    open.filter((opp) => effectiveCategory(opp) === category),
+  )
+
+  // Try all 6 assignments of the 3 target day horizons (0, 3, 8) to the 3
+  // preferred categories so whichever category is closest to closing today
+  // takes the 0d slot, ~3d takes the 3d slot, and ~8d takes the 8d slot.
+  let bestAssignment: Opportunity[] = []
+  let bestTotalScore = Number.POSITIVE_INFINITY
+
+  for (const perm of DAY_PERMUTATIONS) {
+    const picked: Opportunity[] = []
+    const usedIds = new Set<string>()
+    const usedDays = new Set<number>()
+    let totalScore = 0
+
+    for (let i = 0; i < PREFERRED_CATEGORIES.length; i += 1) {
+      const target = TARGET_DAY_HORIZONS[perm[i]]
+      const match = bestMatchForTarget(byCategory[i], target, now, usedIds, usedDays)
+      if (!match) continue
+      const remaining = daysLeft(match.deadlineDate, now)
+      const duplicatePenalty = remaining !== null && usedDays.has(remaining) ? 25 : 0
+      totalScore += candidateCost(match, target, now) + duplicatePenalty
+      picked.push(match)
+      usedIds.add(match.id)
+      if (remaining !== null) usedDays.add(remaining)
+    }
+
+    // Prefer assignments that fill more preferred categories, then lowest score.
+    const combinedScore = totalScore - picked.length * 1000
+    if (combinedScore < bestTotalScore) {
+      bestTotalScore = combinedScore
+      bestAssignment = picked
+    }
+  }
+
+  // Fallback pass: if a preferred category currently has 0 open listings,
+  // fill remaining slots with any other open opportunity closest to the
+  // missing deadline horizon (avoiding duplicate day counts).
+  const finalIds = new Set(bestAssignment.map((o) => o.id))
+  const finalDays = new Set(
+    bestAssignment
+      .map((o) => daysLeft(o.deadlineDate, now))
+      .filter((d): d is number => d !== null),
+  )
+  const missingTargets = TARGET_DAY_HORIZONS.filter((t) =>
+    bestAssignment.every((o) => Math.abs((daysLeft(o.deadlineDate, now) ?? 999) - t) > 1),
+  )
+
+  for (const target of [...missingTargets, ...TARGET_DAY_HORIZONS]) {
+    if (bestAssignment.length >= MAX_HERO_CARDS) break
+    const match = bestMatchForTarget(open, target, now, finalIds, finalDays)
+    if (!match) break
+    bestAssignment.push(match)
+    finalIds.add(match.id)
+    const remaining = daysLeft(match.deadlineDate, now)
+    if (remaining !== null) finalDays.add(remaining)
+  }
+
+  // Order the 3 cards chronologically by real deadline (today -> ~3d -> ~8d).
+  finalOrderSort(bestAssignment, now)
+
+  return bestAssignment.map((opp) => toHeroCard(opp, now))
+}
+
+function finalOrderSort(list: Opportunity[], now: Date): void {
+  list.sort((a, b) => {
     const da = daysLeft(a.deadlineDate, now)
     const db = daysLeft(b.deadlineDate, now)
-    // Prefer opportunities with a real upcoming deadline (soonest first),
-    // then rolling deadlines, keeping concise titles slightly higher.
-    const aHasDate = da !== null && da >= 0 ? 0 : 1
-    const bHasDate = db !== null && db >= 0 ? 0 : 1
-    if (aHasDate !== bHasDate) return aHasDate - bHasDate
-    if (aHasDate === 0 && da !== null && db !== null && da !== db) return da - db
-    const aLen = a.title.length <= 64 ? 0 : 1
-    const bLen = b.title.length <= 64 ? 0 : 1
-    return aLen - bLen
+    if (da === null && db === null) return 0
+    if (da === null) return 1
+    if (db === null) return -1
+    return da - db
   })
-
-  const picked: Opportunity[] = []
-  const seenCategories = new Set<string>()
-  const seenIds = new Set<string>()
-
-  // First pass: distinct categories with clean titles.
-  for (const opp of scored) {
-    if (picked.length >= MAX_HERO_CARDS) break
-    const cat = effectiveCategory(opp) ?? opp.category ?? ''
-    if (seenIds.has(opp.id) || (cat && seenCategories.has(cat))) continue
-    picked.push(opp)
-    seenIds.add(opp.id)
-    if (cat) seenCategories.add(cat)
-  }
-
-  // Second pass: fill remaining slots with any other open opportunities.
-  for (const opp of scored) {
-    if (picked.length >= MAX_HERO_CARDS) break
-    if (seenIds.has(opp.id)) continue
-    picked.push(opp)
-    seenIds.add(opp.id)
-  }
-
-  return picked.map((opp) => toHeroCard(opp, now))
 }
 
 /**
@@ -158,9 +243,17 @@ export default function HeroOpportunityStack() {
 
   useEffect(() => {
     let alive = true
-    getCataloguePreview(20)
+    // Load preview immediately for fast paint, then widen to the full live
+    // published catalogue so Award, Internship, and Fellowship horizons
+    // (closing today, ~3 days, ~8 days) are always well populated.
+    getCataloguePreview(60)
       .then((list) => {
-        if (alive) setRawOpps(list)
+        if (alive && list.length > 0) setRawOpps((prev) => prev && prev.length > list.length ? prev : list)
+      })
+      .catch(() => undefined)
+    getPublishedOpportunities()
+      .then((fullList) => {
+        if (alive && fullList.length > 0) setRawOpps(fullList)
       })
       .catch(() => {
         if (alive) setRawOpps((prev) => prev ?? [])
