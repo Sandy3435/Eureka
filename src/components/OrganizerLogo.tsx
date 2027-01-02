@@ -22,7 +22,25 @@ const ICON_SIZE = {
   lg: 'text-[30px]',
 } as const
 
-/** Organiser logo with an initials fallback; never shows a broken image. */
+const FALLBACK_TONES = [
+  'bg-primary-fixed text-primary-container',
+  'bg-[#e8f0fe] text-[#174ea6]',
+  'bg-[#e6f4ea] text-[#137333]',
+  'bg-[#fef3e0] text-[#b06000]',
+  'bg-[#eef2ff] text-[#3730a3]',
+  'bg-[#e6f7f7] text-[#0f766e]',
+] as const
+
+function toneForOrganizer(name: string): string {
+  let hash = 2166136261
+  for (let i = 0; i < name.length; i += 1) {
+    hash ^= name.charCodeAt(i)
+    hash = Math.imul(hash, 16777619)
+  }
+  return FALLBACK_TONES[Math.abs(hash) % FALLBACK_TONES.length]
+}
+
+/** Organiser logo with a distinctive initials fallback; never shows a broken image. */
 export default function OrganizerLogo({ opp, size = 'md', className = '' }: OrganizerLogoProps) {
   const name = organizerName(opp)
   const src = organizerLogo(opp)
@@ -35,10 +53,9 @@ export default function OrganizerLogo({ opp, size = 'md', className = '' }: Orga
   }, [src])
 
   useEffect(() => {
-    // Never let a slow/blocked external logo delay the page: fall back to
-    // clean initials after a short timeout and cancel the request.
+    // Give slow university/NGO hosts enough time before falling back to initials.
     if (!src || loaded || failed) return
-    const timer = window.setTimeout(() => setFailed(true), 2000)
+    const timer = window.setTimeout(() => setFailed(true), 4500)
     return () => window.clearTimeout(timer)
   }, [src, loaded, failed])
 
@@ -56,9 +73,10 @@ export default function OrganizerLogo({ opp, size = 'md', className = '' }: Orga
           onLoad={(event) => {
             const img = event.currentTarget
             const isVector = /\.svg(\?|$)/i.test(src) || src.startsWith('data:image/svg')
-            // Avoid blowing up a 16px/32px favicon into a blurry chip; show the
-            // clean initials fallback instead (stored official logos are >=128px).
-            if (!isVector && img.naturalWidth > 0 && img.naturalWidth < 48) {
+            // Avoid blowing up tiny 16px favicons into a blurry chip, while keeping
+            // crisp >=24px official icons (32x32 PNG/ICO used by many universities/NGOs).
+            const minWidth = size === 'lg' ? 40 : 24
+            if (!isVector && img.naturalWidth > 0 && img.naturalWidth < minWidth) {
               setFailed(true)
             } else {
               setLoaded(true)
@@ -74,7 +92,7 @@ export default function OrganizerLogo({ opp, size = 'md', className = '' }: Orga
   return (
     <span
       aria-hidden="true"
-      className={`flex shrink-0 items-center justify-center bg-primary-fixed font-semibold tracking-[0.02em] text-primary-container ${SIZE_CLASS[size]} ${className}`}
+      className={`flex shrink-0 items-center justify-center font-semibold tracking-[0.02em] ${toneForOrganizer(name)} ${SIZE_CLASS[size]} ${className}`}
     >
       {organizerInitials(name)}
     </span>
