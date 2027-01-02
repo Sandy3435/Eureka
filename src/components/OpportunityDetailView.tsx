@@ -476,9 +476,9 @@ export default function OpportunityDetailView({
                   to={signInToApplyPath}
                   className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-primary-container px-5 text-[13px] font-semibold text-white transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container"
                 >
-                  Sign in to apply
+                  Apply
                   <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
-                    login
+                    arrow_outward
                   </span>
                 </Link>
               ) : applyUrl ? (
@@ -1045,9 +1045,9 @@ export default function OpportunityDetailView({
             to={signInToApplyPath}
             className="flex h-11 w-full items-center justify-center gap-1.5 rounded-md bg-primary-container px-4 text-[13px] font-semibold text-white transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container"
           >
-            Sign in to apply
+            Apply
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              login
+              arrow_outward
             </span>
           </Link>
         </div>
