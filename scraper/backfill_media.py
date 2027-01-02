@@ -220,7 +220,24 @@ def needs_media(row: dict, *, force: bool = False) -> bool:
     if source in ("stock", "monogram", "listing", "official", ""):
         return True
     managed = _is_managed_url(url)
-    if managed and status in ("ready", "fallback") and source in ("og_image", "json_ld", "content_img", "logo_card"):
+    stock_enabled = bool(
+        os.getenv("PEXELS_API_KEY", "").strip()
+        or os.getenv("UNSPLASH_ACCESS_KEY", "").strip()
+        or os.getenv("PIXABAY_API_KEY", "").strip()
+        or os.getenv("ENABLE_COMMONS_FALLBACK", "0").strip().lower() in ("1", "true", "yes", "on")
+    )
+    done_sources = (
+        "og_image",
+        "json_ld",
+        "content_img",
+        "pexels",
+        "unsplash",
+        "pixabay",
+        "wikimedia_commons",
+    )
+    if not stock_enabled:
+        done_sources = (*done_sources, "logo_card")
+    if managed and status in ("ready", "fallback") and source in done_sources:
         # Also repair missing or legacy (non-strict) organiser logos.
         logo_source = str(row.get("logo_source") or "").strip().lower()
         if not logo_source:
