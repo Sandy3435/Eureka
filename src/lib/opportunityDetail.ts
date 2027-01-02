@@ -146,7 +146,18 @@ export function aboutText(opp: Opportunity): string {
         .replace(/\s+\b(?:and|or|but|with|for|from|to|of|in|on|at|by|the|a|an|as)\b\s*$/i, '')
     }
   }
-  return limitWords(text, 160)
+  const capped = limitWords(text, 70)
+  // If we trimmed past the end of the original text, prefer ending cleanly at
+  // the last complete sentence boundary within the 70-word budget.
+  if (capped.length < text.length && !/[.!?]["')\]]?$/.test(capped)) {
+    const lastStop = Math.max(
+      capped.lastIndexOf('. '),
+      capped.lastIndexOf('! '),
+      capped.lastIndexOf('? '),
+    )
+    if (lastStop > 40) return capped.slice(0, lastStop + 1).trim()
+  }
+  return capped
 }
 
 /* -------------------------------------------------------------------------- */
@@ -315,11 +326,18 @@ export function benefitItems(opp: Opportunity): string[] {
 
 export function activityItems(opp: Opportunity): string[] {
   const seen = new Set<string>()
+  const rawList = nonEmptyStrings(opp.activities).filter((raw) => {
+    if (raw.split(' ').length > MAX_DETAIL_WORDS) return false
+    if (/^(?:video|research|online|application|final)\s+interview$/i.test(raw.trim())) return false
+    return true
+  })
+  const postSelection = rawList.filter((raw) => !/^\s*application\s*:/i.test(raw))
+  const chosen = postSelection.length > 0 ? postSelection : rawList
   const out: string[] = []
-  for (const raw of nonEmptyStrings(opp.activities)) {
-    if (raw.split(' ').length > MAX_DETAIL_WORDS) continue
-    if (/^(?:video|research|online|application|final)\s+interview$/i.test(raw.trim())) continue
-    const item = capitaliseFirst(raw)
+  for (const raw of chosen) {
+    const cleaned = raw.replace(/^\s*(?:after\s+selection|application)\s*:\s*/i, '').trim()
+    if (!cleaned) continue
+    const item = capitaliseFirst(cleaned)
     const key = item.toLowerCase()
     if (seen.has(key)) continue
     seen.add(key)
