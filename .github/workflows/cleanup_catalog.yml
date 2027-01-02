@@ -13,6 +13,7 @@ on:
           - quality_audit
           - quality_details
           - media
+          - purge_aggregators
       limit:
         description: "Row limit (used by quality_details and media)"
         required: false
@@ -77,6 +78,10 @@ jobs:
             FLAG=""
             if [ "$DRY" = "true" ]; then FLAG="--dry-run"; fi
             python scraper/backfill_media.py $FLAG --concurrency 5 --limit "$LIMIT" 2>&1 | tee cleanup.log
+          elif [ "$MODE" = "purge_aggregators" ]; then
+            FLAG=""
+            if [ "$DRY" = "true" ]; then FLAG="--dry-run"; fi
+            python scraper/recheck.py --purge-aggregators $FLAG 2>&1 | tee cleanup.log
           fi
 
       - name: Publish cleanup summary

@@ -321,14 +321,66 @@ def recheck_row(supabase, vetter, row: dict, today: str, now: datetime.datetime,
     return "refreshed"
 
 
+def purge_aggregator_rows(supabase, *, dry_run: bool = False) -> int:
+    """Immediately archive every published row whose application_link points to
+    an aggregator/third-party directory or hub (without waiting for next_recheck_at)."""
+    checked = 0
+    archived = 0
+    offset = 0
+    page_size = 500
+    while True:
+        res = (
+            supabase.table("opportunities")
+            .select("id,title,application_link,source_url,evidence")
+            .eq("published", True)
+            .range(offset, offset + page_size - 1)
+            .execute()
+        )
+        batch = res.data or []
+        if not batch:
+            break
+        for row in batch:
+            checked += 1
+            app_link = str(row.get("application_link") or "").strip()
+            if app_link and (main.is_aggregator(app_link) or main.is_known_hub(app_link)):
+                archived += 1
+                main.log(f"  PURGE aggregator link: {str(row.get('title'))[:70]} :: {app_link[:90]}")
+                if not dry_run:
+                    _unpublish(
+                        supabase,
+                        row,
+                        "application_link points to third-party aggregator",
+                        status="archived",
+                        review={
+                            **_draft_review(
+                                row,
+                                "broken_or_missing_website",
+                                "Application link pointed to a third-party aggregator rather than an official page.",
+                            ),
+                            "status": "archived",
+                        },
+                    )
+        if len(batch) < page_size:
+            break
+        offset += page_size
+    main.log("PURGE_AGGREGATORS_STATUS " + json.dumps({
+        "checked": checked, "archived": archived, "dry_run": bool(dry_run),
+    }))
+    return archived
+
+
 def main_entry(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Re-verify published Eureka opportunities")
     parser.add_argument("--limit", type=int, default=80)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--purge-aggregators", action="store_true")
     args = parser.parse_args(argv)
 
     main.log("Eureka recheck: link health, expiry and rolling-cycle re-verification")
     supabase = main.get_supabase()
+    if args.purge_aggregators:
+        purge_aggregator_rows(supabase, dry_run=bool(args.dry_run))
+        return 0
     today = main.today_utc()
     now = datetime.datetime.now(datetime.timezone.utc)
 
