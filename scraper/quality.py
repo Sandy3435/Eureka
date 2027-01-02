@@ -796,8 +796,12 @@ def screen_eligibility(
             if isinstance((opp.get("evidence") or {}).get("eligibility"), dict) else ""),
         " ".join(notes), str(opp.get("instructions") or "")[:2000], text[:60_000],
     ])
+    page_elig_sentences = _eligibility_page_sentences(text)
+    validation_corpus = focus_corpus + (
+        "\n" + " ".join(page_elig_sentences) if page_elig_sentences else ""
+    )
     institutional = _validated_institution_restrictions(
-        regex_names + explicit_names, focus_corpus, regex_names=regex_names
+        regex_names + explicit_names, validation_corpus, regex_names=regex_names
     )
     not_student_level = _has_not_student_level(focus_corpus, text)
     generic_restriction = bool(_GENERIC_INSTITUTION_PHRASES.search(corpus)) or bool(

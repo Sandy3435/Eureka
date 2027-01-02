@@ -11,8 +11,12 @@ import {
   CATEGORY_OPTIONS,
   COLLECTION_LABELS,
   DEADLINE_OPTIONS,
+  DISCOVERY_PREVIEW_COUNT,
   FUNDING_OPTIONS,
   MAX_ALL_OPPORTUNITIES,
+  MAX_CLOSING_SOON_OPPORTUNITIES,
+  MAX_FEATURED_OPPORTUNITIES,
+  MAX_RECENTLY_ADDED_OPPORTUNITIES,
   QUICK_CATEGORY_IDS,
   SORT_OPTIONS,
   allOpportunities,
@@ -34,7 +38,14 @@ import type {
   FundingId,
   SortId,
 } from '../lib/discovery'
-import { getPublishedOpportunities, peekPublishedOpportunities } from '../lib/store'
+import {
+  getClosingSoonOpportunities,
+  getFeaturedOpportunities,
+  getPublishedCatalogCount,
+  getPublishedOpportunities,
+  getRecentlyAddedOpportunities,
+  peekPublishedOpportunities,
+} from '../lib/store'
 import { trackEvent } from '../lib/analytics'
 import { rememberDiscoveryUrl } from '../lib/navigation'
 import { clearPendingSave, queuePendingSave } from '../lib/pendingAction'
@@ -465,6 +476,10 @@ export default function PublicOpportunitiesPage() {
   }, [location.pathname, location.search])
 
   const [opps, setOpps] = useState<Opportunity[]>(() => peekPublishedOpportunities() ?? [])
+  const [featuredPool, setFeaturedPool] = useState<Opportunity[]>([])
+  const [closingPool, setClosingPool] = useState<Opportunity[]>([])
+  const [recentPool, setRecentPool] = useState<Opportunity[]>([])
+  const [serverOpenCount, setServerOpenCount] = useState<number | null>(null)
   const [loading, setLoading] = useState(() => peekPublishedOpportunities() === null)
   const [queryInput, setQueryInput] = useState(filters.q)
   const [panelOpen, setPanelOpen] = useState(false)
@@ -501,7 +516,29 @@ export default function PublicOpportunitiesPage() {
       'Search verified scholarships, fellowships, internships, grants, conferences and exchanges open to students and young leaders.'
 
     let alive = true
-    getPublishedOpportunities()
+    const curatedPromise = Promise.allSettled([
+      getFeaturedOpportunities(MAX_FEATURED_OPPORTUNITIES),
+      getClosingSoonOpportunities(MAX_CLOSING_SOON_OPPORTUNITIES),
+      getRecentlyAddedOpportunities(MAX_RECENTLY_ADDED_OPPORTUNITIES),
+      getPublishedCatalogCount(),
+    ]).then(([featRes, closeRes, recRes, countRes]) => {
+      if (!alive) return
+      if (featRes.status === 'fulfilled') setFeaturedPool(featRes.value)
+      if (closeRes.status === 'fulfilled') setClosingPool(closeRes.value)
+      if (recRes.status === 'fulfilled') setRecentPool(recRes.value)
+      if (countRes.status === 'fulfilled' && countRes.value > 0) {
+        setServerOpenCount(countRes.value)
+      }
+      if (
+        (featRes.status === 'fulfilled' && featRes.value.length > 0) ||
+        (closeRes.status === 'fulfilled' && closeRes.value.length > 0) ||
+        (recRes.status === 'fulfilled' && recRes.value.length > 0)
+      ) {
+        setLoading(false)
+      }
+    })
+
+    const fullPromise = getPublishedOpportunities()
       .then((rows) => {
         if (!alive) return
         setOpps(rows)
@@ -515,9 +552,10 @@ export default function PublicOpportunitiesPage() {
       .catch(() => {
         if (alive) setOpps([])
       })
-      .finally(() => {
-        if (alive) setLoading(false)
-      })
+
+    Promise.allSettled([curatedPromise, fullPromise]).finally(() => {
+      if (alive) setLoading(false)
+    })
     return () => {
       alive = false
     }
@@ -703,16 +741,44 @@ export default function PublicOpportunitiesPage() {
     [opps, filters, now],
   )
 
-  const collections = useMemo(() => splitCollections(opps, now), [opps, now])
+  const collectionBase = useMemo(() => {
+    const byId = new Map<string, Opportunity>()
+    for (const row of opps) byId.set(row.id, row)
+    for (const row of featuredPool) if (!byId.has(row.id)) byId.set(row.id, row)
+    for (const row of closingPool) if (!byId.has(row.id)) byId.set(row.id, row)
+    for (const row of recentPool) if (!byId.has(row.id)) byId.set(row.id, row)
+    return Array.from(byId.values())
+  }, [opps, featuredPool, closingPool, recentPool])
+
+  const collections = useMemo(() => {
+    const derived = splitCollections(collectionBase, now)
+    return {
+      featured:
+        featuredPool.length > 0
+          ? splitCollections(featuredPool, now).featured
+          : derived.featured,
+      closingSoon:
+        closingPool.length > 0
+          ? splitCollections(closingPool, now).closingSoon
+          : derived.closingSoon,
+      recentlyAdded:
+        recentPool.length > 0
+          ? splitCollections(recentPool, now).recentlyAdded
+          : derived.recentlyAdded,
+    }
+  }, [collectionBase, featuredPool, closingPool, recentPool, now])
   const allOpen = useMemo(
-    () => allOpportunities(opps, { sort: filters.sort }, now),
-    [opps, filters.sort, now],
+    () => allOpportunities(collectionBase, { sort: filters.sort }, now),
+    [collectionBase, filters.sort, now],
   )
-  const allOpenCount = useMemo(() => countOpenOpportunities(opps, now), [opps, now])
+  const allOpenCount = useMemo(
+    () => Math.max(countOpenOpportunities(collectionBase, now), serverOpenCount ?? 0),
+    [collectionBase, serverOpenCount, now],
+  )
 
   const collectionResults = useMemo(
-    () => (filters.collection ? getCollectionResults(opps, filters, now) : []),
-    [opps, filters, now],
+    () => (filters.collection ? getCollectionResults(collectionBase, filters, now) : []),
+    [collectionBase, filters, now],
   )
 
   const placeholder = useRotatingPlaceholder(queryInput.length === 0)
@@ -784,7 +850,8 @@ export default function PublicOpportunitiesPage() {
   const lockAllTiles =
     allOpenCount > MAX_ALL_OPPORTUNITIES && allPageData.page === allPageData.totalPages
   const lockCollectionTiles =
-    collectionPageData.total >= MAX_ALL_OPPORTUNITIES &&
+    filters.collection === 'all' &&
+    allOpenCount > MAX_ALL_OPPORTUNITIES &&
     collectionPageData.page === collectionPageData.totalPages
   const collectionDisplayCount =
     filters.collection === 'all' && !hasActiveCriteria(filters)
@@ -1156,7 +1223,7 @@ export default function PublicOpportunitiesPage() {
                       count={collections.featured.length}
                       onShowAll={() => openCollection('featured')}
                     />
-                    {collections.featured.length >= 4 ? (
+                    {collections.featured.length >= DISCOVERY_PREVIEW_COUNT ? (
                       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                         <OpportunityCard
                           opp={collections.featured[0]}
@@ -1165,7 +1232,7 @@ export default function PublicOpportunitiesPage() {
                           onOpen={trackOpportunityOpen}
                         />
                         <div className="flex flex-col gap-4">
-                          {collections.featured.slice(1, 4).map((opp) => (
+                          {collections.featured.slice(1, DISCOVERY_PREVIEW_COUNT).map((opp) => (
                             <OpportunityCard
                               key={opp.id}
                               opp={opp}
@@ -1177,7 +1244,7 @@ export default function PublicOpportunitiesPage() {
                         </div>
                       </div>
                     ) : (
-                      renderGrid(collections.featured.slice(0, 4), 'lg:grid-cols-4', true)
+                      renderGrid(collections.featured.slice(0, DISCOVERY_PREVIEW_COUNT), 'lg:grid-cols-4', true)
                     )}
                   </section>
                 )}
@@ -1189,7 +1256,7 @@ export default function PublicOpportunitiesPage() {
                       count={collections.closingSoon.length}
                       onShowAll={() => openCollection('closing')}
                     />
-                    {renderGrid(collections.closingSoon.slice(0, 4), 'lg:grid-cols-4', true)}
+                    {renderGrid(collections.closingSoon.slice(0, DISCOVERY_PREVIEW_COUNT), 'lg:grid-cols-4', true)}
                   </section>
                 )}
 
@@ -1200,7 +1267,7 @@ export default function PublicOpportunitiesPage() {
                       count={collections.recentlyAdded.length}
                       onShowAll={() => openCollection('recent')}
                     />
-                    {renderGrid(collections.recentlyAdded.slice(0, 4), 'lg:grid-cols-4', true)}
+                    {renderGrid(collections.recentlyAdded.slice(0, DISCOVERY_PREVIEW_COUNT), 'lg:grid-cols-4', true)}
                   </section>
                 )}
 

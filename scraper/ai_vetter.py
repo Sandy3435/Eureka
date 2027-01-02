@@ -99,8 +99,8 @@ Include all five skepticism keys as booleans."""
 
 RETRYABLE_CODES = (429, 503)
 BACKOFF_SECONDS = 3
-THROTTLE_SECONDS = float(os.getenv("GEMINI_THROTTLE_SECONDS", "6"))
-GROQ_THROTTLE_SECONDS = float(os.getenv("GROQ_THROTTLE_SECONDS", "8"))
+THROTTLE_SECONDS = float(os.getenv("GEMINI_THROTTLE_SECONDS", "3"))
+GROQ_THROTTLE_SECONDS = float(os.getenv("GROQ_THROTTLE_SECONDS", "4"))
 MAX_ATTEMPTS = 2
 GEMINI_TIMEOUT_MS = int(os.getenv("GEMINI_TIMEOUT_MS", "20000"))
 GROQ_TIMEOUT_S = float(os.getenv("GROQ_TIMEOUT_S", "25"))
@@ -204,8 +204,8 @@ class Vetter:
         self._gemini_down = False     # kept for backward-compatible attributes
         self._groq_down = False
 
-        self.batch_size = max(1, min(10, int(os.getenv("VET_BATCH_SIZE", "5"))))
-        self.batch_item_chars = int(os.getenv("VET_BATCH_ITEM_CHARS", "3500"))
+        self.batch_size = max(1, min(15, int(os.getenv("VET_BATCH_SIZE", "8"))))
+        self.batch_item_chars = int(os.getenv("VET_BATCH_ITEM_CHARS", "5500"))
         self.single_item_chars = int(os.getenv("VET_SINGLE_ITEM_CHARS", "9000"))
         self.groq_batch_size = max(1, min(4, int(os.getenv("GROQ_BATCH_SIZE", "2"))))
         self.groq_item_chars = int(os.getenv("GROQ_ITEM_CHARS", "2200"))
@@ -270,6 +270,18 @@ class Vetter:
     def available(self) -> bool:
         """True when at least one provider has a model that is not cooling down."""
         return self._gemini_available_now() or self._groq_available_now()
+
+    def soonest_cooldown_seconds(self) -> float | None:
+        """Seconds until any configured model leaves cooldown, or None if none configured."""
+        now = time.monotonic()
+        waits: list[float] = []
+        if self.gemini is not None:
+            for m in self.model_chain:
+                waits.append(max(0.0, self._model_cooldowns.get(m, 0.0) - now))
+        if self.groq is not None:
+            for m in self.groq_models:
+                waits.append(max(0.0, self._groq_cooldowns.get(m, 0.0) - now))
+        return min(waits) if waits else None
 
     # -- low-level calls --------------------------------------------------------
     def probe(self) -> None:

@@ -62,6 +62,8 @@ except Exception:  # noqa: BLE001
 MAX_RUN_SECONDS = int(os.getenv("MAX_RUN_SECONDS", "900"))
 DISCOVERY_MAX_SECONDS = int(os.getenv("DISCOVERY_MAX_SECONDS", "300"))
 VET_MAX_SECONDS = int(os.getenv("VET_MAX_SECONDS", "900"))
+FETCH_BATCH_SIZE = max(1, int(os.getenv("FETCH_BATCH_SIZE", "15")))
+ENRICH_CONCURRENCY = max(1, int(os.getenv("ENRICH_CONCURRENCY", "4")))
 MAX_NEW_CANDIDATES = int(os.getenv("MAX_NEW_CANDIDATES", "1500"))
 MAX_QUEUE_LOAD = int(os.getenv("MAX_QUEUE_LOAD", "600"))
 MAX_SOURCES_PER_RUN = int(os.getenv("MAX_SOURCES_PER_RUN", "80"))
@@ -210,7 +212,7 @@ class DiscoveryDedup:
                 if skip:
                     return f"history:{skip}"[:80]
             ext = str(cand.external_id or "")
-            if ext and (ext in self.history_external or ext in self.history_external):
+            if ext and ext in self.history_external:
                 return "external_id"
             if ext and ext in self.run_external:
                 return "external_id_run"
@@ -606,23 +608,28 @@ async def fetch_candidate_page(fetcher: AsyncFetcher, cand: dict) -> dict:
         except Exception:  # noqa: BLE001
             page = None
     if page is None and MANAGED_FALLBACK:
-        try:
-            fallback = await asyncio.wait_for(asyncio.to_thread(core.scrape, url), 75.0)
-        except Exception as exc:  # noqa: BLE001
-            fallback = {"error": str(exc)[:100]}
-        if fallback and not fallback.get("error") and len(fallback.get("text") or "") >= 100:
-            text = content.clean_page_text(fallback.get("text") or "")
-            page = {
-                "url": fallback.get("url") or url,
-                "title": fallback.get("title") or title,
-                "text": text,
-                "links": list(dict.fromkeys((fallback.get("links") or []) + meta_links)),
-                "site_name": fallback.get("site_name") or "",
-                "image": fallback.get("image") or "",
-                "image_alt": fallback.get("image_alt") or "",
-                "logo": fallback.get("logo") or "",
-                "from_stored": False, "error": None,
-            }
+        skip_fallback = (
+            r.get("status") in (404, 410)
+            or r.get("error") in ("robots_disallowed", "unsafe URL")
+        )
+        if not skip_fallback:
+            try:
+                fallback = await asyncio.wait_for(asyncio.to_thread(core.scrape, url), 35.0)
+            except Exception as exc:  # noqa: BLE001
+                fallback = {"error": str(exc)[:100]}
+            if fallback and not fallback.get("error") and len(fallback.get("text") or "") >= 100:
+                text = content.clean_page_text(fallback.get("text") or "")
+                page = {
+                    "url": fallback.get("url") or url,
+                    "title": fallback.get("title") or title,
+                    "text": text,
+                    "links": list(dict.fromkeys((fallback.get("links") or []) + meta_links)),
+                    "site_name": fallback.get("site_name") or "",
+                    "image": fallback.get("image") or "",
+                    "image_alt": fallback.get("image_alt") or "",
+                    "logo": fallback.get("logo") or "",
+                    "from_stored": False, "error": None,
+                }
     if page is None and stored and len(stored) >= 120:
         page = {
             "url": url, "title": title, "text": stored, "links": meta_links,
@@ -642,21 +649,27 @@ async def fetch_candidate_page(fetcher: AsyncFetcher, cand: dict) -> dict:
 
 
 async def _inspect_app_link(app_link: str) -> dict:
-    try:
-        res = await asyncio.wait_for(
-            asyncio.to_thread(webfetch.inspect_url, app_link, core.UA), 20.0
-        )
-        if not isinstance(res, dict):
-            res = {"ok": True, "final_url": app_link, "error": "inspect empty"}
-        res.setdefault("image", "")
-        res.setdefault("image_alt", "")
-        res.setdefault("logo", "")
-        return res
-    except Exception as exc:  # noqa: BLE001
-        return {
-            "ok": True, "final_url": app_link, "error": f"inspect timeout/error: {str(exc)[:80]}",
-            "image": "", "image_alt": "", "logo": "",
-        }
+    last_err = "inspect empty"
+    for attempt in range(2):
+        try:
+            res = await asyncio.wait_for(
+                asyncio.to_thread(webfetch.inspect_url, app_link, core.UA), 20.0
+            )
+            if isinstance(res, dict):
+                res.setdefault("image", "")
+                res.setdefault("image_alt", "")
+                res.setdefault("logo", "")
+                return res
+            last_err = "inspect empty"
+        except Exception as exc:  # noqa: BLE001
+            last_err = f"inspect timeout/error: {str(exc)[:80]}"
+        if attempt == 0:
+            await asyncio.sleep(1.0)
+    # Fail closed: never treat an unreachable/errored application link as healthy.
+    return {
+        "ok": False, "final_url": app_link, "error": last_err,
+        "image": "", "image_alt": "", "logo": "",
+    }
 
 
 # ----------------------------------------------------------------- vetting stage
@@ -697,6 +710,7 @@ async def run_vetting(
     safety_cap = int(os.getenv("VET_CANDIDATE_CAP", str(max(300, (limit or 100) * 4))))
     approved_this_run = 0
     vetted_since_check = 0
+    cooldown_waits = 0
     idx = 0
 
     async def _queue_unpacked(urls: list[str], parent: dict, kind: str) -> int:
@@ -832,8 +846,11 @@ async def run_vetting(
         gate = audit_result["gate"]
         # Eligibility/funding exclusions are re-checked after following the
         # organiser's official pages/app form; do not reject on a short listing
-        # snippet before that deeper verification has run.
+        # snippet before that deeper verification has run, EXCEPT keep the
+        # rejection pending so timeouts/missing official pages enforce it.
+        deferred_reject: tuple[str, str] | None = None
         if DEEP_EXTRACT_ENABLED and gate["reject_stage"] in ("INELIGIBLE_RESTRICTED", "INSUFFICIENT_FUNDING"):
+            deferred_reject = (gate["reject_stage"], gate["reject_reason"] or gate["reject_stage"])
             gate = {**gate, "reject_stage": None, "reject_reason": None}
         if gate["reject_stage"]:
             stats["rejected"] += 1
@@ -1027,6 +1044,19 @@ async def run_vetting(
             audit_result = quality.audit_opportunity(opp, combined_text)
             opp = audit_result["opp"]
             gate = audit_result["gate"]
+            if deferred_reject and not deep_sources:
+                d_stage, d_reason = deferred_reject
+                stats["rejected"] += 1
+                _record_stage(stats, d_stage)
+                metric["rejected"] = int(metric.get("rejected") or 0) + 1
+                rejected_log.append({"url": url, "stage": d_stage, "reason": d_reason})
+                core.log(f"  -> deferred screening rejected (no official sub-pages fetched): {d_reason}")
+                await _mark(
+                    cand, "rejected", stage=d_stage,
+                    kind=d_stage, reason=d_reason,
+                    title=opp.get("title"), meta=_merge_candidate_meta(cand, {}),
+                )
+                return
             if gate["reject_stage"]:
                 stats["rejected"] += 1
                 _record_stage(stats, gate["reject_stage"])
@@ -1056,9 +1086,8 @@ async def run_vetting(
             except Exception:  # noqa: BLE001
                 pass
         if dup is not None:
-            if dup.get("reason") in ("url_existing", "url") or True:
-                stats["deduped"] += 1
-                metric["deduped"] = int(metric.get("deduped") or 0) + 1
+            stats["deduped"] += 1
+            metric["deduped"] = int(metric.get("deduped") or 0) + 1
             core.log("  -> duplicate detected after vetting; skipping")
             _record_stage(stats, "DUPLICATE")
             await _mark(cand, "duplicate", stage="DUPLICATE",
@@ -1342,12 +1371,33 @@ async def run_vetting(
             core.log("Vetting: time limit reached")
             break
         if not vetter.available():
-            stats["stop_reason"] = "ai_cooldown"
-            core.log("Vetting: all AI models are cooling down; leaving queue for next run")
-            break
-        # Collect one page-fetch batch.
+            wait_s = vetter.soonest_cooldown_seconds() if hasattr(vetter, "soonest_cooldown_seconds") else None
+            if (
+                wait_s is not None
+                and wait_s <= 90.0
+                and cooldown_waits < 2
+                and time.monotonic() + wait_s < deadline - 30
+            ):
+                cooldown_waits += 1
+                sleep_s = max(1.0, min(wait_s + 1.0, 90.0))
+                core.log(
+                    f"Vetting: all AI models cooling down; waiting {sleep_s:.0f}s "
+                    f"(retry {cooldown_waits}/2)"
+                )
+                await asyncio.sleep(sleep_s)
+                if not vetter.available():
+                    stats["stop_reason"] = "ai_cooldown"
+                    core.log("Vetting: models still cooling down; leaving queue for next run")
+                    break
+            else:
+                stats["stop_reason"] = "ai_cooldown"
+                core.log("Vetting: all AI models are cooling down; leaving queue for next run")
+                break
+        cooldown_waits = 0
+        # Collect one page-fetch batch (decoupled from LLM batch size so slow
+        # pages do not starve concurrent fetching).
         raw_batch: list[dict] = []
-        while len(raw_batch) < vetter.batch_size and idx < len(queue):
+        while len(raw_batch) < FETCH_BATCH_SIZE and idx < len(queue):
             cand = queue[idx]
             idx += 1
             nu = url_utils.normalize_url(str(cand.get("url") or ""))
@@ -1465,6 +1515,7 @@ async def run_vetting(
                     or url_utils.is_aggregator(final_url) or url_utils.is_aggregator(url) \
                     or core.looks_like_roundup(title, text):
                 uploaded = await _unpack_hub(cand, page)
+                stats["rejected"] += 1
                 metric["rejected"] = int(metric.get("rejected") or 0) + 1
                 _record_stage(stats, "RULE_0")
                 rejected_log.append({"url": url, "stage": "RULE_0", "reason": f"hub/aggregator unpacked ({uploaded} links)"})
@@ -1505,12 +1556,21 @@ async def run_vetting(
             f"  [batch] fetched {len(raw_batch)} page(s) in {time.monotonic() - t_fetch:.1f}s; "
             f"vetted {len(vet_items)} in {time.monotonic() - t_vet:.1f}s"
         )
-        for vid, (cand, page) in cand_pages.items():
-            if vid not in results:
-                # Deadline/timeout hit inside a batch fallback: leave this
-                # candidate queued for the next run rather than marking an error.
-                continue
-            await _process_result(cand, page, results[vid])
+        enrich_sem = asyncio.Semaphore(ENRICH_CONCURRENCY)
+
+        async def _run_process(cand_item: dict, page_item: dict, res_item: dict | None) -> None:
+            async with enrich_sem:
+                if limit is not None and approved_this_run >= limit:
+                    return
+                await _process_result(cand_item, page_item, res_item)
+
+        to_process = [
+            (cand, page, results[vid])
+            for vid, (cand, page) in cand_pages.items()
+            if vid in results
+        ]
+        if to_process:
+            await asyncio.gather(*(_run_process(c, p, r) for c, p, r in to_process))
         vetted_since_check += len(vet_items)
         if limit is not None and approved_this_run >= limit:
             stats["stop_reason"] = "target_reached"

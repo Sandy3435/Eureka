@@ -16,7 +16,7 @@ concurrency:
 jobs:
   vet:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -40,9 +40,15 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          FETCH_BATCH_SIZE: "15"
+          VET_BATCH_SIZE: "8"
+          VET_BATCH_ITEM_CHARS: "5500"
+          ENRICH_CONCURRENCY: "4"
+          GEMINI_THROTTLE_SECONDS: "3"
+          GROQ_THROTTLE_SECONDS: "4"
         run: |
           set -o pipefail
-          python scraper/main.py --mode vet --limit 150 --max-seconds 1800 2>&1 | tee vet_run.log
+          python scraper/main.py --mode vet --limit 250 --max-seconds 2400 2>&1 | tee vet_run.log
 
       - name: Publish run summary
         if: always()
@@ -77,14 +83,15 @@ jobs:
               core.warning('Could not parse RUN_STATUS.');
               return;
             }
-            core.info(`status=${s.status} approved=${s.approved} vetted=${s.vetted} stop=${s.stop_reason}`);
-            if (!(s.status === 'error' || s.approved === 0)) return;
+            core.info(`status=${s.status} approved=${s.approved} vetted=${s.vetted} errors=${s.errors} stop=${s.stop_reason}`);
+            if (!(s.status === 'error' || s.status === 'timeout' || s.approved === 0 || (s.errors >= 40 && s.approved < 10))) return;
             const title = 'Scraper needs attention';
             const body = [
               `**Mode:** ${s.mode} (dry_run=${s.dry_run})`,
               `**Status:** ${s.status}`,
               `**Approved:** ${s.approved} (published ${s.published}, drafts ${s.drafts})`,
               `**Vetted:** ${s.vetted} of ${s.discovered} discovered / ${s.deduped} deduped`,
+              `**Errors:** ${s.errors ?? 0} | **Elapsed:** ${s.duration_seconds ?? s.elapsed_s ?? '?'}s`,
               `**Stop reason:** ${s.stop_reason}`,
               `**Rejected by stage:** ${JSON.stringify(s.rejected_by_stage || {})}`,
               `**Per source:** ${JSON.stringify(s.per_source || {})}`,

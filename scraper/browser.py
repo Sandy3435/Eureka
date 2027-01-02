@@ -8,6 +8,7 @@ aborted so JS-heavy pages cost much less RAM and time.
 from __future__ import annotations
 
 import atexit
+import queue as _queue
 import threading
 import time
 
@@ -19,12 +20,62 @@ except Exception:  # noqa: BLE001
     sync_playwright = None
 
 _LOCK = threading.Lock()
-_STATE: dict = {"pw": None, "browser": None, "context": None, "started": 0.0}
-# Playwright's sync API is thread-affine, so every worker thread gets its own
-# media browser/context (used only by the media pipeline's render fallback).
+_STATE: dict = {
+    "pw": None, "browser": None, "context": None, "media_context": None, "started": 0.0,
+}
+# Playwright's sync API is thread-affine AND refuses to run inside any thread
+# that has an active asyncio loop. A single dedicated daemon worker thread
+# guarantees Playwright always runs on a clean OS thread with zero loop conflict.
 _MEDIA_LOCAL = threading.local()
 _MEDIA_STATES: list[dict] = []
 _MEDIA_STATES_LOCK = threading.Lock()
+_WORKER_LOCK = threading.Lock()
+_WORKER_THREAD: threading.Thread | None = None
+_WORKER_QUEUE: "_queue.Queue[tuple | None]" = _queue.Queue()
+
+
+def _worker_loop() -> None:
+    while True:
+        item = _WORKER_QUEUE.get()
+        if item is None:
+            try:
+                _close_locked()
+                _close_media_locked()
+            finally:
+                _WORKER_QUEUE.task_done()
+            break
+        fn, args, kwargs, box, done = item
+        try:
+            box["value"] = fn(*args, **kwargs)
+        except Exception as exc:  # noqa: BLE001
+            box["error"] = exc
+        finally:
+            done.set()
+            _WORKER_QUEUE.task_done()
+
+
+def _ensure_worker() -> None:
+    global _WORKER_THREAD
+    with _WORKER_LOCK:
+        if _WORKER_THREAD is None or not _WORKER_THREAD.is_alive():
+            _WORKER_THREAD = threading.Thread(
+                target=_worker_loop, name="eureka-playwright-worker", daemon=True
+            )
+            _WORKER_THREAD.start()
+
+
+def _run_on_worker(fn, *args, timeout: float = 45.0, **kwargs):
+    if threading.current_thread() is _WORKER_THREAD:
+        return fn(*args, **kwargs)
+    _ensure_worker()
+    box: dict = {}
+    done = threading.Event()
+    _WORKER_QUEUE.put((fn, args, kwargs, box, done))
+    if not done.wait(timeout=timeout):
+        raise TimeoutError(f"playwright worker timed out after {timeout:.0f}s")
+    if "error" in box:
+        raise box["error"]
+    return box.get("value")
 
 _BLOCK_TYPES = {"image", "media", "font", "stylesheet"}
 _BLOCK_URL_PARTS = (
@@ -36,17 +87,31 @@ _BLOCK_URL_PARTS = (
 )
 
 
-def _ensure_context():
+def _ensure_browser():
+    """Start at most ONE sync_playwright() + Chromium instance on the worker thread.
+
+    Calling sync_playwright().start() twice on the same thread triggers Playwright's
+    'using Playwright Sync API inside the asyncio loop' error. Reusing one browser
+    with two isolated contexts (text vs media) avoids that completely and cuts RAM.
+    """
     if sync_playwright is None:
         raise RuntimeError("playwright is not installed")
     if _STATE["browser"] is not None and _STATE["browser"].is_connected():
-        return _STATE["context"]
+        return _STATE["browser"]
     _close_locked()
     pw = sync_playwright().start()
     browser = pw.chromium.launch(
         headless=True,
         args=["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu"],
     )
+    _STATE.update({"pw": pw, "browser": browser, "started": time.monotonic()})
+    return browser
+
+
+def _ensure_context():
+    browser = _ensure_browser()
+    if _STATE.get("context") is not None:
+        return _STATE["context"]
     context = browser.new_context(
         user_agent=webfetch.DEFAULT_UA,
         viewport={"width": 1280, "height": 900},
@@ -73,12 +138,12 @@ def _ensure_context():
             pass
 
     context.route("**/*", _route)
-    _STATE.update({"pw": pw, "browser": browser, "context": context, "started": time.monotonic()})
+    _STATE["context"] = context
     return context
 
 
 def _close_locked() -> None:
-    for key in ("context", "browser"):
+    for key in ("media_context", "context", "browser"):
         obj = _STATE.get(key)
         if obj is not None:
             try:
@@ -124,19 +189,11 @@ def _close_media_state(st: dict) -> None:
 
 
 def _ensure_media_context():
-    """Thread-local context for media extraction: images + CSS ARE allowed so
-    rendered hero/banner images and computed background-image URLs exist."""
-    if sync_playwright is None:
-        raise RuntimeError("playwright is not installed")
-    st = _media_state()
-    if st["browser"] is not None and st["browser"].is_connected() and st["context"] is not None:
-        return st["context"]
-    _close_media_state(st)
-    pw = sync_playwright().start()
-    browser = pw.chromium.launch(
-        headless=True,
-        args=["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu"],
-    )
+    """Isolated media context on the shared worker browser: images + CSS ARE
+    allowed so rendered hero/banner images and computed background URLs exist."""
+    browser = _ensure_browser()
+    if _STATE.get("media_context") is not None:
+        return _STATE["media_context"]
     context = browser.new_context(
         user_agent=webfetch.DEFAULT_UA,
         viewport={"width": 1366, "height": 900},
@@ -164,7 +221,7 @@ def _ensure_media_context():
             pass
 
     context.route("**/*", _route)
-    st.update({"pw": pw, "browser": browser, "context": context, "started": time.monotonic()})
+    _STATE["media_context"] = context
     return context
 
 
@@ -183,6 +240,14 @@ def close_media_thread() -> None:
 
 
 def close() -> None:
+    global _WORKER_THREAD
+    with _WORKER_LOCK:
+        t = _WORKER_THREAD
+        if t is not None and t.is_alive() and threading.current_thread() is not t:
+            _WORKER_QUEUE.put(None)
+            t.join(timeout=5.0)
+            _WORKER_THREAD = None
+            return
     with _LOCK:
         _close_locked()
         _close_media_locked()
@@ -296,7 +361,7 @@ _MEDIA_EXTRACT_JS = r"""() => {
 }"""
 
 
-def render_media(url: str, timeout_ms: int = 12000, wait_ms: int = 700) -> dict:
+def _render_media_impl(url: str, timeout_ms: int = 12000, wait_ms: int = 700) -> dict:
     """Full headless render (images + CSS enabled) for cover/logo extraction.
 
     Returns ``{url, title, html, meta, jsonld, icons, images, backgrounds, videos, error}``.
@@ -386,7 +451,28 @@ def render_media(url: str, timeout_ms: int = 12000, wait_ms: int = 700) -> dict:
     return out
 
 
-def render(url: str, timeout_ms: int = 25000, wait_ms: int = 800) -> dict:
+def render_media(url: str, timeout_ms: int = 12000, wait_ms: int = 700) -> dict:
+    """Full headless render executed on the dedicated non-asyncio worker thread."""
+    if not url or not str(url).startswith(("http://", "https://")):
+        return {
+            "url": url, "title": "", "html": "", "meta": [], "jsonld": [],
+            "icons": [], "images": [], "backgrounds": [], "videos": [],
+            "error": "bad url", "rendered": True,
+        }
+    try:
+        return _run_on_worker(
+            _render_media_impl, url, timeout_ms=timeout_ms, wait_ms=wait_ms,
+            timeout=max(20.0, timeout_ms / 1000.0 + 15.0),
+        )
+    except Exception as exc:  # noqa: BLE001
+        return {
+            "url": url, "title": "", "html": "", "meta": [], "jsonld": [],
+            "icons": [], "images": [], "backgrounds": [], "videos": [],
+            "error": f"browser launch failed: {str(exc)[:140]}", "rendered": True,
+        }
+
+
+def _render_impl(url: str, timeout_ms: int = 25000, wait_ms: int = 800) -> dict:
     """Render a URL with the shared browser context. Returns
     ``{url,title,text,links,link_pairs,error}``."""
     out = {
@@ -476,6 +562,21 @@ def render(url: str, timeout_ms: int = 25000, wait_ms: int = 800) -> dict:
                 except Exception:  # noqa: BLE001
                     pass
     return out
+
+
+def render(url: str, timeout_ms: int = 25000, wait_ms: int = 800) -> dict:
+    """Render a URL on the dedicated non-asyncio Playwright worker thread."""
+    try:
+        return _run_on_worker(
+            _render_impl, url, timeout_ms=timeout_ms, wait_ms=wait_ms,
+            timeout=max(25.0, timeout_ms / 1000.0 + 15.0),
+        )
+    except Exception as exc:  # noqa: BLE001
+        return {
+            "url": url, "title": "", "text": "", "links": [], "link_pairs": [],
+            "image": "", "image_alt": "", "logo": "",
+            "error": f"browser launch failed: {str(exc)[:140]}",
+        }
 
 
 atexit.register(close)

@@ -58,6 +58,10 @@ export type DiscoveryFilters = {
 
 export const PAGE_SIZE = 20
 export const MAX_ALL_OPPORTUNITIES = 200
+export const MAX_FEATURED_OPPORTUNITIES = 10
+export const MAX_CLOSING_SOON_OPPORTUNITIES = 40
+export const MAX_RECENTLY_ADDED_OPPORTUNITIES = 40
+export const DISCOVERY_PREVIEW_COUNT = 4
 export const CLOSING_SOON_DAYS = 10
 export const DEADLINE_CRITICAL_DAYS = 5
 
@@ -857,12 +861,12 @@ export function splitCollections(
   const featured = sortOpportunities(
     open.filter((opp) => view(opp).featured === true),
     'closing-soonest',
-  )
+  ).slice(0, MAX_FEATURED_OPPORTUNITIES)
   const closingSoon = sortOpportunities(
     open.filter((opp) => isClosingSoon(opp, now)),
     'closing-soonest',
-  )
-  const recentlyAdded = sortOpportunities(open, 'newest')
+  ).slice(0, MAX_CLOSING_SOON_OPPORTUNITIES)
+  const recentlyAdded = sortOpportunities(open, 'newest').slice(0, MAX_RECENTLY_ADDED_OPPORTUNITIES)
   return { featured, closingSoon, recentlyAdded }
 }
 
@@ -901,18 +905,18 @@ export function getCollectionResults(
   if (collection === 'featured') {
     const items = filtered.filter((opp) => view(opp).featured === true)
     const order: SortId = sort === 'default' ? 'closing-soonest' : sort
-    return sortOpportunities(items, order).slice(0, MAX_ALL_OPPORTUNITIES)
+    return sortOpportunities(items, order).slice(0, MAX_FEATURED_OPPORTUNITIES)
   }
 
   if (collection === 'closing') {
     const items = filtered.filter((opp) => isClosingSoon(opp, now))
     const order: SortId = sort === 'default' ? 'closing-soonest' : sort
-    return sortOpportunities(items, order).slice(0, MAX_ALL_OPPORTUNITIES)
+    return sortOpportunities(items, order).slice(0, MAX_CLOSING_SOON_OPPORTUNITIES)
   }
 
   // collection === 'recent'
   const order: SortId = sort === 'default' ? 'newest' : sort
-  return sortOpportunities(filtered, order).slice(0, MAX_ALL_OPPORTUNITIES)
+  return sortOpportunities(filtered, order).slice(0, MAX_RECENTLY_ADDED_OPPORTUNITIES)
 }
 
 /* -------------------------------------------------------------------------- */

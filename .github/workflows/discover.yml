@@ -2,6 +2,8 @@ name: Discover Opportunities
 
 on:
   schedule:
+    # Note: GitHub Actions heavily throttles hourly crons (observed 3-4 runs/day
+    # instead of 24). See docs/SCALING_CRON.md to trigger workflow_dispatch hourly.
     - cron: '5 * * * *'    # hourly discovery (cheap HTTP/API/RSS/sitemap -> queue)
   workflow_dispatch: {}
 

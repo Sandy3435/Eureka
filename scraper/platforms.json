@@ -9,7 +9,7 @@
       "method": "wp_rest",
       "enabled": true,
       "interval_seconds": 1800,
-      "max_items": 150,
+      "max_items": 200,
       "priority": 9,
       "params": {"per_page": 100, "max_pages": 2},
       "tags": ["wordpress", "aggregator"]
@@ -21,7 +21,7 @@
       "method": "wp_rest",
       "enabled": true,
       "interval_seconds": 1800,
-      "max_items": 150,
+      "max_items": 200,
       "priority": 9,
       "params": {"per_page": 100, "max_pages": 2},
       "tags": ["wordpress", "aggregator"]
@@ -103,7 +103,8 @@
       "adapter": "wordpress",
       "url": "https://opportunitiesforyouth.org",
       "method": "wp_rest",
-      "enabled": true,
+      "enabled": false,
+      "_comment": "Disabled 2027-01-02: persistent HTTP 403 on WP REST endpoint in production logs.",
       "interval_seconds": 3600,
       "max_items": 100,
       "priority": 7,
@@ -140,9 +141,9 @@
       "url": "https://api.yoma.world/api/v3/opportunity/search",
       "method": "json",
       "enabled": true,
-      "interval_seconds": 1800,
-      "max_items": 250,
-      "priority": 8,
+      "interval_seconds": 7200,
+      "max_items": 300,
+      "priority": 4,
       "params": {
         "request_method": "POST",
         "headers": {

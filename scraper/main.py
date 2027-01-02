@@ -206,7 +206,7 @@ AGGREGATOR_DOMAINS = (
     "youthop.com", "opportunityspots.com", "opportunitylist.com",
     "menterprise.africa", "opportunities-x.com", "scholarlink.net",
     "worldopportunitieshub.com", "worldopportunitieshub.org",
-    "studentcompetitions.com", "scholarsbee.com",
+    "studentcompetitions.com", "scholarsbee.com", "opendoors.to",
 )
 
 # Canonical education levels stored in eligibility.educationLevels.
@@ -1278,17 +1278,35 @@ def get_supabase():
     return create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
 
-def load_existing(supabase) -> list[dict]:
+def load_existing(supabase, max_rows: int = 20000) -> list[dict]:
+    page_size = 1000
+    cols_full = "id,title,organizer,application_link,program_key,deadline_date,published"
+    cols_min = "id,title,application_link"
+
+    def _fetch(cols: str) -> list[dict]:
+        rows: list[dict] = []
+        offset = 0
+        while offset < max_rows:
+            end = min(max_rows, offset + page_size) - 1
+            q = supabase.table("opportunities").select(cols)
+            if hasattr(q, "range"):
+                res = q.range(offset, end).execute()
+            else:
+                res = q.execute()
+            batch = res.data or []
+            rows.extend(batch)
+            if not hasattr(q, "range") or len(batch) < (end - offset + 1):
+                break
+            offset += len(batch)
+        return rows
+
     try:
-        res = supabase.table("opportunities").select(
-            "id,title,organizer,application_link,program_key,deadline_date,published"
-        ).execute()
+        return _fetch(cols_full)
     except Exception:  # noqa: BLE001 - migration not applied yet
         try:
-            res = supabase.table("opportunities").select("id,title,application_link").execute()
+            return _fetch(cols_min)
         except Exception:  # noqa: BLE001
             return []
-    return res.data or []
 
 
 # ------------------------------------------------------------- durable candidate queue
@@ -1639,6 +1657,14 @@ def _titles_duplicate(a: str, b: str, *, strict: bool = False) -> bool:
         return False
     subset = ta <= tb or tb <= ta
     if not subset:
+        if _rf_fuzz is not None:
+            try:
+                da = url_utils.normalize_title_for_dedup(a)
+                db = url_utils.normalize_title_for_dedup(b)
+                if _rf_fuzz.token_sort_ratio(da, db) >= (94.0 if strict else 90.0):
+                    return True
+            except Exception:  # noqa: BLE001
+                pass
         return False
     if len(shared) >= 3:
         return True
