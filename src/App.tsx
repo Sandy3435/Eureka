@@ -65,13 +65,9 @@ function GuestRoute({
   return user ? <Navigate to={postAuthPath(mode, searchParams.get('next'))} replace /> : <>{children}</>
 }
 
-/** Marketing site + auth pages for signed-out visitors. */
+/** Auth pages render full-bleed using AuthSplitLayout. */
 function AuthFrame({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="min-h-dvh bg-white px-4 pb-12 pt-8 md:px-8">
-      <div className="mx-auto w-full max-w-[1120px]">{children}</div>
-    </div>
-  )
+  return <>{children}</>
 }
 
 /** Reset scroll on route changes; hash deep links are handled by the target page. */

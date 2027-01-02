@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import Logo from '../components/Logo'
+import AuthSplitLayout from '../components/AuthSplitLayout'
 import { postAuthPath, safeNextPath, withNext } from '../lib/navigation'
 
 const fieldClass =
-  'h-10 w-full rounded-md border border-line bg-white px-3 text-[13px] text-on-surface transition-colors placeholder:text-on-surface-variant/50 focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-fixed'
+  'h-11 w-full rounded-lg border border-outline-variant bg-white px-3.5 text-[14px] text-on-surface transition-[border-color,box-shadow] placeholder:text-on-surface-variant/55 focus:border-primary-container focus:outline-none focus:ring-4 focus:ring-primary-container/12'
 
 export default function SignupPage() {
   const { user, signup } = useAuth()
@@ -16,6 +16,7 @@ export default function SignupPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [adminCode, setAdminCode] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -45,29 +46,34 @@ export default function SignupPage() {
       return
     }
     if (res.warning) {
-      // The account exists and is signed in; surface the warning briefly.
       window.alert(res.warning)
     }
     navigate(onboardingPath, { replace: true })
   }
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-5rem)] w-full max-w-[400px] flex-col justify-center pb-16">
-      <div className="mb-8">
-        <Link to="/" aria-label="Eureka home" className="w-fit">
-          <Logo size="md" withWordmark />
-        </Link>
-        <h1 className="mt-7 text-[28px] font-bold tracking-[-0.03em] text-on-surface">
+    <AuthSplitLayout
+      statementTitle={
+        <>
+          Less searching.
+          <br />
+          Better applications.
+        </>
+      }
+      statementBody="Save opportunities matched to your profile, track every deadline, and build stronger submissions with Eureka Sprints."
+    >
+      <div>
+        <h1 className="text-[30px] font-semibold leading-[1.15] tracking-[-0.03em] text-on-surface">
           Create your account
         </h1>
-        <p className="mt-1 text-[13px] leading-6 text-on-surface-variant">
-          Start matching opportunities and tracking applications.
+        <p className="mt-2 text-[14px] leading-6 text-on-surface-variant">
+          Start saving opportunities and tracking deadlines.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <form onSubmit={handleSubmit} className="mt-7 flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="name" className="text-[12px] font-medium text-on-surface">
+          <label htmlFor="name" className="text-[13px] font-medium text-on-surface">
             Full name
           </label>
           <input
@@ -83,7 +89,7 @@ export default function SignupPage() {
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="email" className="text-[12px] font-medium text-on-surface">
+          <label htmlFor="email" className="text-[13px] font-medium text-on-surface">
             Email
           </label>
           <input
@@ -100,44 +106,57 @@ export default function SignupPage() {
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="password" className="text-[12px] font-medium text-on-surface">
+            <label htmlFor="password" className="text-[13px] font-medium text-on-surface">
               Password
             </label>
-            <input
-              id="password"
-              type="password"
-              required
-              minLength={6}
-              autoComplete="new-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className={fieldClass}
-            />
+            <div className="relative">
+              <input
+                id="password"
+                type={showPassword ? 'text' : 'password'}
+                required
+                minLength={6}
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Min. 6 characters"
+                className={`${fieldClass} pr-10`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide passwords' : 'Show passwords'}
+                aria-pressed={showPassword}
+                className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-lg text-on-surface-variant transition-colors hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-container"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                  {showPassword ? 'visibility_off' : 'visibility'}
+                </span>
+              </button>
+            </div>
           </div>
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="confirm" className="text-[12px] font-medium text-on-surface">
+            <label htmlFor="confirm" className="text-[13px] font-medium text-on-surface">
               Confirm password
             </label>
             <input
               id="confirm"
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               required
               autoComplete="new-password"
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
-              placeholder="••••••••"
+              placeholder="Repeat password"
               className={fieldClass}
             />
           </div>
         </div>
 
         <details className="group">
-          <summary className="cursor-pointer list-none text-[12px] font-medium text-primary-container hover:text-primary">
+          <summary className="w-fit cursor-pointer list-none rounded-sm text-[13px] font-medium text-primary-container transition-colors hover:text-[#004EC4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-container focus-visible:ring-offset-2">
             I have an access code
           </summary>
-          <div className="mt-2 flex flex-col gap-1.5">
-            <label htmlFor="code" className="text-[12px] font-medium text-on-surface">
+          <div className="mt-2.5 flex flex-col gap-1.5">
+            <label htmlFor="code" className="text-[13px] font-medium text-on-surface">
               Access code
             </label>
             <input
@@ -148,19 +167,25 @@ export default function SignupPage() {
               placeholder="Admin or mentor code"
               className={fieldClass}
             />
-            <p className="text-[11px] text-on-surface-variant">
+            <p className="text-[12px] text-on-surface-variant">
               Used to create an admin or mentor account.
             </p>
           </div>
         </details>
 
         {error && (
-          <p className="rounded-md border border-error/15 bg-error-container px-3 py-2 text-[12px] text-on-error-container">
+          <p
+            role="alert"
+            className="rounded-lg border border-error/15 bg-error-container px-3.5 py-2.5 text-[13px] leading-5 text-on-error-container"
+          >
             {error}
           </p>
         )}
         {notice && (
-          <p className="rounded-md border border-secondary/20 bg-secondary-container px-3 py-2 text-[12px] text-on-secondary-container">
+          <p
+            role="status"
+            className="rounded-lg border border-secondary/20 bg-secondary-container px-3.5 py-2.5 text-[13px] leading-5 text-on-secondary-container"
+          >
             {notice}
           </p>
         )}
@@ -168,21 +193,21 @@ export default function SignupPage() {
         <button
           type="submit"
           disabled={submitting}
-          className="mt-1 flex h-10 w-full items-center justify-center rounded-md bg-primary-container text-[13px] font-medium text-white transition-opacity hover:opacity-95 disabled:opacity-60"
+          className="mt-1 flex h-11 w-full items-center justify-center rounded-lg bg-primary-container text-[14px] font-medium text-white transition-[background-color,transform] hover:bg-[#0052CC] active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-container focus-visible:ring-offset-2 disabled:opacity-60"
         >
           {submitting ? 'Creating account…' : 'Create account'}
         </button>
       </form>
 
-      <p className="mt-5 text-[12px] text-on-surface-variant">
+      <p className="mt-6 text-[13px] text-on-surface-variant">
         Already have an account?{' '}
         <Link
           to={withNext('/login', next || undefined)}
-          className="font-medium text-primary-container hover:text-primary"
+          className="rounded-sm font-medium text-primary-container hover:text-[#004EC4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-container focus-visible:ring-offset-2"
         >
           Sign in
         </Link>
       </p>
-    </div>
+    </AuthSplitLayout>
   )
 }
