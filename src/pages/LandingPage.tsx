@@ -514,7 +514,7 @@ function ClosingSoon() {
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const scrollPosRef = useRef(0)
-  const autoScrollTickRef = useRef(false)
+  const lastWrittenScrollRef = useRef(0)
   const pauseUntilRef = useRef(0)
   const draggingRef = useRef(false)
   const dragStartRef = useRef({ x: 0, scrollLeft: 0, moved: false })
@@ -540,6 +540,7 @@ function ClosingSoon() {
     const el = scrollRef.current
     if (!el || marqueeOpps.length === 0) return
     scrollPosRef.current = el.scrollLeft
+    lastWrittenScrollRef.current = el.scrollLeft
 
     let rafId = 0
     let last = performance.now()
@@ -548,13 +549,28 @@ function ClosingSoon() {
     const tick = (now: number) => {
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000))
       last = now
+      const actual = el.scrollLeft
+      // If the browser's actual scrollLeft diverged from what we last wrote,
+      // the user scrolled or flung it: sync immediately and wait before resuming.
+      if (Math.abs(actual - lastWrittenScrollRef.current) > 2) {
+        const wrapped = wrapScrollPos(el, actual)
+        if (wrapped !== actual) {
+          el.scrollLeft = wrapped
+        }
+        scrollPosRef.current = el.scrollLeft
+        lastWrittenScrollRef.current = el.scrollLeft
+        pauseUntilRef.current = now + 1200
+        rafId = window.requestAnimationFrame(tick)
+        return
+      }
       if (!draggingRef.current && now >= pauseUntilRef.current) {
         const next = wrapScrollPos(el, scrollPosRef.current + pxPerSec * dt)
         scrollPosRef.current = next
-        autoScrollTickRef.current = true
-        el.scrollLeft = next
+        el.scrollLeft = Math.round(next)
+        lastWrittenScrollRef.current = el.scrollLeft
       } else {
-        scrollPosRef.current = el.scrollLeft
+        scrollPosRef.current = actual
+        lastWrittenScrollRef.current = actual
       }
       rafId = window.requestAnimationFrame(tick)
     }
@@ -636,21 +652,18 @@ function ClosingSoon() {
             ref={scrollRef}
             onScroll={(e) => {
               const el = e.currentTarget
-              if (autoScrollTickRef.current) {
-                autoScrollTickRef.current = false
-                return
-              }
+              if (Math.abs(el.scrollLeft - lastWrittenScrollRef.current) <= 2) return
               const wrapped = wrapScrollPos(el, el.scrollLeft)
               if (wrapped !== el.scrollLeft) {
-                autoScrollTickRef.current = true
                 el.scrollLeft = wrapped
               }
-              scrollPosRef.current = wrapped
-              pauseUntilRef.current = performance.now() + 1400
+              scrollPosRef.current = el.scrollLeft
+              lastWrittenScrollRef.current = el.scrollLeft
+              pauseUntilRef.current = performance.now() + 1200
             }}
             onWheel={(e) => {
               if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
-                pauseUntilRef.current = performance.now() + 1400
+                pauseUntilRef.current = performance.now() + 1200
               }
             }}
             onTouchStart={() => {
@@ -658,7 +671,7 @@ function ClosingSoon() {
             }}
             onTouchEnd={() => {
               draggingRef.current = false
-              pauseUntilRef.current = performance.now() + 1400
+              pauseUntilRef.current = performance.now() + 1200
             }}
             onPointerDown={(e) => {
               if (e.pointerType !== 'mouse') return
@@ -674,9 +687,9 @@ function ClosingSoon() {
               const dx = e.clientX - dragStartRef.current.x
               if (Math.abs(dx) > 4) dragStartRef.current.moved = true
               const next = wrapScrollPos(e.currentTarget, dragStartRef.current.scrollLeft - dx)
-              scrollPosRef.current = next
-              autoScrollTickRef.current = true
               e.currentTarget.scrollLeft = next
+              scrollPosRef.current = e.currentTarget.scrollLeft
+              lastWrittenScrollRef.current = e.currentTarget.scrollLeft
             }}
             onPointerUp={() => {
               draggingRef.current = false
