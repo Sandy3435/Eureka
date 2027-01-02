@@ -15,6 +15,7 @@ import {
   documentItems,
   eligibilityBullets,
   fundingLabel,
+  isListingHost,
   keyDateItems,
   locationIndicator,
   locationText,
@@ -194,8 +195,20 @@ export default function OpportunityDetailView({
   } | null>(null)
 
   const backTo = backDestination(location.state)
-  const applyUrl = safeExternalUrl(opp.applicationLink) || safeExternalUrl(opp.sourceUrl)
+  const officialUrl = (raw?: string | null): string => {
+    const safe = safeExternalUrl(raw)
+    if (!safe) return ''
+    try {
+      const host = new URL(safe).hostname.toLowerCase().replace(/^www\./, '')
+      if (isListingHost(host)) return ''
+    } catch {
+      return ''
+    }
+    return safe
+  }
+  const applyUrl = officialUrl(opp.applicationLink) || officialUrl(opp.sourceUrl)
   const detailPath = `/opportunities/${opp.id}`
+  const signInToApplyPath = withNext('/login', detailPath)
 
   const about = aboutText(opp)
   const benefits = benefitItems(opp)
@@ -458,7 +471,17 @@ export default function OpportunityDetailView({
             </h1>
 
             <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3">
-              {applyUrl ? (
+              {!user ? (
+                <Link
+                  to={signInToApplyPath}
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-primary-container px-5 text-[13px] font-semibold text-white transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container"
+                >
+                  Sign in to apply
+                  <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
+                    login
+                  </span>
+                </Link>
+              ) : applyUrl ? (
                 <a
                   href={applyUrl}
                   target="_blank"
@@ -473,7 +496,7 @@ export default function OpportunityDetailView({
                 </a>
               ) : (
                 <span className="inline-flex h-11 items-center rounded-md border border-line bg-surface-container-low px-5 text-[13px] font-semibold text-on-surface-variant">
-                  Application link unavailable
+                  Official link unavailable
                 </span>
               )}
               <p className="text-[12px] leading-5 text-on-surface-variant">
@@ -1016,7 +1039,19 @@ export default function OpportunityDetailView({
       </div>
 
       {/* Mobile sticky Apply */}
-      {applyUrl && (
+      {!user ? (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
+          <Link
+            to={signInToApplyPath}
+            className="flex h-11 w-full items-center justify-center gap-1.5 rounded-md bg-primary-container px-4 text-[13px] font-semibold text-white transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container"
+          >
+            Sign in to apply
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+              login
+            </span>
+          </Link>
+        </div>
+      ) : applyUrl ? (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
           <a
             href={applyUrl}
@@ -1031,7 +1066,7 @@ export default function OpportunityDetailView({
             </span>
           </a>
         </div>
-      )}
+      ) : null}
 
       {/* Toast */}
       <div

@@ -805,6 +805,9 @@ const LISTING_HOSTS = [
   'opportunitiesforyouth.org',
   'mindshipglobal.com',
   'scholarships.co.zw',
+  'opendoors.to',
+  'scholarshipscorner.website',
+  'menterprise.africa',
 ]
 
 const BLOCKED_MEDIA_HOSTS = [
