@@ -78,7 +78,9 @@ MANAGED_FALLBACK = os.getenv("ENABLE_MANAGED_FALLBACK", "1") != "0"
 SOURCE_CONCURRENCY = int(os.getenv("DOMAIN_CONCURRENCY", "3"))
 DOMAIN_MIN_DELAY = float(os.getenv("DOMAIN_MIN_DELAY", "0.35"))
 MEDIA_ENABLED = os.getenv("MEDIA_ENABLED", "1").strip().lower() not in ("0", "false", "no", "off")
+MEDIA_ON_INGEST = os.getenv("MEDIA_ON_INGEST", "1").strip().lower() not in ("0", "false", "no", "off")
 MEDIA_TIMEOUT_S = float(os.getenv("MEDIA_TIMEOUT_S", "60"))
+TRIAGE_ENABLED = os.getenv("TRIAGE_ENABLED", "1").strip().lower() not in ("0", "false", "no", "off")
 DEEP_EXTRACT_ENABLED = os.getenv("DEEP_EXTRACT_ENABLED", "1").strip().lower() not in ("0", "false", "no", "off")
 DEEP_EXTRACT_PAGES = int(os.getenv("DEEP_EXTRACT_PAGES", "4"))
 DEEP_EXTRACT_AI = os.getenv("DEEP_EXTRACT_AI", "1").strip().lower() not in ("0", "false", "no", "off")
@@ -1245,7 +1247,7 @@ async def run_vetting(
         # needed) -> host homepage -> clean logo_card (no stock/web search).
         # Runs before insert so the new row carries its picture from day one;
         # bounded timeout and never blocks/fails the insert on media errors.
-        if MEDIA_ENABLED and not args.dry_run:
+        if MEDIA_ENABLED and MEDIA_ON_INGEST and not args.dry_run:
             try:
                 resolution = await asyncio.wait_for(
                     asyncio.to_thread(_resolve_media_sync, opp, inspection),
@@ -1537,6 +1539,50 @@ async def run_vetting(
             vid = str(len(vet_items))
             vet_items.append({"id": vid, "url": final_url, "text": text})
             cand_pages[vid] = (cand, page)
+        if not vet_items:
+            continue
+        t_triage = time.monotonic()
+        triage_dropped = 0
+        if TRIAGE_ENABLED and hasattr(vetter, "triage_batch") and len(vet_items) >= 3:
+            try:
+                triage_map = await asyncio.to_thread(vetter.triage_batch, vet_items)
+            except Exception as exc:  # noqa: BLE001
+                core.log(f"  [triage] error ({str(exc)[:80]}); failing open")
+                triage_map = {}
+            kept_items: list[dict] = []
+            for it in vet_items:
+                vid = str(it["id"])
+                tv = triage_map.get(vid) if isinstance(triage_map, dict) else None
+                if isinstance(tv, dict) and tv.get("keep") is False:
+                    cand_t, page_t = cand_pages.pop(vid)
+                    t_stage = str(tv.get("stage") or "RULE_0")
+                    t_kind = str(tv.get("kind") or "")
+                    t_reason = str(tv.get("reason") or "filtered in stage-A triage")
+                    t_url = str(cand_t.get("url") or page_t.get("url") or "")
+                    t_src = str(cand_t.get("source") or "unknown")
+                    t_metric = _ensure_metric(source_metrics, t_src, adapter=str(cand_t.get("platform") or ""))
+                    stats["vetted"] += 1
+                    stats["rejected"] += 1
+                    triage_dropped += 1
+                    _record_stage(stats, t_stage)
+                    t_metric["rejected"] = int(t_metric.get("rejected") or 0) + 1
+                    rejected_log.append({"url": t_url, "stage": t_stage, "reason": f"[triage] {t_reason}"})
+                    if t_kind == "DIRECTORY_HUB":
+                        await _unpack_hub(cand_t, page_t)
+                    await _mark(
+                        cand_t, "rejected", stage=t_stage, kind=t_kind,
+                        reason=f"[triage] {t_reason}",
+                        title=cand_t.get("title") or page_t.get("title") or "",
+                        meta=_merge_candidate_meta(cand_t, {}),
+                    )
+                else:
+                    kept_items.append(it)
+            if triage_dropped:
+                core.log(
+                    f"  [triage] dropped {triage_dropped}/{len(vet_items)} obvious junk page(s) "
+                    f"in {time.monotonic() - t_triage:.1f}s; advancing {len(kept_items)}"
+                )
+            vet_items = kept_items
         if not vet_items:
             continue
         t_vet = time.monotonic()

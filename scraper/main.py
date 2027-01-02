@@ -207,6 +207,7 @@ AGGREGATOR_DOMAINS = (
     "menterprise.africa", "opportunities-x.com", "scholarlink.net",
     "worldopportunitieshub.com", "worldopportunitieshub.org",
     "studentcompetitions.com", "scholarsbee.com", "opendoors.to",
+    "scholarshipscorner.website",
 )
 
 # Canonical education levels stored in eligibility.educationLevels.

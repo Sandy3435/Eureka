@@ -66,6 +66,7 @@ AGGREGATOR_DOMAINS = (
     # Live aggregators previously mistaken for official sources.
     "worldopportunitieshub.com", "worldopportunitieshub.org",
     "studentcompetitions.com", "scholarsbee.com", "opendoors.to",
+    "scholarshipscorner.website",
 )
 
 # Third-party hosts/CDNs that must never be stored or rendered as opportunity

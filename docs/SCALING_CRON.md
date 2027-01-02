@@ -66,3 +66,31 @@ In GitHub → **Actions**, verify `Vet Opportunities` runs hourly with
 `RUN_STATUS` showing `approved > 0` and no `time_limit` timeouts. `vet.yml`
 now opens/updates Issue `#1` on `timeout`, `error`, `approved === 0`, or high
 scrape error rates.
+
+## Option 4 — Free Dead-Man's Switch (Healthchecks.io)
+
+1. Create a free check at [healthchecks.io](https://healthchecks.io) with period
+   `2 hours` and grace `30 minutes`.
+2. Copy its ping URL and add it as GitHub repository secret
+   `HEALTHCHECK_PING_URL`.
+3. `vet.yml` automatically pings it on completion — if runs ever stop or
+   silently stall, you get an instant email/Telegram/Discord alert.
+
+## Free Unlimited Discovery: Google Alerts RSS Feeds
+
+Create free RSS alerts at [google.com/alerts](https://www.google.com/alerts)
+(**Deliver to: RSS feed**, **How often: As-it-happens**, **Only the best results**)
+and paste each generated RSS URL into `scraper/feeds.txt`:
+
+1. `"fully funded" "scholarship" "2027" "deadline"`
+2. `"fully funded" "fellowship" "Africa" "2027"`
+3. `"applications open" "internship" "international students" "2027"`
+4. `"call for applications" "fellowship" "2027"`
+5. `"grants for young" "Africa" "2027" "apply"`
+6. `"fully funded" "conference" OR "summit" "youth" "2027"`
+7. `"bourse" "entièrement financée" "Afrique" "2027"` *(French — AI translates automatically!)*
+8. `"appel à candidatures" "bourse" OR "programme" "2027"` *(French)*
+9. `"PhD scholarship" OR "studentship" "international" "fully funded" "2027"`
+10. `"mastercard foundation" "scholars program" "apply" "2027"`
+11. `"erasmus mundus" "applications open" "2027"`
+12. `"seed funding" OR "pitch competition" "students" "2027"`

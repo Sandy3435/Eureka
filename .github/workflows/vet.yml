@@ -41,14 +41,19 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
           FETCH_BATCH_SIZE: "15"
-          VET_BATCH_SIZE: "8"
-          VET_BATCH_ITEM_CHARS: "5500"
+          TRIAGE_ENABLED: "1"
+          TRIAGE_BATCH_SIZE: "15"
+          VET_BATCH_SIZE: "6"
+          VET_BATCH_ITEM_CHARS: "7500"
           ENRICH_CONCURRENCY: "4"
+          MEDIA_ON_INGEST: "0"
           GEMINI_THROTTLE_SECONDS: "3"
           GROQ_THROTTLE_SECONDS: "4"
+          HEALTHCHECK_PING_URL: ${{ secrets.HEALTHCHECK_PING_URL }}
         run: |
           set -o pipefail
           python scraper/main.py --mode vet --limit 250 --max-seconds 2400 2>&1 | tee vet_run.log
+          if [ -n "$HEALTHCHECK_PING_URL" ]; then curl -fsS -m 10 --retry 3 "$HEALTHCHECK_PING_URL" || true; fi
 
       - name: Publish run summary
         if: always()

@@ -136,6 +136,107 @@
       "tags": ["wordpress", "aggregator"]
     },
     {
+      "id": "wp:scholarshipregion",
+      "adapter": "wordpress",
+      "url": "https://www.scholarshipregion.com",
+      "method": "wp_rest",
+      "enabled": false,
+      "_comment": "Disabled 2027-01-02: server disconnected without response via AsyncFetcher.",
+      "interval_seconds": 3600,
+      "max_items": 50,
+      "priority": 8,
+      "params": {"per_page": 50, "max_pages": 1},
+      "tags": ["wordpress", "aggregator"]
+    },
+    {
+      "id": "wp:brightscholarship",
+      "adapter": "wordpress",
+      "url": "https://brightscholarship.com",
+      "method": "wp_rest",
+      "enabled": true,
+      "interval_seconds": 3600,
+      "max_items": 100,
+      "priority": 8,
+      "params": {"per_page": 100, "max_pages": 1},
+      "tags": ["wordpress", "aggregator"]
+    },
+    {
+      "id": "wp:fullyscholarships",
+      "adapter": "wordpress",
+      "url": "https://fullyscholarships.com",
+      "method": "wp_rest",
+      "enabled": true,
+      "interval_seconds": 3600,
+      "max_items": 100,
+      "priority": 7,
+      "params": {"per_page": 100, "max_pages": 1},
+      "tags": ["wordpress", "aggregator"]
+    },
+    {
+      "id": "wp:scholarshipscorner",
+      "adapter": "wordpress",
+      "url": "https://scholarshipscorner.website",
+      "method": "wp_rest",
+      "enabled": true,
+      "interval_seconds": 3600,
+      "max_items": 100,
+      "priority": 8,
+      "params": {"per_page": 100, "max_pages": 1},
+      "tags": ["wordpress", "aggregator"]
+    },
+    {
+      "id": "wp:youthopportunitieshub",
+      "adapter": "wordpress",
+      "url": "https://youthopportunitieshub.com",
+      "method": "wp_rest",
+      "enabled": true,
+      "interval_seconds": 3600,
+      "max_items": 100,
+      "priority": 7,
+      "params": {"per_page": 100, "max_pages": 1},
+      "tags": ["wordpress", "aggregator"]
+    },
+    {
+      "id": "rss:opportunitiesforyouth",
+      "adapter": "rss",
+      "url": "https://www.opportunitiesforyouth.org/feed/",
+      "method": "rss",
+      "enabled": true,
+      "interval_seconds": 3600,
+      "max_items": 100,
+      "priority": 8,
+      "tags": ["rss", "aggregator"]
+    },
+    {
+      "id": "api:devpost",
+      "adapter": "json_api",
+      "url": "https://devpost.com/api/hackathons",
+      "method": "json",
+      "enabled": true,
+      "interval_seconds": 3600,
+      "max_items": 40,
+      "priority": 7,
+      "params": {
+        "request_method": "GET",
+        "query_params": {"status[]": "open", "per_page": 40},
+        "items_path": "hackathons",
+        "url_field": "url",
+        "external_id_field": "id",
+        "title_field": "title",
+        "organizer_field": "organization_name",
+        "text_fields": [
+          {"path": "organization_name", "label": "Organization"},
+          {"path": "submission_period_dates", "label": "Dates"},
+          {"path": "prize_amount", "label": "Prize"},
+          {"path": "displayed_location", "label": "Location"},
+          {"path": "themes", "label": "Themes"},
+          {"path": "time_left_to_submission", "label": "Time left"}
+        ],
+        "min_stored_chars": 800
+      },
+      "tags": ["api", "competitions"]
+    },
+    {
       "id": "yoma",
       "adapter": "json_api",
       "url": "https://api.yoma.world/api/v3/opportunity/search",
