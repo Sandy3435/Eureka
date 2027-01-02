@@ -513,12 +513,10 @@ function ClosingSoon() {
   }, [])
 
   const scrollRef = useRef<HTMLDivElement>(null)
-  const scrollByCard = (direction: -1 | 1) => {
-    const el = scrollRef.current
-    if (!el) return
-    const amount = Math.max(300, Math.round(el.clientWidth * 0.8))
-    el.scrollBy({ left: direction * amount, behavior: 'smooth' })
-  }
+  const pauseUntilRef = useRef(0)
+  const hoveredRef = useRef(false)
+  const draggingRef = useRef(false)
+  const dragStartRef = useRef({ x: 0, scrollLeft: 0, moved: false })
 
   const marqueeOpps = useMemo(() => {
     return (opps ?? [])
@@ -528,6 +526,46 @@ function ClosingSoon() {
       )
       .slice(0, 20)
   }, [opps])
+
+  const wrapScroll = (el: HTMLDivElement) => {
+    const half = el.scrollWidth / 2
+    if (half <= 0) return
+    if (el.scrollLeft >= half) el.scrollLeft -= half
+    else if (el.scrollLeft < 0) el.scrollLeft += half
+  }
+
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el || marqueeOpps.length === 0) return
+    const reduce =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (reduce) return
+
+    let rafId = 0
+    let last = performance.now()
+    const pxPerSec = 42
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000))
+      last = now
+      if (!hoveredRef.current && !draggingRef.current && now >= pauseUntilRef.current) {
+        el.scrollLeft += pxPerSec * dt
+        wrapScroll(el)
+      }
+      rafId = window.requestAnimationFrame(tick)
+    }
+    rafId = window.requestAnimationFrame(tick)
+    return () => window.cancelAnimationFrame(rafId)
+  }, [marqueeOpps.length])
+
+  const scrollByCard = (direction: -1 | 1) => {
+    const el = scrollRef.current
+    if (!el) return
+    pauseUntilRef.current = performance.now() + 1800
+    const amount = Math.max(300, Math.round(el.clientWidth * 0.7))
+    el.scrollBy({ left: direction * amount, behavior: 'smooth' })
+  }
 
   return (
     <section id="opportunities" className="scroll-mt-24 border-y border-black/[0.05] bg-[#f6f8ff]">
@@ -557,7 +595,25 @@ function ClosingSoon() {
           <OpportunitySkeleton />
         </div>
       ) : marqueeOpps.length > 0 ? (
-        <div className="group/scroll relative mt-8 pb-16 xl:mt-[clamp(16px,2.8vw,40px)] xl:pb-[clamp(40px,7.5vw,112px)]">
+        <div
+          className="group/scroll relative mt-8 pb-16 xl:mt-[clamp(16px,2.8vw,40px)] xl:pb-[clamp(40px,7.5vw,112px)]"
+          onMouseEnter={() => {
+            hoveredRef.current = true
+          }}
+          onMouseLeave={() => {
+            hoveredRef.current = false
+            draggingRef.current = false
+            pauseUntilRef.current = performance.now() + 700
+          }}
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r from-[#f6f8ff] to-transparent xl:w-[clamp(28px,5vw,72px)]"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-[#f6f8ff] to-transparent xl:w-[clamp(28px,5vw,72px)]"
+          />
           <button
             type="button"
             onClick={() => scrollByCard(-1)}
@@ -580,14 +636,65 @@ function ClosingSoon() {
           </button>
           <div
             ref={scrollRef}
-            className="no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth px-5 pb-2 xl:gap-6 xl:px-[max(32px,calc((100vw-1200px)/2+32px))]"
+            onScroll={(e) => {
+              wrapScroll(e.currentTarget)
+              if (hoveredRef.current || draggingRef.current) {
+                pauseUntilRef.current = performance.now() + 1200
+              }
+            }}
+            onWheel={(e) => {
+              if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+                pauseUntilRef.current = performance.now() + 1400
+              }
+            }}
+            onPointerDown={(e) => {
+              if (e.pointerType !== 'mouse') return
+              draggingRef.current = true
+              dragStartRef.current = {
+                x: e.clientX,
+                scrollLeft: e.currentTarget.scrollLeft,
+                moved: false,
+              }
+            }}
+            onPointerMove={(e) => {
+              if (!draggingRef.current) return
+              const dx = e.clientX - dragStartRef.current.x
+              if (Math.abs(dx) > 4) dragStartRef.current.moved = true
+              e.currentTarget.scrollLeft = dragStartRef.current.scrollLeft - dx
+              wrapScroll(e.currentTarget)
+            }}
+            onPointerUp={() => {
+              draggingRef.current = false
+              pauseUntilRef.current = performance.now() + 1200
+            }}
+            onPointerCancel={() => {
+              draggingRef.current = false
+              pauseUntilRef.current = performance.now() + 1200
+            }}
+            onClickCapture={(e) => {
+              if (dragStartRef.current.moved) {
+                e.preventDefault()
+                e.stopPropagation()
+                dragStartRef.current.moved = false
+              }
+            }}
+            className="no-scrollbar flex w-full cursor-grab gap-0 overflow-x-auto pb-2 active:cursor-grabbing"
           >
-            {marqueeOpps.map((opp) => (
+            {[0, 1].map((copy) => (
               <div
-                key={opp.id}
-                className="w-[300px] shrink-0 snap-start sm:w-[340px] xl:w-[380px]"
+                key={copy}
+                aria-hidden={copy === 1 || undefined}
+                className="flex shrink-0 gap-4 pr-4 xl:gap-6 xl:pr-6"
               >
-                <OpportunityCard opp={opp} onSave={openSavePrompt} />
+                {marqueeOpps.map((opp) => (
+                  <div
+                    key={`${copy}-${opp.id}`}
+                    inert={copy === 1 ? true : undefined}
+                    className="w-[300px] shrink-0 sm:w-[340px] xl:w-[380px]"
+                  >
+                    <OpportunityCard opp={opp} onSave={openSavePrompt} />
+                  </div>
+                ))}
               </div>
             ))}
           </div>
