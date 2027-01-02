@@ -92,7 +92,6 @@ function ActivityItemText({ text }: { text: string }) {
 }
 
 function SectionHeading({
-  icon,
   children,
   id,
 }: {
@@ -101,22 +100,12 @@ function SectionHeading({
   id?: string
 }) {
   return (
-    <div className="flex items-center gap-2.5">
-      {icon && (
-        <span
-          aria-hidden="true"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-fixed text-primary-container"
-        >
-          <span className="material-symbols-outlined text-[18px]">{icon}</span>
-        </span>
-      )}
-      <h2
-        id={id}
-        className="text-balance text-[19px] font-bold leading-6 tracking-[-0.02em] text-on-surface sm:text-[20px]"
-      >
-        {children}
-      </h2>
-    </div>
+    <h2
+      id={id}
+      className="text-balance text-[19px] font-bold leading-6 tracking-[-0.02em] text-on-surface sm:text-[20px]"
+    >
+      {children}
+    </h2>
   )
 }
 
@@ -376,22 +365,6 @@ export default function OpportunityDetailView({
 
   const mentorshipNext = `/sprints?opportunity=${encodeURIComponent(opp.id)}`
 
-  const glanceItems: { label: string; value: string; title?: string; urgent?: boolean }[] = [
-    { label: 'Organizer', value: organizer },
-    { label: 'Type', value: opportunityTypeLabel(opp) },
-    {
-      label: 'Location',
-      value: locationIndicator(opp),
-      title: locationText(opp),
-    },
-    {
-      label: 'Deadline',
-      value: deadline.detail ? `${deadline.value} · ${deadline.detail}` : deadline.value,
-      urgent: deadline.urgent,
-    },
-    { label: 'Funding', value: funding },
-  ]
-
   return (
     <div className="w-full pb-8 text-on-surface">
       {/* Hero + indicators */}
@@ -557,10 +530,10 @@ export default function OpportunityDetailView({
           aria-labelledby="about-heading"
           className="rounded-2xl border border-line bg-surface-container-lowest p-5 sm:p-7"
         >
-          <SectionHeading icon="auto_stories" id="about-heading">
+          <SectionHeading id="about-heading">
             About this opportunity
           </SectionHeading>
-          <div className="mt-4 grid gap-5 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start lg:gap-8">
+          <div className="mt-4">
             {about ? (
               <p className="w-full text-pretty text-[15px] leading-7 text-on-surface sm:text-[16px]">
                 {about}
@@ -571,34 +544,6 @@ export default function OpportunityDetailView({
                 official page for the full details.
               </p>
             )}
-            <aside
-              aria-label="At a glance"
-              className="rounded-xl border border-line bg-surface-container-low p-4"
-            >
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-on-surface-variant">
-                At a glance
-              </p>
-              <dl className="mt-3 flex flex-col gap-2.5 text-[13px] leading-5">
-                {glanceItems
-                  .filter((item) => item.value)
-                  .map((item) => (
-                    <div
-                      key={item.label}
-                      className="flex items-start justify-between gap-3 border-b border-line/70 pb-2.5 last:border-b-0 last:pb-0"
-                      title={item.title}
-                    >
-                      <dt className="shrink-0 text-on-surface-variant">{item.label}</dt>
-                      <dd
-                        className={`min-w-0 break-words text-right font-medium ${
-                          item.urgent ? 'text-tertiary' : 'text-on-surface'
-                        }`}
-                      >
-                        {item.value}
-                      </dd>
-                    </div>
-                  ))}
-              </dl>
-            </aside>
           </div>
         </section>
 
