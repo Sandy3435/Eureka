@@ -344,6 +344,20 @@ def test_value_led_titles_lead_with_full_funding_or_headline_amount():
         {"award": "USD 1,500 education scholarship, computer, certificates"},
     ) == "1,500 USD PIN@20 Essay Competition"
 
+    # Compact magnitude suffix without a space must not crash _title_number.
+    assert quality.format_value_led_title(
+        "Innovation Challenge",
+        {"award": "$100K grand prize for winning team"},
+    ) == "100 k USD Innovation Challenge"
+    assert quality.format_value_led_title(
+        "Climate Grant",
+        {"award": "Up to €50k+ in seed funding"},
+    ) == "Up to 50 k+ EUR Climate Grant"
+    assert quality.format_value_led_title(
+        "Research Award",
+        {"award": "£1million endowment"},
+    ) == "1 million GBP Research Award"
+
 
 def test_titles_are_shortened_to_at_most_ten_words():
     long_title = (
