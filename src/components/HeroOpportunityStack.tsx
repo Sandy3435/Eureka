@@ -307,10 +307,7 @@ export default function HeroOpportunityStack() {
 
               <div className="relative z-10 flex flex-col gap-3.5">
                 {/* Short skill-focused mentorship sprint band */}
-                <div className="flex items-center gap-2 rounded-xl bg-white/[0.15] px-3 py-2 text-[12px] font-medium text-white backdrop-blur-[2px] sm:text-[12.5px]">
-                  <span className="material-symbols-outlined text-[15px] shrink-0 text-white/90" aria-hidden="true">
-                    school
-                  </span>
+                <div className="flex items-center rounded-xl bg-white/[0.15] px-3.5 py-2 text-[12px] font-medium text-white backdrop-blur-[2px] sm:text-[12.5px]">
                   <span className="truncate">Sprint: {item.sprint}</span>
                 </div>
 
