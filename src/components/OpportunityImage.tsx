@@ -8,6 +8,7 @@ import {
   organizerInitials,
   organizerName,
 } from '../lib/opportunityDetail'
+import { getCategoryFallbackImage } from '../lib/fallbackMedia'
 
 type OpportunityImageVariant = 'hero' | 'card' | 'wide' | 'thumb'
 
@@ -43,7 +44,9 @@ export default function OpportunityImage({
   sizes,
 }: OpportunityImageProps) {
   const image = heroImage(opp)
+  const fallbackSrc = getCategoryFallbackImage(opp)
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  const [fallbackFailed, setFallbackFailed] = useState(false)
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null)
   const src = image?.src ?? ''
   const failed = Boolean(src) && failedSrc === src
@@ -51,8 +54,9 @@ export default function OpportunityImage({
   useEffect(() => {
     // A new image source gets a fresh chance to load.
     setFailedSrc(null)
+    setFallbackFailed(false)
     setLoadedSrc(null)
-  }, [src])
+  }, [src, fallbackSrc])
 
   useEffect(() => {
     // Fail fast instead of letting a slow/blocked remote host hang the card or
@@ -89,6 +93,116 @@ export default function OpportunityImage({
           onLoad={() => setLoadedSrc(src)}
           onError={() => setFailedSrc(src)}
           className={`block h-full w-full object-cover ${imageClassName}`}
+        />
+      </div>
+    )
+  }
+
+  if (!fallbackFailed) {
+    if (variant === 'thumb') {
+      return (
+        <div className={`relative isolate overflow-hidden bg-surface-container-low ${className}`}>
+          <img
+            src={fallbackSrc}
+            alt={`${organizer} — ${tagline}`}
+            width={960}
+            height={540}
+            loading={priority ? 'eager' : 'lazy'}
+            decoding="async"
+            draggable={false}
+            onError={() => setFallbackFailed(true)}
+            className={`block h-full w-full object-cover ${imageClassName}`}
+          />
+        </div>
+      )
+    }
+    if (variant === 'wide') {
+      return (
+        <div className={`relative isolate overflow-hidden bg-surface-container-low ${className}`}>
+          <img
+            src={fallbackSrc}
+            alt={`${organizer} — ${tagline}`}
+            width={960}
+            height={540}
+            loading={priority ? 'eager' : 'lazy'}
+            decoding="async"
+            draggable={false}
+            onError={() => setFallbackFailed(true)}
+            className={`block h-full w-full object-cover ${imageClassName}`}
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0b2a66]/80 via-[#0b2a66]/20 to-transparent"
+          />
+          <div className="absolute inset-x-0 bottom-0 flex flex-col justify-end p-5 text-white sm:p-6">
+            <span className="flex w-fit items-center gap-1.5 rounded-md border border-white/25 bg-[#0b2a66]/55 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
+              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                {icon}
+              </span>
+              {tagline}
+            </span>
+            <p className="mt-2.5 max-w-[26ch] truncate text-[20px] font-bold leading-[1.2] tracking-[-0.02em] sm:text-[24px]">
+              {organizer}
+            </p>
+          </div>
+        </div>
+      )
+    }
+    if (variant === 'hero') {
+      return (
+        <div className={`relative isolate overflow-hidden bg-surface-container-low ${className}`}>
+          <img
+            src={fallbackSrc}
+            alt={`${opp.title} — ${tagline}`}
+            width={960}
+            height={540}
+            loading={priority ? 'eager' : 'lazy'}
+            decoding="async"
+            draggable={false}
+            onError={() => setFallbackFailed(true)}
+            className={`block h-full w-full object-cover ${imageClassName}`}
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0b2a66]/85 via-[#0b2a66]/25 to-[#0b2a66]/10"
+          />
+          <div className="absolute inset-0 flex flex-col justify-between p-5 text-white sm:p-6">
+            <div className="flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/25 bg-[#0b2a66]/60 text-white backdrop-blur-sm">
+                <span className="text-[11px] font-extrabold tracking-tight">{initials}</span>
+              </span>
+              <span className="max-w-[24ch] truncate text-[12px] font-medium text-white/95 drop-shadow-sm">
+                {organizer}
+              </span>
+            </div>
+            <div className="max-w-[28ch]">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white/85">
+                {tagline}
+              </p>
+              <p className="mt-1.5 line-clamp-3 text-balance text-[18px] font-bold leading-[1.22] tracking-[-0.02em] text-white sm:text-[21px]">
+                {opp.title}
+              </p>
+            </div>
+          </div>
+        </div>
+      )
+    }
+    return (
+      <div className={`relative isolate overflow-hidden bg-surface-container-low ${className}`}>
+        <img
+          src={fallbackSrc}
+          alt={`${opp.title} — ${tagline}`}
+          width={960}
+          height={540}
+          loading={priority ? 'eager' : 'lazy'}
+          decoding="async"
+          draggable={false}
+          onError={() => setFallbackFailed(true)}
+          className={`block h-full w-full object-cover ${imageClassName}`}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/35 to-transparent"
         />
       </div>
     )
