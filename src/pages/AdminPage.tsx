@@ -80,18 +80,33 @@ type AdminTab =
   | 'students'
   | 'samples'
 
-const tabs: { id: AdminTab; label: string; icon: string }[] = [
-  { id: 'overview', label: 'Overview', icon: 'dashboard' },
-  { id: 'opportunities', label: 'Opportunities', icon: 'explore' },
-  { id: 'sourcing', label: 'Sourcing', icon: 'travel_explore' },
-  { id: 'courses', label: 'Courses', icon: 'auto_stories' },
-  { id: 'sprints', label: 'Sprints', icon: 'school' },
-  { id: 'sessions', label: 'Live Sessions', icon: 'sensors' },
-  { id: 'mentors', label: 'Mentors', icon: 'supervisor_account' },
-  { id: 'services', label: 'Services', icon: 'handshake' },
-  { id: 'bookings', label: 'Bookings', icon: 'calendar_month' },
-  { id: 'students', label: 'Students', icon: 'group' },
-  { id: 'samples', label: 'Winning Samples', icon: 'workspace_premium' },
+const tabGroups: { label: string; items: { id: AdminTab; label: string; icon: string }[] }[] = [
+  {
+    label: 'Catalog',
+    items: [
+      { id: 'overview', label: 'Overview', icon: 'dashboard' },
+      { id: 'opportunities', label: 'Opportunities', icon: 'explore' },
+      { id: 'sourcing', label: 'Sourcing', icon: 'travel_explore' },
+    ],
+  },
+  {
+    label: 'Learning',
+    items: [
+      { id: 'courses', label: 'Courses', icon: 'auto_stories' },
+      { id: 'sprints', label: 'Sprints', icon: 'school' },
+      { id: 'sessions', label: 'Sessions', icon: 'sensors' },
+      { id: 'samples', label: 'Samples', icon: 'workspace_premium' },
+    ],
+  },
+  {
+    label: 'People',
+    items: [
+      { id: 'students', label: 'Students', icon: 'group' },
+      { id: 'mentors', label: 'Mentors', icon: 'supervisor_account' },
+      { id: 'services', label: 'Services', icon: 'handshake' },
+      { id: 'bookings', label: 'Bookings', icon: 'calendar_month' },
+    ],
+  },
 ]
 
 const MENTOR_TRACKS = [
@@ -189,21 +204,28 @@ export default function AdminPage() {
         </div>
       </div>
 
-      <div className="no-scrollbar flex flex-wrap items-center gap-1 overflow-x-auto rounded-lg border border-line bg-surface-container p-1 md:overflow-visible">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setTab(t.id)}
-            className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 font-label-sm text-label-sm transition-all ${
-              tab === t.id
-                ? 'bg-surface-container-lowest font-bold text-primary'
-                : 'text-on-surface-variant hover:text-primary'
-            }`}
-          >
-            <span className="material-symbols-outlined text-[18px]">{t.icon}</span>
-            {t.label}
-          </button>
+      <div className="no-scrollbar flex flex-wrap items-center gap-x-4 gap-y-2 overflow-x-auto rounded-lg border border-line bg-surface-container p-2 md:overflow-visible">
+        {tabGroups.map((group) => (
+          <div key={group.label} className="flex shrink-0 items-center gap-1">
+            <span className="px-1.5 font-label-xs text-[10px] font-bold uppercase tracking-wider text-on-surface-variant/70">
+              {group.label}
+            </span>
+            {group.items.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-label-sm text-label-sm transition-all ${
+                  tab === t.id
+                    ? 'bg-surface-container-lowest font-bold text-primary'
+                    : 'text-on-surface-variant hover:text-primary'
+                }`}
+              >
+                <span className="material-symbols-outlined text-[17px]">{t.icon}</span>
+                {t.label}
+              </button>
+            ))}
+          </div>
         ))}
       </div>
 
@@ -211,7 +233,7 @@ export default function AdminPage() {
         <Overview
           students={students.length}
           mentors={mentors.length}
-          opps={opps.length}
+          opps={opps}
           courses={courses.length}
           sprints={sprints.length}
           sessions={sessions.length}
@@ -269,24 +291,69 @@ function Overview({
 }: {
   students: number
   mentors: number
-  opps: number
+  opps: Opportunity[]
   courses: number
   sprints: number
   sessions: number
   bookings: number
   onJump: (tab: AdminTab) => void
 }) {
+  const liveOpps = opps.filter((o) => opportunityStatus(o) === 'live').length
+  const featuredOpps = opps.filter((o) => o.featured && opportunityStatus(o) === 'live').length
+  const draftOpps = opps.filter((o) => opportunityStatus(o) === 'draft').length
+  const archivedOpps = opps.filter((o) => {
+    const st = opportunityStatus(o)
+    return st === 'expired' || st === 'archived'
+  }).length
   const stats = [
+    { label: 'Live opportunities', value: liveOpps, icon: 'explore', tab: 'opportunities' as AdminTab },
     { label: 'Students', value: students, icon: 'group', tab: 'students' as AdminTab },
     { label: 'Mentors', value: mentors, icon: 'supervisor_account', tab: 'mentors' as AdminTab },
-    { label: 'Opportunities', value: opps, icon: 'explore', tab: 'opportunities' as AdminTab },
     { label: 'Courses', value: courses, icon: 'auto_stories', tab: 'courses' as AdminTab },
     { label: 'Sprints', value: sprints, icon: 'school', tab: 'sprints' as AdminTab },
-    { label: 'Live sessions', value: sessions, icon: 'sensors', tab: 'sessions' as AdminTab },
+    { label: 'Sessions', value: sessions, icon: 'sensors', tab: 'sessions' as AdminTab },
     { label: 'Bookings', value: bookings, icon: 'calendar_month', tab: 'bookings' as AdminTab },
   ]
   return (
     <div className="flex flex-col gap-space-md">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <button
+          type="button"
+          onClick={() => onJump('opportunities')}
+          className="rounded-lg border border-line bg-surface-container-lowest p-space-md text-left transition-colors hover:border-outline-variant"
+        >
+          <p className="font-label-xs text-label-xs text-on-surface-variant">Live catalog</p>
+          <p className="mt-1 text-headline-lg font-bold text-primary">{liveOpps}</p>
+        </button>
+        <button
+          type="button"
+          onClick={() => onJump('opportunities')}
+          className="rounded-lg border border-line bg-surface-container-lowest p-space-md text-left transition-colors hover:border-outline-variant"
+        >
+          <p className="font-label-xs text-label-xs text-on-surface-variant">Featured</p>
+          <p className="mt-1 text-headline-lg font-bold text-primary">{featuredOpps} / 10</p>
+        </button>
+        <button
+          type="button"
+          onClick={() => onJump('opportunities')}
+          className={`rounded-lg border p-space-md text-left transition-colors hover:border-outline-variant ${
+            draftOpps > 0
+              ? 'border-tertiary bg-tertiary-container/40'
+              : 'border-line bg-surface-container-lowest'
+          }`}
+        >
+          <p className="font-label-xs text-label-xs text-on-surface-variant">Needs attention (drafts)</p>
+          <p className="mt-1 text-headline-lg font-bold text-primary">{draftOpps}</p>
+        </button>
+        <button
+          type="button"
+          onClick={() => onJump('opportunities')}
+          className="rounded-lg border border-line bg-surface-container-lowest p-space-md text-left transition-colors hover:border-outline-variant"
+        >
+          <p className="font-label-xs text-label-xs text-on-surface-variant">Archived / expired</p>
+          <p className="mt-1 text-headline-lg font-bold text-primary">{archivedOpps}</p>
+        </button>
+      </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-7">
         {stats.map((s) => (
           <button
@@ -544,17 +611,17 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
   const [noEssay, setNoEssay] = useState(false)
   const [error, setError] = useState('')
   type OpportunityFilter =
-    | 'all'
-    | 'drafts'
     | 'published'
-    | 'expired'
-    | 'archived'
     | 'featured'
+    | 'drafts'
+    | 'archived'
+    | 'all'
     | 'duplicates'
     | 'invalid_provider'
     | 'missing_image'
     | 'truncated_description'
-  const [oppFilter, setOppFilter] = useState<OpportunityFilter>('all')
+  const [oppFilter, setOppFilter] = useState<OpportunityFilter>('published')
+  const [showDataChecks, setShowDataChecks] = useState(false)
   const [oppSearch, setOppSearch] = useState('')
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [bulkBusy, setBulkBusy] = useState(false)
@@ -870,8 +937,10 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
   })
   const duplicateIds = useMemo(() => possibleDuplicateIds(opps), [opps])
   const draftOpps = opps.filter((o) => opportunityStatus(o) === 'draft')
-  const expiredOpps = opps.filter((o) => opportunityStatus(o) === 'expired')
-  const archivedOpps = opps.filter((o) => opportunityStatus(o) === 'archived')
+  const archivedOpps = opps.filter((o) => {
+    const st = opportunityStatus(o)
+    return st === 'expired' || st === 'archived'
+  })
   const liveOpps = opps.filter((o) => opportunityStatus(o) === 'live')
   const invalidProviderCount = opps.filter(hasInvalidProvider).length
   const missingImageCount = opps.filter(hasMissingFlaggedImage).length
@@ -881,8 +950,7 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
     const status = opportunityStatus(o)
     if (oppFilter === 'drafts' && status !== 'draft') return false
     if (oppFilter === 'published' && status !== 'live') return false
-    if (oppFilter === 'expired' && status !== 'expired') return false
-    if (oppFilter === 'archived' && status !== 'archived') return false
+    if (oppFilter === 'archived' && status !== 'archived' && status !== 'expired') return false
     if (oppFilter === 'featured' && !o.featured) return false
     if (oppFilter === 'duplicates' && !duplicateIds.has(o.id)) return false
     if (oppFilter === 'invalid_provider' && !hasInvalidProvider(o)) return false
@@ -904,31 +972,26 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
   })
   const draftCount = draftOpps.length
   const archivedCount = archivedOpps.length
-  const expiredCount = expiredOpps.length
   const liveCount = liveOpps.length
   const featuredCount = opps.filter((o) => o.featured).length
   const duplicateCount = duplicateIds.size
   const allVisibleSelected =
     visibleOpps.length > 0 && visibleOpps.every((o) => selectedIds.has(o.id))
+  const isDiagnosticFilter =
+    oppFilter === 'all' ||
+    oppFilter === 'duplicates' ||
+    oppFilter === 'invalid_provider' ||
+    oppFilter === 'missing_image' ||
+    oppFilter === 'truncated_description'
 
   return (
     <div className="flex flex-col gap-space-md">
       <div className="flex items-center justify-between">
         <div className="flex flex-wrap items-center gap-2">
-          <SectionHeader icon="explore" title={`Opportunities (${opps.length})`} />
-          {draftCount > 0 && (
-            <span className="rounded-full bg-tertiary-container px-2 py-0.5 font-label-xs text-[10px] font-bold text-on-tertiary-container">
-              {draftCount} active draft{draftCount === 1 ? '' : 's'}
-            </span>
-          )}
-          {archivedCount > 0 && (
-            <span className="rounded-full bg-surface-container-high px-2 py-0.5 font-label-xs text-[10px] font-bold text-on-surface-variant">
-              {archivedCount} archived/expired
-            </span>
-          )}
+          <SectionHeader icon="explore" title={`Opportunities (${liveCount} live)`} />
           {featuredCount > 0 && (
             <span className="rounded-full bg-secondary-container px-2 py-0.5 font-label-xs text-[10px] font-bold text-on-secondary-container">
-              {featuredCount} featured
+              {featuredCount} / 10 featured
             </span>
           )}
         </div>
@@ -958,23 +1021,17 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
       <div className="flex flex-wrap items-center gap-1.5">
         {(
           [
-            ['all', `All (${opps.length})`],
-            ['drafts', `Drafts (${draftCount})`],
-            ['published', `Published (${liveCount})`],
-            ['expired', `Expired (${expiredCount})`],
-            ['archived', `Archived (${archivedCount})`],
+            ['published', `Live (${liveCount})`],
             ['featured', `Featured (${featuredCount})`],
-            ['duplicates', `Possible Duplicates (${duplicateCount})`],
-            ['invalid_provider', `Invalid/Missing Provider (${invalidProviderCount})`],
-            ['missing_image', `Missing/Flagged Image (${missingImageCount})`],
-            ['truncated_description', `Short/Truncated Description (${truncatedDescriptionCount})`],
+            ...(draftCount > 0 ? [['drafts', `Drafts (${draftCount})`] as const] : []),
+            ['archived', `Archive (${archivedCount})`],
           ] as const
         ).map(([value, label]) => (
           <button
             key={value}
             type="button"
             onClick={() => setOppFilter(value)}
-            className={`rounded-full px-3 py-1 font-label-xs text-label-xs font-bold transition-colors ${
+            className={`rounded-full px-3 py-1.5 font-label-xs text-label-xs font-bold transition-colors ${
               oppFilter === value
                 ? 'bg-primary-container text-on-primary'
                 : 'bg-surface-container text-on-surface-variant hover:text-primary'
@@ -983,35 +1040,78 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
             {label}
           </button>
         ))}
-        <span className="mx-1 h-5 w-px bg-line" />
-        <label className="flex items-center gap-1 font-label-xs text-label-xs text-on-surface-variant">
-          <input
-            type="checkbox"
-            checked={allVisibleSelected}
-            onChange={(e) => {
-              setSelectedIds((prev) => {
-                const next = new Set(prev)
-                for (const o of visibleOpps) {
-                  if (e.target.checked) next.add(o.id)
-                  else next.delete(o.id)
-                }
-                return next
-              })
-            }}
-            aria-label="Select all visible opportunities"
-          />
-          Select all
-        </label>
         <button
           type="button"
-          disabled={selectedIds.size === 0 || bulkBusy}
-          onClick={bulkPublishSelected}
-          className="flex h-7 items-center gap-1 rounded-lg bg-secondary-container px-2.5 font-label-xs text-label-xs font-bold text-on-secondary-container disabled:cursor-not-allowed disabled:opacity-50"
+          onClick={() => setShowDataChecks((v) => !v)}
+          className={`flex items-center gap-1 rounded-full px-3 py-1.5 font-label-xs text-label-xs font-bold transition-colors ${
+            showDataChecks || isDiagnosticFilter
+              ? 'bg-secondary-container text-on-secondary-container'
+              : 'bg-surface-container text-on-surface-variant hover:text-primary'
+          }`}
         >
-          <span className="material-symbols-outlined text-[15px]">publish</span>
-          {bulkBusy ? 'Publishing…' : `Bulk Publish Selected (${selectedIds.size})`}
+          <span className="material-symbols-outlined text-[15px]">tune</span>
+          Data checks
         </button>
+        {selectedIds.size > 0 && (
+          <>
+            <span className="mx-1 h-5 w-px bg-line" />
+            <label className="flex items-center gap-1 font-label-xs text-label-xs text-on-surface-variant">
+              <input
+                type="checkbox"
+                checked={allVisibleSelected}
+                onChange={(e) => {
+                  setSelectedIds((prev) => {
+                    const next = new Set(prev)
+                    for (const o of visibleOpps) {
+                      if (e.target.checked) next.add(o.id)
+                      else next.delete(o.id)
+                    }
+                    return next
+                  })
+                }}
+                aria-label="Select all visible opportunities"
+              />
+              Select all
+            </label>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={bulkPublishSelected}
+              className="flex h-7 items-center gap-1 rounded-lg bg-secondary-container px-2.5 font-label-xs text-label-xs font-bold text-on-secondary-container disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <span className="material-symbols-outlined text-[15px]">publish</span>
+              {bulkBusy ? 'Publishing…' : `Publish Selected (${selectedIds.size})`}
+            </button>
+          </>
+        )}
       </div>
+
+      {(showDataChecks || isDiagnosticFilter) && (
+        <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-line bg-surface-container/60 p-2">
+          {(
+            [
+              ['all', `All records (${opps.length})`],
+              ['duplicates', `Possible duplicates (${duplicateCount})`],
+              ['invalid_provider', `Missing provider (${invalidProviderCount})`],
+              ['missing_image', `Missing image (${missingImageCount})`],
+              ['truncated_description', `Short description (${truncatedDescriptionCount})`],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setOppFilter(value)}
+              className={`rounded-full px-2.5 py-1 font-label-xs text-[11px] font-semibold transition-colors ${
+                oppFilter === value
+                  ? 'bg-primary-container text-on-primary'
+                  : 'bg-surface-container-lowest text-on-surface-variant hover:text-primary'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {draft && (
         <form onSubmit={save} className="flex flex-col gap-space-md rounded-lg border border-line bg-surface-container-lowest p-space-lg">
@@ -1268,10 +1368,8 @@ function OpportunitiesAdmin({ opps, onChange }: { opps: Opportunity[]; onChange:
                   : oppFilter === 'drafts'
                     ? 'No active drafts left to review.'
                     : oppFilter === 'archived'
-                      ? 'No archived opportunities.'
-                      : oppFilter === 'expired'
-                        ? 'No expired opportunities.'
-                        : oppFilter === 'published'
+                      ? 'No archived or expired opportunities.'
+                      : oppFilter === 'published'
                           ? 'No published opportunities yet.'
                           : oppFilter === 'duplicates'
                             ? 'No possible duplicate opportunities detected.'

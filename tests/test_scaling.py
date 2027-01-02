@@ -328,3 +328,14 @@ def test_google_alerts_rss_skips_robots_and_unwraps_redirects():
     spec_normal = SourceSpec(id="rss:example.org", adapter="rss", url="https://example.org/feed/")
     asyncio.run(rss.RssAdapter().discover(spec_normal, ctx))
     assert seen[-1][1] is None
+
+
+def test_drop_failed_drafts_enabled_in_workflows():
+    import os
+
+    root = os.path.join(os.path.dirname(__file__), "..")
+    for wf in ("vet.yml", "audit.yml"):
+        with open(os.path.join(root, ".github", "workflows", wf), "r", encoding="utf-8") as f:
+            text = f.read()
+        assert 'DROP_FAILED_DRAFTS: "1"' in text, f"{wf} missing DROP_FAILED_DRAFTS: \"1\""
+    assert hasattr(pipeline, "DROP_FAILED_DRAFTS")
