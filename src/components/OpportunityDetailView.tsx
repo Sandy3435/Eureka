@@ -8,7 +8,6 @@ import {
   aboutText,
   activityItems,
   applicationSteps,
-  benefitHeadline,
   benefitItems,
   contactEmail,
   deadlineIndicator,
@@ -208,7 +207,6 @@ export default function OpportunityDetailView({
   const email = contactEmail(opp)
   const documents = documentItems(opp)
   const steps = applicationSteps(opp)
-  const headline = benefitHeadline(opp)
   const funding = fundingLabel(opp)
   const deadline = deadlineIndicator(opp)
   const age = ageRangeText(opp)
@@ -747,19 +745,6 @@ export default function OpportunityDetailView({
                 applying.
               </p>
             )}
-
-            {!user && (
-              <p className="mt-5 border-t border-line pt-4 text-[12px] leading-5 text-on-surface-variant">
-                <Link
-                  to={withNext('/login', detailPath)}
-                  className="font-medium text-primary-container hover:text-primary"
-                >
-                  Sign in
-                </Link>{' '}
-                to check these criteria against your profile and see your personal eligibility
-                verdict.
-              </p>
-            )}
           </section>
 
           {showNotes && (
@@ -893,92 +878,42 @@ export default function OpportunityDetailView({
           </span>
         </p>
 
-        {/* Application mentorship CTA */}
+        {/* Application sprint CTA */}
         <section
           aria-labelledby="mentorship-heading"
-          className="relative overflow-hidden rounded-2xl bg-primary-container px-5 py-7 text-white sm:px-8 sm:py-9"
+          className="rounded-xl bg-primary-container px-5 py-5 text-white sm:px-7 sm:py-5"
         >
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full border border-white/15"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-8 -top-12 h-48 w-48 rounded-full border border-white/10"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute bottom-[-70px] left-[38%] h-44 w-44 rounded-full bg-white/5 blur-2xl"
-          />
-
-          <div className="relative grid gap-7 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-end lg:gap-10">
-            <div>
-              <p className="inline-flex items-center gap-2 text-[12px] font-medium text-white/80">
-                <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
-                  school
-                </span>
-                Eureka application mentorship
-              </p>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+            <div className="min-w-0">
               <h2
                 id="mentorship-heading"
-                className="mt-3 max-w-[24ch] text-balance text-[26px] font-bold leading-[1.15] tracking-[-0.03em] text-white sm:text-[32px]"
+                className="text-balance text-[16px] font-bold leading-snug tracking-[-0.02em] text-white sm:text-[18px]"
               >
-                {headline}
+                Learn how to develop a competitive application for this opportunity with Eureka sprints.
               </h2>
-              <p className="mt-3 max-w-[56ch] text-pretty text-[13px] leading-6 text-white/80 sm:text-[14px]">
-                A strong application is easier with a plan and someone in your corner. Join a
-                Eureka application sprint to shape your essay, organise your documents and submit
-                before the deadline with mentor support.
-              </p>
-              <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3">
-                <Link
-                  to={user ? mentorshipNext : withNext('/signup', mentorshipNext)}
-                  onClick={() =>
-                    trackEvent('mentorship_cta_click', {
-                      entityType: 'opportunity',
-                      entityId: opp.id,
-                      source: `${source}_detail`,
-                      metadata: { signed_in: Boolean(user) },
-                    })
-                  }
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-white px-5 text-[13px] font-semibold text-primary-container transition-colors hover:bg-primary-fixed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                >
-                  Get application mentorship
-                  <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
-                    arrow_forward
-                  </span>
-                </Link>
-                {!user && (
-                  <Link
-                    to={withNext('/login', mentorshipNext)}
-                    className="text-[12px] font-medium text-white/85 underline-offset-4 hover:text-white hover:underline"
-                  >
-                    Already have an account? Sign in
-                  </Link>
-                )}
-              </div>
+              {deadline.value && (
+                <p className="mt-1 text-[12px] font-medium text-white/80">
+                  {deadline.detail ? `${deadline.value} · ${deadline.detail}` : deadline.value}
+                </p>
+              )}
             </div>
-
-            <div className="rounded-xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm">
-              <p className="text-[11px] font-medium text-white/75">Inside an application sprint</p>
-              <ol className="mt-3 flex flex-col gap-3">
-                {[
-                  { step: '1', label: 'Check your eligibility', icon: 'fact_check' },
-                  { step: '2', label: 'Draft and refine your essay', icon: 'edit_note' },
-                  { step: '3', label: 'Submit with a checklist', icon: 'task_alt' },
-                ].map((item) => (
-                  <li key={item.step} className="flex items-center gap-2.5 text-[12px] leading-5">
-                    <span
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/15 text-white"
-                      aria-hidden="true"
-                    >
-                      <span className="material-symbols-outlined text-[16px]">{item.icon}</span>
-                    </span>
-                    <span className="text-white/90">{item.label}</span>
-                  </li>
-                ))}
-              </ol>
-            </div>
+            <Link
+              to={user ? mentorshipNext : withNext('/signup', mentorshipNext)}
+              onClick={() =>
+                trackEvent('mentorship_cta_click', {
+                  entityType: 'opportunity',
+                  entityId: opp.id,
+                  source: `${source}_detail`,
+                  metadata: { signed_in: Boolean(user) },
+                })
+              }
+              className="inline-flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-white px-5 text-[13px] font-semibold text-primary-container transition-colors hover:bg-primary-fixed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              Register for free
+              <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
+                arrow_forward
+              </span>
+            </Link>
           </div>
         </section>
       </div>
