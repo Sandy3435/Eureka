@@ -165,14 +165,8 @@ export default function ResetPasswordPage() {
 
   return (
     <AuthSplitLayout
-      statementTitle={
-        <>
-          Back in
-          <br />
-          a moment.
-        </>
-      }
-      statementBody="Set a new password and get right back to your saved opportunities and application sprints."
+      statementLines={['Back in', 'a moment.']}
+      statementBody="Set a new password and return to your saved opportunities and mentorship sprints."
     >
       {content}
     </AuthSplitLayout>

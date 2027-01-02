@@ -17,7 +17,6 @@ export default function SignupPage() {
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [adminCode, setAdminCode] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -35,7 +34,7 @@ export default function SignupPage() {
       return
     }
     setSubmitting(true)
-    const res = await signup({ name, email, password, adminCode })
+    const res = await signup({ name, email, password })
     setSubmitting(false)
     if (!res.ok) {
       setError(res.error ?? 'Signup failed.')
@@ -53,14 +52,8 @@ export default function SignupPage() {
 
   return (
     <AuthSplitLayout
-      statementTitle={
-        <>
-          Less searching.
-          <br />
-          Better applications.
-        </>
-      }
-      statementBody="Save opportunities matched to your profile, track every deadline, and build stronger submissions with Eureka Sprints."
+      statementLines={['Less searching.', 'Better applications.']}
+      statementBody="Save matched opportunities and sharpen your skills in short mentorship sprints."
     >
       <div>
         <h1 className="text-[30px] font-semibold leading-[1.15] tracking-[-0.03em] text-on-surface">
@@ -150,28 +143,6 @@ export default function SignupPage() {
             />
           </div>
         </div>
-
-        <details className="group">
-          <summary className="w-fit cursor-pointer list-none rounded-sm text-[13px] font-medium text-primary-container transition-colors hover:text-[#004EC4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-container focus-visible:ring-offset-2">
-            I have an access code
-          </summary>
-          <div className="mt-2.5 flex flex-col gap-1.5">
-            <label htmlFor="code" className="text-[13px] font-medium text-on-surface">
-              Access code
-            </label>
-            <input
-              id="code"
-              type="text"
-              value={adminCode}
-              onChange={(e) => setAdminCode(e.target.value)}
-              placeholder="Admin or mentor code"
-              className={fieldClass}
-            />
-            <p className="text-[12px] text-on-surface-variant">
-              Used to create an admin or mentor account.
-            </p>
-          </div>
-        </details>
 
         {error && (
           <p
