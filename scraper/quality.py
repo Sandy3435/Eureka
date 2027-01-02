@@ -2554,8 +2554,8 @@ def _title_number(raw: str) -> str:
     plus = raw.endswith("+")
     if plus:
         raw = raw[:-1].strip()
-    m = re.match(r"^(.*?)(?:\s+(million|billion|thousand|k))?$", raw, re.I)
-    core = m.group(1) if m else raw
+    m = re.match(r"^(.*?)(?:\s*(million|billion|thousand|k))?$", raw, re.I)
+    core = (m.group(1) if m else raw).strip()
     magnitude = m.group(2) if m else None
     # "5.375" in EUR-style notation means 5,375, not five point three seven five.
     if re.fullmatch(r"\d{1,3}\.\d{3}", core):

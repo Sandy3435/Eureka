@@ -6,13 +6,40 @@ import calendar
 import datetime
 import re
 from html import unescape
-from urllib.parse import urljoin
+from urllib.parse import parse_qs, urljoin, urlparse
 
 import feedparser
 
 from adapters.base import AdapterContext, AdapterResult, Candidate, SourceSpec
 import content
 import url_utils
+
+
+def _is_google_alerts_feed(url: str) -> bool:
+    try:
+        parsed = urlparse(str(url or "").strip())
+    except ValueError:
+        return False
+    host = (parsed.hostname or "").lower()
+    return host in {"www.google.com", "google.com"} and parsed.path.startswith("/alerts/feeds/")
+
+
+def _unwrap_google_redirect(url: str) -> str:
+    raw = str(url or "").strip()
+    if not raw.startswith("http"):
+        return raw
+    try:
+        parsed = urlparse(raw)
+    except ValueError:
+        return raw
+    host = (parsed.hostname or "").lower()
+    if host in {"www.google.com", "google.com"} and parsed.path == "/url":
+        qs = parse_qs(parsed.query)
+        for key in ("url", "q"):
+            vals = qs.get(key)
+            if vals and str(vals[0]).startswith(("http://", "https://")):
+                return str(vals[0]).strip()
+    return raw
 
 
 def _entry_raw_parts(entry) -> tuple[str, str]:
@@ -78,7 +105,16 @@ class RssAdapter:
             "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*;q=0.8",
             **ctx.state.conditional_headers(spec.url),
         }
-        r = await ctx.fetcher.fetch(spec.url, headers=headers, max_bytes=6_000_000)
+        # Google explicitly publishes user-subscribed /alerts/feeds/... Atom URLs
+        # for automated feed readers even though www.google.com/robots.txt blocks
+        # search crawlers from indexing /alerts/.
+        is_google_alert = _is_google_alerts_feed(spec.url)
+        r = await ctx.fetcher.fetch(
+            spec.url,
+            headers=headers,
+            max_bytes=6_000_000,
+            check_robots=False if is_google_alert else None,
+        )
         result.etag = r.get("etag")
         result.last_modified = r.get("last_modified")
         if r.get("not_modified"):
@@ -111,6 +147,7 @@ class RssAdapter:
                         break
             if not link.startswith("http"):
                 continue
+            link = _unwrap_google_redirect(link)
             title = re.sub(r"\s+", " ", content._decode(str(e.get("title") or ""))).strip()[:300]
             html_raw, _ = _entry_raw_parts(e)
             text = content.html_to_text(html_raw) if html_raw else ""
@@ -118,7 +155,8 @@ class RssAdapter:
             if published and (not newest or published > newest):
                 newest = published
             external_id = str(e.get("id") or e.get("guid") or "").strip()[:200]
-            embedded = entry_links(e, link)
+            embedded = [_unwrap_google_redirect(u) for u in entry_links(e, link)]
+            embedded = [u for u in dict.fromkeys(embedded) if u.startswith(("http://", "https://"))]
             official = None
             if url_utils.is_aggregator(link):
                 candidates = [

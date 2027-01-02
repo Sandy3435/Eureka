@@ -1608,7 +1608,14 @@ async def run_vetting(
             async with enrich_sem:
                 if limit is not None and approved_this_run >= limit:
                     return
-                await _process_result(cand_item, page_item, res_item)
+                try:
+                    await _process_result(cand_item, page_item, res_item)
+                except Exception as exc:  # noqa: BLE001
+                    stats["errors"] = int(stats.get("errors") or 0) + 1
+                    core.log(
+                        f"  [process] unexpected error on {str(cand_item.get('url') or '')[:80]}: "
+                        f"{type(exc).__name__}: {str(exc)[:180]}"
+                    )
 
         to_process = [
             (cand, page, results[vid])

@@ -273,3 +273,58 @@ def test_scholarshipscorner_is_blocked_as_aggregator():
 
     assert url_utils.is_aggregator("https://scholarshipscorner.website/some-fellowship")
     assert main.is_aggregator("https://scholarshipscorner.website/some-fellowship")
+
+
+def test_google_alerts_rss_skips_robots_and_unwraps_redirects():
+    import asyncio
+    from adapters import rss
+    from adapters.base import AdapterContext, SourceSpec
+
+    assert rss._is_google_alerts_feed("https://www.google.com/alerts/feeds/12345/67890") is True
+    assert rss._is_google_alerts_feed("https://example.org/alerts/feeds/123") is False
+    assert rss._is_google_alerts_feed("https://www.google.com/search?q=test") is False
+
+    wrapped = (
+        "https://www.google.com/url?rct=j&sa=t&url="
+        "https%3A%2F%2Fmit.edu%2Ffellowship-2027&ct=ga&cd=1&usg=abc"
+    )
+    assert rss._unwrap_google_redirect(wrapped) == "https://mit.edu/fellowship-2027"
+    assert rss._unwrap_google_redirect("https://mit.edu/apply") == "https://mit.edu/apply"
+
+    seen: list[tuple[str, bool | None]] = []
+    atom_xml = f"""<?xml version="1.0" encoding="UTF-8"?>
+    <feed xmlns="http://www.w3.org/2005/Atom">
+      <entry>
+        <id>tag:google.com,2027:alert:1</id>
+        <title>MIT Fellowship 2027</title>
+        <link href="{wrapped.replace('&', '&amp;')}" rel="alternate"/>
+        <content type="html">Applications open for 2027.</content>
+      </entry>
+    </feed>""".encode("utf-8")
+
+    class _FakeFetcher:
+        async def fetch(self, url, **_kw):
+            seen.append((url, _kw.get("check_robots")))
+            return {"status": 200, "content": atom_xml, "error": None}
+
+    class _FakeState:
+        def conditional_headers(self, _url):
+            return {}
+
+        def get(self, _url):
+            return {}
+
+    ctx = AdapterContext(fetcher=_FakeFetcher(), state=_FakeState(), log=lambda *_: None)
+    spec_alert = SourceSpec(
+        id="rss:google.com",
+        adapter="rss",
+        url="https://www.google.com/alerts/feeds/12345/67890",
+    )
+    res_alert = asyncio.run(rss.RssAdapter().discover(spec_alert, ctx))
+    assert seen[-1][1] is False
+    assert len(res_alert.candidates) == 1
+    assert res_alert.candidates[0].url == "https://mit.edu/fellowship-2027"
+
+    spec_normal = SourceSpec(id="rss:example.org", adapter="rss", url="https://example.org/feed/")
+    asyncio.run(rss.RssAdapter().discover(spec_normal, ctx))
+    assert seen[-1][1] is None
