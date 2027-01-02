@@ -513,8 +513,9 @@ function ClosingSoon() {
   }, [])
 
   const scrollRef = useRef<HTMLDivElement>(null)
+  const scrollPosRef = useRef(0)
+  const autoScrollTickRef = useRef(false)
   const pauseUntilRef = useRef(0)
-  const hoveredRef = useRef(false)
   const draggingRef = useRef(false)
   const dragStartRef = useRef({ x: 0, scrollLeft: 0, moved: false })
 
@@ -527,31 +528,33 @@ function ClosingSoon() {
       .slice(0, 20)
   }, [opps])
 
-  const wrapScroll = (el: HTMLDivElement) => {
+  const wrapScrollPos = (el: HTMLDivElement, pos: number): number => {
     const half = el.scrollWidth / 2
-    if (half <= 0) return
-    if (el.scrollLeft >= half) el.scrollLeft -= half
-    else if (el.scrollLeft < 0) el.scrollLeft += half
+    if (half <= 0) return pos
+    if (pos >= half) return pos - half
+    if (pos < 0) return pos + half
+    return pos
   }
 
   useEffect(() => {
     const el = scrollRef.current
     if (!el || marqueeOpps.length === 0) return
-    const reduce =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    if (reduce) return
+    scrollPosRef.current = el.scrollLeft
 
     let rafId = 0
     let last = performance.now()
-    const pxPerSec = 42
+    const pxPerSec = 55
 
     const tick = (now: number) => {
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000))
       last = now
-      if (!hoveredRef.current && !draggingRef.current && now >= pauseUntilRef.current) {
-        el.scrollLeft += pxPerSec * dt
-        wrapScroll(el)
+      if (!draggingRef.current && now >= pauseUntilRef.current) {
+        const next = wrapScrollPos(el, scrollPosRef.current + pxPerSec * dt)
+        scrollPosRef.current = next
+        autoScrollTickRef.current = true
+        el.scrollLeft = next
+      } else {
+        scrollPosRef.current = el.scrollLeft
       }
       rafId = window.requestAnimationFrame(tick)
     }
@@ -597,13 +600,8 @@ function ClosingSoon() {
       ) : marqueeOpps.length > 0 ? (
         <div
           className="group/scroll relative mt-8 pb-16 xl:mt-[clamp(16px,2.8vw,40px)] xl:pb-[clamp(40px,7.5vw,112px)]"
-          onMouseEnter={() => {
-            hoveredRef.current = true
-          }}
           onMouseLeave={() => {
-            hoveredRef.current = false
             draggingRef.current = false
-            pauseUntilRef.current = performance.now() + 700
           }}
         >
           <div
@@ -637,15 +635,30 @@ function ClosingSoon() {
           <div
             ref={scrollRef}
             onScroll={(e) => {
-              wrapScroll(e.currentTarget)
-              if (hoveredRef.current || draggingRef.current) {
-                pauseUntilRef.current = performance.now() + 1200
+              const el = e.currentTarget
+              if (autoScrollTickRef.current) {
+                autoScrollTickRef.current = false
+                return
               }
+              const wrapped = wrapScrollPos(el, el.scrollLeft)
+              if (wrapped !== el.scrollLeft) {
+                autoScrollTickRef.current = true
+                el.scrollLeft = wrapped
+              }
+              scrollPosRef.current = wrapped
+              pauseUntilRef.current = performance.now() + 1400
             }}
             onWheel={(e) => {
               if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
                 pauseUntilRef.current = performance.now() + 1400
               }
+            }}
+            onTouchStart={() => {
+              draggingRef.current = true
+            }}
+            onTouchEnd={() => {
+              draggingRef.current = false
+              pauseUntilRef.current = performance.now() + 1400
             }}
             onPointerDown={(e) => {
               if (e.pointerType !== 'mouse') return
@@ -660,8 +673,10 @@ function ClosingSoon() {
               if (!draggingRef.current) return
               const dx = e.clientX - dragStartRef.current.x
               if (Math.abs(dx) > 4) dragStartRef.current.moved = true
-              e.currentTarget.scrollLeft = dragStartRef.current.scrollLeft - dx
-              wrapScroll(e.currentTarget)
+              const next = wrapScrollPos(e.currentTarget, dragStartRef.current.scrollLeft - dx)
+              scrollPosRef.current = next
+              autoScrollTickRef.current = true
+              e.currentTarget.scrollLeft = next
             }}
             onPointerUp={() => {
               draggingRef.current = false
