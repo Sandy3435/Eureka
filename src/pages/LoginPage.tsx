@@ -53,7 +53,7 @@ export default function LoginPage() {
   return (
     <AuthSplitLayout
       statementLines={['Right call.', 'Right guidance.']}
-      statementBody="Discover vetted opportunities and build winning skills in short mentorship sprints."
+      statementBody="Discover vetted opportunities and build winning applications with short mentorship sprints."
     >
       <div>
         <h1 className="text-[30px] font-semibold leading-[1.15] tracking-[-0.03em] text-on-surface">
