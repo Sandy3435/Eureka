@@ -3,6 +3,10 @@ import assert from 'node:assert/strict'
 import {
   PAGE_SIZE,
   MAX_ALL_OPPORTUNITIES,
+  MAX_FEATURED_OPPORTUNITIES,
+  MAX_CLOSING_SOON_OPPORTUNITIES,
+  MAX_RECENTLY_ADDED_OPPORTUNITIES,
+  DISCOVERY_PREVIEW_COUNT,
   CLOSING_SOON_DAYS,
   CATEGORY_OPTIONS,
   QUICK_CATEGORY_IDS,
@@ -985,7 +989,7 @@ test('getCollectionResults applies filters and collection-specific default sorts
   )
   assert.equal(
     getCollectionResults(manyFeatured, emptyFilters({ collection: 'featured' }), NOW).length,
-    200,
+    MAX_FEATURED_OPPORTUNITIES,
   )
 })
 
@@ -1201,4 +1205,45 @@ test('location, organizer, and category pill labels fall back gracefully', () =>
   )
   assert.equal(categoryPillLabel(makeOpp({ category: 'Other' })), 'Other')
   assert.equal(categoryPillLabel(makeOpp({ category: undefined })), 'Opportunity')
+})
+
+test('collection caps match 10 featured, 40 closing soon, 40 recent, 200 all, 4 preview', () => {
+  assert.equal(MAX_FEATURED_OPPORTUNITIES, 10)
+  assert.equal(MAX_CLOSING_SOON_OPPORTUNITIES, 40)
+  assert.equal(MAX_RECENTLY_ADDED_OPPORTUNITIES, 40)
+  assert.equal(MAX_ALL_OPPORTUNITIES, 200)
+  assert.equal(DISCOVERY_PREVIEW_COUNT, 4)
+
+  // Build 260 open items: 15 featured (some old), 50 closing soon (<=10 days, some old).
+  const opps = []
+  for (let i = 0; i < 260; i++) {
+    const isFeatured = i >= 245 // oldest 15 items
+    const isClosing = i >= 210 // oldest 50 items
+    opps.push(
+      makeOpp({
+        id: `opp-${i}`,
+        title: `Opportunity ${i}`,
+        featured: isFeatured,
+        deadlineDate: isClosing ? isoFromNow(1 + (i % 9)) : isoFromNow(45 + (i % 60)),
+        createdAt: `2026-12-${String(Math.max(1, 29 - Math.floor(i / 10))).padStart(2, '0')}T00:00:00Z`,
+      }),
+    )
+  }
+
+  const cols = splitCollections(opps, NOW)
+  assert.equal(cols.featured.length, 10)
+  assert.equal(cols.closingSoon.length, 40)
+  assert.equal(cols.recentlyAdded.length, 40)
+  assert.equal(allOpportunities(opps, {}, NOW).length, 200)
+  assert.equal(countOpenOpportunities(opps, NOW), 260)
+
+  // Older featured & closing-soon items survive even when > 200 total items exist.
+  assert.ok(cols.featured.every((o) => o.featured === true))
+  assert.ok(cols.closingSoon.every((o) => isClosingSoon(o, NOW)))
+
+  // Collection results enforce the same caps.
+  assert.equal(getCollectionResults(opps, emptyFilters({ collection: 'featured' }), NOW).length, 10)
+  assert.equal(getCollectionResults(opps, emptyFilters({ collection: 'closing' }), NOW).length, 40)
+  assert.equal(getCollectionResults(opps, emptyFilters({ collection: 'recent' }), NOW).length, 40)
+  assert.equal(getCollectionResults(opps, emptyFilters({ collection: 'all' }), NOW).length, 200)
 })

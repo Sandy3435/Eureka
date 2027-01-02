@@ -286,3 +286,113 @@ def test_cleanup_media_clears_aggregator_flyer_but_keeps_official_image():
     }
     assert cleanup.media_cleanup_decision(official) is None
     assert official["image_url"]
+
+
+def test_opendoors_is_blocked_as_aggregator():
+    assert url_utils.is_aggregator("https://opendoors.to/some-scholarship")
+    assert url_utils.is_aggregator("https://www.opendoors.to/fellowships")
+    assert main.is_aggregator("https://opendoors.to/some-scholarship")
+
+
+def test_titles_duplicate_handles_degree_synonyms_and_distinct_institutions():
+    assert main._titles_duplicate(
+        "Gates Cambridge Postgraduate Scholarship 2027",
+        "Gates Cambridge Masters Scholarship",
+    )
+    assert main._titles_duplicate(
+        "African Leadership Fellowship",
+        "African Leaders Fellowship 2027",
+    ) or main._titles_duplicate(
+        "Global Climate Innovators Fellowship",
+        "Global Climate Innovator Fellowship",
+    )
+    # Distinct institutions stay separate.
+    assert not main._titles_duplicate(
+        "Mastercard Foundation Scholars Program at UGHE",
+        "Mastercard Foundation Scholars Program at Ashesi",
+    )
+
+
+def test_load_existing_and_history_paginate_past_1000_rows():
+    class _FakeResp:
+        def __init__(self, data):
+            self.data = data
+
+    class _FakeQuery:
+        def __init__(self, rows):
+            self._rows = rows
+            self._start = 0
+            self._end = len(rows) - 1
+
+        def select(self, *_a, **_kw):
+            return self
+
+        def gte(self, *_a, **_kw):
+            return self
+
+        def order(self, *_a, **_kw):
+            return self
+
+        def limit(self, n):
+            self._end = min(self._end, self._start + n - 1)
+            return self
+
+        def range(self, start, end):
+            self._start = start
+            self._end = end
+            return self
+
+        def execute(self):
+            return _FakeResp(self._rows[self._start : self._end + 1])
+
+    class _FakeSupabase:
+        def __init__(self, tables):
+            self._tables = tables
+
+        def table(self, name):
+            return _FakeQuery(self._tables[name])
+
+    opp_rows = [
+        {"id": str(i), "title": f"Opp {i}", "application_link": f"https://example.org/{i}"}
+        for i in range(1350)
+    ]
+    cand_rows = [
+        {
+            "canonical_url": f"https://example.org/c/{i}",
+            "url": f"https://example.org/c/{i}",
+            "source": "search",
+            "status": "rejected",
+            "title": f"Cand {i}",
+            "attempts": 1,
+            "meta": {},
+        }
+        for i in range(1250)
+    ]
+    fake = _FakeSupabase({"opportunities": opp_rows, "scrape_candidates": cand_rows})
+    loaded = main.load_existing(fake)
+    assert len(loaded) == 1350
+
+    import queue_store
+
+    store = queue_store.CandidateStore(fake)
+    store.available = True
+    hist = store.load_history(days=200, limit=5000)
+    assert len(hist) == 1250
+
+
+def test_browser_worker_runs_outside_asyncio_loop_thread():
+    import asyncio
+    import threading
+    import browser
+
+    seen = {}
+
+    async def _call():
+        caller_thread = threading.current_thread().ident
+        worker_thread = browser._run_on_worker(lambda: threading.current_thread().ident, timeout=5.0)
+        seen["caller"] = caller_thread
+        seen["worker"] = worker_thread
+
+    asyncio.run(_call())
+    assert seen["worker"] is not None
+    assert seen["worker"] != seen["caller"]

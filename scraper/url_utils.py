@@ -65,7 +65,8 @@ AGGREGATOR_DOMAINS = (
     "yoma.world", "yoma.org",
     # Live aggregators previously mistaken for official sources.
     "worldopportunitieshub.com", "worldopportunitieshub.org",
-    "studentcompetitions.com", "scholarsbee.com",
+    "studentcompetitions.com", "scholarsbee.com", "opendoors.to",
+    "scholarshipscorner.website",
 )
 
 # Third-party hosts/CDNs that must never be stored or rendered as opportunity
@@ -291,7 +292,8 @@ def dedup_title_tokens(t: str) -> set[str]:
         "scholarships", "fellowship", "fellowships", "grant", "grants", "award",
         "awards", "program", "programme", "programs", "programmes", "opportunity",
         "opportunities", "international", "worldwide", "student", "students",
-        "undergraduate", "graduate", "masters", "master", "phd", "doctoral",
+        "undergraduate", "undergrad", "bachelor", "bachelors",
+        "graduate", "postgraduate", "postgrad", "masters", "master", "phd", "doctoral",
         "study", "call", "applications", "application", "open", "now", "year",
         "cycle", "edition", "round", "cohort", "annual", "scholar", "scholars",
         "prize", "prizes", "competition", "competitions", "challenge",

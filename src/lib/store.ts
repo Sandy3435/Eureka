@@ -327,9 +327,10 @@ const OPPORTUNITY_LIST_COLUMNS = [
 // out of the public card projection.
 const ADMIN_OPPORTUNITY_COLUMNS = `${OPPORTUNITY_LIST_COLUMNS},about,status,draft_reason`
 
-// Lightweight first-paint limit: the public directory only renders 20 cards
-// per page; fetching hundreds of rows on first load was the main list bottleneck.
-const PUBLISHED_FETCH_LIMIT = 60
+// Range pagination chunk size for loading the full published catalogue safely
+// past Supabase PostgREST's default 1,000-row response cap.
+const PUBLISHED_CHUNK_SIZE = 500
+const PUBLISHED_MAX_ROWS = 5000
 const PUBLISHED_PAGE_SIZE = 20
 let statusColumnAvailable: boolean | null = null
 
@@ -670,18 +671,156 @@ export async function getPublishedOpportunities(): Promise<Opportunity[]> {
     return persisted
   }
   return cachedQuery('opps:published', QUERY_TTL.published, async () => {
-    const { data, error } = await queryPublishedRows(OPPORTUNITY_LIST_COLUMNS, {
-      order: { column: 'created_at', ascending: false },
-      limit: PUBLISHED_FETCH_LIMIT,
-    })
-    if (error || !data) throw error ?? new Error('Could not load published opportunities.')
-    const rows = data
-      .map((r) => mapOpportunity(r as unknown as Record<string, unknown>))
+    const allRows: Record<string, unknown>[] = []
+    for (let start = 0; start < PUBLISHED_MAX_ROWS; start += PUBLISHED_CHUNK_SIZE) {
+      const { data, error } = await queryPublishedRows(OPPORTUNITY_LIST_COLUMNS, {
+        order: { column: 'created_at', ascending: false },
+        range: [start, start + PUBLISHED_CHUNK_SIZE - 1],
+      })
+      if (error || !data) throw error ?? new Error('Could not load published opportunities.')
+      allRows.push(...(data as unknown as Record<string, unknown>[]))
+      if (data.length < PUBLISHED_CHUNK_SIZE) break
+    }
+    const rows = allRows
+      .map((r) => mapOpportunity(r))
       .map(normalizeOpportunity)
       .filter((o) => o.published !== false && !isExpired(o.deadlineDate))
     scheduleSnapshotWrite(rows)
     return rows
   }).catch(() => readPublicSnapshot())
+}
+
+function addUtcDaysIso(days: number): string {
+  const dt = new Date()
+  dt.setUTCDate(dt.getUTCDate() + days)
+  return dt.toISOString().slice(0, 10)
+}
+
+/**
+ * Exact count of currently-open, published opportunities in Supabase (HEAD query).
+ */
+export async function getPublishedCatalogCount(): Promise<number> {
+  if (!isSupabaseConfigured) {
+    return (await getPublishedOpportunities()).length
+  }
+  return cachedQuery('opps:count', QUERY_TTL.published, async () => {
+    const today = todayIsoUtc()
+    const apply = (withStatus: boolean) => {
+      let query = supabase
+        .from('opportunities')
+        .select('id', { count: 'exact', head: true })
+        .eq('published', true)
+        .or(`deadline_date.gte.${today},and(deadline_date.is.null,deadline_status.eq.rolling)`)
+      if (withStatus) query = query.eq('status', 'published')
+      return query
+    }
+    let res = await apply(statusColumnAvailable !== false)
+    if (res.error && statusColumnAvailable === null && isMissingStatusColumnError(res.error.message || '')) {
+      statusColumnAvailable = false
+      res = await apply(false)
+    }
+    if (res.error) throw res.error
+    return res.count ?? 0
+  }).catch(() => 0)
+}
+
+/**
+ * Admin-starred Featured opportunities (queried directly so older picks are
+ * never hidden by pagination or list caps).
+ */
+export async function getFeaturedOpportunities(limit = 10): Promise<Opportunity[]> {
+  const count = Math.max(1, Math.min(50, Math.trunc(limit) || 10))
+  if (!isSupabaseConfigured) {
+    return (await getPublishedOpportunities())
+      .filter((o) => o.featured === true)
+      .slice(0, count)
+  }
+  return cachedQuery(`opps:featured:${count}`, QUERY_TTL.published, async () => {
+    const today = todayIsoUtc()
+    const apply = (withStatus: boolean) => {
+      let query = supabase
+        .from('opportunities')
+        .select(OPPORTUNITY_LIST_COLUMNS)
+        .eq('published', true)
+        .eq('featured', true)
+        .or(`deadline_date.gte.${today},and(deadline_date.is.null,deadline_status.eq.rolling)`)
+        .order('deadline_date', { ascending: true, nullsFirst: false })
+        .limit(count)
+      if (withStatus) query = query.eq('status', 'published')
+      return query
+    }
+    let res = await apply(statusColumnAvailable !== false)
+    if (res.error && statusColumnAvailable === null && isMissingStatusColumnError(res.error.message || '')) {
+      statusColumnAvailable = false
+      res = await apply(false)
+    }
+    if (res.error || !res.data) throw res.error ?? new Error('Could not load featured opportunities.')
+    return res.data
+      .map((r) => mapOpportunity(r as unknown as Record<string, unknown>))
+      .map(normalizeOpportunity)
+      .filter((o) => o.published !== false && !isExpired(o.deadlineDate) && o.featured === true)
+  }).catch(() => [])
+}
+
+/**
+ * Published opportunities closing within `windowDays` (0–10 days inclusive),
+ * queried across the full published catalogue (independent of the 200-item All cap).
+ */
+export async function getClosingSoonOpportunities(limit = 40, windowDays = 10): Promise<Opportunity[]> {
+  const count = Math.max(1, Math.min(100, Math.trunc(limit) || 40))
+  const today = todayIsoUtc()
+  const cutoff = addUtcDaysIso(windowDays)
+  if (!isSupabaseConfigured) {
+    return (await getPublishedOpportunities())
+      .filter((o) => Boolean(o.deadlineDate && o.deadlineDate >= today && o.deadlineDate <= cutoff))
+      .slice(0, count)
+  }
+  return cachedQuery(`opps:closing:${count}:${windowDays}`, QUERY_TTL.published, async () => {
+    const apply = (withStatus: boolean) => {
+      let query = supabase
+        .from('opportunities')
+        .select(OPPORTUNITY_LIST_COLUMNS)
+        .eq('published', true)
+        .gte('deadline_date', today)
+        .lte('deadline_date', cutoff)
+        .order('deadline_date', { ascending: true })
+        .order('created_at', { ascending: false })
+        .limit(count)
+      if (withStatus) query = query.eq('status', 'published')
+      return query
+    }
+    let res = await apply(statusColumnAvailable !== false)
+    if (res.error && statusColumnAvailable === null && isMissingStatusColumnError(res.error.message || '')) {
+      statusColumnAvailable = false
+      res = await apply(false)
+    }
+    if (res.error || !res.data) throw res.error ?? new Error('Could not load closing soon opportunities.')
+    return res.data
+      .map((r) => mapOpportunity(r as unknown as Record<string, unknown>))
+      .map(normalizeOpportunity)
+      .filter((o) => o.published !== false && !isExpired(o.deadlineDate))
+  }).catch(() => [])
+}
+
+/**
+ * Most recently added published, non-expired opportunities.
+ */
+export async function getRecentlyAddedOpportunities(limit = 40): Promise<Opportunity[]> {
+  const count = Math.max(1, Math.min(100, Math.trunc(limit) || 40))
+  if (!isSupabaseConfigured) {
+    return (await getPublishedOpportunities()).slice(0, count)
+  }
+  return cachedQuery(`opps:recent:${count}`, QUERY_TTL.published, async () => {
+    const { data, error } = await queryPublishedRows(OPPORTUNITY_LIST_COLUMNS, {
+      order: { column: 'created_at', ascending: false },
+      limit: count,
+    })
+    if (error || !data) throw error ?? new Error('Could not load recent opportunities.')
+    return data
+      .map((r) => mapOpportunity(r as unknown as Record<string, unknown>))
+      .map(normalizeOpportunity)
+      .filter((o) => o.published !== false && !isExpired(o.deadlineDate))
+  }).catch(() => [])
 }
 
 /**

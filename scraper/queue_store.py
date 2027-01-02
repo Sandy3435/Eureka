@@ -133,24 +133,35 @@ class CandidateStore:
         if not self.available or self.supabase is None:
             return {}
         cutoff = (_utcnow() - datetime.timedelta(days=days)).isoformat()
-        try:
-            res = (
-                self.supabase.table("scrape_candidates")
-                .select(self._select_cols())
-                .gte("last_seen_at", cutoff)
-                .order("last_seen_at", desc=True)
-                .limit(limit)
-                .execute()
-            )
-        except Exception:
-            return {}
+        page_size = 1000
         out: dict[str, dict] = {}
-        for row in (res.data or []):
-            rec = self._reconstruct(row)
-            key = rec.get("canonical_url")
-            if key:
-                out[key] = rec
-                self._attempts[key] = max(self._attempts.get(key, 0), int(rec.get("attempts") or 0))
+        try:
+            offset = 0
+            while offset < limit:
+                end = min(limit, offset + page_size) - 1
+                query = (
+                    self.supabase.table("scrape_candidates")
+                    .select(self._select_cols())
+                    .gte("last_seen_at", cutoff)
+                    .order("last_seen_at", desc=True)
+                )
+                if hasattr(query, "range"):
+                    res = query.range(offset, end).execute()
+                else:
+                    res = query.limit(limit).execute()
+                batch = res.data or []
+                for row in batch:
+                    rec = self._reconstruct(row)
+                    key = rec.get("canonical_url")
+                    if key and key not in out:
+                        out[key] = rec
+                        self._attempts[key] = max(self._attempts.get(key, 0), int(rec.get("attempts") or 0))
+                if not hasattr(query, "range") or len(batch) < (end - offset + 1):
+                    break
+                offset += len(batch)
+        except Exception:
+            if not out:
+                return {}
         return out
 
     def load_queue(self, limit: int = 500) -> list[dict]:
@@ -158,15 +169,15 @@ class CandidateStore:
             return []
         now = _utcnow().isoformat()
         try:
-            res = (
+            query = (
                 self.supabase.table("scrape_candidates")
                 .select(self._select_cols())
                 .eq("status", "queued")
                 .order("attempts", desc=False)
-                .order("last_seen_at", desc=False)
-                .limit(limit)
-                .execute()
             )
+            if self.new_columns:
+                query = query.order("score", desc=True)
+            res = query.order("last_seen_at", desc=False).limit(limit).execute()
         except Exception:
             return []
         out: list[dict] = []

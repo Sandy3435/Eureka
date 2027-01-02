@@ -169,3 +169,107 @@ def test_validate_days_left_computed_from_deadline_date():
     assert opp["days_left"] > 0 and opp["days_left"] != 999
     rolling, err = main.validate_opportunity({"title": "Rolling Test", "deadline_status": "rolling"})
     assert err is None and rolling["days_left"] is None
+
+
+def test_inspect_app_link_fails_closed_on_error(monkeypatch):
+    import asyncio
+
+    def _boom(_url, _ua):
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(pipeline.webfetch, "inspect_url", _boom)
+    monkeypatch.setattr(asyncio, "sleep", lambda _s: _noop_coro())
+
+    async def _noop_coro():
+        return None
+
+    res = asyncio.run(pipeline._inspect_app_link("https://example.org/broken"))
+    assert res["ok"] is False
+    assert "timeout" in res["error"].lower()
+
+
+def test_vetter_soonest_cooldown_seconds():
+    import time
+    from ai_vetter import Vetter
+
+    v = Vetter("", "", "gemini-3.5-flash-lite", "")
+    assert v.soonest_cooldown_seconds() is None
+    v.gemini = object()
+    v.model_chain = ["m1", "m2"]
+    now = time.monotonic()
+    v._model_cooldowns = {"m1": now + 45.0, "m2": now + 120.0}
+    wait = v.soonest_cooldown_seconds()
+    assert wait is not None and 35.0 <= wait <= 46.0
+
+
+def test_platforms_cursors_not_truncated_and_403_source_disabled():
+    import json
+    import os
+
+    path = os.path.join(os.path.dirname(__file__), "..", "scraper", "platforms.json")
+    with open(path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    by_id = {s["id"]: s for s in data["sources"]}
+    for sid in ("wp:opportunitydesk", "wp:opportunitiesforafricans"):
+        s = by_id[sid]
+        expected = s["params"]["per_page"] * s["params"]["max_pages"]
+        assert s["max_items"] >= expected, f"{sid} max_items {s['max_items']} < {expected}"
+    yoma = by_id["yoma"]
+    assert yoma["max_items"] >= yoma["params"]["page_size"] * yoma["params"]["max_pages"]
+    assert by_id["wp:opportunitiesforyouth"]["enabled"] is False
+    assert by_id["wp:scholarshipregion"]["enabled"] is False
+    for sid in (
+        "wp:brightscholarship",
+        "wp:fullyscholarships",
+        "wp:scholarshipscorner",
+        "wp:youthopportunitieshub",
+        "rss:opportunitiesforyouth",
+        "api:devpost",
+    ):
+        assert sid in by_id and by_id[sid]["enabled"] is True, f"expected {sid} enabled"
+
+
+def test_triage_batch_drops_obvious_junk_and_fails_open(monkeypatch):
+    import json
+    from ai_vetter import Vetter
+
+    v = Vetter("", "", "gemini-3.5-flash-lite", "")
+    v.gemini = object()
+    v.model_chain = ["m1"]
+
+    class _FakeResp:
+        def __init__(self, text):
+            self.text = text
+
+    def _fake_gen(prompt, system=None, json_mode=False):
+        assert json_mode is True
+        return _FakeResp(json.dumps([
+            {"id": "0", "keep": False, "stage": "RULE_0", "kind": "DIRECTORY_HUB", "reason": "listicle"},
+            {"id": "1", "keep": True, "stage": "", "kind": "", "reason": ""},
+        ]))
+
+    monkeypatch.setattr(v, "gemini_generate", _fake_gen)
+    items = [
+        {"id": "0", "url": "https://example.org/top-10", "text": "Top 10 scholarships"},
+        {"id": "1", "url": "https://example.org/real", "text": "Real fellowship open now"},
+    ]
+    res = v.triage_batch(items)
+    assert res["0"]["keep"] is False
+    assert res["0"]["kind"] == "DIRECTORY_HUB"
+    assert res["1"]["keep"] is True
+
+    # Fail open if AI raises.
+    def _boom(*_a, **_kw):
+        raise RuntimeError("transient 503")
+
+    monkeypatch.setattr(v, "gemini_generate", _boom)
+    res2 = v.triage_batch(items)
+    assert res2["0"]["keep"] is True
+    assert res2["1"]["keep"] is True
+
+
+def test_scholarshipscorner_is_blocked_as_aggregator():
+    import url_utils
+
+    assert url_utils.is_aggregator("https://scholarshipscorner.website/some-fellowship")
+    assert main.is_aggregator("https://scholarshipscorner.website/some-fellowship")
