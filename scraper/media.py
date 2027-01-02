@@ -4792,8 +4792,59 @@ class MediaResolver:
                 except Exception as exc:  # noqa: BLE001
                     notes.append(f"site_hero_finalize_failed:{str(exc)[:120]}")
 
-            # ---- Tier 3: NO stock / web-search fallback. Clean Eureka logo card
-            # with the verified host logo (or 2-letter monogram badge) centred.
+            # ---- Tier 3: Official Pexels API fallback (only when PEXELS_API_KEY
+            # is configured — never scrapes HTML, never removes watermarks, unique
+            # per opportunity via _reserve_stock, stores attribution).
+            pexels_key = os.getenv("PEXELS_API_KEY", "").strip()
+            if pexels_key:
+                try:
+                    stock = _fetch_pexels_stock(
+                        category,
+                        title,
+                        pexels_key,
+                        timeout=(6, 12),
+                        context={
+                            "organizer": organizer,
+                            "category": category,
+                            "summary": str(row.get("summary") or "")[:300],
+                        },
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    stock = None
+                    notes.append(f"pexels_error:{str(exc)[:100]}")
+                if stock and stock.get("img") is not None:
+                    stock_cand = HeroCandidate(
+                        url=str(stock.get("url") or ""),
+                        source="pexels",
+                        origin="pexels:api",
+                        alt=str(stock.get("alt") or title or ""),
+                        priority=10,
+                    )
+                    stock_hero = {
+                        "cand": stock_cand,
+                        "fetched": {"data": stock["data"]},
+                        "img": stock["img"],
+                        "hash": _sha256_hex(stock["data"]),
+                        "width": stock["img"].width,
+                        "height": stock["img"].height,
+                        "score": 10.0,
+                        "content_kind": stock.get("content_kind") or "photo",
+                        "tier": "pexels_stock",
+                    }
+                    try:
+                        fields, report = self._finalize_hero(
+                            stock_hero, row, title=title, organizer=organizer,
+                            official_host=official_host, report=report,
+                            notes=notes, rejected=rejected,
+                        )
+                        fields["image_attribution"] = str(stock.get("attribution") or "")
+                        fields, report = self._attach_logo(fields, report, logo_fields)
+                        return MediaResolution(fields, report)
+                    except Exception as exc:  # noqa: BLE001
+                        notes.append(f"pexels_finalize_failed:{str(exc)[:120]}")
+
+            # ---- Tier 4: Clean Eureka logo card when no official or Pexels photo
+            # is available (e.g. PEXELS_API_KEY not configured yet).
             if not logo_info or not logo_info.get("data"):
                 usable: dict | None = None
                 ex_url = str(existing_logo.get("organizer_logo_url") or "")

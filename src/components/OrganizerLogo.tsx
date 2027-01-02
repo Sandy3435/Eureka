@@ -45,19 +45,10 @@ export default function OrganizerLogo({ opp, size = 'md', className = '' }: Orga
   const name = organizerName(opp)
   const src = organizerLogo(opp)
   const [failed, setFailed] = useState(false)
-  const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
     setFailed(false)
-    setLoaded(false)
   }, [src])
-
-  useEffect(() => {
-    // Give slow university/NGO hosts enough time before falling back to initials.
-    if (!src || loaded || failed) return
-    const timer = window.setTimeout(() => setFailed(true), 4500)
-    return () => window.clearTimeout(timer)
-  }, [src, loaded, failed])
 
   if (src && !failed) {
     return (
@@ -78,8 +69,6 @@ export default function OrganizerLogo({ opp, size = 'md', className = '' }: Orga
             const minWidth = size === 'lg' ? 40 : 24
             if (!isVector && img.naturalWidth > 0 && img.naturalWidth < minWidth) {
               setFailed(true)
-            } else {
-              setLoaded(true)
             }
           }}
           onError={() => setFailed(true)}
